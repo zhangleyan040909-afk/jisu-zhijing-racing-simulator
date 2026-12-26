@@ -34,25 +34,43 @@ struct Drive {
         run=Session{};
         paint=std::clamp(setup,0,2);
         spin=0; running=(start==1); limiter=start==2;
-        if(start==2){place(5240,14);
-            const auto box=track.at(Session::boxS);
-            car.yaw=std::atan2(box.y+14*std::cos(box.yaw)-car.y,
-                               box.x-14*std::sin(box.yaw)-car.x);
+        if(start==2){place(5240,Session::boxOffset);aimAtBox();
             run.requestPit();run.selected=0;}
         else if(start==1)place(3390,0,22);
         else place(0);
         if(start!=0)run.step(road.s,road.offset,car.speed);
     }
     void recover() {
-        if(run.servicing())return;
-        place(road.s);
+        // Never invalidate a standing start or interrupt an active tyre change.
+        if(!running||run.servicing())return;
+        const double s=road.s;
+        // A car beyond the garage apron is still on the pit side of the divider.
+        const bool pit=(s>=5050 || s<=230) && road.offset>8;
+        if(!pit)place(s);
+        else if(s>150 && s<=230){
+            // The 13 m outer wall starts at s=231. Taper away from its nose,
+            // then face the merge rather than sending the car into the end cap.
+            place(s,Session::boxOffset-3.5*std::clamp((s-150)/70.,0.,1.));
+            const auto target=track.at(s+52.);
+            car.yaw=std::atan2(target.y-car.y,target.x-car.x);
+        }else{
+            // Recovery must not turn a drive-through into a completed stop.
+            const bool inBox=std::abs(s-Session::boxS)<=4.01;
+            place(inBox?Session::boxS-16.:s,Session::boxOffset);
+            if(road.s>=5206 && road.s<Session::boxS-4.)aimAtBox();
+        }
         run.valid=false;
-        limiter=false;
+        limiter=pit;
     }
     bool lane() const {
         return (road.s>=5050 || road.s<=230) && road.offset>8 && road.offset<=18;
     }
 private:
+    void aimAtBox() {
+        const auto box=track.at(Session::boxS);
+        car.yaw=std::atan2(box.y+Session::boxOffset*std::cos(box.yaw)-car.y,
+                           box.x-Session::boxOffset*std::sin(box.yaw)-car.x);
+    }
     // Match the preview's 3 m barrier chords and straight pit wall panels.
     // Three overlapping circles approximate the chassis at 240 Hz. At 100 m/s
     // the car advances 0.42 m in a tick, well below the 1 m contact radius.
