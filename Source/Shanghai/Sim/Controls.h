@@ -16,7 +16,8 @@ inline DriverInput combineInput(DriverInput digital,DriverInput pad,DriverInput 
     out.throttle=(std::max)(digital.throttle,gas);
     out.brake=(std::max)(digital.brake,brake);
     out.axisThrottle=gas>digital.throttle;
-    out.axisBrake=brake>digital.brake;
+    out.axisBrake=brake>0. && brake>=digital.brake;
+    out.digitalBrake=digital.brake>0. && !out.axisBrake;
     if(std::abs(digital.steer)>.01) {
         out.steeringSource=SteeringSource::Keys;
         out.steer=digital.steer;

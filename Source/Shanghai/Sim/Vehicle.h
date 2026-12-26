@@ -20,6 +20,7 @@ struct DriverInput {
     bool boost = false, drs = false;
     SteeringSource steeringSource = SteeringSource::Generic;
     bool axisThrottle = false, axisBrake = false;
+    bool digitalBrake = false; // True only when a held key supplies brake pressure.
 };
 
 // First-pass generic single-seater calibration, not team data.
@@ -67,6 +68,7 @@ struct Vehicle {
     int gear = 1;
     double lateralSpeed = 0, yawRate = 0, steering = 0;
     double longitudinalAccel = 0, lateralAccel = 0, downforce = 0;
+    double contactAccel = 0.; // longitudinal force below CG divided by mass
     std::array<WheelState, 4> wheels{};   // FL, FR, RL, RR
     VehicleSetup setup{};
     int compound = 1;
@@ -158,7 +160,7 @@ struct Vehicle {
         const double totalLoad = weight + downforce;
         const double frontLoad = std::clamp(weight * cfg.rearArm / wheelbase
             + closedLift * cfg.frontAeroShare
-            - cfg.mass * longitudinalAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
+            - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
         const double transfer = cfg.mass * lateralAccel * cfg.cgHeight / cfg.track;
         double totalReaction = 0.;
         for (int i = 0; i < 4; ++i) {
@@ -198,7 +200,7 @@ struct Vehicle {
             const double across = vy * c - vx * s;
             if (speed==0. && lateralSpeed==0. && yawRate==0. && throttle==0.)
                 wheel.angularSpeed=0.;
-            const double loadFactor = std::pow((std::max)(wheel.load, 250.0) / 2000.0, -0.075);
+            const double loadFactor = wheel.loadSensitivity();
             const double mu = cfg.peakMu * grip * wheel.tyreGrip(compound) * wetGrip;
             const double budget = mu * (std::max)(.01,ground.friction[i]) * loadFactor * wheel.load;
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
@@ -236,6 +238,9 @@ struct Vehicle {
         // Gravity acts through the mass centre. Only the non-gravitational
         // acceleration contributes to the suspension load targets.
         const double ax = forceX / cfg.mass, ay = forceY / cfg.mass;
+        // Assume aerodynamic drag passes through the CG. It decelerates
+        // the car without the nose-down couple of braking at road level.
+        contactAccel += ((forceX+drag)/cfg.mass-contactAccel) * (dt/.055);
         longitudinalAccel += (ax - longitudinalAccel) * (dt / 0.055);
         lateralAccel += (ay - lateralAccel) * (dt / 0.055);
         slip += (peakSlip - slip) * (dt / 0.035);

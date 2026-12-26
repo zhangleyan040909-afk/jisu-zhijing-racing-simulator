@@ -132,6 +132,10 @@ struct WheelState {
         return (peak/ratio)*(1.-.13*slide*slide*(3.-2.*slide));
     }
 
+    double loadSensitivity() const {
+        return std::pow((std::max)(load,250.)/2000.,-.075);
+    }
+
     double tyreGrip(int compound) const {
         const double inflation = std::clamp((std::abs(pressure - 24.) - 1.) / 7., 0., 1.);
         return TyreSpec::get(compound).grip(tyreTemp,wear)
