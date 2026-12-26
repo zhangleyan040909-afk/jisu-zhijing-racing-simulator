@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Circuit.h"
+#include "Surface.h"
 #include <cmath>
 #include <vector>
 
@@ -30,7 +31,7 @@ inline const std::vector<WallSegment>& wallsFor(const Circuit& track) {
             return WallPoint{p.x-lateral*s+along*c, p.y+lateral*c+along*s};
         };
         for (int i = 0; i < 5451; i += 3) for (int side : {-1, 1}) {
-            const bool pit = side == 1 && (i >= 5049 || i < 231);
+            const bool pit = side == 1 && pitPavement(i);
             const double offset = pit ? 18.5 : side * ((i > 5180 || i < 281) ? 13. : 19.);
             const auto a = at(i,offset), b = at(i+3,offset);
             // Inside hairpins can fold a wide verge back onto the road.

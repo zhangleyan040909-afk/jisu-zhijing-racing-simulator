@@ -70,7 +70,7 @@ void lap(int setup) {
         require(progress >= 0 && progress < 0.55, "projection jumped or went backwards", d);
         require(d.car.speed >= 0 && d.car.speed < 100, "speed outside envelope", d);
         require(d.run.valid && !d.run.inPit(), "invalid or pit lap", d);
-        require(std::abs(d.road.offset) <= 8, "outside track limits", d);
+        require(std::abs(d.road.offset) <= surfaceAt(d.road.s).halfWidth, "outside track limits", d);
         distance += ds;
         maxOffset = (std::max)(maxOffset, std::abs(d.road.offset));
         topSpeed = (std::max)(topSpeed, d.car.speed);

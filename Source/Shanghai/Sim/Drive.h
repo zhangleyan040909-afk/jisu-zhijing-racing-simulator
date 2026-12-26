@@ -2,6 +2,7 @@
 #include "Circuit.h"
 #include "Session.h"
 #include "Vehicle.h"
+#include "Contact.h"
 #include "Walls.h"
 
 namespace shsim {
@@ -123,16 +124,14 @@ public:
             input={};car.speed=car.lateralSpeed=car.yawRate=0;
             car.step(input,run.grip());
         }else{
-            const bool grass=std::abs(road.offset)>9.1&&!lane();
-            car.step(input,run.grip()*(grass?.47:1.));
-            if(grass)car.speed*=1.-.78*Vehicle::dt;
+            car.step(input,run.grip(),contactAt(track,car).forces);
         }
         road=track.project(car.x,car.y);
         if(resolveWalls()){
             road=track.project(car.x,car.y);
             run.valid=false;
         }
-        run.step(road.s,road.offset,car.speed);
+        run.step(road.s,road.offset,car.speed,surfaceAt(road.s).halfWidth);
         spin=std::fmod(spin+car.speed*Vehicle::dt/.355,6.283185307);
         // Last-resort reset for gaps between barriers and ambiguous projections.
         if(std::abs(road.offset)>24)recover();

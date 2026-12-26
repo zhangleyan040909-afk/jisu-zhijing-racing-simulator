@@ -8,13 +8,14 @@ namespace shsim {
 
 struct TrackPoint {
     double x, y, yaw;
+    double station = 0;
 };
 
 struct Projection {
     double s, offset;
 };
 
-// Flat prototype centreline in metres. Origin at timing control, +X ahead, +Y right.
+// Plan view in metres. Surface.h adds height. Origin at timing control, +X ahead, +Y right.
 // See Docs/Circuit.md for data provenance and the limits of this approximation.
 class Circuit {
     struct V {
@@ -77,11 +78,12 @@ public:
     }
 
     TrackPoint at(double s) const {
-        const double u = wrap(s) / Step;
+        const double station = wrap(s);
+        const double u = station / Step;
         const auto i = static_cast<std::size_t>(u);
         const Curve& curve = curves[i % Count];
         const V pos = curve.pos(u - i), vel = curve.vel(u - i);
-        return {pos.x, pos.y, std::atan2(vel.y, vel.x)};
+        return {pos.x, pos.y, std::atan2(vel.y, vel.x),station};
     }
 
     // Closest centreline station in [0,Length). Positive offsets are driver's right.

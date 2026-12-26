@@ -23,6 +23,11 @@ bool FShanghaiDriveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A single stop"), Slow.run.stops, 1);
     TestEqual(TEXT("Softs fitted"), Slow.run.compound, 0);
     TestFalse(TEXT("Respected the speed limit"), Slow.run.speeding);
+    Slow.place(690);
+    const auto Grade = shsim::contactAt(Slow.track,Slow.car);
+    TestTrue(TEXT("Climb and right bank into Turn 2"), Grade.pitch>0 && Grade.roll>0);
+    TestTrue(TEXT("T2 to back straight elevation change"),
+        FMath::IsNearlyEqual(shsim::surfaceAt(790).z-shsim::surfaceAt(4280).z,7.4,1.e-7));
     return !HasAnyErrors();
 }
 #endif
