@@ -1,4 +1,5 @@
 #include "ShanghaiRace.h"
+#include "Sim/Walls.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -97,6 +98,49 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             Strip(White,7.85,8,.012);
             Strip(I%2 ? White : Red,8,9.1,.018);
         }
+    }
+
+    // The same contact surfaces drive the C++ collision response at 240 Hz.
+    for (const auto& Wall : shsim::wallsFor(Circuit))
+    {
+        const FVector A(Wall.a.x,Wall.a.y,0), B(Wall.b.x,Wall.b.y,0);
+        const FVector Span = B-A;
+        const double Angle = FMath::Atan2(Span.Y,Span.X);
+        const double HalfLength = Span.Size()*.5;
+        const FVector Center = (A+B)*.5;
+        if (Wall.kind == shsim::WallKind::PitDivider)
+        {
+            White.Box(Center+FVector(0,0,.50), {HalfLength,Wall.radius-1.,.55},Angle);
+            (Wall.station%40<10 ? Red : Graphite).Box(Center+FVector(0,0,.80),
+                {HalfLength,.346,.16},Angle);
+            Graphite.Box(Center+FVector(0,0,2.), {.045,.045,1.},Angle);
+            Graphite.Box(Center+FVector(0,0,2.95), {HalfLength,.055,.055},Angle);
+            continue;
+        }
+        if (Wall.kind == shsim::WallKind::EndCap)
+        {
+            const double Rear = Wall.side*(Wall.station == 282 ? .15 : -.15);
+            const FVector Shift(-FMath::Sin(Angle)*Rear,FMath::Cos(Angle)*Rear,.52);
+            Red.Box(Center+Shift,{HalfLength,.15,.6},Angle);
+            continue;
+        }
+        const bool bService = Wall.kind == shsim::WallKind::PitOuter;
+        const FVector Z(0,0,bService ? .74 : 1.12);
+        const FVector Inward = FVector(Span.Y,-Span.X,0).GetSafeNormal()*Wall.side;
+        FSurface& Face = bService ? Graphite : ((Wall.station/36)%4==1 ? Red : White);
+        Face.Quad(A,B,B+Z,A+Z,Inward);
+        Graphite.Quad(A+Z,B+Z,B+Z-Inward*.38,A+Z-Inward*.38,FVector::UpVector);
+    }
+    for (int32 Mark=0; Mark<5; ++Mark)
+    {
+        const auto Exit = Circuit.at(151.+15.*Mark);
+        const double Heading = Exit.yaw-.125;
+        const FVector Tip = At(Exit,14-1.8*Mark,.028);
+        const FVector Forward(FMath::Cos(Heading),FMath::Sin(Heading),0);
+        const FVector Right(-Forward.Y,Forward.X,0);
+        Teal.Box(Tip-Forward*3.,{3.,.16,.01},Heading);
+        for (double Sign : {-1.,1.})
+            Teal.Box(Tip-Forward*.96+Right*(.54*Sign),{1.14,.16,.01},Heading-Sign*.51);
     }
 
     // The control line also crosses the pit lane. Timing is handled by Session.
@@ -207,9 +251,11 @@ void AShanghaiCar::BuildCar()
             Carbon.Box({X-.132,Side*.386,.416},{.041,.365,.019},Side*.26);
         }
     }
-    Shell.Upload(Body,0,Paint,{.68f,.73f,.8f});
+    const FLinearColor Bodies[] = {{.014f,.048f,.23f},{.58f,.65f,.74f},{.74f,.015f,.012f}};
+    const FLinearColor Stripes[] = {{1.f,.19f,.012f},{.024f,.76f,.61f},{1.f,.69f,.034f}};
+    Shell.Upload(Body,0,Paint,Bodies[Drive.paint]);
     Carbon.Upload(Body,1,Paint,{.015f,.018f,.027f});
-    Accent.Upload(Body,2,Paint,{.024f,.76f,.61f});
+    Accent.Upload(Body,2,Paint,Stripes[Drive.paint]);
 
     // Cylinders rotate about local Y. Each front wheel also steers about Z.
     for (int32 Index=0; Index<Wheels.Num(); ++Index)

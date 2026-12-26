@@ -10,6 +10,7 @@
 class UCameraComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
+class UShanghaiAudio;
 
 UCLASS()
 class SHANGHAI_API AShanghaiGameMode : public AGameModeBase
@@ -42,7 +43,12 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     const shsim::Drive& GetDrive() const { return Drive; }
+    bool IsInGarage() const { return bGarage; }
+    int32 GetPractice() const { return Practice; }
+    int32 GetRadioCue() const;
+    bool IsRadioMuted() const;
 private:
+    UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
@@ -51,6 +57,11 @@ private:
 
     shsim::Drive Drive;
     bool bCockpit = false;
+    bool bGarage = true;
+    int32 Practice = 0;
+    double BestTimes[3] = {};
+    void SelectSetup(int32 NewSetup);
+    void StartDrive(int32 Mode);
     void BuildCar();
     void AdjustCamera();
     void ApplyPose();
