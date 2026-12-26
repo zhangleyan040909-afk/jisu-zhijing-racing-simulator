@@ -16,7 +16,8 @@ namespace ShanghaiMesh
         void Quad(FVector A, FVector B, FVector C, FVector D, FVector Outward)
         {
             // Unreal front faces are clockwise when seen from outside.
-            FVector N = FVector::CrossProduct(D-A, B-A).GetSafeNormal();
+            // Cross products are in square metres, including millimetre-sized LCD strokes.
+            FVector N = FVector::CrossProduct(D-A, B-A).GetSafeNormal(1.e-24);
             if (FVector::DotProduct(N, Outward) < 0)
             {
                 Swap(B,D);
@@ -210,3 +211,4 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 }
 
 #include "ShanghaiCar.inl"
+#include "ShanghaiCockpit.inl"
