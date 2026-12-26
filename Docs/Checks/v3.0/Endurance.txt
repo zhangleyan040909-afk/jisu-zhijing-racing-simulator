@@ -1,0 +1,1 @@
+PASS cars=6 laps=3 place=4 contacts=1 race_s=517.149 max_wet=0.48 final_wet=0.00 samples=7773 p50_ms=7.08 p95_ms=8.95 p99_ms=9.88 max_ms=12.19 over33=0 peak_process_MiB=1767

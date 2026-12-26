@@ -1,0 +1,2 @@
+bf49f776a1c995f0bf6745d89831f8e0db1eda8511a16a53ff0903f8298212fe  Shanghai-3.0.0-Win64-Setup.exe
+bc5c5d40acbec00d17beb87a3e89c11fe646a09bf967d85c9440ffaf338d3be4  Shanghai-3.0.0-Win64.zip
