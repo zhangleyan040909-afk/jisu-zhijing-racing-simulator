@@ -54,6 +54,7 @@ struct IndexList : std::vector<int> {
     void Append(std::initializer_list<int> x){insert(end(),x);}
 };
 int quads=0;
+int sharedStandVertices=0,sharedStandTriangles=0;
 int uploaded[31]={};
 struct FSurface {
     VecList Positions,Normals;
@@ -85,6 +86,16 @@ struct FSurface {
     void Upload(UProceduralMeshComponent*,int slot,UMaterialInterface*,FLinearColor,
                 float=0.f,float=.56f,float=0.f) const {
         require(slot>=18 && slot<31 && !uploaded[slot],"venue material slot");
+        const int extra=Positions.Num()-emittedQuads*4;
+        require(extra%6==0 && static_cast<int>(Indices.size())==2*extra,"crowd topology");
+        for(int index:Indices)require(index>=0 && index<Positions.Num(),"crowd index");
+        for(size_t k=0;k<Indices.size();k+=3){
+            auto a=Positions[Indices[k]],b=Positions[Indices[k+1]],c=Positions[Indices[k+2]];
+            auto n=FVector::CrossProduct(c-a,b-a),front=Normals[Indices[k]];
+            require(n.X*front.X+n.Y*front.Y+n.Z*front.Z>0.,"crowd back facing track");
+        }
+        sharedStandVertices+=extra;
+        sharedStandTriangles+=static_cast<int>(Indices.size()/3);
         uploaded[slot]=Positions.Num()/4;
     }
 };
@@ -120,6 +131,7 @@ int main(){
             }
             clear(avg);
         }
+        require(mat.Positions.Num()>30000,"missing service buildings or camera platforms");
         std::printf("Checked %d venue points for clearance\n",mat.Positions.Num()*5/4);
     }
     quads=0;
@@ -128,8 +140,24 @@ int main(){
     AddTrackBed(circuit,grass,road,white,red,teal,layers);
     // Before trees and banks are added the field grid is shared between
     // the two grass layers. Every corner near the ribbons must be below grade.
-    int groundCorners=0;
+    int groundCorners=0,groundVertices=0,groundTriangles=0;
+    bool occupied[96][96]={};
     for(const auto* layer:{&grass,&layers.Turf}){
+        groundVertices+=layer->Positions.Num()-4*layer->emittedQuads;
+        groundTriangles+=static_cast<int>(layer->Indices.size()/3);
+        require(layer->Indices.size()%6==0,"ground packet");
+        for(size_t i=0;i<layer->Indices.size();i+=6){
+            const auto& p=layer->Positions;
+            const auto& q=layer->Indices;
+            for(int j=0;j<6;++j)require(q[i+j]>=0 && q[i+j]<layer->Positions.Num(),"ground index");
+            auto a=p[q[i]]*.01, d=p[q[i+1]]*.01, c=p[q[i+2]]*.01,b=p[q[i+5]]*.01;
+            require(q[i]==q[i+3] && q[i+2]==q[i+4] && std::abs(b.X-a.X-24.)<1.e-7 &&
+                std::abs(d.Y-a.Y-24.)<1.e-7 && std::abs(b.Y-a.Y)<1.e-7 && std::abs(d.X-a.X)<1.e-7 &&
+                std::abs(c.X-b.X)<1.e-7 && std::abs(c.Y-d.Y)<1.e-7,"ground tile bounds or winding");
+            const int x=int(std::lround(a.X/24.))+48,y=int(std::lround(a.Y/24.))+38;
+            require(x>=0 && x<96 && y>=0 && y<96 && !occupied[y][x],"duplicate ground tile");
+            occupied[y][x]=true;
+        }
         for(auto v:layer->Positions){
             v=v*.01;
             if(std::abs(v.X)>1152. || v.Y < -912. || v.Y>1392. ||
@@ -140,8 +168,10 @@ int main(){
             ++groundCorners;
         }
     }
-    require(groundCorners>=96*96*4,"incomplete distant ground");
+    require(groundCorners>=97*97 && groundTriangles==96*96*2,"incomplete distant ground");
+    const int priorScuff=layers.Scuff.Positions.Num();
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
+    require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or rubber fragments");
     AddTrackWalls(circuit,white,red,steel,layers.Rail);
     AddDistanceBoards(circuit,white,red,steel);
     AddBanks(circuit,grass,layers.Turf);
@@ -164,9 +194,12 @@ int main(){
         foliageVertices+=layer->Positions.Num()-layer->emittedQuads*4;
         foliageTriangles+=static_cast<int>(triangles.size()/3);
     }
-    std::printf("Venue geometry: %d vertices, %d triangles, %d shared vegetation vertices, %d rail quads\n",
-        quads*4+foliageVertices,quads*2+foliageTriangles,foliageVertices,layers.Rail.Positions.Num()/4);
-    require(quads*4+foliageVertices<1500000 && quads*2+foliageTriangles<1000000,"venue geometry budget exceeded");
+    const int vertices=quads*4+foliageVertices+groundVertices+sharedStandVertices;
+    require(foliageVertices>145000 && sharedStandVertices>80000,"missing leaf sprays or crowd");
+    const int triangles=quads*2+foliageTriangles+groundTriangles+sharedStandTriangles;
+    std::printf("Venue geometry: %d vertices, %d triangles, %d shared vegetation vertices, %d ground vertices, %d rail quads\n",
+        vertices,triangles,foliageVertices,groundVertices,layers.Rail.Positions.Num()/4);
+    require(vertices<1500000 && triangles<1000000,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
