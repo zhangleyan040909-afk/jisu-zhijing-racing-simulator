@@ -1,4 +1,4 @@
-#include "../Source/Shanghai/Sim/BodyProfiles.h"
+#include "../Source/Shanghai/Sim/UpperBody.h"
 #include "../Source/Shanghai/Sim/Vehicle.h"
 #include <cstdio>
 #include <cstdlib>
@@ -9,6 +9,7 @@ int main() {
     const auto require=[](bool ok,const char* message) {
         if (!ok) { std::fprintf(stderr,"FAIL: %s\n",message); std::exit(EXIT_FAILURE); }
     };
+    const auto frontWidth=TyreProfile::fitted(true).inner(), rearWidth=TyreProfile::fitted(false).inner();
     int wingSamples=0, flapSamples=0, loftSamples=0;
     double minClosed=.2,maxOpened=0.;
     for (const BodyProfile& style : profiles) {
@@ -16,7 +17,16 @@ int main() {
         const auto& duct=style.side;
         require(duct.z-duct.halfHeight>.14 && duct.z+duct.halfHeight<.64, "duct elevation");
         require(duct.y+duct.halfWidth*(1+std::abs(duct.taper))<.90, "sidepod envelope");
-        require(style.tail.halfSpan+.016 < chassis.track*.5-.192, "rear wing vs rear tyre");
+        // A wider carcass may overlap in the Y projection. Always check X
+        // separation to the nearest endplate and both moving wing edges.
+        require(style.tail.halfSpan+.016 < chassis.track*.5-.192, "rear wing body envelope");
+        require(-2.131 < -chassis.rearArm-.36, "rear wing endplate clears tyre");
+        for(int i=0;i<=40;++i)for(int a=0;a<=20;++a)for(bool trailing:{false,true}){
+            const auto& tail=style.tail;
+            const auto moving=tail.posed(tail.edge(i/40.,true,trailing),a/20.);
+            const auto fixed=tail.edge(i/40.,false,trailing);
+            require(std::max(fixed.x,moving.x)+tail.skin<-chassis.rearArm-.36,"DRS clears rear tyre");
+        }
         require(style.nose.height-style.nose.halfDepth>.075, "nose clearance");
         const NoseLoft nose(style);
         require(nose.rings.front().x==1.702 && nose.rings.front().width==style.nose.waist+.022,
@@ -29,7 +39,7 @@ int main() {
             if(j){
                 const auto& prev=nose.rings[j-1];
                 require(ring.x>prev.x && ring.width<prev.width && ring.height<prev.height &&
-                        ring.z<prev.z && ring.width+std::hypot(.36,.153)<chassis.track*.5,
+                        ring.z<prev.z && ring.width+std::hypot(.36,frontWidth)<chassis.track*.5,
                         "nose taper, orientation and wheel envelope");
             }
         }
@@ -43,7 +53,7 @@ int main() {
                 const auto trail=wing.sample(u,blade,true);
                 require(lead.z>.041 && trail.z<.42, "front wing clearance and height");
                 require(lead.x>trail.x && lead.z<trail.z, "positive wing chord and pitch");
-                require(trail.x > chassis.frontArm + std::hypot(.36,.153), "front wing vs steered tyre envelope");
+                require(trail.x > chassis.frontArm + std::hypot(.36,frontWidth), "front wing vs steered tyre envelope");
                 if (blade) require(lead.z>wing.sample(u,blade-1,true).z, "blade separation");
             }
         }
@@ -60,7 +70,7 @@ int main() {
                 const double y=ring.y+power(std::sin(theta))*ring.width*(1+ring.taper*power(std::cos(theta)));
                 require(y>.125 && y<.881,"radiator envelope");
                 if (std::abs(ring.x+chassis.rearArm)<.36) {
-                    require(y<chassis.track*.5-.192,"sidepod and rear tire clearance");
+                    require(y<chassis.track*.5-rearWidth,"sidepod and rear tire clearance");
                 }
             }
         }
@@ -73,7 +83,7 @@ int main() {
                 const auto p=mesh.sample(k,j);
                 require(std::isfinite(p.x) && p.z>.085 && p.z<.665 && p.y>.125 && p.y<.899,
                         "actual rendered pod envelope");
-                if(std::abs(p.x+chassis.rearArm)<.36)require(p.y<chassis.track*.5-.192,
+                if(std::abs(p.x+chassis.rearArm)<.36)require(p.y<chassis.track*.5-rearWidth,
                         "smoothed pod clears rear tyre");
                 if(k==24)require(std::abs(p.x-duct.x)<1e-10,"intake registration");
                 ++loftSamples;

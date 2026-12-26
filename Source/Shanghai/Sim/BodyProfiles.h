@@ -142,7 +142,7 @@ struct BrakePack {
     static constexpr double shoeDepth=.044;
 };
 inline constexpr BrakePack brakes(bool front) {
-    return front ? BrakePack{.164,-.027,.153,.084} : BrakePack{.140,-.054,.192,.073};
+    return front ? BrakePack{.164,-.027,.175,.084} : BrakePack{.140,-.054,.187,.073};
 }
 
 // Positive-X leading edge, dropping aft. Both body mesh and clearance tests
@@ -158,7 +158,7 @@ inline std::array<PodSection,9> pod(const BodyProfile& p) {
     return {{
         {-1.753,.235,.323,.074,.074,.76,.05},
         {-1.410,.322,.298,.138,.107,.66,.08},
-        {-1.172,.382,h-drop-.105,.175,.105,.65,.13},
+        {-1.172,.368,h-drop-.105,.175,.105,.65,.13},
         {-.941,.449,h-.61*drop-.133,high?.207:(narrow?.217:.239),.133,.68,high?.18:.12},
         {-.693,.509,h-.32*drop-.166,narrow?.243:.267,.166,high?.71:.59,high?.21:.16},
         {-.342,.534,h-.12*drop-.176,narrow?.261:.286,.176,high?.68:.57,high?.28:.21},

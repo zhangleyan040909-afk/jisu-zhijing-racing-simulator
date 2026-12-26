@@ -568,7 +568,7 @@ void AShanghaiCar::BuildStage()
             Sleeve(NewPart(),Paint,false);
             Sleeve(NewPart(),Paint,true);
         }
-        Blanket(NewPart(),Paint,I<2 ? .166 : .205);
+        Blanket(NewPart(),Paint,shsim::coachwork::TyreProfile::fitted(I<2).halfWidth+.013);
     }
     UTexture2D* Plume=Mask(false);
     for(int32 I=0;I<ParticleCount;++I)
@@ -613,7 +613,7 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
             const int32 Base=I*Stride;
             const double S=(I%2==0) ? -1. : 1.;
             const double Axle=I<2 ? Drive.car.setup.frontArm : -Drive.car.setup.rearArm;
-            const double TyreY=Drive.car.setup.track*.5;
+            const double TyreY=Drive.car.setup.track*.5-shsim::coachwork::TyreProfile::fitted(I<2).dish;
             const FVector Hub(Axle,TyreY*S,.36);
             const FRotator Inward(0,S>0. ? 0. : 180.,0.);
             const FQuat LocalQ=Chassis.GetRotation()*Inward.Quaternion();
