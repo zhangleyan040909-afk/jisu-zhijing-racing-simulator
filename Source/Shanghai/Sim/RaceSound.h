@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include "VehicleAcoustics.h"
 
 // Main-thread 48 kHz synthesizer. No renderer, audio backend or asset paths.
 namespace shsim::sound {
@@ -18,6 +19,7 @@ struct Mixer {
     float engineRpm = 4100, throttle = 0, speed = 0, slide = 0;
     float crank = 0, whistle = 0, skid = 0, wind = 0, rumble = 0;
     int profile=0;
+    GasPath gasPath;
     float overrun=0, mesh=0, turbine=0, surge=0;
     float shift = 0, duck = 1, squelch = 0;
     float kerbTarget = 0, looseTarget = 0, kerb = 0, loose = 0, ribPhase = 0, stone = 0;
@@ -111,6 +113,19 @@ struct Mixer {
                 +.128f*impactAt(t-29.516f,329.f,43.f,white)
                 +.29f*brush(t-29.58f,.36f)*width+.167f*impactAt(t-29.9f,157.f,42.f,white);
         }
+        // Each sole lands on the insert half a step apart. Pan is relative
+        // to the seated driver. The short muted creak is fabric on carbon.
+        if(t>27.87f && t<30.f) {
+            const float plant=t-28.84f;
+            for(int i=0;i<2;++i) {
+                const float age=plant-.48f*i;
+                const float scrape=.075f*brush(age+.49f,.39f)*(air-room)+
+                    .089f*impactAt(age,121.f+21.f*i,36.f,air)+
+                    .042f*impactAt(age-.042f,361.f,57.f,sideNoise);
+                mid+=scrape;
+                side+=scrape*(i==0?.44f:-.44f);
+            }
+        }
         // Asymmetric early reflections at 12 and 29 ms. Apply the helmet
         // after the room so the external returns close down with the visor.
         const float first=garageReturn[(garageHead-576u)&2047u];
@@ -134,6 +149,14 @@ struct Mixer {
             const float edge=std::fmod(relay,.22f);
             out+=.058f*brush(edge,.15f)*std::sin(electronics)
                 +.153f*impactAt(edge,331.f,81.f,white);
+        }
+        // The wheel slides onto the splines and clicks into the hub.
+        // These are structure-borne through the driver's hands, not the room.
+        const float hub=t-31.72f;
+        if(hub>-.46f && hub<.44f) {
+            out+=.074f*brush(hub+.45f,.43f)*(air-room)
+                +.136f*impactAt(hub,486.f,69.f,white)
+                +.104f*impactAt(hub-.038f,167.f,44.f,room);
         }
         // Electric fuel pump primes between the LED check and the starter.
         if(t>32.3f && t<34.f) {
@@ -366,7 +389,8 @@ struct Mixer {
             }
             serviceTime += 1.f/rate;
         }
-        const float mixed = (exhaust + drivetrain + road + tyres + rattle + lift + spool) * duck + impact;
+        const float pipes=gasPath.tick(profile,exhaust,throttle,engineRpm,white,shift);
+        const float mixed = (pipes + drivetrain + road + tyres + rattle + lift + spool) * duck + impact;
         const float call=comms(white)*voiceGain;
         const float level=std::clamp(std::abs(call)*3.2f,0.f,1.f);
         voiceLevel+=(level-voiceLevel)*(level>voiceLevel?.0032f:.00042f);
