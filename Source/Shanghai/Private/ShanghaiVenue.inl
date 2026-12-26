@@ -4,6 +4,9 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint)
 {
     FSurface Navy, Pearl, Cherry, Jade, Ochre, Signals[5];
+    FSurface Aluminium, Amber, Crystal;
+    AddSkyGalleries(Circuit,Aluminium,Cherry,Navy,Crystal,Amber);
+    AddGrandstandRoof(Circuit,Aluminium,Navy,Cherry,Amber,Crystal);
     const FVector Up = FVector::UpVector;
     // Batch the crowd into the facade draw calls. A staggered row has empty
     // seats, contrasting shirts, faces and team caps visible from the track.
@@ -16,7 +19,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const FVector Root = Seat+Along*((K-(Count-1)*.5)*.601+.015*(Style%7-3));
             const FVector Neck = Root+Up*(.41+.016*(Style%9))+Along*(.016*(Style%5-2));
             const FVector Head = Neck+Up*.188;
-            FSurface& Shirt = Style%5==0 ? Navy : (Style%4==1 ? Jade : (Style%3 ? Cherry : Pearl));
+            FSurface& Shirt = Style%4==0 ? Navy : (Style%7==1 ? Jade :
+                (Style%5==2 ? Crystal : (Style%9==2 ? Amber : (Style%3 ? Cherry : Pearl))));
             const FVector Half = Along*(.183+.009*(Style%6));
             Shirt.Quad(Root-Half*.77,Root+Half*.77,Neck+Half,Neck-Half,Forward);
             Ochre.Quad(Neck-Along*.099,Neck+Along*.099,Head+Along*.085,Head-Along*.085,Forward);
@@ -26,6 +30,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             {
                 const FVector Hand=Head+Half*1.8+Up*.15;
                 Shirt.Quad(Neck+Half-Up*.117,Neck+Half,Hand,Hand-Up*.109,Forward);
+                Ochre.Quad(Hand-Up*.105,Hand,Hand+Along*.071+Up*.064,Hand+Along*.109-Up*.041,Forward);
             }
         }
     };
@@ -57,13 +62,29 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Facing(-Along.Y,Along.X,0);
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
-        for (int32 Row=0; Row<12; ++Row)
+        for (int32 Row=0; Row<21; ++Row)
         {
-            const double Y=Row<7 ? -16.-Row*1.45 : -25.95-(Row-7)*1.48;
+            const double Y=Row<7 ? -15.83-Row*1.45 : -25.95-(Row-7)*1.48;
             const double H=Row<7 ? 2.+Row*1.32 : 12.12+(Row-7)*1.14;
-            Crowd(Point(0,Y,H),Along,Facing,19,Bay*12+Row);
+            Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row);
+        }
+        // Shaded risers at the lower seven seating levels keep the crowd from
+        // reading as isolated dots against alternating white concrete steps.
+        for(int32 Row=0; Row<7; ++Row)
+        {
+            const double Depth=-16.-1.45*Row, Level=2.+1.32*Row;
+            const FVector A=Point(-5.89,Depth-.05,Level+.042);
+            const FVector B=A+Along*11.78;
+            ((Bay/3+Row/2)%3 ? Navy : Crystal).Quad(A,B,B+Up*.34,A+Up*.34,Facing);
         }
         if (Bay%2==0) Flag(Point(-5.7,-23.26,8.63),Along,Facing,Bay);
+        // Shallow door trim is only visible from the apron. Keep each strip
+        // to one outward-facing panel, avoiding hidden box faces at distance.
+        auto Mark=[&](FSurface& Mat,double X,double Y,double Z,double DX,double DZ)
+        {
+            const FVector A=Point(X-DX,Y,Z-DZ), B=A+Along*(2.*DX);
+            Mat.Quad(A,B,B+Up*(2.*DZ),A+Up*(2.*DZ),-Facing);
+        };
         for (double Side : {-1.,1.})
         {
             if (Bay>=8 && Bay<=10) continue; // Open workshop beneath the control deck.
@@ -71,7 +92,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const double X=Side*3.;
             Navy.Box(Point(X,19.675,4.31),{1.01,.10,.275},P.yaw);
             for (int32 K=0; K<6; ++K)
-                Navy.Box(Point(X,19.827,.39+K*.62),{2.6,.03,.014},P.yaw);
+                Mark(Navy,X,19.797,.39+K*.62,2.6,.014);
             for (double Edge : {-1.,1.})
             {
                 Pearl.Box(Point(X+Edge*2.54,19.78,2.07),{.053,.07,1.88},P.yaw);
@@ -91,8 +112,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     const bool bFlat=K==0 || K==3 || K==6;
                     constexpr double DX[]={0,-1,-1,0,1,1,0};
                     constexpr double DZ[]={2,1,-1,-2,-1,1,0};
-                    Pearl.Box(Point(C+DX[K]*.099,19.56,4.31+.096*DZ[K]),
-                              bFlat ? FVector(.113,.009,.017) : FVector(.017,.009,.088),P.yaw);
+                    Mark(Pearl,C+DX[K]*.099,19.551,4.31+.096*DZ[K],bFlat ? .113 : .017,bFlat ? .017 : .088);
                 }
             }
         }
@@ -103,61 +123,134 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
         Pearl.Box(Point(0.,18.018,7.14),{6.44,.047,.032},P.yaw);
         Navy.Box(Point(0.,17.854,12.22),{6.44,.17,.089},P.yaw);
+        // Door framing and wire guard rail at the balcony edge.
+        for (double X:{-4.5,-1.5,1.5,4.5})
+            Aluminium.Box(Point(X,18.76,8.72),{.042,.042,.42},P.yaw);
+        for(double Z:{8.68,9.08}) Aluminium.Box(Point(0.,18.74,Z),{6.48,.041,.032},P.yaw);
         // A contrasting band runs under the roof line.
         (Bay%3==1 ? Jade : Cherry).Box(Point(0.,17.813,12.41),{6.44,.173,.101},P.yaw);
     }
 
-    // Paired concave leaf shells follow the exact spectator-block anchors
-    // in AddBanks. The central stem rises through a flared crown to the mast.
-    for (double S : {477.,501.,525.,1404.,1428.,1452.,1476.,1500.,1524.,
-                     3021.,3045.,3069.,4500.,4524.,4548.,4572.,4596.,4620.,
-                     4644.,4668.,4692.,4716.,4740.,4764.})
+    // The opposite ribbon after T15 leaves little room for the pit-side
+    // bank at T14. End it ahead of the bend and use a shallower cross-section.
+    // Each longitudinal row has 13 independent masts within a 288 m run.
+    auto Bank = [&](double S,double Side,int32 Seed,bool bLotus)
     {
         const auto P=Circuit.at(S);
-        const double Side=S>3000. && S<3100. ? 1. : -1.;
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Away(-Along.Y*Side,Along.X*Side,0);
-        const FVector Anchor=At(P,Side*29.,0.);
-        const FVector Axis=Anchor+Away*8.6;
-        const int32 Seed=static_cast<int32>(S);
+        const bool bInside=bLotus && Side>0.;
+        const double Face=bInside ? 20.97 : 29.;
+        const double Half=bLotus ? 144./13. : 11.97;
+        const double Tread=bInside ? 1.63 : 1.85;
+        const FVector Anchor=At(P,Side*Face,0.);
+        const FVector Axis=Anchor+Away*(Tread*4.15);
+        const double Depth=bInside ? 8.38 : 12.14;
+        const FVector Rear=Anchor+Away*(7.5*Tread);
         for (int32 Row=0; Row<8; ++Row)
+        {
+            const double H = 2.55+Row*1.37;
+            const FVector Step = Anchor+Away*(Row*Tread);
+            // Single riser and tread instead of a separate hidden box per row.
+            const FVector L=Step-Along*Half-Away*(Tread*.5)+Up*H;
+            const FVector R=L+Along*(Half*2.);
+            const FVector Drop=Up*(Row==0 ? H+7. : 1.37);
+            Aluminium.Quad(L,R,R-Drop,L-Drop,-Away);
+            Pearl.Quad(L,R,R+Away*Tread,L+Away*Tread,Up);
             for (double Sign : {-1.,1.})
-                Crowd(Anchor+Along*(Sign*5.9)+Away*(Row*1.75)+Up*(3.06+Row*1.37),
-                      Along,-Away,18,Seed+Row*79+(Sign>0. ? 0 : 17));
-        Flag(Anchor-Along*10.7+Away*6.1+Up*6.56,Along,-Away,Seed/24);
-        auto Leaf = [&](int32 K,double Radius)
-        {
-            const double T=K*UE_DOUBLE_PI/36.;
-            const double Edge=Radius*Radius;
-            const double Z=18.15-1.49*Radius+1.2*Radius*FMath::Sin(T)+
-                           Edge*(1.23+.24*FMath::Cos(9.*T));
-            return Axis+Along*(11.92*Radius*FMath::Cos(T))+Away*(12.8*Radius*FMath::Sin(T))+Up*Z;
-        };
-        for (int32 K=0; K<72; ++K)
-        {
-            for (int32 Rib=0; Rib<3; ++Rib)
             {
-                constexpr double Radius[]={.05,.48,.83,1.};
-                const double A=Radius[Rib], B=Radius[Rib+1];
-                Pearl.Quad(Leaf(K,A),Leaf(K+1,A),Leaf(K+1,B),Leaf(K,B),Up);
-                const FVector Lip=Up*.112;
-                Pearl.Quad(Leaf(K,A)-Lip,Leaf(K+1,A)-Lip,Leaf(K+1,B)-Lip,Leaf(K,B)-Lip,-Up);
-            }
-            const FVector A=Leaf(K,1.), B=Leaf(K+1,1.);
-            const FVector Out=(A+B)*.5-Axis-Up*17.;
-            Pearl.Quad(A,B,B-Up*.44,A-Up*.44,Out);
-            Navy.Quad(A-Up*.44,B-Up*.44,B-Up*.56,A-Up*.56,Out);
-            if (K%4==0)
-            {
-                const FVector Top=Axis+Up*20.31;
-                const FVector Width=FVector::CrossProduct(Up,Out).GetSafeNormal()*.048;
-                Pearl.Quad(A-Width,A+Width,Top+Width,Top-Width,Up);
-                Navy.Quad(A-Width-Up*.54,A+Width-Up*.54,Axis+Width+Up*14.,Axis-Width+Up*14.,-Up);
+                const FVector Offset=Along*(Sign*Half*.5);
+                (Row%4==0 ? Crystal : (Row/2%2 ? Navy : Cherry)).Box(
+                    Step+Offset+Up*(H+.25),{Half*.45,.48,.257},P.yaw);
+                const FVector End=Step+Along*(Sign*Half);
+                Aluminium.Quad(End-Away*Tread*.5-Up*7.,End+Away*Tread*.5-Up*7.,
+                    End+Away*Tread*.5+Up*H,End-Away*Tread*.5+Up*H,Along*Sign);
+                Crowd(Step+Offset+Up*(H+.51),Along,-Away,16,Seed+Row*79+(Sign>0. ? 0 : 17));
             }
         }
-        Pearl.Box(Axis+Up*19.42,{.53,.53,.98},P.yaw);
-        Cherry.Box(Axis+Up*20.57,{.23,.23,.22},P.yaw);
+        Navy.Quad(Rear-Along*Half-Up*7.,Rear+Along*Half-Up*7.,Rear+Along*Half+Up*12.14,
+                  Rear-Along*Half+Up*12.14,Away);
+        Flag(Anchor-Along*(Half-.68)+Away*(Tread*3.)+Up*6.65,Along,-Away,Seed/24);
+        for (double X:{-1.,1.})
+        {
+            const FVector Start=Anchor+Along*(X*.41)+Up*3.49;
+            VenueBrace(Navy,Start,Start+Away*(7.23*Tread)+Up*9.8,.052);
+            for(int32 J=0;J<=3;++J)
+                Navy.Box(Start+Away*(2.33*Tread*J)+Up*(J*3.2-.46),{.042,.042,.49},P.yaw);
+        }
+        if(!bLotus)
+        {
+            // Rear screen on two masts, with a low fascia facing the track.
+            const FVector Toe=Anchor-Away*Tread*.53;
+            const FVector L=Toe-Along*Half, R=Toe+Along*Half;
+            (Seed%5<2 ? Cherry : Crystal).Quad(L+Up*.85,R+Up*.85,R+Up*2.34,L+Up*2.34,-Away);
+            for(double Sign:{-1.,1.})
+            {
+                const FVector Back=Rear+Along*(Half*Sign*.8);
+                VenueBrace(Navy,Back+Up*12.,Back+Up*14.4,.105);
+            }
+            Crystal.Box(Rear+Up*13.42,{Half,.10,.67},P.yaw);
+            Pearl.Box(Rear+Up*14.18,{Half,.13,.085},P.yaw);
+            return;
+        }
+
+        // A continuous ribbon outside the barrier and a pair of sloping rails.
+        const FVector FrontEdge=Anchor-Away*(Tread*.5+.027);
+        const FVector U=FrontEdge-Along*Half, V=FrontEdge+Along*Half;
+        (Seed%7<3 ? Cherry : Crystal).Quad(U+Up*.78,V+Up*.78,V+Up*2.31,U+Up*2.31,-Away);
+        for(double X:{-1.,1.})
+        {
+            const FVector Base=Anchor+Along*(Half*X*.929);
+            VenueBrace(Aluminium,Base+Up*3.,Base+Away*(7.*Tread)+Up*12.7,.078);
+        }
+
+        // Scalloped membrane with nine tension valleys, a thickened lip,
+        // radial stays and splayed struts. Rotate the lower ribs off the mast.
+        const FVector Hub=Axis+Up*18.63;
+        const FVector Peak=Axis+Up*21.76;
+        VenueBrace(Aluminium,Axis+Up*5.,Peak,.27);
+        Cherry.Box(Peak,{.245,.245,.18},P.yaw);
+        auto Leaf = [&](int32 K,double Radius)
+        {
+            const double T=K*UE_DOUBLE_PI/27.;
+            const double Valley = FMath::Cos(9.*T);
+            const double Shape=Radius*(1.-.027*Valley);
+            const double Z=1.32*Radius*FMath::Sin(T)-4.95*Radius+
+                           Radius*Radius*(4.36-.64*Valley);
+            return Hub+Along*(Half*.971*Shape*FMath::Cos(T))+
+                Away*(Depth*Shape*FMath::Sin(T))+Up*Z;
+        };
+        for (int32 K=0; K<54; ++K)
+        {
+            for (int32 Rib=0; Rib<4; ++Rib)
+            {
+                constexpr double Radius[]={.024,.32,.6,.84,1.};
+                const double A=Radius[Rib], B=Radius[Rib+1];
+                const FVector V0=Leaf(K,A), V1=Leaf(K+1,A), V2=Leaf(K+1,B), V3=Leaf(K,B);
+                Pearl.Quad(V0,V1,V2,V3,Up);
+                const FVector Lip=Up*.109;
+                Aluminium.Quad(V0-Lip,V1-Lip,V2-Lip,V3-Lip,-Up);
+            }
+            const FVector A=Leaf(K,1.), B=Leaf(K+1,1.);
+            const FVector Out=(A+B)*.5-Hub;
+            Pearl.Quad(A,B,B-Up*.30,A-Up*.30,Out);
+            Navy.Quad(A-Up*.30,B-Up*.30,B-Up*.42,A-Up*.42,Out);
+            if (K%6==0)
+            {
+                VenueBrace(Aluminium,A-Up*.07,Peak,.049);
+                VenueBrace(Aluminium,Axis+Up*13.35,Leaf(K,.72)-Up*.14,.109);
+                VenueBrace(Navy,Leaf(K,.72)-Up*.14,A-Up*.24,.071);
+            }
+        }
+    };
+    for (int32 I=0;I<13;++I)
+    {
+        const double Advance=(I+.5)*(288./13.);
+        Bank(4444.+Advance,-1.,700+I*7,true);
+        Bank(4398.+Advance, 1.,901+I*11,true);
     }
+    for (double S : {477.,501.,525.,1404.,1428.,1452.,1476.,1500.,1524.,3021.,3045.,3069.})
+        Bank(S,S>3000. ? 1. : -1.,static_cast<int32>(S),false);
 
     // Individual lens materials allow the race controller to sequence each pair.
     const auto Line=Circuit.at(0.);
@@ -185,4 +278,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     Cherry.Upload(Pavement,20,Paint,{.67f,.021f,.019f});
     Jade.Upload(Pavement,21,Paint,{.013f,.46f,.37f});
     Ochre.Upload(Pavement,22,Paint,{.45f,.252f,.147f});
+    Aluminium.Upload(Pavement,28,Paint,{.508f,.558f,.617f},0.f,.38f,.31f);
+    Amber.Upload(Pavement,29,Paint,{.977f,.292f,.031f},0.f,.43f,.18f);
+    Crystal.Upload(Pavement,30,Paint,{.053f,.119f,.157f},0.f,.21f,.47f);
 }

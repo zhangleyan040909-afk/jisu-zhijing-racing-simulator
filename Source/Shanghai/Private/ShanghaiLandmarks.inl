@@ -1,104 +1,16 @@
 // Included inside ShanghaiMesh. All geometry is batched by the road materials.
 // Dimensions in metres are an architectural approximation, not survey data.
+#include "ShanghaiPaddock.inl"
+
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                   FSurface& Teal, FSurface& Graphite, FSurface& Glass)
 {
-    // Two glazed sky galleries. Each rib follows the upswept wing section.
-    for (double Station : {-155., 136.})
-    {
-        const auto Point = Circuit.at(Station);
-        const FVector Along(FMath::Cos(Point.yaw),FMath::Sin(Point.yaw),0);
-        const auto P = [&](double X, double Y, double Z) { return At(Point,Y,Z)+Along*X; };
-        for (int32 Rib=-18; Rib<18; ++Rib)
-        {
-            const double L = Rib*3., R = L+3.;
-            auto Wing = [&](double X, double Y, double Z)
-            {
-                return P(X-.002*Y*Y,Y,Z+.0019*Y*Y);
-            };
-            auto Skin = [&](FSurface& Surface, double X1, double Z1, double X2, double Z2, FVector Facing)
-            {
-                Surface.Quad(Wing(X1,L,Z1),Wing(X1,R,Z1),Wing(X2,R,Z2),Wing(X2,L,Z2),Facing);
-            };
-            Skin(Graphite,-6.,19.,6.,19.,-FVector::UpVector);
-            Skin(White,-8.,25.6,8.,25.6,FVector::UpVector);
-            for (double Side : {-1.,1.})
-            {
-                const FVector Out = Along*Side;
-                Skin(White,Side*6.,19.,Side*6.4,19.85,Out);
-                Skin(Glass,Side*6.4,19.85,Side*6.4,24.65,Out);
-                Skin(White,Side*6.4,24.65,Side*8.,25.6,Out);
-                Skin(Red,Side*6.43,20.,Side*6.43,20.25,Out);
-                Graphite.Box(Wing(Side*6.42,L,22.25),{.065,.075,2.4},Point.yaw);
-            }
-            White.Box(Wing(0,L,18.95),{6.,.065,.11},Point.yaw);
-        }
-
-        // Glazed drum towers with flared white observation decks.
-        for (double Side : {-1.,1.})
-        {
-            const FVector Axis = P(-4.,Side*46.,0.);
-            for (int32 I=0; I<24; ++I)
-            {
-                auto Radial = [](int32 K)
-                {
-                    const double A = K*UE_DOUBLE_PI/12.;
-                    return FVector(FMath::Cos(A),FMath::Sin(A),0);
-                };
-                const FVector A = Radial(I), B = Radial(I+1);
-                auto Drum = [&](FSurface& Surface, double R0, double Z0, double R1, double Z1)
-                {
-                    const FVector Lo = Axis+FVector(0,0,Z0), Hi = Axis+FVector(0,0,Z1);
-                    Surface.Quad(Lo+A*R0,Lo+B*R0,Hi+B*R1,Hi+A*R1,A+B);
-                };
-                Drum(Glass,8.,-.1,8.,21.);
-                Drum(White,8.,21.,11.,23.7);
-                Drum(Glass,11.,23.7,11.,31.2);
-                Drum(White,11.,31.2,12.8,32.5);
-                Drum(White,12.8,32.5,.05,33.1);
-                for (double Level : {6.,10.,14.,18.,26.,29.})
-                {
-                    const double Radius = Level>21. ? 11.02 : 8.02;
-                    Drum(White,Radius,Level,Radius,Level+.25);
-                }
-            }
-        }
-
-        // White lettering on the track-facing fascia, grouped in horizontal runs.
-        const int32 Glyphs[8][7] = {
-            {15,16,16,14,1,1,30}, {17,17,17,31,17,17,17}, {14,17,17,31,17,17,17},
-            {17,25,25,21,19,19,17}, {15,16,16,23,17,17,14}, {17,17,17,31,17,17,17},
-            {14,17,17,31,17,17,17}, {31,4,4,4,4,4,31}
-        };
-        Red.Box(P(-7.35,0.,22.65),{1.05,17.5,3.12},Point.yaw);
-        for (int32 Letter=0; Letter<8; ++Letter)
-        {
-            for (int32 Row=0; Row<7; ++Row)
-            {
-                const int32 Bits = Glyphs[Letter][Row];
-                for (int32 Col=0; Col<5; ++Col)
-                {
-                    if (!(Bits & (16>>Col))) continue;
-                    const int32 Start = Col;
-                    while (Col<4 && (Bits & (16>>(Col+1)))) ++Col;
-                    const double Left = (Letter*6.+Start-23.5)*.635;
-                    const double Right = Left+(Col+1.-Start)*.635;
-                    const double Top = 22.65+(3.5-Row)*.635;
-                    White.Quad(P(-8.43,Left,Top),P(-8.43,Right,Top),
-                               P(-8.43,Right,Top-.635),P(-8.43,Left,Top-.635),-Along);
-                }
-            }
-        }
-    }
-
-    // Extend the existing 22 bays past the forward bridge. The canopy's
-    // leading edge dips between the two towers and rises at the ends.
+    // Keep a 39 m opening around the live garage used in ShanghaiStage.
     for (int32 Bay=0; Bay<31; ++Bay)
     {
         const double Station = -221.+Bay*13.;
         const auto Point = Circuit.at(Station);
         const FVector Along(FMath::Cos(Point.yaw),FMath::Sin(Point.yaw),0);
-        const FVector Right(-Along.Y,Along.X,0);
         auto Block = [&](FSurface& Surface, double X, double Y, double Z,
                          double DX, double DY, double DZ)
         {
@@ -132,47 +44,88 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             {
                 Block(Glass,X,19.94,2.1,2.66,.09,1.86);
                 Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
-                for (int32 Door=0; Door<4; ++Door)
-                    Block(Graphite,X,19.81,.72+Door*.87,2.67,.05,.031);
             }
             Block(White,X,19.17,5.5,1.56,.14,.085);
         }
 
-        // Upper spectator tier, aisle, structure and curved canopy.
-        for (int32 Row=0; Row<5; ++Row)
+        // A recessed commentary level and cantilever over the pit apron.
+        Block(Graphite,0,24.81,12.59,6.48,5.12,.14);
+        Block(Glass,0,25.32,13.84,6.47,4.04,1.15);
+        Block(White,0,24.4,15.06,6.49,5.88,.108);
+        Block(Graphite,0,18.54,14.93,6.49,.066,.066);
+        for (double X:{-5.,-2.5,0.,2.5,5.})
         {
-            const double Height = 5.78+Row*.57;
-            const double Side = -26.15-Row*1.48;
-            Block(White,0,Side,Height,6.48,.742,Height);
-            Block((Bay+Row)%3 ? Red : Glass,0,Side+.2,Height*2.,5.8,.38,.28);
+            Block(Graphite,X,21.22,13.81,.065,.09,1.10);
+            Block(White,X,19.78,12.97,.052,.054,.46);
         }
+        Block(White,0.,19.78,13.38,6.47,.056,.046);
+        Block(Graphite,0.,18.72,8.92,6.47,.05,.049);
+        for(double X:{-6.,6.})
+        {
+            const FVector Foot=At(Point,20.16,8.4)+Along*X;
+            VenueBrace(White,Foot,At(Point,18.1,12.1)+Along*X,.114);
+            VenueBrace(Graphite,At(Point,20.31,12.55)+Along*X,
+                        At(Point,18.9,15.)+Along*X,.096);
+        }
+        if (Bay%4==1)
+        {
+            Block(Graphite,0.,27.,15.9,3.35,1.63,.75);
+            for(double X:{-2.,0.,2.}) Block(White,X,27.,16.68,.88,1.58,.082);
+        }
+
+        // The original seven lower terraces are joined by a gallery and a
+        // second rake reaching the back of the 40.6 m main-stand roof.
+        for (int32 Row=0; Row<14; ++Row)
+        {
+            const double H = 11.56+Row*1.14;
+            const double Y = -26.15-Row*1.48;
+            Block(White,0.,Y,H*.5,6.49,.742,H*.5);
+            Block((Bay/3+Row/4)%3 ? Red : Glass,0.,Y+.2,H+.24,5.8,.38,.24);
+        }
+        Block(Glass,0,-25.38,10.23,6.45,.15,1.15);
+        Block(Graphite,0,-25.09,11.36,6.5,.25,.13);
+        Block(Graphite,0,-25.16,9.22,6.5,.17,.11);
+        for(double X:{-5.8,-2.9,0.,2.9,5.8}) Block(White,X,-25.18,10.27,.035,.063,.99);
         Block(Graphite,0,-15.1,2.54,6.5,.055,.065);
         Block(White,-6.2,-15.1,1.31,.08,.08,1.31);
-        Block(White,0,-34.,10.6,.58,.58,10.7);
-        auto Roof = [&](double X, double Y, double Z)
+        Block(Graphite,0.,-47.6,13.42,6.49,2.08,13.42);
+        // Aisle handrails slope with the stands, leaving camera travel clear.
+        for(double X:{-6.1,6.1})
         {
-            const double Arch = (Station+X+12.)/180.;
-            return At(Point,Y,Z+2.75*Arch*Arch)+Along*X;
-        };
-        auto Panel = [&](FSurface& Surface, double Y1, double Z1, double Y2, double Z2, FVector Out)
-        {
-            Surface.Quad(Roof(-6.5,Y1,Z1),Roof(6.5,Y1,Z1),Roof(6.5,Y2,Z2),Roof(-6.5,Y2,Z2),Out);
-        };
-        Panel(White,-39.,21.,-13.,18.45,FVector::UpVector);
-        Panel(Graphite,-39.,20.6,-13.,17.5,-FVector::UpVector);
-        Panel(White,-13.,17.71,-13.,18.45,Right);
-        Panel(Red,-13.,17.46,-13.,17.71,Right);
-        Panel(Glass,-35.,16.,-35.,20.6,Right);
-        Block(White,0,-34.,20.,.36,.46,4.65);
-        White.Quad(Roof(0,-34.,17.7),Roof(0,-13.,17.32),Roof(0,-13.,17.52),
-                   Roof(0,-34.,20.23),Along);
+            VenueBrace(Graphite,At(Point,-15.4,2.85)+Along*X,At(Point,-24.65,11.2)+Along*X,.052);
+            VenueBrace(Graphite,At(Point,-25.6,12.46)+Along*X,At(Point,-45.45,27.8)+Along*X,.061);
+            for(int32 Step=0;Step<=4;++Step)
+                Block(Graphite,X,-25.6-Step*4.96,11.86+Step*3.83,.045,.045,.63);
+        }
         if (Bay%2==0)
         {
-            Block(Graphite,0,-12.7,6.3,.09,.09,6.39);
-            Block(Graphite,0,-12.13,12.5,.17,.73,.14);
-            Block(White,0,-11.55,12.35,.34,.36,.12);
-            Block(White,0,24.,14.2,.045,.045,2.1);
-            Block(Bay%4 ? Teal : Red,1.24,24.,15.65,1.25,.04,.59);
+            Block(Graphite,0,-13.62,6.3,.089,.089,6.39);
+            Block(Graphite,0,-13.19,12.5,.17,.68,.14);
+            Block(White,0,-12.69,12.35,.34,.36,.12);
+        }
+    }
+
+    // Pit-wall command consoles perch within the divider footprint; no post
+    // occupies the pit-lane service line. Keep an open view at the team box.
+    for(int32 I=0;I<10;++I)
+    {
+        const double S=-193.+I*30.;
+        if(FMath::Abs(S+101.)<15.) continue;
+        const auto P=Circuit.at(S);
+        const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+        auto Booth=[&](FSurface& Skin,double Along,double D,double H,double L,double W,double T)
+        {
+            Skin.Box(At(P,D,H)+X*Along,{L,W,T},P.yaw);
+        };
+        Booth(Graphite,0.,8.65,2.74,5.12,.78,.095);
+        Booth(I%3==1 ? Teal : Red,0.,8.65,2.9,5.08,.76,.078);
+        Booth(Graphite,0.,8.65,1.18,4.82,.31,.164);
+        for(double Side:{-1.,1.}) Booth(White,Side*4.62,8.65,1.85,.066,.10,.83);
+        for(int32 K=-3;K<=3;++K)
+        {
+            Booth(Graphite,K*1.25,8.65,1.77,.59,.172,.402);
+            Booth(Glass,K*1.25,8.83,1.77,.52,.034,.325);
+            Booth(Glass,K*1.25,8.47,1.77,.52,.034,.325);
         }
     }
 
@@ -203,7 +156,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             ? FVector(890.+(I*79)%421,-820.+I*49.,0.)
             : FVector(-1160.+(I-33)*54.,-720.-(I*103)%389,0.);
         if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<69.) continue;
-        const double H = 12.+(I*17)%30;
+        const double H = 9.+(I*17)%19;
         (I%4 ? Glass : White).Box(Base+FVector(0,0,H-3.5),{18,17,H+3.5});
         White.Box(Base+FVector(0,0,2.*H),{18.5,17.5,.9});
         Graphite.Box(Base+FVector(0,0,2.*H+2.),{10.,8.,1.8});
@@ -212,6 +165,15 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             for (double Z=5.; Z<2.*H-2.; Z+=7.)
                 Graphite.Box(Base+FVector(0,0,Z),{18.1,17.1,.48});
             White.Box(Base+FVector(9.,0.,H),{1.7,17.35,H});
+            if (I%4==1)
+            {
+                for(double Sign : {-1.,1.})
+                {
+                    const FVector Mast=Base+FVector(Sign*4.,0.,H*2.+3.);
+                    VenueBrace(Graphite,Mast,Mast+FVector(0.,0.,6.),.153);
+                    Red.Box(Mast+FVector(0.,0.,6.),{.24,.24,.24});
+                }
+            }
         }
     }
 }
@@ -225,9 +187,9 @@ void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase,
     auto Vertex = [&](int32 Spoke, int32 Ring)
     {
         const double A = Spoke*UE_DOUBLE_PI/3.+Phase+.13*Ring;
-        const double R = Widths[Ring]*(1.+.13*FMath::Sin(3.*A+Phase));
+        const double R = Widths[Ring]*(.93+.17*FMath::Sin(3.*A+Phase)+.088*FMath::Cos(7.*A-Phase*2.));
         FVector Point = Origin+FVector(Radii.X*R*FMath::Cos(A),Radii.Y*R*FMath::Sin(A),
-                                      Radii.Z*(Heights[Ring]+.095*R*FMath::Sin(2.*A)));
+                                      Radii.Z*(Heights[Ring]+.136*R*FMath::Sin(2.*A+Phase)));
         if (bShrub && Ring==0) Point.Z = -7.1;
         return Point;
     };
@@ -262,14 +224,14 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const FVector Base = At(Circuit.at(S),Offset,0.);
         const auto Nearest = Circuit.project(Base.X,Base.Y);
         const double D = FMath::Abs(Nearest.offset), T = Nearest.s;
-        if (D<32. || ((T<225. || T>5180.) && D<72.)) return;
+        if ((T>4900. && T<5180. && Nearest.offset>0. && D<65.) || D<32. || ((T<225. || T>5180.) && D<72.)) return;
         if (D<61. && ((T>440. && T<565.) || (T>1365. && T<1560.) ||
-                      (T>2980. && T<3102.) || (T>4460. && T<4800.))) return;
-        // At most 650 x (6 trunk + 72 canopy + 12 average shrub) quads.
+                      (T>2980. && T<3102.) || (T>4360. && T<4790.))) return;
+        // At most 650 x (6 trunk + 72 canopy + 19 average secondary details) quads.
         if (Planted>=650) return;
         ++Planted;
         const double P = Seed*2.39996;
-        const double H = 11.7+2.6*FMath::Sin(P)+2.2*FMath::Cos(S*.053);
+        const double H = 10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053);
         const double Spread = H*(.30+.055*FMath::Cos(P*1.71));
         const double Top = Base.Z+H*.67;
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
@@ -280,6 +242,15 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                      {Spread*.8,Spread*.90,H*.24},P+.83);
         AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
                      {Spread*.92,Spread*.76,H*.26},P-.51);
+        if(Planted%4==0)
+        {
+            // Uneven sunlit crown, broken outer contour and a shaded fork.
+            const FVector Fork=Base+FVector(0,0,H*.39);
+            VenueBrace(Graphite,Fork,Fork+Branch+FVector(0,0,H*.23),.084);
+            const FVector Tuft(-Branch.Y,Branch.X,H*.71);
+            AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Tuft,
+                {Spread*.69,Spread*.68,H*.226},P+.35);
+        }
         if (Planted%2==0)
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,1.4),
                          {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
@@ -288,9 +259,14 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
     // Double rows behind the opening complex and the T11 braking point.
     for (int32 I=0; I<56; ++I)
     {
-        Tree(408.+I*6.,-63.-7.*FMath::Sin(I*.35),1000+I);
+        Tree(408.+I*6.,-70.-6.*FMath::Sin(I*.35),1000+I);
         Tree(3020.+I*4.,42.+4.*FMath::Sin(I*.41),2000+I);
         Tree(3260.+I*7.,-88.-11.*FMath::Sin(I*.32),3000+I);
+    }
+    for (int32 I=0;I<36;++I)
+    {
+        // Close the open end of the back straight with a staggered shelterbelt.
+        Tree(4690.+I*5.4,-79.-11.*FMath::Sin(I*.32),3700+I);
     }
     for (int32 I=0; I<545; ++I)
     {
