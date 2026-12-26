@@ -64,7 +64,11 @@ if(Layer>.5 && Layer<1.5)
     float polish = saturate((Layer-1.)*4.);
     float puddles = smoothstep(-.18,.28,patch+.24*seams+.35*coarse+.11*pebbles);
     float wet = saturate(RainAmount*(.56+.74*puddles+.18*polish));
-    float tint = 1.+.159*coarse+.19*patch+.104*seams+.44*stone+.54*fine+.205*pebbles-.22*pores;
+    // Irregular aggregate, long construction repairs and fine road grit.
+    float course=n.Grain(float2(q.x*.00093,q.y*.008)+coarse*.32);
+    float tar=1.-smoothstep(.001,.025+.009*px,abs(course+.24*patch+.056*seams));
+    tar*=smoothstep(.17,.4,coarse+.4*seams)*saturate(1.-px*.083);
+    float tint = 1.+.23*coarse+.17*patch+.114*seams+.54*stone+.62*fine+.285*pebbles-.19*pores+.096*course-.28*tar;
     // Paint aggregate wears away in occasional small chips; skid marks have
     // a polished, less diffuse finish, instead of large solid black strips.
     float paint = smoothstep(.15,.65,max(max(c.r,c.g),c.b));
@@ -73,13 +77,17 @@ if(Layer>.5 && Layer<1.5)
     float grit=smoothstep(.28,.49,pebbles+.52*seams)*saturate(1.1-px*.055);
     c *= max(.32,reflectance)*(1.-.48*wet)*(1.+polish*.12*patch);
     c += (1.-paint)*(.009+.019*grit)*float3(.84,.77,.67)*(1.-wet);
-    r = lerp(r+.14*stone+.09*fine+.10*patch-.09*polish,.145+.22*(1.-puddles)+.13*pebbles,wet);
+    float rainGrain=n.Grain(q*.048+patch);
+    float standing=smoothstep(.58,.99,wet+.23*rainGrain)*smoothstep(.38,.9,puddles);
+    r = lerp(r+.15*stone+.09*fine+.12*patch-.09*polish-.13*tar,.165+.24*(1.-puddles)+.12*pebbles,wet);
+    r = lerp(r,.083+.019*rainGrain,standing);
+    c *= 1.-.17*standing;
 } else if(Layer>1.5 && Layer<2.5) {
     float2 tow=float2(p.x+p.y,p.x-p.y)*2.2;
     float parity=step(.5,frac((floor(tow.x)+floor(tow.y))*.5));
     float lane=lerp(tow.x,tow.y,parity);
     float weave=(.42-1.48*abs(frac(lane)-.5)+.09*sin(6.283*lane*4.)+.22*parity)*saturate(1.32-px*2.65);
-    c *= 1.+.84*weave;
+    c *= 1.+.91*weave+.08*parity*saturate(1.-px*3.4);
     r += .17*weave;
 } else if(Layer>2.5 && Layer<3.5) {
     float scrub=n.Grain(p*1.65)*saturate(1.-px*.55);
@@ -102,6 +110,11 @@ if(Layer>.5 && Layer<1.5)
         c*=1.-.88*depth;
         r=lerp(r-.17,.85,depth);
     }
+} else if (Layer>5.5) {
+    float depth=n.Grain(p*.00095);
+    float fetch=n.Grain(q*float2(.00082,.0066));
+    c *= .87+.38*depth+.17*fetch;
+    r = clamp(r+.068*fetch+.031*depth,.084,.24);
 } else if(Layer>3.5) {
     float facets = n.Grain(p*.19)*saturate(1.28-px*.11);
     float flecks = n.Grain(q*float2(.42,.062))*saturate(1.28-px*.10);
@@ -186,6 +199,13 @@ def micro_normal(asset, mark, kind):
         assert m.connect_material_expressions(node('TextureCoordinate',-890,1040),'',expr,'P')
         assert m.connect_material_expressions(scalar('Layer',kind,1240),'',expr,'Kind')
         output(expr,'NORMAL')
+    # One time node drives the water normal. Other layers remain stationary.
+    props=expr.get_editor_property('inputs')
+    if not any(str(x.get_editor_property('input_name'))=='WaveTime' for x in props):
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name','WaveTime')
+        expr.set_editor_property('inputs',list(props)+[pin])
+        assert m.connect_material_expressions(node('Time',-1100,1500),'',expr,'WaveTime')
     expr.set_editor_property('code',"""
 float2 xy=P;
 float span=max(length(ddx(xy)),length(ddy(xy)));
@@ -202,6 +222,15 @@ if(Kind>.5 && Kind<1.5) {
     slope=float2(1.,1.-2.*flip)*sin(6.283*lerp(tow.x,tow.y,flip))*.095*saturate(1.15-3.8*span);
 } else if (Kind>2.5 && Kind<3.5) {
     slope=grain*.112;
+} else if (Kind>5.5) {
+    float2 metres=xy*.01;
+    float2 wind=float2(.907,.421);
+    float2 crossWind=float2(-wind.y,wind.x);
+    float a=dot(metres,wind),b=dot(metres,crossWind);
+    float windWave=sin(3.1*a+sin(.79*b)-WaveTime*1.38);
+    float capillary=sin(18.1*a+5.2*b-.81*windWave-WaveTime*3.7)*saturate(1.4-.07*span);
+    slope=wind*(.057*windWave+.047*capillary)+crossWind*(.023*sin(5.71*b+.2*a+WaveTime*.95));
+    return normalize(float3(slope*saturate(1.31-.013*span),1.));
 } else if (Kind>3.5) {slope=grain*.22;}
 return normalize(float3(slope*saturate(1.22-span*1.5),1.));
 """)
@@ -297,9 +326,64 @@ float peel=sin(xy.x*4.1+sin(xy.y*1.53))*sin(xy.y*5.14+sin(xy.x*2.2))*saturate(1.
 float film=saturate(RainFilm);
 float3 pigment=Pigment.rgb*(1.+.055*peel+(.075+.23*MetalLevel)*speckle);
 pigment+=float3(.135,.148,.158)*flake*(.31+MetalLevel);
-float rough=Finish+.024*peel+.08*speckle-.095*flake;
+// Smooth the flake lobe at the point where it becomes subpixel.
+float rough=Finish+.017*peel+.065*speckle-.073*flake+.035*smoothstep(.1,.52,footprint);
+float waterSpot = (1.-smoothstep(.026,.092,dot(d,d)))*step(.57,seed.y)*saturate(1.-3.*footprint)*film;
+rough -= waterSpot*.08;
+pigment *= 1.-waterSpot*.17;
 return float4(pigment*(1.-.096*film),clamp(rough*(1.-.35*film),.095,.58));
 """)
     save()
 
 coach_finish()
+
+# Import the project-authored alpha atlas only when absent. The Node tool
+# creates the offline source. Existing cooked projects don't require Node.
+def make_bough():
+    import os
+    global mat
+    texname=directory+'/T_Bough'
+    if not u.EditorAssetLibrary.does_asset_exist(texname):
+        task=u.AssetImportTask()
+        source=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),'.local','texture-source','T_Bough.tga')
+        if not os.path.isfile(source):
+            raise RuntimeError("Run node Tools/Foliage.cjs first")
+        for key,val in dict(filename=source,destination_path=directory,automated=True,save=True,replace_existing=False).items():
+            task.set_editor_property(key,val)
+        tools.import_asset_tasks([task])
+    tex=u.load_asset(texname)
+    assert tex
+    if u.EditorAssetLibrary.does_asset_exist(directory+'/M_Spray'):
+        mat=u.load_asset(directory+'/M_Spray')
+        return
+    create('M_Spray',u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
+    mat.set_editor_property('two_sided',True)
+    mat.set_editor_property('opacity_mask_clip_value',.355)
+    sample=node('TextureSample',-1280,-560,texture=tex)
+    vertex=node('VertexColor',-1280,-175)
+    hue=node('Multiply',-805,-525)
+    assert m.connect_material_expressions(sample,'RGB',hue,'A')
+    assert m.connect_material_expressions(vertex,'',hue,'B')
+    output(hue,'BASE_COLOR')
+    output(sample,'OPACITY_MASK','A')
+    transmission=node('Multiply',-535,-292,const_b=.46)
+    assert m.connect_material_expressions(hue,'',transmission,'A')
+    output(transmission,'SUBSURFACE_COLOR')
+    output(scalar('Roughness',.81,170),'ROUGHNESS')
+    output(scalar('Specular',.21,392),'SPECULAR')
+    # UV1 = stable tree phase and tip flex in cm. Both root corners are fixed.
+    wires={'Twig':node('TextureCoordinate',-1240,693,coordinate_index=1),'Clock':node('Time',-1240,923)}
+    pins=[]
+    for key in wires:
+        pin=u.CustomInput()
+        pin.set_editor_property("input_name",key)
+        pins.append(pin)
+    sway=node('Custom',-535,626,inputs=pins,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
+        code="""float gust=sin(Clock*1.87+Twig.x)+.33*sin(Clock*3.27+Twig.x*1.31);
+return float3(gust,.33*gust+.23*sin(Clock*2.53+Twig.x),.105*gust)*Twig.y;""")
+    for key,value in wires.items():
+        assert m.connect_material_expressions(value,'',sway,key)
+    output(sway,'WORLD_POSITION_OFFSET')
+    save()
+make_bough()

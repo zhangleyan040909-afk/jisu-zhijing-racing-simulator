@@ -336,8 +336,10 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
     }
 }
 
+struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
+template<class Emit=FNoBranches>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
-              FSurface& LeafShade, FSurface& LeafLight)
+              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -345,6 +347,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
     auto Tree = [&](double S, double Offset, int32 Seed)
     {
         const FVector Base = At(Circuit.at(S),Offset,0.);
+        if(FMath::Abs(Base.X)<156. && Base.Y>125. && Base.Y<215.)return;
         const auto Nearest = Circuit.project(Base.X,Base.Y);
         const double D = FMath::Abs(Nearest.offset), T = Nearest.s;
         if ((T>4900. && T<5180. && Nearest.offset>0. && D<65.) || D<32. || ((T<225. || T>5180.) && D<72.)) return;
@@ -355,14 +358,18 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         ++Planted;
         const double P = Seed*2.39996;
         const bool Narrow=Seed%6==1 || Seed%11==4;
-        const double H = 10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053)+(Narrow ? 2.6 : 0.);
-        const double Spread = H*((Narrow?.175:.31)+.047*FMath::Cos(P*1.71));
+        const double Size=10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053)+(Narrow ? 2.6 : 0.);
+        const double Radius=Size*((Narrow?.19:.31)+.047*FMath::Cos(P*1.71));
+        Decorate(Base,Size,Radius,P,D);
+        // Recess the opaque leaf mass behind the individually cut branches.
+        const double H=Size*.84;
+        const double Spread=Radius*.60;
         const double Top = Base.Z+H*.67;
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
         AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
                      {Spread,.92*Spread,H*.305},P,false,D<105.);
-        AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.60),
+        AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.67),
                      {Spread*.8,Spread*.90,H*.24},P+.83);
         AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
                      {Spread*.92,Spread*.76,H*.26},P-.51);
@@ -370,7 +377,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         {
             // Anchor the crown within the main ellipsoid, avoiding detached cards.
             AddLeafClump(Seed%3 ? Foliage : LeafLight,
-                Base+Branch*.46+FVector(0,0,H*.955),
+                Base+Branch*.46+FVector(0,0,H*.905),
                 {Spread*.64,Spread*.55,H*.178},P+.29);
         }
         const int32 Boughs=D<77. ? 10 : D<98. ? 6 : 0;
@@ -378,8 +385,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         {
             const double A=P+J*2.399963;
             const double Band=J%3==0 ? .565 : J%3==1 ? .79 : 1.005;
-            const double Radius=Spread*(J%3==2?.54:.89);
-            const FVector Outer=Base+FVector(FMath::Cos(A)*Radius,FMath::Sin(A)*Radius,H*Band);
+            const double TwigR=Spread*(J%3==2?.54:.89);
+            const FVector Outer=Base+FVector(FMath::Cos(A)*TwigR,FMath::Sin(A)*TwigR,H*Band);
             FSurface& Leaves=J%3==0 ? LeafShade : (J+Seed)%3==1 ? Foliage : LeafLight;
             AddBough(Leaves,Outer,A,Spread*(.295+.071*FMath::Cos(P+J*1.6)),
                      J%3==0?-.46:(Narrow?.83:.38),P+J*1.73);
