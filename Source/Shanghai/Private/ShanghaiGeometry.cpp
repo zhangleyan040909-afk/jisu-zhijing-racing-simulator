@@ -183,14 +183,14 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     FSurface Foliage, LeafShade, LeafLight;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight);
-    Grass.Upload(Pavement,0,Paint,{.048f,.107f,.028f},4.f,.86f);
-    Road.Upload(Pavement,1,Paint,{.051f,.056f,.064f},1.f,.79f);
+    Grass.Upload(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
+    Road.Upload(Pavement,1,Paint,{.041f,.046f,.052f},1.f,.79f);
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
     Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f},1.f,.54f);
     Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f},1.f,.53f);
     Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f},0.f,.52f,.18f);
     Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f},0.f,.15f,.58f);
-    Foliage.Upload(Pavement,7,Paint,{.030f,.066f,.020f},4.f,.76f);
+    Foliage.Upload(Pavement,7,Paint,{.030f,.066f,.020f},4.32f,.76f);
     TrackLayers.Worn.Upload(Pavement,8,Paint,{.049f,.053f,.060f},1.04f,.74f);
     TrackLayers.Rubber.Upload(Pavement,9,Paint,{.044f,.047f,.053f},1.15f,.69f);
     TrackLayers.Scuff.Upload(Pavement,10,Paint,{.030f,.032f,.038f},1.24f,.67f);
@@ -199,8 +199,8 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     TrackLayers.Gravel.Upload(Pavement,13,Paint,{.248f,.205f,.154f},5.f,.93f);
     TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f},0.f,.36f,.61f);
     TrackLayers.Turf.Upload(Pavement,15,Paint,{.048f,.098f,.024f},4.f,.9f);
-    LeafShade.Upload(Pavement,16,Paint,{.013f,.036f,.017f},4.f,.81f);
-    LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.f,.80f);
+    LeafShade.Upload(Pavement,16,Paint,{.013f,.036f,.017f},4.32f,.81f);
+    LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
     AddVenue(Circuit,Pavement,Paint);
 }
 

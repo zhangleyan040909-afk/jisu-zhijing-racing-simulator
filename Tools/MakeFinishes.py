@@ -56,25 +56,29 @@ float r = BaseRough;
 if(Layer>.5 && Layer<1.5)
 {
     float stone = n.Grain(p*.33)*saturate(1.4-px*.19);
+    float pebbles=n.Grain(q*.117)*saturate(1.32-px*.073);
+    float pores=smoothstep(.23,.44,stone-.4*pebbles)*saturate(1.35-px*.18);
     float patch = n.Grain(q*.0064);
     float seams = n.Grain(p*.025);
     float coarse = n.Grain(q*.0018);
     float polish = saturate((Layer-1.)*4.);
-    float puddles = smoothstep(-.34,.33,patch+.28*seams+.42*coarse);
-    float wet = saturate(RainAmount*(.56+.95*puddles+.21*polish));
-    float tint = 1.+.092*coarse+.13*patch+.072*seams+.46*stone+.57*fine;
+    float puddles = smoothstep(-.18,.28,patch+.24*seams+.35*coarse+.11*pebbles);
+    float wet = saturate(RainAmount*(.56+.74*puddles+.18*polish));
+    float tint = 1.+.159*coarse+.19*patch+.104*seams+.44*stone+.54*fine+.205*pebbles-.22*pores;
     // Paint aggregate wears away in occasional small chips; skid marks have
     // a polished, less diffuse finish, instead of large solid black strips.
     float paint = smoothstep(.15,.65,max(max(c.r,c.g),c.b));
     float chips = smoothstep(.39,.56,stone+.28*fine+.33*seams);
     float reflectance = lerp(tint,1.+.09*patch+.12*stone-.55*chips,paint);
-    c *= reflectance*(1.-.49*wet)*(1.+polish*.12*patch);
-    r = lerp(r+.10*stone+.09*fine+.10*patch-.09*polish,.09+.16*(1.-puddles),wet);
+    float grit=smoothstep(.28,.49,pebbles+.52*seams)*saturate(1.1-px*.055);
+    c *= max(.32,reflectance)*(1.-.48*wet)*(1.+polish*.12*patch);
+    c += (1.-paint)*(.009+.019*grit)*float3(.84,.77,.67)*(1.-wet);
+    r = lerp(r+.14*stone+.09*fine+.10*patch-.09*polish,.145+.22*(1.-puddles)+.13*pebbles,wet);
 } else if(Layer>1.5 && Layer<2.5) {
     float2 tow=float2(p.x+p.y,p.x-p.y)*2.2;
     float parity=step(.5,frac((floor(tow.x)+floor(tow.y))*.5));
     float lane=lerp(tow.x,tow.y,parity);
-    float weave=(.42-1.48*abs(frac(lane)-.5)+.09*sin(6.283*lane*4.)+.22*parity)*saturate(1.1-px*3.6);
+    float weave=(.42-1.48*abs(frac(lane)-.5)+.09*sin(6.283*lane*4.)+.22*parity)*saturate(1.32-px*2.65);
     c *= 1.+.84*weave;
     r += .17*weave;
 } else if(Layer>2.5 && Layer<3.5) {
@@ -105,7 +109,21 @@ if(Layer>.5 && Layer<1.5)
     float bank = n.Grain(q*.0037);
     c *= 1.+.42*fine+.52*facets+.20*tufts+.24*bank;
     if (Layer<4.5) {
-        c *= float3(1.+.30*bank,1.+.10*tufts,1.-.12*bank)*(1.+.31*flecks);
+        float crown=n.Grain(p*.013);
+        float blades=n.Grain(float2(q.x*.19,q.y*.052))*saturate(1.32-px*.095);
+        c *= float3(1.+.48*bank+.17*tufts,1.+.12*tufts,1.-.18*bank)*(1.+.32*flecks+.28*blades+.21*crown);
+        c += float3(.012,.010,.002)*smoothstep(.17,.45,tufts+.42*blades);
+        if (Layer>4.15) {
+            // A second scale breaks up flat canopy silhouettes in side light.
+            float leaves=n.Grain(float2(q.x*.075,q.y*.143)) * saturate(1.34-px*.05);
+            float clusters=n.Grain(p*.023+tufts*.42);
+            float tips=smoothstep(.08,.49,.82*leaves+.75*clusters+.22*bank);
+            c *= .78+.59*leaves+.57*clusters+.34*tips;
+            c += float3(.036,.057,.009)*tips;
+            r -= .11*tips;
+        }
+        c *= 1.-.24*RainAmount;
+        r -= .19*RainAmount;
     } else {
         c *= 1.+.62*facets+.46*flecks;
     }
@@ -177,7 +195,7 @@ k+=dot(k,k.yzx+33.33);
 float2 grain=frac((k.xx+k.yz)*k.zy)-.5;
 float2 slope=grain*.017;
 if(Kind>.5 && Kind<1.5) {
-    slope=grain*.29;
+    slope=grain*.32;
 } else if(Kind>1.5 && Kind<2.5) {
     float2 tow=float2(xy.x+xy.y,xy.x-xy.y)*2.2;
     float flip=step(.5,frac((floor(tow.x)+floor(tow.y))*.5));
@@ -225,7 +243,7 @@ def world_uv(asset):
         assert m.connect_material_expressions(blocks,'',scale,'A')
         assert m.connect_material_expressions(local,'',combine,'A')
         assert m.connect_material_expressions(scale,'',combine,'B')
-    targets=[e for e in exprs if isinstance(e,u.MaterialExpressionCustom)]
+    targets=[e for e in exprs if isinstance(e,u.MaterialExpressionCustom) and e.get_editor_property('desc')!='Shanghai paint finish']
     assert len(targets)==(2 if asset=='M_Surface' else 1)
     for target in targets:
         pin='P' if target.get_editor_property('desc') in ('Shanghai material detail','Shanghai paint detail') else 'Coords'
@@ -234,3 +252,54 @@ def world_uv(asset):
 
 world_uv('M_Surface')
 world_uv('M_Coachwork')
+
+# Draw a fine metallic base beneath the continuous clear coat. Use local
+# coordinates so the flakes stick to the car and the moving DRS element.
+def coach_finish():
+    global mat
+    mat=u.load_asset(directory+'/M_Coachwork')
+    exprs=m.get_material_expressions(mat)
+    mark='Shanghai paint finish'
+    expr=next((x for x in exprs if isinstance(x,u.MaterialExpressionCustom)
+               and x.get_editor_property('desc')==mark),None)
+    if not expr:
+        def parameter(name):
+            return next(x for x in exprs if isinstance(x,(u.MaterialExpressionScalarParameter,u.MaterialExpressionVectorParameter))
+                        and str(x.get_editor_property('parameter_name'))==name)
+        coords=next(x for x in exprs if isinstance(x,u.MaterialExpressionAdd)
+                    and x.get_editor_property('desc')=='Shanghai split coordinates')
+        wires={'LocalCM':coords,'Pigment':parameter('Color'),'Finish':parameter('Roughness'),
+               'MetalLevel':parameter('Metallic'),'RainFilm':scalar('RainFilm',0.,1700)}
+        pins=[]
+        for name in wires:
+            pin=u.CustomInput()
+            pin.set_editor_property('input_name',name)
+            pins.append(pin)
+        expr=node('Custom',-440,-450,inputs=pins,output_type=u.CustomMaterialOutputType.CMOT_FLOAT4)
+        expr.set_editor_property('desc',mark)
+        for name,wire in wires.items():
+            assert m.connect_material_expressions(wire,'',expr,name)
+        for alpha,prop,y in [(False,'BASE_COLOR',-430),(True,'ROUGHNESS',-155)]:
+            mask=node('ComponentMask',-218,y,r=not alpha,g=not alpha,b=not alpha,a=alpha)
+            assert m.connect_material_expressions(expr,'',mask,'')
+            output(mask,prop)
+    expr.set_editor_property('code',"""
+float2 xy=LocalCM;
+float footprint=max(length(ddx(xy)),length(ddy(xy)));
+float2 lattice=xy*4.2;
+float3 v=frac(floor(lattice).xyx*float3(.1231,.1793,.1317));
+v+=dot(v,v.yzx+32.13);
+float2 seed=frac((v.xx+v.yz)*v.zy);
+float speckle=(seed.x-.5)*saturate(1.18-3.1*footprint);
+float2 d=frac(lattice)-lerp(.18,.82,seed);
+float flake=(1.-smoothstep(.008,.077,dot(d,d)))*smoothstep(.5,.98,seed.y)*saturate(1.12-4.*footprint);
+float peel=sin(xy.x*4.1+sin(xy.y*1.53))*sin(xy.y*5.14+sin(xy.x*2.2))*saturate(1.23-footprint*2.2);
+float film=saturate(RainFilm);
+float3 pigment=Pigment.rgb*(1.+.055*peel+(.075+.23*MetalLevel)*speckle);
+pigment+=float3(.135,.148,.158)*flake*(.31+MetalLevel);
+float rough=Finish+.024*peel+.08*speckle-.095*flake;
+return float4(pigment*(1.-.096*film),clamp(rough*(1.-.35*film),.095,.58));
+""")
+    save()
+
+coach_finish()
