@@ -416,7 +416,7 @@ namespace ShanghaiCoachwork
                         Tyre.Normals[I]=(Ray.GetSafeNormal()*RadialSlope+Axis*Axial).GetSafeNormal();
                     }
                 }
-                if(!bRival && S==Side && Variant==0)
+                if(!bRival && S==Side)
                     WheelStudy::Bead(Tyre,A,B,Axis,W,J);
                 else
                 {
@@ -443,7 +443,6 @@ namespace ShanghaiCoachwork
                     Ring(Rim,.098,W-.017,.095,W-.016,Axis);
                     Ring(Hub,.188,W-.012,.186,W-.011,Axis);
                     if(J%12==2)Ring(Marking,.226,W-.001,.220,W-.002,Axis);
-                    if(Variant!=0 && J%3==0)Ring(Tyre,.253,W+.0005,.242,W-.0004,Axis);
                 }
                 Ring(Rim,.242,W-.001,.229,W-.001,Axis);
                 Ring(Hub,.229,W-.001,.214,W-.012,-A-B);
@@ -849,7 +848,10 @@ void AShanghaiCar::BuildCar(bool bRival)
             Fairing(Carbon,{X+.193,S*.065,bForward?.393:.413},{X,Edge,.451},.035,.011);
             Fairing(Carbon,{X-.352,S*.079,Pickup},{X,Edge,Pickup>.4?.242:.468},.024,.014);
             Fairing(Dark,{X+.075,S*.089,.357},{X+.082,Edge,.351},.025,.009);
-            Tube(Carbon,{X,Edge-S*.049,.36},{X,Hub,.36},bRival?.141:.052);
+            // The fixed bearing carrier ends inside the back face of the
+            // bell. The shaft and its threaded tip rotate with the rotor.
+            const double BearingEnd=bRival ? Hub : Hub+S*(shsim::coachwork::brakes(bForward).center-.024);
+            Tube(Carbon,{X,Edge-S*.049,.36},{X,BearingEnd,.36},bRival?.141:.052);
             Tube(Carbon,{X,Edge-S*.014,.231},{X,Edge-S*.014,.455},.029);
             if (!bForward) Tube(Carbon,{X,S*.183,.36},{X,Edge,.36},.037);
             if(bRival)

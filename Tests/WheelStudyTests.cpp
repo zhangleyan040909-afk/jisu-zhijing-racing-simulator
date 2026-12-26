@@ -81,6 +81,24 @@ void validateRings(const FSurface& mesh,Study::Rotor rotor,double side){
     }
 }
 
+// Verify sector joins in both directions, including the 2-pi seam, and
+// the boundary between the hot disc and the separate shadow material.
+void joins(const FSurface& disc,const FSurface& slots,const Study::Rotor& rotor){
+    auto same=[](FVector a,FVector b) {
+        const auto d=a-b;
+        return d.dot(d)<1.e-18;
+    };
+    for(int i=0;i<rotor.columns;++i)for(int row=0;row<rotor.rows;++row) {
+        int cell=i*rotor.rows+row;
+        const auto* a=&disc.Positions[12*cell];
+        const auto* b=&disc.Positions[12*(((i+1)%rotor.columns)*rotor.rows+row)];
+        check(same(a[0],b[1]) && same(a[3],b[2]),"circumferential seam");
+        if(row+1<rotor.rows)
+            check(same(a[0],a[15]) && same(a[1],a[14]),"axial seam");
+        for(int j=0;j<8;++j)
+            check(same(a[4+j],slots.Positions[cell*9+j]),"vent lip continuity");
+    }
+}
 void sample(bool front,double side) {
     FSurface disc,slots,rubber,mount,casting,hardware;
     auto rotor=Study::rotor(front);
@@ -90,6 +108,9 @@ void sample(bool front,double side) {
     WheelStudy::VentWall(disc,slots,front,side);
     validateRings(disc,rotor,side);
     validateRings(slots,rotor,side);
+    check(disc.Positions.Num()==12*rotor.columns*rotor.rows,"indexed carbon cells");
+    check(slots.Positions.Num()==9*rotor.columns*rotor.rows,"indexed vent inserts");
+    joins(disc,slots,rotor);
     const auto tri=(disc.Indices.size()+slots.Indices.size())/3;
     check(tri==size_t(rotor.columns*rotor.rows)*20 && tri<=21000,"cooling mesh budget");
     const auto cap=shsim::coachwork::TyreProfile::fitted(front);
@@ -103,6 +124,21 @@ void sample(bool front,double side) {
         const double y=p.Y*.01*side;
         check(y>=cap.halfWidth-.0111 && y<=cap.halfWidth+1.e-10,"bead width");
     }
+    FSurface spindle,bore;
+    WheelStudy::Spindle(spindle,bore,front,side);
+    const double end=rotor.pack.outer-.018;
+    double extent=-1.;
+    for(auto p:spindle.Positions){
+        extent=std::max(extent,side*p.Y*.01);
+        check(std::hypot(p.X,p.Z)*.01<.0351,"spindle clears bell bolts");
+    }
+    check(std::abs(extent-end)<1.e-10 && extent<cap.outer()-.017,"thread tip clears cover");
+    int centres=0;
+    for(auto p:bore.Positions)if(std::hypot(p.X,p.Z)<1.e-8){
+        check(std::abs(side*p.Y*.01-end+.033)<1.e-10,"shaft socket depth");
+        ++centres;
+    }
+    check(centres==18,"closed spindle bore");
     WheelStudy::Cooling(mount,casting,hardware,front,side);
     for(auto* layer:{&mount,&casting,&hardware})for(auto p:layer->Positions){
         check(std::hypot(p.X,p.Z)*.01<rotor.pack.barrel-.01,"barrel clearance");
@@ -113,5 +149,5 @@ void sample(bool front,double side) {
 }
 int main(){
     for(bool front:{false,true})for(double side:{-1.,1.})sample(front,side);
-    std::puts("PASS: 3880 recessed rotor bores, 77600 vent triangles, mirrored winding, caliper and bead clearances");
+    std::puts("PASS: 3880 recessed rotor bores, 77600 vent triangles, mirrored winding, spindle caps, caliper and bead clearances");
 }

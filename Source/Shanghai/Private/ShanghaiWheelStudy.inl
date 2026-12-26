@@ -69,6 +69,65 @@ void VentWall(FSurface& Disc,FSurface& Slots,bool Front,double Side)
     }
 }
 
+// Axle spindle stays with the rotating bell when the wheel comes off.
+// The bore is lined and closed behind the locating shoulder. No end-on
+// view can see through the shaft to the suspension pickup.
+void Spindle(FSurface& Metal,FSurface& Shadow,bool Front,double Side)
+{
+    const auto Kit=Study::rotor(Front).pack;
+    const double Start=Kit.center+.027;
+    const double End=Kit.outer-.018;
+    const FVector Axis(0.,Side,0.);
+    constexpr int32 Sectors=36;
+    auto Ray=[](int32 J) {
+        const double T=J*(2.*UE_DOUBLE_PI/Sectors);
+        return FVector(FMath::Cos(T),0.,FMath::Sin(T));
+    };
+    for(int32 I=0;I<Sectors;++I)
+    {
+        const FVector A=Ray(I),B=Ray(I+1);
+        auto Ring=[&](FSurface& Layer,double R0,double Y0,double R1,double Y1) {
+            const FVector N=(A+B)*(.5*(Y1-Y0))+Axis*(R0-R1);
+            Layer.Quad(A*R0+Axis*Y0,B*R0+Axis*Y0,B*R1+Axis*Y1,A*R1+Axis*Y1,N);
+        };
+        Ring(Metal,.035,Start-.001,.035,Start+.003);
+        Ring(Metal,.035,Start+.003,.032,Start+.006);
+        Ring(Shadow,.032,Start+.006,.029,Start+.006);
+        Ring(Metal,.029,Start+.006,.026,Start+.009);
+        Ring(Metal,.026,Start+.009,.026,Start+.023);
+        Ring(Metal,.026,Start+.023,.0236,Start+.027);
+        Ring(Metal,.0236,Start+.027,.0236,End-.037);
+        Ring(Metal,.0236,End-.037,.0245,End-.035);
+        Ring(Metal,.0245,End-.035,.0245,End-.032);
+        Ring(Metal,.0245,End-.032,.0224,End-.031);
+        Ring(Shadow,.0224,End-.031,.0224,End-.004);
+        Ring(Metal,.0224,End-.004,.0204,End);
+        Ring(Metal,.0204,End,.0142,End);
+        Ring(Metal,.0142,End,.0128,End-.0021);
+        Ring(Shadow,.0128,End-.0021,.0128,End-.024);
+        Ring(Metal,.0128,End-.024,.0109,End-.0248);
+        Ring(Shadow,.0109,End-.0248,.0109,End-.033);
+        if(I%2==0)
+        {
+            const FVector C=Axis*(End-.033);
+            Shadow.Quad(C,C+A*.0109,C+B*.0109,C+Ray(I+2)*.0109,Axis);
+        }
+    }
+    // Nine turns cut on a continuous helix, with short lead-in and
+    // run-out. The root goes slightly under the cylinder to avoid gaps.
+    constexpr int32 Steps=9*Sectors;
+    auto Thread=[&](int32 I,int32 Edge) {
+        const double Along=End-.0294+.00265*I/Sectors;
+        const double Gain=(I<6?I:(I>Steps-6?Steps-I:6))/6.;
+        const double Radius=Edge==0 ? .02235+.00125*Gain : .02215;
+        return Ray(I%Sectors)*Radius+Axis*(Along+.00115*Edge);
+    };
+    for(int32 I=0;I<Steps;++I)
+        for(int32 Flank:{-1,1})
+            Metal.Quad(Thread(I,Flank),Thread(I+1,Flank),Thread(I+1,0),Thread(I,0),
+                       Ray(I%Sectors)+Axis*(Flank*.82));
+}
+
 void Cooling(FSurface& Mount,FSurface& Casting,FSurface& Hardware,bool Front,double Side)
 {
     const auto Set=Study::inlet(Front);
