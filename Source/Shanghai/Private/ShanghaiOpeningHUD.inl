@@ -182,7 +182,11 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Box(30,28,304,99,Base); Box(30,28,4,99,Red);
         Text(FString::Printf(TEXT("LAP  %02d"),SessionRace.showField()?SessionRace.lap:Run.lap),48,43,22,White,0,true);
         Text(Clock(Waiting?0.:Run.lapTime),314,37,28,White,1,true);
-        const TCHAR* Session=Run.servicing()?TEXT("换胎中"):Sim.lane()?TEXT("维修区"):Run.outLap?TEXT("出站圈"):Run.valid?TEXT("计时中"):TEXT("本圈无效");
+        const TCHAR* Session=SessionRace.phase==shsim::RacePhase::Grid?TEXT("等待发车"):
+            SessionRace.phase==shsim::RacePhase::Finished?TEXT("已完赛"):
+            Run.servicing()?TEXT("换胎中"):Sim.lane()?TEXT("维修区"):Run.outLap?TEXT("出站圈"):
+            Run.awaitingLine()?(Car->Practice==1?TEXT("自由练习"):TEXT("等待过线")):
+            Run.valid?TEXT("计时中"):TEXT("本圈无效");
         Text(Session,48,77,16,Run.valid?Mint:Warm);
         Text(TEXT("BEST   ")+(Run.bestLap>0?Clock(Run.bestLap):FString(TEXT("--:--.---"))),313,77,16,Soft,1,true);
         for(int32 I=0;I<3;++I){
@@ -235,11 +239,17 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(FString::Printf(TEXT("%.0f °C    /    %.0f%%"),Run.temperature,Run.wear*100),251,594,17,White,1,true);
         for(int32 I=0;I<4;++I) {
             float X=46+106*(I%2),Y=628+25*(I/2);
-            Box(X,Y,4,16,Sim.car.wheels[I].brakeLock>.52?Red:Sim.car.wheels[I].tyreTemp<79.?Warm:Mint);
+            const auto& Spec=shsim::TyreSpec::get(Run.compound);
+            const auto& Contact=Sim.car.wheels[I];
+            const bool Locked=Contact.brakeLock>.52;
+            const bool Hot=Contact.tyreTemp>Spec.upperTemp, Cold=Contact.tyreTemp<Spec.lowerTemp;
+            Box(X,Y,4,16,Locked||Hot?Red:Cold?Warm:Mint);
             const TCHAR* WheelNames[]={TEXT("FL"),TEXT("FR"),TEXT("RL"),TEXT("RR")};
-            Text(FString::Printf(TEXT("%s  %.1f kN"),WheelNames[I],Sim.car.wheels[I].load*.001),X+10,Y-3,14,White,0,true);
+            const FString Limit=Locked?TEXT("锁"):Hot?TEXT("热"):Cold?TEXT("冷"):TEXT("");
+            Text(FString::Printf(TEXT("%s %.0f°C"),WheelNames[I],Contact.tyreTemp),X+9,Y-2,14,White,0,true);
+            Text(Limit,X+80,Y-3,13,Locked||Hot?Red:Warm);
         }
-        if(Tutorial && !Car->InCockpit()){
+        if(Tutorial && !Car->HasTelemetry() && !Car->InCockpit()){
             Box(1016,581,230,109,Base);
             Text(FString::Printf(TEXT("%03.0f"),Sim.car.speed*3.6),1034,588,49,White,0,true);
             Text(TEXT("KM/H"),1133,618,14,Soft,0,true);
@@ -270,7 +280,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     }
     if(!Run.servicing() && (Car->WheelMenu>0.f || Run.requested)){
         Box(31,376,235,188,Base);
-        Text(Run.pitRequestEnabled?TEXT("M   换胎选择    /    P   确认"):TEXT("暖胎后可请求进站"),46,388,16,Soft);
+        Text(Run.requested?TEXT("M   更改轮胎    /    P   取消"):Run.pitRequestEnabled?TEXT("M   换胎选择    /    P   确认"):TEXT("暖胎后可请求进站"),46,388,16,Soft);
         for(int32 I=0;I<5;++I) {
             if(I==Run.selected)Box(46,419+I*27,200,24,Muted);
             Text(Tyres[I],55,419+I*27,16,Compounds[I]);

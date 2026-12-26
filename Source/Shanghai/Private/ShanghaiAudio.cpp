@@ -63,7 +63,11 @@ void UShanghaiAudio::ResetDrive()
     shsim::sound::Mixer Clean;
     Clean.voice.swap(Mixer.voice);
     Mixer = MoveTemp(Clean);
+    const auto EngineGain=Scene.effects,TrackGain=Scene.ambience,RadioGain=Scene.voice;
     Scene=shsim::sound::AcousticScene{};
+    Scene.effects=EngineGain;
+    Scene.ambience=TrackGain;
+    Scene.voice=RadioGain;
     Previous = shsim::Session{};
     ActiveCue = -1;
     bCheckRequested = true;

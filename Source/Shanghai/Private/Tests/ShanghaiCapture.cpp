@@ -100,11 +100,11 @@ void AShanghaiCar::CaptureDrive()
             bCockpit=View.Cockpit;
             SelectSetup(I==11?1:I%3);
             StartDrive(1);
+            if(I==12)Drive.run.compound=4;
             Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
             if(I==12)
             {
                 Drive.wetness=.94;
-                Drive.run.compound=4;
                 Drive.run.selected=3;
                 WheelMenu=2.f;
             }
@@ -203,8 +203,8 @@ void AShanghaiCar::CaptureDrive()
         bCockpit = false;
         SelectSetup(1);
         StartDrive(2);
-        Drive.run.cycleTyre();
-        Drive.run.cycleTyre();
+        Drive.run.cycleTyre(true);
+        Drive.run.cycleTyre(true);
     }
     if (CaptureFrame>=175)
     {

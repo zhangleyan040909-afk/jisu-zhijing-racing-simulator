@@ -372,10 +372,11 @@ void AShanghaiCar::StartDrive(int32 Mode)
     else Drive.reset(Mode,Drive.paint);
     TelemetryFile.Reset();
     TelemetryNext=0.;
-    Drive.run.bestLap = BestTimes[Drive.paint];
+    if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
     AdjustCamera();
     ApplyPose();
     RaceAudio->ResetDrive();
+    RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     if(Mode==5) RaceAudio->UpdateDrive(Drive);
 }
 

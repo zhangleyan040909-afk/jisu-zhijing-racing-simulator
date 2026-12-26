@@ -16,7 +16,9 @@ void AShanghaiCar::Preferences(bool bSave)
     Value(TEXT("Hands"),Hands,0,1);
     Value(TEXT("Motion"),Motion,0,1);
     if(bSave) GConfig->Flush(false,GGameUserSettingsIni);
-    bFixedView=Motion==0 || FParse::Param(FCommandLine::Get(),TEXT("FixedCamera"));
+    if(!bSave && FParse::Param(FCommandLine::Get(),TEXT("FixedCamera")))Motion=0;
+    bFixedView=Motion==0;
+    RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     if(!GIsEditor)
     {
         auto Tune=[](const TCHAR* Name,int32 Amount){

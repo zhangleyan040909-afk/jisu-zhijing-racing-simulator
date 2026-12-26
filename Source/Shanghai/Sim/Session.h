@@ -26,6 +26,7 @@ struct Session {
     bool pitRequestEnabled = true;
     double temperature = 72, wear = 0, serviceLeft = 0;
 
+    bool awaitingLine() const { return syncAtLine_; }
     bool servicing() const { return heldTicks_ > 0; }
     bool inPit() const { return pit_; }
     bool inLimitZone() const { return pit_ && (previousS_ >= 5160 || previousS_ <= 150); }

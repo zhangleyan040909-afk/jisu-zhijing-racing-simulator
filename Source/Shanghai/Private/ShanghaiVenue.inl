@@ -94,7 +94,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const FVector Wall=Point(0.,-12.977,.583);
             const FVector H=Up*.455,L=Along*6.36;
             (Bay%4 ? Cherry : Navy).Quad(Wall-L-H,Wall+L-H,Wall+L+H,Wall-L+H,Facing);
-            Trackside::Lettering(Pearl,Wall+Facing*.026,-Along,Facing,.104);
+            Trackside::Lettering(Pearl,Wall+Facing*.026,Along,Facing,.104);
             for(double Sign:{-1.,1.})
             {
                 const FVector A=Wall+Facing*.019+Along*(4.53*Sign);
@@ -256,7 +256,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector FrontEdge=Anchor-Away*(Tread*.5+.027);
         const FVector U=FrontEdge-Along*Half, V=FrontEdge+Along*Half;
         (Seed%7<3 ? Cherry : Crystal).Quad(U+Up*.78,V+Up*.78,V+Up*2.31,U+Up*2.31,-Away);
-        Trackside::Lettering(Pearl,FrontEdge+Up*1.53-Away*.05,Along*Side,-Away,.172);
+        Trackside::Lettering(Pearl,FrontEdge+Up*1.53-Away*.05,-Along*Side,-Away,.172);
         // Resolve each public access stair at the end of the bank. Add ribs
         // on the visible ends so the grandstand has no flat end slab.
         if(Seed==700 || Seed==901 || Seed==784 || Seed==1033)
