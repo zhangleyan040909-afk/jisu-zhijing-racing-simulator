@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="480" viewBox="-23 -4 518 120" role="img" aria-label="上海 · 极速之境">
+ <defs>
+  <linearGradient id="pearl" x2="0%" y2="100%"><stop stop-color="#ffffff"/><stop offset="0.58" stop-color="#f3f3f3"/><stop offset="1" stop-color="#bdc3c9"/></linearGradient>
+  <mask maskUnits="userSpaceOnUse" x="0" y="0" width="50" height="100" id="shanghai"><rect width="50" height="100" fill="white"/><path fill="black" d="M21 6H26V16H39V20H26V36H44V40H5V36H21Z"/><path fill="black" d="M5 54L13 58L11 62L4 58Z"/><path fill="black" d="M4 66L12 69L10 73L3 70Z"/><path fill="black" d="M4 91L12 76L14 77L8 94Z"/><path fill="black" d="M20 52H25L23 56H44V59H21L16 65L14 64Z"/><path fill="black" d="M19 63H42L40 93H32L31 90H36L38 66H23L20 83H44V86H15Z"/><path fill="black" d="M14 74H46V77H14Z"/><path fill="black" d="M27 68L32 71L30 74L25 70Z"/><path fill="black" d="M26 77L31 80L29 83L24 79Z"/></mask>
+ </defs><g transform="translate(11 1) skewX(-10.47) scale(1 .84)">
+ <g transform="translate(4 6) scale(.88)"><rect mask="url(#shanghai)" width="50" height="100" fill="#ff3925"/></g>
+ <path fill="url(#pearl)" transform="translate(58 0)" fill-rule="evenodd" d="M1 21H15V3H29V21H39V32H29V38L39 48V63L29 53V93H15V57L1 75V53L13 32H1Z M41 7H91L81 33H99L82 69L99 92H80L73 82L65 92H46L65 68L57 55L48 86L32 92L52 18H40Z M66 18L60 43L74 57L81 44H63L72 18Z"/>
+<path fill="url(#pearl)" transform="translate(163 0)" fill-rule="evenodd" d="M0 6L19 9L22 23L3 17Z M2 35H23V75L38 81H100L94 93H35L18 86L0 94V79L10 74V47H2Z M29 10H55V3H69V10H99V20H69V25H96V49H76L98 67V78L89 75L69 59V76H55V60L28 78V64L47 49H29V25H55V20H29Z M42 33V41H55V33Z M69 33V41H83V33Z"/>
+<path fill="url(#pearl)" transform="translate(269 0)" fill-rule="evenodd" d="M28 4H50L64 18H42Z M6 23H96L92 35L33 71L47 80H103L93 93H41L21 81L-1 94V77L68 35H6Z"/>
+<path fill="url(#pearl)" transform="translate(377 0)" fill-rule="evenodd" d="M10 5H23V25H31V37H23V63L32 59V72L-1 87V72L10 67V37H1V25H10Z M37 10H57L54 3H70L73 10H97V19H88L84 27H99V36H33V27H46L42 19H37Z M56 19L60 27H70L74 19Z M37 40H96V71H79V82H92L99 76V93H66V71H60L45 93H27L46 71H37Z M50 48V52H83V48Z M50 59V63H83V59Z"/>
+ </g></svg>
