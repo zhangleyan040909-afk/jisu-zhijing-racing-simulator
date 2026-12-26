@@ -65,6 +65,8 @@ int main(){
                     require(p.z+r.lift()+.36>.008,"floor clearance");
                     if(std::abs(p.y+r.clothY())<tyre.halfWidth+.001)
                         require(std::hypot(p.x+r.rootX(),p.z+r.lift())>tyre.radius+.003,"tread clearance");
+                    if(front && r.clothY()<.28 && std::abs(std::atan2(p.x,p.z))<1.01)
+                        require(p.y+r.clothY()>-.117,"deflector and lining clearance");
                     if(i==Removal::arcs || j==Removal::lanes) continue;
                     auto q=shape.sample(front,i+1,j),s=shape.sample(front,i,j+1);
                     const double ax=q.x-p.x,ay=q.y-p.y,az=q.z-p.z;
