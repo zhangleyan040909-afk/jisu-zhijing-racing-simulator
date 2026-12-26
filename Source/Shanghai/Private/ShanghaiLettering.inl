@@ -28,10 +28,13 @@ void TeamWord(FSurface& Ink,int32 Team,TProject Surface,FVector Facing)
         switch (Word[Char]) {
             case 'A': Line(0,10,2.6,0);Line(3.4,0,6,10);Line(1,6,5,6);break;
             case 'B': Line(0,0,0,10);Bowl(0);Bowl(5);break;
-            case 'D': case 'C':
+            case 'D':
+                Line(0,0,0,10);Line(0,0,4.1,0);Line(4.1,0,6,1.9);
+                Line(6,1.9,6,8.1);Line(6,8.1,4.1,10);Line(4.1,10,0,10);
+                break;
+            case 'C':
                 Line(0,1,0,9);Line(0,1,1,0);Line(0,9,1,10);Line(1,0,4.8,0);
                 Line(1,10,4.8,10);Line(4.8,0,6,1.2);Line(4.8,10,6,8.8);
-                if(Word[Char]=='D') Line(6,1.2,6,8.8);
                 break;
             case 'E': case 'F': Line(0,0,0,10);Line(0,0,6,0);Line(0,5,5,5);
                 if(Word[Char]=='E')Line(0,10,6,10);
@@ -63,8 +66,28 @@ void RearLettering(FSurface& Ink,const BodyProfile::RearWing& Tail,int32 Team)
 void SideLettering(FSurface& Ink,const FPod& Pod,int32 Team,double Side)
 {
     // A separate stroke pass, following the actual reverse curvature of the pod.
-    const double Top=Team==0?7.44:(Team==1?8.65:9.48);
-    const double H=Team==0?3.88:(Team==1?2.81:3.03);
+    if(Team==0)
+    {
+        // Resolve the nonlinear polar angle against physical height. A narrow
+        // vertical stroke should keep its width across the shoulder seam.
+        TeamWord(Ink,Team,[&](double A,double B){
+            const double Station=5.015+Side*((A-.5)*2.53+.061*(1.-B*.1));
+            const auto Top=PodAt(Pod,Station,7.96,Side,.0056);
+            const auto End=PodAt(Pod,Station,10.96,Side,.0056);
+            const double Height=FMath::Lerp(Top.Z,End.Z,B*.10);
+            double L=7.41,H=11.47;
+            for(int32 J=0;J<11;++J)
+            {
+                const double M=(L+H)*.5;
+                if(PodAt(Pod,Station,M,Side,.0056).Z>Height)L=M;
+                else H=M;
+            }
+            return PodAt(Pod,Station,(L+H)*.5,Side,.0056);
+        },{0.,Side,0.});
+        return;
+    }
+    const double Top=Team==1?8.65:9.48;
+    const double H=Team==1?2.81:3.03;
     TeamWord(Ink,Team,[&](double A,double B){
         const double Station=4.945+Side*(A-.5)*3.03+.083*(1.-B*.1);
         return PodAt(Pod,Station,Top+B*.1*H,Side,.007);

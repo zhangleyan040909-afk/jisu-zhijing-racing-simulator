@@ -2,6 +2,7 @@
 #include "Sim/UpperBody.h"
 #include "Sim/BrakeStudy.h"
 #include "Sim/CockpitFit.h"
+#include "Sim/AeroDetail.h"
 #include <initializer_list>
 #include <vector>
 
@@ -367,6 +368,7 @@ namespace ShanghaiCoachwork
     #include "ShanghaiSeat.inl"
     #include "ShanghaiBodywork.inl"
     #include "ShanghaiUpperBody.inl"
+    #include "ShanghaiAeroDetail.inl"
 
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
                     const BodyProfile& Shape, int32 Variant, double Side, bool bRival)
@@ -448,9 +450,12 @@ namespace ShanghaiCoachwork
                 Ring(Rim,.214,W-.012,.201,W-.010,Axis);
                 Ring(Hub,.201,W-.010,.084,W-.022,Axis);
                 Ring(Rim,.084,W-.022,.061,W-.009,Axis);
-                Ring(Hub,.061,W-.009,.031,W-.017,Axis);
-                Ring(Rim,.031,W-.017,.012,W+.002,Axis);
-                Ring(Hub,.012,W+.002,.002,W+.002,Axis);
+                if(bRival || Variant!=0)
+                {
+                    Ring(Hub,.061,W-.009,.031,W-.017,Axis);
+                    Ring(Rim,.031,W-.017,.012,W+.002,Axis);
+                    Ring(Hub,.012,W+.002,.002,W+.002,Axis);
+                }
                 if(J%3==0)Ring(Hub,.212,W-.008,.203,W-.008,Axis);
                 if(J%8==1)Ring(Hub,.080,W-.007,.072,W-.007,Axis);
             }
@@ -477,6 +482,11 @@ namespace ShanghaiCoachwork
                 const FVector Valve=Radial(.48)*.189+Axis*(W-.012);
                 Tube(Rim,Valve,Valve+Axis*.016,.007);
                 RingBolt(Rim,Hub,Valve+Axis*.016,Axis,.006);
+                if(Variant==0)
+                {
+                    WheelFace(Rim,Hub,Marking,W,S,Shape);
+                    continue;
+                }
             }
             // Multi-tooth wheel lock, torque witness and captive balance weights.
             const FVector Nut=Axis*(W+.007);
@@ -643,7 +653,9 @@ void AShanghaiCar::BuildCar(bool bRival)
         SculptPod(SideColour,Pod,S);
         Duct(bBlue?Shell:(bSilver?Accent:Carbon),Carbon,Dark,Mouth,.092);
         // A set of radiator return vanes inside the inlet, behind the rolled lip.
-        for(int32 J=-5;J<=5;++J)
+        if(!bRival && bBlue)
+            HeatExchanger(Carbon,Dark,Mouth,21);
+        else for(int32 J=-5;J<=5;++J)
         {
             const double U=J*.135;
             const FVector Foot(Mouth.X-.051,Mouth.Y+S*U*Mouth.Width,Mouth.Z);
@@ -669,8 +681,18 @@ void AShanghaiCar::BuildCar(bool bRival)
             Loft(Shell,{{-.117,S*.352,.317,.095,.195,.5},{.285,S*.368,.36,.067,.141,.49},Slot},
                  nullptr,0,true);
             Duct(Carbon,Carbon,Dark,Slot,.062);
-            Loft(Shell,{{.277,S*.548,.537,.242,.033,.46},{.428,S*.556,.537,.242,.016,.51},
-                        {.513,S*.562,.536,.218,.009,.47}});
+            if(!bRival)
+            {
+                Brow(Shell,Carbon,Style,S);
+                for(int32 Row=-4;Row<=4;++Row)
+                {
+                    const FVector A(Slot.X-.043,S*.364,Slot.Z+Row*.022);
+                    const FVector B=A+FVector(0,S*.054,0),H(-.011,0,.003);
+                    Carbon.Quad(A,B,B+H,A+H,{1,0,1});
+                }
+            }
+            else Loft(Shell,{{.277,S*.548,.537,.242,.033,.46},{.428,S*.556,.537,.242,.016,.51},
+                             {.513,S*.562,.536,.218,.009,.47}});
             Ribbon(Fairings,8,9,2,8);
             Ribbon(Fairings,9,10,2,8);
             Ribbon(Accent,10,10.55,2,8);
@@ -765,7 +787,9 @@ void AShanghaiCar::BuildCar(bool bRival)
         }
         // Upper louvres run tangentially along the pod at the same sampled
         // stations as the body instead of hovering as individual cylinders.
-        for(int32 K=3;K<=5;++K)
+        if(!bRival && bBlue)
+            Extractors(Shell,Carbon,Dark,Pod,S,8);
+        else for(int32 K=3;K<=5;++K)
         {
             const int32 Vanes=bBlue?3:(bSilver?4:2);
             auto Point=[&](double T,double Arc)
