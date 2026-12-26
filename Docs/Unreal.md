@@ -1,0 +1,39 @@
+# UE 5.9 本地运行与验证
+
+## 运行
+
+本机从仓库根目录双击 `PlayUE.cmd` 会在独立窗口运行 UE 项目。脚本默认使用 E 盘的 UE 5.9。首次启动缺少游戏模块时会先调用引擎编译。源码有变更时先执行下方构建命令，避免使用旧模块。
+
+在编辑器里打开 `Shanghai.uproject` 后开始 Play。初始地图是引擎内置 Entry，赛道和车辆由 C++ 在运行时生成。编辑状态下地图是空的。车库使用英文操作提示。
+
+| 状态 | 按键 |
+|---|---|
+| 车库 | A / D 或左右键换车。1 整圈、2 后直道、3 换胎练习，Enter 开始 |
+| 驾驶 | W / S 加速和制动，A / D 转向，C 切换跟车和座舱，R 回正 |
+| 进站 | M 选下一套轮胎，P 请求或取消换胎，L 开关限速 |
+| 通话 | T 请求电台检查，V 静音 |
+| 重开 | 1 / 2 / 3 直接重开对应模式，G 回车库。编辑器中 Esc 停止 Play |
+
+## 验证
+
+本机工具链为 Visual Studio Build Tools 2022、MSVC 14.44、Windows SDK 10.0.26100。使用 PowerShell 7 在仓库根目录执行。安装在其他位置时，使用 `-EngineRoot` 指向包含 Engine 子目录的文件夹。
+
+```powershell
+.\Tools\Radio.ps1
+.\Tools\VerifyUE.ps1 -Jobs 1
+.\Tools\CaptureUE.ps1
+.\Tools\PlayUE.ps1 -Editor
+```
+
+1. Radio 在 Builds/radio 中生成临时英语语音。缺少兼容语音时保留无线电提示音。
+2. VerifyUE 构建 ShanghaiEditor，随后使用 NullRHI 运行 Shanghai.Simulation.FixedStepAndPit，检查报告里指定测试的结果。输出在 .local/ue-checks。可指定 -BuildOnly 或 -SkipBuild 分开执行。
+3. CaptureUE 以独立游戏模式离屏渲染，使用同一套相机、HUD 和车辆控制。依次检查车库、计时起步、驾驶舱、进站和停车服务，校验更换硬胎与限速状态。截图与日志在 Saved/ShanghaiCapture。该测试关闭声音，不能代替人耳试听。
+4. PlayUE 可启动编辑器或省略 -Editor 启动游戏。默认给引擎进程指定四核限制，为渲染和系统保留余量。构建时并发上限由 -Jobs 设置，均不更改 Windows 全局设置。
+
+## 技术边界
+
+- 模拟层和渲染层共用一份以米为单位的中心线、护墙和车辆状态。UE 侧将坐标换算为厘米。驾驶模型自己逐步求解四轮受力和护墙碰撞，未启用额外的 Chaos 车辆刚体求解。
+- 车库三种调校共用一辆程序化原型车。赛道为平面近似，材质及建筑仍是原型。UE 端最佳成绩仅保留在本次游戏会话中。
+- 当前验收目标为 Win64 编辑器和单人驾驶。发布版打包、实车数据验证、方向盘与力反馈、真实车型资产、联网和开放世界均另行安排。
+
+参考 Epic 的 [UE 安装说明](https://dev.epicgames.com/documentation/unreal-engine/install-unreal-engine) 和 [自动化测试命令](https://dev.epicgames.com/documentation/en-us/unreal-engine/run-automation-tests-in-unreal-engine)。
