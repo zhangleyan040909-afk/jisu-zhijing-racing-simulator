@@ -102,11 +102,14 @@ struct AcousticScene {
     void render(Mixer& mix,float* stereo,int frames,float rpm,float speed,float gas,float slip) {
         for(int k=0;k<frames;++k) {
             float radio=0.f;
-            const float signal=mix.sample(rpm,speed,gas,slip,&radio);
+            // The stationary driver has far less masking noise than a car
+            // on the straight. Smooth vehicle state sets the headset trim.
+            const float load=std::clamp((mix.engineRpm-4500.f)/6500.f+mix.speed/75.f,0.f,1.f);
+            const float signal=mix.sample(rpm,speed,gas,slip,&radio,voice*(.50f+.50f*load));
             auto* pair=stereo+k*2;
             spread(signal,mix.speed,mix.duck,pair);
             for(int ch=0;ch<2;++ch)
-                pair[ch]=.87f*std::tanh(pair[ch]+voice*radio);
+                pair[ch]=.87f*std::tanh(pair[ch]+radio);
         }
     }
 };
