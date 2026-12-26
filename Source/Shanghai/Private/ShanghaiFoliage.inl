@@ -6,7 +6,7 @@ struct FCanopyMesh {
     TArray<int32> Triangles;
     TArray<FLinearColor> Tint;
     void Card(const FVector& Base,const FVector& Across,const FVector& Growth,
-              const FVector& Normal,int32 Tile,double Bend,double L,double Phase,double Flex) {
+              const FVector& Normal,int32 Tile,double Bend,double L,double Phase,double Flex,double Warmth=0.) {
         const int32 Start=Points.Num();
         const double X=(Tile%2)*.5,Y=(Tile/2)*.5;
         const bool bGrass=Tile==3;
@@ -22,7 +22,7 @@ struct FCanopyMesh {
             UV.Emplace(X+(Side<0.?.003:.497),Y+(Tip?.003:.497));
             Wind.Emplace(Phase,Tip?Flex:0.);
             const float V=float(L*(Tip?1.:.64));
-            Tint.Emplace(V*.945f,V,V*(Tile==2?1.f:.89f),1.f);
+            Tint.Emplace(V*(.945f+.094f*float(Warmth)),V,V*((Tile==2?1.f:.89f)-.123f*float(Warmth)),1.f);
         }
         Triangles.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
     }
@@ -33,13 +33,13 @@ struct FCanopyMesh {
             const FVector Root=Base+FVector(B.x,B.y,B.z);
             Card(Root,Side*B.halfWidth,Out*B.reach+FVector::UpVector*B.lift,
                 Out*.83+FVector::UpVector*.43,B.tile,B.halfWidth*B.tilt,
-                B.brightness,B.phase,B.flex);
+                B.brightness,B.phase,B.flex,B.warmth);
             // Give the upward and low boughs a second plane so they retain
             // their volume near grazing angles. Both share a tip phase.
-            if(D<93. && (B.z>Height*.72 || B.z<Height*.47)) {
+            if(B.crossed) {
                 Card(Root, (Side*.48+Out*.79)*B.halfWidth,Out*(B.reach*.62)+FVector::UpVector*(B.lift*.951),
                      Out*.71-Side*.58+FVector::UpVector*.55,(B.tile+1)%3,-B.halfWidth*B.tilt,
-                     B.brightness*.87,B.phase,B.flex);
+                     B.brightness*.87,B.phase,B.flex,B.warmth);
             }
         });
     }

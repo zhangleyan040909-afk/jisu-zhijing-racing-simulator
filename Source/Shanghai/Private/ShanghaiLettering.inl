@@ -65,31 +65,22 @@ void RearLettering(FSurface& Ink,const BodyProfile::RearWing& Tail,int32 Team)
 
 void SideLettering(FSurface& Ink,const FPod& Pod,int32 Team,double Side)
 {
-    // A separate stroke pass, following the actual reverse curvature of the pod.
-    if(Team==0)
-    {
-        // Resolve the nonlinear polar angle against physical height. A narrow
-        // vertical stroke should keep its width across the shoulder seam.
-        TeamWord(Ink,Team,[&](double A,double B){
-            const double Station=5.015+Side*((A-.5)*2.53+.061*(1.-B*.1));
-            const auto Top=PodAt(Pod,Station,7.96,Side,.0056);
-            const auto End=PodAt(Pod,Station,10.96,Side,.0056);
-            const double Height=FMath::Lerp(Top.Z,End.Z,B*.10);
-            double L=7.41,H=11.47;
-            for(int32 J=0;J<11;++J)
-            {
-                const double M=(L+H)*.5;
-                if(PodAt(Pod,Station,M,Side,.0056).Z>Height)L=M;
-                else H=M;
-            }
-            return PodAt(Pod,Station,(L+H)*.5,Side,.0056);
-        },{0.,Side,0.});
-        return;
-    }
-    const double Top=Team==1?8.65:9.48;
-    const double H=Team==1?2.81:3.03;
+    // Match the actual reverse curvature of each pod in model space.
+    // Express height as a linear distance rather than a polar angle.
+    const double High[]={7.96,8.78,9.54},Low[]={10.96,11.39,12.25};
+    const double Length[]={2.53,2.75,2.64};
     TeamWord(Ink,Team,[&](double A,double B){
-        const double Station=4.945+Side*(A-.5)*3.03+.083*(1.-B*.1);
-        return PodAt(Pod,Station,Top+B*.1*H,Side,.007);
+        const double Station=5.015+Side*((A-.5)*Length[Team]+.061*(1.-B*.1));
+        const auto Top=PodAt(Pod,Station,High[Team],Side,.0056);
+        const auto End=PodAt(Pod,Station,Low[Team],Side,.0056);
+        const double Height=FMath::Lerp(Top.Z,End.Z,B*.10);
+        double L=High[Team]-.65,H=Low[Team]+.65;
+        for(int32 J=0;J<11;++J)
+        {
+            const double M=(L+H)*.5;
+            if(PodAt(Pod,Station,M,Side,.0056).Z>Height)L=M;
+            else H=M;
+        }
+        return PodAt(Pod,Station,(L+H)*.5,Side,.0056);
     },{0.,Side,0.});
 }
