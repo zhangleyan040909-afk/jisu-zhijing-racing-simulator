@@ -104,12 +104,14 @@ TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际�
 - 赛道为估算曲面，植被和建筑仍是程序化原型。UE 端最佳成绩仅保留在本次游戏会话中。独立 Windows 预览程序保留 v0.1 车身和界面。
 - 当前验收范围为 Win64 单机。实车数据、方向盘与力反馈的实体校验、车队授权资产、联网和开放世界仍需独立开发。
 
-## Win64 打包
+## Win64 构建和验证
 
 先在 PowerShell 7 中运行 `Tools/Radio.ps1` 和 `Tools/VerifyUE.ps1 -Jobs 1`，随后执行 `Tools/CaptureUE.ps1 -TestMixer`。验收脚本检查 17 个机位，包括 5 盏发车灯、六车同场和雨天遥测。目录已包含 UE 材质源资产，常规构建无须执行 MakeFinishes.py。
 
 运行 `Tools/Release.ps1` 依次进行编辑器构建、资产验证、Shipping 目标编译、Cook、Stage 和 Archive。运行 `Tools/SmokeWin64.ps1` 在独立输出目录启动打包程序并检查当次生成的报告和 CSV。默认请求 1920 × 1080 离屏渲染，统计一段短赛过程的帧间隔，包含引擎和脚本开销，不能等同于长期实玩性能。
 
-完整的独立版需要九条语音文件。构建脚本会尝试补齐，缺少英文桌面语音时会在构建前提示。确认独立版通过后，执行 `Tools/ArchiveWin64.ps1`，附上手册、赛道许可和可选 Windows 运行库，排除调试符号、存档与日志。脚本将压缩包解到全新目录，经顶层 `Windows/Shanghai.exe` 进行 1280 × 720 复测，成功后才生成 `Builds/Shanghai-1.0.0-Win64.zip` 及同名 SHA256 校验文件。同一版本的现有压缩包会保留，脚本不覆盖。
+1.0.1 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。旧试车版还需要 9 条语音，若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
+
+历史版本 1.0.0 使用 `Tools/ArchiveWin64.ps1` 打包，解压后入口是 `Windows/Shanghai.exe`。该脚本默认文件名固定为 1.0.0，仅用于复现旧版。
 
 参考 Epic 的 [UE 安装说明](https://dev.epicgames.com/documentation/unreal-engine/install-unreal-engine) 和 [自动化测试命令](https://dev.epicgames.com/documentation/en-us/unreal-engine/run-automation-tests-in-unreal-engine)。

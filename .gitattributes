@@ -5,3 +5,7 @@
 *.umap binary
 *.png binary
 *.glb binary
+Docs/Opening/*.html binary
+*.wav binary
+*.ico binary
+*.bmp binary
