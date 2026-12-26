@@ -1,12 +1,9 @@
 // Include after ShanghaiCockpit.inl. All dimensions are local millimetres.
-// Attached to the rotating wheel so the fingers stay registered on the grips.
+// Each glove is its own child of the rim. The local transform reaches identity at grip.
 void AShanghaiCar::BuildGloves()
 {
     using ShanghaiCockpit::MM;
     using ShanghaiMesh::FSurface;
-    constexpr int32 FirstGlove = 69;
-    static_assert(ShanghaiCockpit::FirstDigit+40<=FirstGlove);
-    FSurface Fabric, Leather, Piping;
     const int32 Livery=Drive.paint;
     const FLinearColor SuitTones[]={{.009f,.019f,.048f},{.009f,.013f,.019f},{.49f,.008f,.009f}};
     const FLinearColor Inlays[]={{.703f,.019f,.012f},{.54f,.615f,.631f},{.007f,.009f,.015f}};
@@ -17,8 +14,10 @@ void AShanghaiCar::BuildGloves()
         FSurface* Skin;
     };
 
-    for (double Side : {-1.,1.})
+    for (int32 Hand=0;Hand<2;++Hand)
     {
+        const double Side=Hand==0 ? -1. : 1.;
+        FSurface Fabric, Leather, Piping;
         // Sweep an elliptical profile along the hand or a curled finger.
         // A horizontal tangent keeps the cross-section stable at the knuckles.
         auto Sweep = [&](std::initializer_list<FRing> Path, bool bPalm=false)
@@ -64,7 +63,7 @@ void AShanghaiCar::BuildGloves()
                                         Center(K)-Center(K==0 ? 1 : Last-1));
         };
 
-        // Only the hand is rigidly bound to the rotating rim.
+        // Sculpted palm with a contrasting welt around the thumb side.
         Sweep({{-72,166,-27,30,32,&Fabric},{-66,164,-25,34,38,&Fabric},
                {-57,161,-20,33,39,&Fabric},{-42,157,-10,32,41,&Fabric},
                {-31,155,-4,29,43,&Fabric},{-22,156,0,24,43,&Fabric},
@@ -91,10 +90,10 @@ void AShanghaiCar::BuildGloves()
                {-28,113,24,13,14,&Piping},{-26,110,23,13,14,&Leather},
                {-19,104,21,12,13,&Leather},{-10,102,19,10,11,&Fabric},
                {-5,102,18,6,8,&Fabric},{-3,102,18,2,3,&Fabric}});
+        Fabric.Upload(GripHands[Hand],0,Paint,SuitTones[Livery],3.f,.81f);
+        Leather.Upload(GripHands[Hand],1,Paint,Inlays[Livery],3.f,.56f);
+        Piping.Upload(GripHands[Hand],2,Paint,Welts[Livery],0.f,.49f);
     }
-    Fabric.Upload(SteeringWheel,FirstGlove,Paint,SuitTones[Livery],0.f,.78f);
-    Leather.Upload(SteeringWheel,FirstGlove+1,Paint,Inlays[Livery],0.f,.57f);
-    Piping.Upload(SteeringWheel,FirstGlove+2,Paint,Welts[Livery],0.f,.49f);
 
     // Sleeve origin at the wrist. Its local X axis points to the elbow.
     // Share the same section layout on the left and right.
@@ -138,7 +137,7 @@ void AShanghaiCar::BuildGloves()
         }
     for(const auto& Sleeve:Forearms)
     {
-        Suit.Upload(Sleeve,0,Paint,SuitTones[Livery],0.f,.78f);
+        Suit.Upload(Sleeve,0,Paint,SuitTones[Livery],3.f,.83f);
         Stripe.Upload(Sleeve,1,Paint,Inlays[Livery],0.f,.65f);
         Band.Upload(Sleeve,2,Paint,Welts[Livery],0.f,.57f);
     }
@@ -153,7 +152,18 @@ void AShanghaiCar::PoseForearms()
     {
         const double Side=I==0 ? -1. : 1.;
         const FVector Shoulder(-51.,Side*18.5,76.);
-        const FVector Wrist=SteeringWheel->GetRelativeTransform().TransformPosition(FVector(-6.,Side*16.2,-2.2));
+        // Stagger the two arrivals and roll each palm around its own grip.
+        // The sleeve IK follows the moving wrist. A skip or replay always
+        // restores the exact neutral local pose, including on physical rims.
+        auto* Hand=GripHands[I].Get();
+        const auto Lift=bOpeningStage && !bGarage
+            ? shsim::cockpit::reach(Intro,I) : shsim::cockpit::Approach{};
+        const FRotator Roll(0.,0.,Lift.roll);
+        const FVector Grip(-.4,Side*14.,0.);
+        const FVector Offset=FVector(Lift.forward,Lift.across,Lift.rise)+Grip-Roll.RotateVector(Grip);
+        Hand->SetRelativeLocationAndRotation(Offset,Roll);
+        const FVector LocalWrist=Hand->GetRelativeTransform().TransformPosition(FVector(-6.,Side*16.2,-2.2));
+        const FVector Wrist=SteeringWheel->GetRelativeTransform().TransformPosition(LocalWrist);
         const FVector Axis=(Wrist-Shoulder).GetSafeNormal();
         const double D=FMath::Clamp((Wrist-Shoulder).Size(),Upper-Lower+.01,Upper+Lower-.01);
         const double Reach=(D*D+Upper*Upper-Lower*Lower)/ (2.*D);

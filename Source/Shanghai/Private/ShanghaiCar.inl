@@ -1,5 +1,6 @@
 // Included after ShanghaiMesh::FSurface in ShanghaiGeometry.cpp.
 #include "Sim/UpperBody.h"
+#include "Sim/CockpitFit.h"
 #include <initializer_list>
 #include <vector>
 
@@ -13,8 +14,18 @@ namespace ShanghaiCoachwork
     {
         double X,Y,Z,Width,Height;
         double Round=.72, Taper=0;
+        bool bOpenCockpit=false;
         FVector Point(int32 Index) const
         {
+            if (bOpenCockpit)
+            {
+                const int32 Arc=FMath::Min(Index,40-Index);
+                if (Arc>=0 && Arc<static_cast<int32>(UE_ARRAY_COUNT(shsim::cockpit::well)))
+                {
+                    const auto& Cut=shsim::cockpit::well[Arc];
+                    return {X,Index>20 ? -Cut.y : Cut.y,Cut.z};
+                }
+            }
             const double A = UE_DOUBLE_PI*Index/20.;
             const auto Shape = [this](double Value)
             {
@@ -28,7 +39,7 @@ namespace ShanghaiCoachwork
     // Reuse the normals on both sides of a paint boundary. Hard edges are
     // retained at caps, duct lips and separate panels.
     void Loft(FSurface& Base, std::initializer_list<FRing> Sections,
-              FSurface* Stripe=nullptr, int32 Band=0, bool bOpenFront=false)
+              FSurface* Stripe=nullptr, int32 Band=0, bool bOpenFront=false, FSurface* Inner=nullptr)
     {
         using FLoop = std::array<FVector,40>;
         const int32 Last = static_cast<int32>(Sections.size())-1;
@@ -50,9 +61,11 @@ namespace ShanghaiCoachwork
         {
             const int32 Arc=I<20 ? I : 39-I;
             const int32 J=(I+1)%40;
-            FSurface& Skin=Stripe && Arc>=Band && Arc<Band+2 ? *Stripe : Base;
+            FSurface& Outer=Stripe && Arc>=Band && Arc<Band+2 ? *Stripe : Base;
             for (int32 K=0; K<Last; ++K)
             {
+                const bool Interior=Inner && Arc<5 && (Rings[K].bOpenCockpit || Rings[K+1].bOpenCockpit);
+                FSurface& Skin=Interior ? *Inner : Outer;
                 const FVector A=Points[K][I], B=Points[K][J], C=Points[K+1][J], D=Points[K+1][I];
                 // Increasing X and increasing angle give this exact clockwise winding.
                 Skin.Quad(A,B,C,D,FVector::CrossProduct(D-A,B-A));
@@ -349,6 +362,7 @@ namespace ShanghaiCoachwork
     }
 
     #include "ShanghaiHardware.inl"
+    #include "ShanghaiSeat.inl"
     #include "ShanghaiBodywork.inl"
     #include "ShanghaiUpperBody.inl"
 
@@ -491,9 +505,9 @@ namespace ShanghaiCoachwork
             for(FSurface* Layer:{&Tyre,&Rim,&Hub,&Marking})
                 for(FVector& P:Layer->Positions)P.Y-=100.*Side*Casing.dish;
         const FLinearColor Metal[]={{.125f,.138f,.165f},{.198f,.235f,.258f},{.165f,.157f,.149f}};
-        Tyre.Upload(Wheel,0,Paint,{.014f,.015f,.017f},3.f,.69f,0.f,true);
+        Tyre.Upload(Wheel,0,Paint,{.012f,.013f,.016f},3.f,.78f,0.f,true);
         Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.31f,.65f);
-        Hub.Upload(Wheel,2,Paint,{.006f,.008f,.011f},0.f,.37f,.21f);
+        Hub.Upload(Wheel,2,Paint,{.009f,.011f,.015f},2.f,.42f,.27f);
         Marking.Upload(Wheel,3,Paint,{.957f,.488f,.013f});
     }
 }
@@ -535,10 +549,12 @@ void AShanghaiCar::BuildCar(bool bRival)
     const FRing Bulkhead{1.702,0,BaseZ-.007,Nose.waist+.022,.112,.40};
     Loft(Shell,{{-2.107,0,.348,.146,.141},{-1.527,0,.358,.255,.186},
                 {-1.219,0,.343,.296,.213},{-.743,0,.371,.367,.268,.5},
-                {-.401,0,.358,.346,.242,.57},{-.107,0,.353,.319,.243,.54},
+                {-.711,0,.370,.365,.267,.51,0.,!bRival},
+                {-.401,0,.358,.346,.242,.57,0.,!bRival},{-.107,0,.353,.319,.243,.54,0.,!bRival},
+                {.132,0,.386,.331,.25,.48,0.,!bRival},{.154,0,.387,.333,.251,.48},
                 {.261,0,.398,.337,.254,.46},{.532,0,.424,.298,.204,.41},
                 {.833,0,.436,Nose.waist+.091,.166,.44},Hood,Bulkhead},
-                &Accent,bSilver?9:(bScarlet?12:14),true);
+                &Accent,bSilver?9:(bScarlet?12:14),true,&Carbon);
     NoseSkin(Style,Shell,Carbon,Accent,Fairings,Alloy);
     // The two sets of numbers share one independently hideable mesh section.
     // The nose number sits on the flat bridge between two real loft stations.
@@ -554,8 +570,11 @@ void AShanghaiCar::BuildCar(bool bRival)
         const double H=.651-(X-.476)*.114;
         Tube(Carbon,{X,0,H},{X-.009,0,H+(X>.8?.061:.101)},.004);
     }
-    Loft(Dark,{{-.762,0,.618,.267,.093},{-.439,0,.589,.265,.051},
-               {-.117,0,.578,.257,.042},{.154,0,.591,.227,.046}});
+    if(bRival)
+        Loft(Dark,{{-.762,0,.618,.267,.093},{-.439,0,.589,.265,.051},
+                   {-.117,0,.578,.257,.042},{.154,0,.591,.227,.046}});
+    else
+        RacingSeat(Body,Paint,Carbon,Alloy,Dark,Variant);
     Loft(Carbon,{{.133,0,.646,.238,.024},{.228,0,.652,.243,.022},{.292,0,.647,.197,.015}});
 
     // The spine is cut short on the RB20 shape. SF-24 keeps the triangular

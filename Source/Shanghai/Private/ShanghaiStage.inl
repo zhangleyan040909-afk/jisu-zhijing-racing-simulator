@@ -264,33 +264,52 @@ namespace ShanghaiStage
             }
         }
         // Localisation by colour keeps the car readable during the factory tour.
-        Floor.Upload(Room,0,Paint,{.109f,.124f,.142f},1.f,.43f,.09f);
-        Silver.Upload(Room,1,Paint,{.388f,.423f,.464f},0.f,.29f,.67f);
+        Floor.Upload(Room,0,Paint,{.079f,.092f,.111f},1.08f,.51f,.06f);
+        Silver.Upload(Room,1,Paint,{.357f,.392f,.435f},0.f,.31f,.76f);
         Steel.Upload(Room,2,Paint,{.111f,.137f,.172f},0.f,.37f,.57f);
         Ink.Upload(Room,3,Paint,{.014f,.019f,.027f},0.f,.57f);
         Red.Upload(Room,4,Paint,{.745f,.033f,.023f},0.f,.28f,.16f);
         Gold.Upload(Room,5,Paint,{.9f,.312f,.026f},0.f,.37f,.08f);
         Wall.Upload(Room,6,Paint,{.67f,.704f,.75f},0.f,.28f,.18f);
         Glass.Upload(Room,7,Paint,{.014f,.039f,.054f},0.f,.17f,.58f);
-        Lacquer.Upload(Room,8,Paint,{.027f,.049f,.081f},0.f,.26f,.39f);
+        Lacquer.Upload(Room,8,Paint,{.022f,.037f,.057f},0.f,.31f,.35f);
         Glow.Upload(Room,9,Light,{2.65f,2.92f,3.32f});
         Monitor.Upload(Room,10,Light,{.16f,1.32f,1.69f});
         Amber.Upload(Room,11,Light,{2.4f,.37f,.068f});
 
-        for (int32 I=0;I<3;++I)
+        // Match the actual suspended strips. A warm back edge separates
+        // the tyre from the bay, a diffuse row lights the consoles, and the
+        // cool nose strip is the only local light that renders a shadow.
+        struct FStrip
+        {
+            FVector Source,Aim;
+            FLinearColor Colour;
+            float Flux,Width,Height,Radius,Specular;
+            bool bShadow;
+        };
+        const FStrip Strips[]={
+            {{-368,-270,476},{-96,  0,65},{1.f,.721f,.446f},1090.f,326.f,19.f,777.f,.87f,false},
+            {{   0, 794,476},{  0,935,93},{.71f,.822f,1.f}, 717.f,362.f,32.f,817.f,.62f,false},
+            {{ 389,   0,403},{ 14, 12,53},{.84f,.924f,1.f},1260.f,351.f,17.f,738.f,.75f,true}
+        };
+        for (const auto& Strip:Strips)
         {
             auto* Lamp=NewObject<URectLightComponent>(Course);
             Lamp->SetupAttachment(Room);
             Lamp->SetMobility(EComponentMobility::Movable);
-            Lamp->SetRelativeLocation(FVector((I-1)*360.,I==1 ? 533. : 8.,405.));
-            Lamp->SetRelativeRotation(FRotator(I==1 ? -85. : -58., I==1 ? 96. : I==0 ? 0. : 180.,0.));
+            Lamp->SetRelativeLocationAndRotation(Strip.Source,(Strip.Aim-Strip.Source).Rotation());
             Lamp->SetIntensityUnits(ELightUnits::Lumens);
-            Lamp->SetIntensity(I==1 ? 890.f : 1190.f);
-            Lamp->SetSourceWidth(342.f);
-            Lamp->SetSourceHeight(22.f);
-            Lamp->SetAttenuationRadius(870.f);
-            Lamp->SetLightColor(I==0 ? FLinearColor(.76f,.88f,1.f) : FLinearColor(1.f,.902f,.78f));
-            Lamp->SetCastShadows(false);
+            Lamp->SetIntensity(Strip.Flux);
+            Lamp->SetSourceWidth(Strip.Width);
+            Lamp->SetSourceHeight(Strip.Height);
+            Lamp->SetAttenuationRadius(Strip.Radius);
+            Lamp->SetLightColor(Strip.Colour);
+            Lamp->SetSpecularScale(Strip.Specular);
+            Lamp->SetCastShadows(Strip.bShadow);
+            Lamp->ShadowResolutionScale=.6f;
+            // Cull all three lights outside the bay approach.
+            Lamp->SetMaxDrawDistance(3150.f);
+            Lamp->SetMaxDistanceFadeRange(950.f);
             Lamp->RegisterComponent();
         }
     }
