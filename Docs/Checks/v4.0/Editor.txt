@@ -1,0 +1,11 @@
+PASS cars=6 racing_s=10.07 wet=0.12 vsc=12.40 station=181.04 frames=241 p50_ms=6.90 p95_ms=7.83
+T1 road and verge samples 330/330
+T6 road and verge samples 330/330
+T11 road and verge samples 330/330
+T13 road and verge samples 329/330
+Hairpin road and verge samples 330/330
+Lotus road and verge samples 330/330
+Side views RB20Profile W15Profile mean delta 15.97
+Side views W15Profile SF24Profile mean delta 13.10
+Side views SF24Profile RB20Profile mean delta 12.14
+UE capture passed. Inspect 44 images
