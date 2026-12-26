@@ -31,6 +31,14 @@ int main() {
 
     // Evaluate the visible motion at a low frame rate and the fastest
     // test cadence. A skip to power-complete must always leave zero offsets.
+    for(int rate:{24,60,144,240})for(int k=0;k<rate*5;++k) {
+        const double t=26.+double(k)/rate;
+        const auto pose=brace(t);
+        check(pose.out>=0. && pose.out<=1. && pose.curl>=0. && pose.curl<=1.,"brace bounds");
+        if(t>=27.65 && t<=28.86)check(pose.out==0.,"hand drifts on halo");
+        if(t>=27.78 && t<=28.74)check(pose.curl==1.,"incomplete finger hold");
+        if(t<=26.90 || t>=29.77)check(pose.out==1. && pose.curl==0.,"offscreen reset");
+    }
     double peak=0.;
     for(int rate:{24,30,60,144,240})for(int hand:{0,1}) {
         auto p=reach(30.,hand);

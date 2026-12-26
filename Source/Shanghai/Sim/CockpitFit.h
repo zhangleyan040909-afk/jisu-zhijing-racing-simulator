@@ -41,4 +41,16 @@ inline Approach reach(double seconds, int hand) {
     return {-7.5*(1.-close),side*(7.3*(1.-close)+2.*lift*(1.-lift)),
             -10.6*(1.-lift)+1.6*lift*(1.-close),side*15.*(1.-close)};
 }
+
+// The palm reaches the rail first. Curl and release precede any lift
+// away from it. Values depend solely on scene time, including on replay.
+struct Brace { double out,curl; };
+inline Brace brace(double t) {
+    auto ease=[t](double a,double b) {
+        const double u=std::clamp((t-a)/(b-a),0.,1.);
+        return u*u*(3.-2.*u);
+    };
+    return {1.-ease(26.90,27.65)+ease(28.86,29.77),
+            ease(27.50,27.78)*(1.-ease(28.74,29.04))};
+}
 } // namespace shsim::cockpit
