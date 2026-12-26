@@ -29,8 +29,7 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     auto AtHub=[&](double A,double Radius,double Z) {
         return Ray(A)*Radius+Out*(Z+Pack.center);
     };
-    const bool Detailed=Variant==0;
-    const int32 Slices=Detailed?WheelStudy::Study::rotor(bFront).columns:64;
+    const int32 Slices=WheelStudy::Study::rotor(bFront).columns;
     for(int32 I=0;I<Slices;++I)
     {
         const double A=I*2.*UE_DOUBLE_PI/Slices,B=(I+1)*2.*UE_DOUBLE_PI/Slices;
@@ -44,24 +43,26 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
             Arc(Bell,.027,.055,Sign*.027,Sign*.027,Out*Sign);
             Arc(Slots,.008,.027,Sign*.036,Sign*.027,Out*Sign);
         }
-        if(!Detailed)
+    }
+    // Index the spline seats independently of the ventilation grid. This
+    // keeps the bell attachment pitch exact even with 180 rear columns.
+    for(int32 I=0;I<16;++I)
+    {
+        const double A=I*UE_DOUBLE_PI/8.;
+        auto Seat=[&](double T,double Rad) {
+            const double U=(Rad-.055)/(Bore-.055);
+            return AtHub(T,Rad,.027+U*(H-.027)+.00032);
+        };
+        Slots.Quad(Seat(A-.054,.059),Seat(A+.054,.059),
+                   Seat(A+.033,Bore-.0019),Seat(A-.033,Bore-.0019),Out);
+        if(I%2==0)
         {
-            const auto Normal=Ray((A+B)*.5);
-            Arc(Disc,R,R,-H,H,Normal);
-            for(double Sign:{-1.,1.})
-                Slots.Quad(AtHub(A,R+.00045,Sign*.002),AtHub(B-.024,R+.00045,Sign*.002),
-                           AtHub(B-.024,R+.00045,Sign*.011),AtHub(A,R+.00045,Sign*.011),Normal);
-        }
-        if((I*16)%Slices<16)
-            Arc(Slots,.062,Bore-.004,H+.008,H+.002,Out);
-        if((I*8)%Slices<8)
-        {
-            const FVector Centre=AtHub(A,.052,.027);
-            Tube(Bell,Centre,Centre+Out*.006,.0055);
-            Slots.Box(Centre+Out*.006,{.003,.001,.003});
+            const FVector Centre=AtHub(A,.047,.027);
+            Tube(Bell,Centre,Centre+Out*.004,.006);
+            RingBolt(Bell,Slots,Centre+Out*.004,Out,.0058);
         }
     }
-    if(Detailed)WheelStudy::VentWall(Disc,Slots,bFront,Side);
+    WheelStudy::VentWall(Disc,Slots,bFront,Side);
     // Two cheeks straddle the rotor, linked by three bridges above the OD.
     const double Center=bFront ? UE_DOUBLE_PI+.16 : -.26;
     const double Base=R*.635, Tip=R+Pack.caliperExtra;
@@ -97,19 +98,8 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
         }
         if(K%4<2)Plate(Casting,Tip,Tip,-.019,.019,Normal);
     }
-    // Stub axle and inboard intake. The mouth moves with the steering axis.
-    Tube(Hardware,Out*(Pack.center+.024),Out*(Pack.outer-.014),.024);
-    if(Detailed)WheelStudy::Cooling(Mount,Casting,Hardware,bFront,Side);
-    else
-    {
-    const double Axle=.008-shsim::coachwork::TyreProfile::fitted(bFront).inner();
-    const FRing Inlet{.144,Side*(Axle-.021),.023,.029,.074,.57,.017};
-    Loft(Mount,{{-.007,Side*(Axle-.024),.014,.037,.082},Inlet},nullptr,0,true);
-    Duct(Mount,Mount,Mount,Inlet,.048);
-    for(int32 N=-2;N<=2;++N)
-        Tube(Hardware,{.132,Side*(Axle-.039),.023+N*.018},
-                      {.132,Side*(Axle-.003),.023+N*.018},.0015);
-    }
+    WheelStudy::Spindle(Bell,Slots,bFront,Side);
+    WheelStudy::Cooling(Mount,Casting,Hardware,bFront,Side);
     const FLinearColor Finish[]={{.125f,.139f,.172f},{.252f,.31f,.328f},{.306f,.122f,.092f}};
     Mount.Upload(Caliper,0,Paint,{.009f,.011f,.014f},2.f,.34f,.18f);
     Casting.Upload(Caliper,1,Paint,Finish[Variant],0.f,.27f,.69f);
