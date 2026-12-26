@@ -111,7 +111,7 @@ void AShanghaiCar::CaptureDrive()
             {5428.,0.,0.,TEXT("SF24Brake"),false},
             {5428.,0.,0.,TEXT("RearBrake"),false},
             {5428.,0.,0.,TEXT("WetGrid"),false},
-            {5428.,0.,0.,TEXT("StartBoxes"),false},
+            {shsim::RaceControl::gridStation(3),shsim::RaceControl::gridLane(3),0.,TEXT("StartBoxes"),false},
             {5390.,0.,0.,TEXT("Gantry"),false},
             {4570.,0.,0.,TEXT("BackStraight"),false},
             {135.,0.,0.,TEXT("Verge"),false},
@@ -137,10 +137,10 @@ void AShanghaiCar::CaptureDrive()
             bSettings=I==13;
             bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
+            SelectSetup(I==38?0:I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
             StartDrive(1);
             if(I==12 || I==14)Drive.run.compound=4;
-            Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
+            Drive.place(View.S,View.Right,I==38 ? 0. : I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
             if(I==12 || I==14)
             {
                 Drive.wetness=.94;
@@ -184,9 +184,9 @@ void AShanghaiCar::CaptureDrive()
                         Camera->SetFieldOfView(62.f);
                     }
                     else {
-                        const FVector Eye=I==38?FVector(-1750.,-230.,815.):I==39?FVector(-1050.,366.,118.):
+                        const FVector Eye=I==38?FVector(-1750.,35.,815.):I==39?FVector(-1050.,366.,118.):
                             I==40?FVector(-1330.,-327.,157.):FVector(-978.,-584.,71.);
-                        const FVector Subject=I==38?FVector(540.,0.,20.):I==39?FVector(760.,-305.,352.):
+                        const FVector Subject=I==38?FVector(540.,255.,20.):I==39?FVector(760.,-305.,352.):
                             I==40?FVector(520.,70.,134.):FVector(30.,-218.,84.);
                         Camera->SetRelativeLocationAndRotation(Eye,(Subject-Eye).Rotation());
                         Camera->SetFieldOfView(I==38?61.f:I==39?84.f:64.f);
