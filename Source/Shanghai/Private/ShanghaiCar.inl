@@ -1,5 +1,5 @@
 // Included after ShanghaiMesh::FSurface in ShanghaiGeometry.cpp.
-#include "Sim/BodyProfiles.h"
+#include "Sim/UpperBody.h"
 #include <initializer_list>
 #include <vector>
 
@@ -350,19 +350,21 @@ namespace ShanghaiCoachwork
 
     #include "ShanghaiHardware.inl"
     #include "ShanghaiBodywork.inl"
+    #include "ShanghaiUpperBody.inl"
 
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
                     const BodyProfile& Shape, int32 Variant, double Side, bool bRival)
     {
-        const double W=bFront ? .153 : .192;
+        const auto Casing=FTyreSection::fitted(bFront);
+        const double W=Casing.halfWidth;
         FSurface Tyre, Rim, Hub, Marking;
         auto Radial=[](double Angle) { return FVector(FMath::Cos(Angle),0,FMath::Sin(Angle)); };
-        constexpr int32 Segments=96;
+        const int32 Segments=bRival?96:144;
         for (int32 J=0; J<Segments; ++J)
         {
             const FVector A=Radial(J*2.*UE_DOUBLE_PI/Segments);
             const FVector B=Radial((J+1)*2.*UE_DOUBLE_PI/Segments);
-            const FVector Edge(0,W-.039,0);
+            const FVector Edge(0,Casing.halfTread,0);
             Tyre.Quad(A*.36-Edge,A*.36+Edge,B*.36+Edge,B*.36-Edge,A+B);
             const int32 First=Tyre.Normals.Num()-4;
             for (int32 K=0; K<4; ++K)
@@ -380,16 +382,20 @@ namespace ShanghaiCoachwork
                 };
                 // A rounded shoulder with radial normals blending into the
                 // sidewall. Keep the rolling radius used by the simulation.
-                for(int32 K=0;K<5;++K)
+                const int32 Steps=bRival?4:9;
+                for(int32 K=0;K<Steps;++K)
                 {
-                    const double U=UE_DOUBLE_PI*K/10., V=UE_DOUBLE_PI*(K+1)/10.;
-                    Ring(Tyre,.321+.039*FMath::Cos(U),W-.039+.039*FMath::Sin(U),
-                         .321+.039*FMath::Cos(V),W-.039+.039*FMath::Sin(V),A+B+Axis);
+                    const auto L=Casing.corner(double(K)/Steps),R=Casing.corner(double(K+1)/Steps);
+                    Ring(Tyre,L.r,L.y,R.r,R.y,A+B+Axis);
+                    const double Rise=FTyreSection::radius-FTyreSection::shoulder;
+                    const double Width=W-Casing.halfTread;
                     for(int32 I=Tyre.Positions.Num()-4;I<Tyre.Positions.Num();++I)
                     {
-                        const FVector P=Tyre.Positions[I];
-                        const FVector R=FVector(P.X,0,P.Z).GetSafeNormal();
-                        Tyre.Normals[I]=(P-R*32.1-Axis*((W-.039)*100.)).GetSafeNormal();
+                        const FVector P=Tyre.Positions[I]*.01;
+                        const FVector Ray=FVector(P.X,0,P.Z);
+                        const double Axial=(FMath::Abs(P.Y)-Casing.halfTread)/(Width*Width);
+                        const double RadialSlope=(Ray.Size()-FTyreSection::shoulder)/(Rise*Rise);
+                        Tyre.Normals[I]=(Ray.GetSafeNormal()*RadialSlope+Axis*Axial).GetSafeNormal();
                     }
                 }
                 Ring(Tyre,.321,W,.257,W,Axis);
@@ -404,7 +410,7 @@ namespace ShanghaiCoachwork
                 Ring(Marking,.314,W+.001,.310,W+.001,Axis);
                 Ring(Marking,.262,W+.001,.259,W+.001,Axis);
                 // Compound dashes and paired timing witness marks.
-                const int32 Stamp=J%48;
+                const int32 Stamp=J%(Segments/2);
                 if(bRival && (Stamp<12 || Stamp==13 || Stamp==15))
                     Ring(Marking,.301,W+.001,.275,W+.001,Axis);
                 if(bRival && (Stamp==0 || Stamp==6)) Ring(Hub,.293,W+.002,.28,W+.002,Axis);
@@ -437,6 +443,16 @@ namespace ShanghaiCoachwork
             if(!bRival)
             {
                 Sidewall(Marking,Hub,W,S);
+                // A concentric cover rim with moulded witness tabs.
+                for(int32 K=0;K<32;++K)
+                {
+                    const double A=K*UE_DOUBLE_PI/16.,B=A+.075;
+                    const FVector P=Radial(A),Q=Radial(B);
+                    Rim.Quad(P*.239+Axis*(W-.0006),Q*.239+Axis*(W-.0006),
+                             Q*.233+Axis*(W+.0008),P*.233+Axis*(W+.0008),Axis);
+                    Hub.Quad(P*.233+Axis*(W+.0008),Q*.233+Axis*(W+.0008),
+                             Q*.231+Axis*(W-.001),P*.231+Axis*(W-.001),Axis);
+                }
                 const FVector Valve=Radial(.48)*.189+Axis*(W-.012);
                 Tube(Rim,Valve,Valve+Axis*.016,.007);
                 RingBolt(Rim,Hub,Valve+Axis*.016,Axis,.006);
@@ -469,6 +485,11 @@ namespace ShanghaiCoachwork
             }
         }
         Hub.Box({0,0,0},{.005,W+.002,.005});
+        // Offset every surface of the rear wheel axially. The mounting
+        // points and spin axis stay in the original vehicle frame.
+        if(Casing.dish>0.)
+            for(FSurface* Layer:{&Tyre,&Rim,&Hub,&Marking})
+                for(FVector& P:Layer->Positions)P.Y-=100.*Side*Casing.dish;
         const FLinearColor Metal[]={{.125f,.138f,.165f},{.198f,.235f,.258f},{.165f,.157f,.149f}};
         Tyre.Upload(Wheel,0,Paint,{.014f,.015f,.017f},3.f,.69f,0.f,true);
         Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.31f,.65f);
@@ -481,6 +502,7 @@ void AShanghaiCar::BuildCar(bool bRival)
 {
     using namespace ShanghaiCoachwork;
     FSurface Shell, Carbon, Accent, Alloy, Dark, Helmet, Visor, Halo, Fairings, White, Stop;
+    FSurface HelmetInk,HelmetSeal;
     const double Front=Drive.car.setup.frontArm;
     const double Rear=-Drive.car.setup.rearArm;
     const int32 Variant=Drive.paint;
@@ -493,8 +515,10 @@ void AShanghaiCar::BuildCar(bool bRival)
 
     // Two-level floor, rear diffuser throat, longitudinal skid plank and
     // chassis with a continuous upper nose taper into the centre of the wing.
-    Loft(Carbon,{{-2.19,0,.141,.515,.095,.29},{-1.535,0,.099,.543,.048,.34},
-                 {-1.239,0,.078,.589,.034,.25},{-1.086,0,.075,.776,.031,.24},
+    using FFloor=shsim::coachwork::FloorGuide;
+    Loft(Carbon,{{-2.19,0,.141,.515,.095,.29},{-1.535,0,.099,FFloor::rear,.048,.34},
+                 {-1.239,0,.078,FFloor::transition,.034,.25},{FFloor::endX,0,.077,FFloor::exit,.033,.25},
+                 {-1.139,0,.076,.667,.032,.25},{-1.086,0,.075,.776,.031,.24},
                  {-.862,0,.074,.829,.03,.25},{-.475,0,.068,.835,.024,.25},
                  {.203,0,.068,.824,.024,.26},{.447,0,.071,.786,.027,.26},
                  {.618,0,.087,.651,.038,.32},{.763,0,.118,.36,.061,.41}});
@@ -536,14 +560,9 @@ void AShanghaiCar::BuildCar(bool bRival)
 
     // The spine is cut short on the RB20 shape. SF-24 keeps the triangular
     // inlet and long fin. The W15 version carries a central intake divider.
-    const double H=Style.shoulder;
     const FRing Intake{-.686,0,1.043,bBlue?.137:(bSilver?.165:.120),
                       bScarlet?.105:.095,bBlue?.86:(bSilver?.62:.72),bScarlet?-.46:-.09};
-    Loft(Cowl,{{-2.089,0,.417,.121,.108,.59},{-1.905,0,.436,.154,.144,.69},
-               {-1.668,0,.478,.201,.164,.65},{-1.424,0,.523,.234,.207,.65},
-               {-1.191,0,.594,.248,H-.496,.71},{-1.031,0,.631,.239,.36,.81},
-               {-.928,0,.677,.219,.409,.78},{-.789,0,.693,.187,.374,.69},
-               {-.738,0,.68,.165,.263,.62}},&Accent,bSilver?12:9);
+    EngineCover(Style,Cowl,Carbon,Accent,Fairings,Alloy,Dark,bRival);
     Loft(Cowl,{{-2.018,0,.591,.009,.081,.41},{-1.786,0,.728,.012,.167,.38},
                {-1.326,0,.858,.014,.185,.46},{-1.034,0,.917,.017,.179,.48},
                {-.847,0,.968,.019,.153,.55}},&Accent,bBlue?9:1);
@@ -554,7 +573,15 @@ void AShanghaiCar::BuildCar(bool bRival)
     if(!bBlue) Tube(Carbon,{-.681,0,.938},{-.681,0,1.137},.009);
     Loft(Accent,{{-.984,0,1.127,.025,.022},{-.824,0,1.160,.028,.036},
                  {-.717,0,1.160,.026,.028}});
-    Tube(Carbon,{-.799,-.154,1.182},{-.799,.154,1.182},.022);
+    Loft(Carbon,{{-.854,0.,1.177,.141,.012,.51},{-.832,0.,1.181,.153,.021,.48},
+                 {-.794,0.,1.182,.153,.027,.49},{-.759,0.,1.182,.144,.021,.59}});
+    for(double LensSide:{-1.,1.})
+    {
+        const auto Y=LensSide*.104;
+        Loft(Dark,{{-.766,Y,1.182,.025,.018},{-.756,Y,1.182,.024,.017}});
+        Loft(Alloy,{{-.7564,Y,1.182,.016,.013},{-.754,Y,1.182,.014,.011}});
+        Loft(Dark,{{-.7544,Y,1.182,.011,.009},{-.753,Y,1.182,.009,.008}});
+    }
     for (double S:{-1.,1.})
     {
         Tube(bBlue?Accent:Fairings,{-.799,S*.136,1.182},{-.799,S*.158,1.182},.0225);
@@ -763,7 +790,7 @@ void AShanghaiCar::BuildCar(bool bRival)
             const double Hub=S*Drive.car.setup.track*.5;
             const double Pickup=bForward ? Style.frontPickup : Style.rearPickup;
             const double Arm=bSilver ? .46 : (bScarlet ? .542 : .484);
-            const double Edge=Hub-S*(bForward?.143:.179);
+            const double Edge=Hub-S*(FTyreSection::fitted(bForward).inner()-.008);
             Fairing(Carbon,{X-Arm,S*.084,.327},{X,Edge,.231},.046,.012);
             Fairing(Carbon,{X+.184,S*.065,bForward?.294:.268},{X,Edge,.231},.039,.013);
             Fairing(Carbon,{X-Arm*.86,S*.075,bForward?.473:.421},{X,Edge,.451},.051,.013);
@@ -975,11 +1002,7 @@ void AShanghaiCar::BuildCar(bool bRival)
 
     Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
     Loft(Helmet,{{-.695,0,.721,.149,.101},{-.52,0,.704,.216,.127},{-.311,0,.632,.151,.095}});
-    Loft(Helmet,{{-.662,0,.866,.071,.086},{-.572,0,.879,.133,.149},
-                 {-.491,0,.882,.157,.163},{-.397,0,.868,.145,.151},
-                 {-.317,0,.83,.126,.104},{-.274,0,.788,.085,.046}});
-    Loft(Visor,{{-.508,0,.89,.161,.053},{-.393,0,.89,.153,.063},
-                {-.296,0,.882,.109,.051},{-.271,0,.877,.069,.031}});
+    DriverHelmet(Variant,Helmet,Visor,HelmetInk,HelmetSeal,bRival);
 
     const FLinearColor Bodies[]={{.008f,.019f,.063f},{.436f,.535f,.588f},{.655f,.007f,.011f}};
     const FLinearColor Stripes[]={{1.f,.536f,.002f},{.002f,.633f,.482f},{1.f,.625f,.028f}};
@@ -990,7 +1013,10 @@ void AShanghaiCar::BuildCar(bool bRival)
     Alloy.Upload(Body,3,Paint,{.253f,.28f,.309f},0.f,.24f,.83f);
     Dark.Upload(Body,4,Paint,{.004f,.005f,.008f},0.f,.54f,.06f);
     Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.62f,.012f) : FLinearColor(.86f,.89f,.92f));
-    Visor.Upload(Body,6,Paint,{.014f,.058f,.115f},0.f,.12f,.68f);
+    const FLinearColor LensTint[]={{.018f,.055f,.118f},{.018f,.094f,.076f},{.144f,.058f,.008f}};
+    Visor.Upload(Body,6,Paint,LensTint[Variant],0.f,.12f,.72f);
+    HelmetInk.Upload(Body,13,Paint,bBlue?Highlights[0]:(bSilver?Stripes[1]:Bodies[2]),0.f,.24f,.17f);
+    HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.45f,.08f);
     Halo.Upload(Body,7,Paint,{.013f,.018f,.024f},2.f,.4f,.19f);
     Fairings.Upload(Body,9,CoachPaint,Highlights[Variant],0.f,.31f,.08f);
     White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);

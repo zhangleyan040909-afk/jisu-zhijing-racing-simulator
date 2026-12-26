@@ -152,7 +152,8 @@ namespace ShanghaiService
             const FVector Old = OldWheel(X,Y);
             const FVector Fresh(X-End*(1.-Align)*.89,Y+Side*((1.-Fit)*.65+(1.-Approach)*.22),
                                 .36+Lift+(1.-Fit)*(.17-Lift));
-            FreshWheel(Part,Fresh,X>0. ? .153 : .192);
+            const auto Casing=shsim::coachwork::TyreProfile::fitted(X>0.);
+            FreshWheel(Part,Fresh-Out*Casing.dish,Casing.halfWidth);
             const double Work = Approach-Release;
             const FVector Take(Old.X+End*.32,Side*(1.83+.22*Retreat+.23*Phase(T,.29,.45)),0);
             const FVector FitFeet(Fresh.X-End*(.33+.42*Release),Side*(2.02+.24*Retreat-.18*Fit),0);
