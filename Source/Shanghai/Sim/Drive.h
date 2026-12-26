@@ -20,6 +20,14 @@ struct Drive {
     bool limiter=false, running=false;
     double wetness=0; // 0..1, preserved when restarting the same weather
     bool boost=false, drsRequest=false, drsAvailable=false;
+    int keyResponse=1; // 0 fine, 1 progressive, 2 quick. Persists across sessions.
+
+    double keyHoldSeconds() const { return keyTime_; }
+    void releaseSteering() {
+        clearHold();
+        // Remove the command, never teleport the steering rack.
+        if(input.steeringSource==SteeringSource::Keys)input.steer=0.;
+    }
 
     // Authored time-trial zones for the back straight and main straight.
     // The latter straddles the control line. No opponent gap is required.
@@ -54,6 +62,7 @@ struct Drive {
         car.speed=speed;
         road=track.project(car.x,car.y);
         input={};
+        clearHold();
         remainder=0;
         kerbSound=looseSound=0;
     }
@@ -117,6 +126,31 @@ struct Drive {
         return (road.s>=5050 || road.s<=230) && road.offset>8 && road.offset<=18;
     }
 private:
+    double keyTime_=0., keyTravel_=0.;
+    int keySide_=0;
+
+    void clearHold() { keyTime_=keyTravel_=0.; keySide_=0; }
+
+    double keyDemand(double direction) {
+        const int side=(direction>0.)-(direction<0.);
+        if(!side || side!=keySide_)clearHold();
+        if(!side)return 0.;
+        keySide_=side;
+        keyTime_+=Vehicle::dt;
+        // Integrate a speed-dependent clock, not the previous steering lock.
+        // A change in road speed cannot skip ahead on the hold curve.
+        const double speed2=car.speed*car.speed;
+        const double duration=.365+.43*speed2/(speed2+800.);
+        constexpr double scales[]={1.21,1.,.79};
+        const double full=duration*scales[std::clamp(keyResponse,0,2)];
+        keyTravel_=(std::min)(1.,keyTravel_+Vehicle::dt/full);
+        const double t=keyTravel_;
+        // A small linear term gives feedback from the first physics tick.
+        // The quintic ramps up gently, then settles near full lock.
+        const double ease=t*t*t*(10.+t*(6.*t-15.));
+        return side*(.15*t+.85*ease);
+    }
+
     bool wingAllowed(double brake) const {
         return drsZone(road.s) && !limiter && !run.servicing() && !lane()
             && wetness<=.10 && brake<.001 && input.brake<.001 && car.speed>=20.
@@ -191,6 +225,7 @@ private:
         const double press=targetBrake>input.brake?6.8:10.;
         input.brake=slew(input.brake,targetBrake,input.axisBrake?23.:press);
         const auto source=demand.steeringSource;
+        if(source!=SteeringSource::Keys)clearHold();
         if(source!=SteeringSource::Neutral && source!=input.steeringSource) {
             // Do not reinterpret keyboard lock as full mechanical lock
             // when the wheel starts reporting a nonzero axis.
@@ -198,16 +233,17 @@ private:
             input.steeringSource=source;
         }
         if(input.steeringSource==SteeringSource::Keys) {
-            const double fast=std::clamp((car.speed-12.)/58.,0.,1.);
-            const bool unwind=input.steer*demand.steer<0. || demand.steer==0.;
-            // Quick countersteer to centre, then progressive buildup.
-            // A short tap on the straight commands less than a held key.
-            const double rate=unwind ? 8.5 : 2.9-1.55*fast+4.5*std::abs(input.steer);
+            const double requested=keyDemand(demand.steer);
             const double braking=std::clamp(demand.brake*car.speed/14.,0.,1.);
             const double lean=std::clamp((car.speed-18.)/27.,0.,1.);
             const double reserve=(.42-.17*lean)*TyreSpec::get(car.compound).waterScale(wetness,car.speed);
             const double limit=input.axisBrake ? 1. : 1.-braking*(1.-reserve);
-            input.steer=slew(input.steer,unwind?0.:demand.steer*limit,rate);
+            const double target=std::clamp(requested,-limit,limit);
+            // Shed old lock quickly. Reverse through centre before applying
+            // the other direction; a brake release cannot dump full lock.
+            const bool reversing=input.steer*target<0.;
+            const bool unload=reversing || std::abs(target)<std::abs(input.steer);
+            input.steer=slew(input.steer,reversing?0.:target,unload?10.5:5.8);
         } else if(input.steeringSource==SteeringSource::Rim) {
             input.steer=demand.steer;
         } else {
@@ -232,7 +268,7 @@ public:
         input.drs=drsRequest && wingAllowed(demand.brake);
         const int previousStops=run.stops;
         if(run.servicing()) {
-            input={};car.speed=car.lateralSpeed=car.yawRate=0;
+            input={};clearHold();car.speed=car.lateralSpeed=car.yawRate=0;
             GroundForces pit;
             pit.wetness=wetness;
             car.step(input,1.,pit);

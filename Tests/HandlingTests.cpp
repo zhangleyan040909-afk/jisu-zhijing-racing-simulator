@@ -39,10 +39,11 @@ void pulse(double speed) {
     for(int i=0;i<72;++i)r.tick(keys(1));
     int counter=0;
     while(r.car.steering>0 && counter<120) {r.tick(keys(-1));++counter;}
-    check(heading>0.15 && std::abs(d.car.steering)<.0001,"a tap turns then unwinds");
+    check(heading>0. && std::abs(d.car.steering)<.0001,"a tap turns then unwinds");
     check(counter>5 && counter<=48,"reverse crosses centre within 200ms");
-    if(speed>70.)check(heading<.8 && peak<.4,"short straight-line correction");
-    else check(heading>1.3 && peak>3.5,"low speed retains authority");
+    if(speed>70.)check(heading>.035 && heading<.14 && peak<.10,"small high-speed correction");
+    else check(heading>.20 && heading<.6 && peak>.8 && peak<1.8 && r.keyHoldSeconds()>0.,
+               "gentle low-speed tap and active countersteer");
     std::printf("%.0f m/s 100ms tap: peak %.3f deg, heading at 500ms %.3f deg, reversal %.1f ms\n",
         speed,peak,heading,1000*Vehicle::dt*counter);
 }

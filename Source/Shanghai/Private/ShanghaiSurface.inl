@@ -43,10 +43,11 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                {-3800,3800,-7.6},FVector::UpVector);
     constexpr int32 Columns=97;
     FVector Field[2][Columns];
+    // Cache the two rows straddling this strip in each material.
+    int32 Samples[2][2][Columns];
     for(int32 Row=0;Row<=96;++Row)
     {
         auto& Current=Field[Row%2];
-        auto& Prior=Field[(Row+1)%2];
         for(int32 Col=0;Col<Columns;++Col)
         {
             const double X=(Col-48)*24., Y=(Row-38)*24.;
@@ -56,10 +57,27 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             const double Edge=FMath::Min(FMath::Min(Col,96-Col),FMath::Min(Row,96-Row));
             const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(54.,101.,Range);
             Current[Col]=FVector(X,Y,-7.18+Gain*(7.18+Hill));
+            Samples[0][Row%2][Col]=Samples[1][Row%2][Col]=-1;
             if(Col && Row)
             {
-                FSurface& Mat=(Col/4+Row/6)%3 ? Grass : Layers.Turf;
-                Mat.Quad(Prior[Col-1],Prior[Col],Current[Col],Current[Col-1],FVector::UpVector);
+                const int32 Patch=(Col/4+Row/6)%3 ? 0 : 1;
+                FSurface& Mat=Patch==0 ? Grass : Layers.Turf;
+                auto Corner=[&](int32 R,int32 C)
+                {
+                    int32& Index=Samples[Patch][R%2][C];
+                    if(Index<0)
+                    {
+                        const auto& Pt=Field[R%2][C];
+                        Index=Mat.Positions.Num();
+                        Mat.Positions.Add(Pt*100.);
+                        const double Pitch=-.032*FMath::Cos(Pt.X*.023+Pt.Y*.016);
+                        Mat.Normals.Add(FVector(Pitch,Pitch*.67,1.).GetSafeNormal());
+                    }
+                    return Index;
+                };
+                const int32 A=Corner(Row-1,Col-1), B=Corner(Row-1,Col);
+                const int32 C=Corner(Row,Col), D=Corner(Row,Col-1);
+                Mat.Indices.Append({A,D,C,A,C,B});
             }
         }
     }
@@ -381,6 +399,40 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
     Trace(4656.,22,1.93,-1.13);
     Trace(438.,17,1.36,-1.14);
     Trace(867.,14,1.18,-.67);
+    // Rubber fragments collect off the loaded line. Project short torn edges
+    // onto both station samples so camber and elevation stay continuous.
+    for(int32 Turn : {1,2,6,8,11,13,14,16})
+    {
+        const double S=shsim::Circuit::TurnS[Turn-1];
+        const int32 Outside=Turn==11 || Turn==16 ? 1 : -1;
+        for(int32 J=0;J<158;++J)
+        {
+            const double T=S-36.+((J*947+Turn*107)%807)*.115;
+            const double Edge=shsim::surfaceAt(T,0.).halfWidth;
+            const double D=Outside*(Edge-.32-((J*433+Turn*11)%149)*.011);
+            const auto P=Circuit.at(T), Q=Circuit.at(T+.049+(J%9)*.009);
+            const double W=.014+.006*(J%5);
+            const double Skew=.034*FMath::Cos(T*3.3);
+            (J%3 ? Scuff : Rubber).Quad(At(P,D-W,.011),At(P,D+W,.011),
+                At(Q,D+W*.6+Skew,.011),At(Q,D-W*.4+Skew,.011),FVector::UpVector);
+        }
+    }
+    // Recessed drain grates sit beyond the white edge and clear the curb.
+    for(int32 Index=0;Index<146;++Index)
+    {
+        const double S=Index*37.+11.;
+        const double D=-(shsim::surfaceAt(S,0.).halfWidth+.68);
+        if(shsim::kerbZone(S,-1)>.01 || shsim::kerbZone(S+1.,-1)>.01)continue;
+        const auto P=Circuit.at(S), Q=Circuit.at(S+1.);
+        Rubber.Quad(At(P,D-.165,.008),At(P,D+.165,.008),
+                    At(Q,D+.165,.008),At(Q,D-.165,.008),FVector::UpVector);
+        for(int32 J=0;J<8;++J)
+        {
+            const auto A=Circuit.at(S+.02+J*.122), B=Circuit.at(S+.081+J*.122);
+            Scuff.Quad(At(A,D-.134,.014),At(A,D+.134,.014),
+                       At(B,D+.134,.014),At(B,D-.134,.014),FVector::UpVector);
+        }
+    }
 
     // Small broken streaks where tyres clip the painted kerb. Sample the
     // same parabolic ridge as the tyre solver, including entry and exit ramps.

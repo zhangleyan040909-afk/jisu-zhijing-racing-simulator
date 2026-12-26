@@ -25,8 +25,8 @@ try {
         if ($LASTEXITCODE) { throw "ShanghaiEditor build failed. See $report\build.log" }
     }
     if (!$BuildOnly) {
-        $params = @($project,'-unattended','-nosplash','-nosound','-nop4','-nullrhi',
-                    "-ExecCmds=Automation RunTest $expected;Quit", "-ReportExportPath=$report",
+        $params = @($project,'-unattended','-nosplash','-nosound','-nop4','-nullrhi','-NoEnginePlugins','-EnablePlugins=ProceduralMeshComponent',
+                    "-ExecCmds=Automation SetFilter Product;RunTest $expected;Quit", "-ReportExportPath=$report",
                     "-abslog=$report\editor.log",'-NoLiveCoding','-corelimit=4')
         & $cmd @params *> "$report\console.log"
         if ($LASTEXITCODE) { throw "UnrealEditor-Cmd returned $LASTEXITCODE. See $report" }

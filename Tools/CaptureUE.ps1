@@ -38,7 +38,8 @@ try {
     $frames = @{}
     foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service',
                       'T1','T2','T6','T11','T13','Hairpin','Lotus','Galleries','MainStraight','Uprights',
-                      'WingClosed','WingOpen','WetTyres','Preferences','Tread','CockpitData','Grid','Field','Rain') {
+                      'WingClosed','WingOpen','WetTyres','Preferences','Tread','CockpitData','Grid','Field','Rain',
+                      'RB20Day','W15Day','SF24Day','Dawn','Dusk','Overpass','Trees','Mirrors') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)

@@ -32,11 +32,15 @@ $csv=Get-ChildItem -LiteralPath (Join-Path (Split-Path (Split-Path $report)) 'Te
     Where-Object LastWriteTimeUtc -gt $start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
-if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 39){throw "Bad telemetry data"}
+if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 42){throw "Bad telemetry data"}
 $prev=-1.
 foreach ($row in $data) {
     foreach ($field in 'fl_slip','fr_slip','rl_slip','rr_slip','floor_contact') {
         if($row.$field -notmatch '^-?\d+\.\d{4}$'){throw "Missing or non-finite $field in telemetry"}
+    }
+    if($row.key_profile -notmatch '^[0-2]$' -or $row.key_hold_ms -notmatch '^\d+\.\d{2}$' -or
+        $row.rack_deg -notmatch '^-?\d+\.\d{5}$' -or [math]::Abs([double]$row.rack_deg) -gt 29) {
+        throw 'Invalid steering telemetry'
     }
     if ($row.compound -notmatch '^[0-4]$' -or [double]$row.floor_contact -lt 0 -or [double]$row.floor_contact -gt 1 -or
         [double]$row.world_s -le $prev -or [int]$row.position -notin 1..6 -or

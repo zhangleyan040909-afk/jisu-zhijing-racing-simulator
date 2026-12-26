@@ -19,10 +19,51 @@ double braking(double gradient) {
     check(car.speed <= .05,"did not stop");
     return car.x;
 }
+
+void contactWidth() {
+    for(double half:{.153,.192}){
+        double previous=0.;
+        for(int step=-50;step<=270;++step){
+            const TreadFootprint tread{8.+step*.005,half};
+            const double coverage=tread.beyond(8.);
+            check(coverage>=previous && coverage<=1. && coverage-previous<.025,
+                  "continuous across road edge");
+            previous=coverage;
+            double integral=0.;
+            for(int j=0;j<1000;++j){
+                const double x=(j+.5)*.002-1.;
+                const double t=std::clamp((tread.centre+tread.half*x-8.)/1.10,0.,1.);
+                integral+=.002*.75*(1.-x*x)*4.*t*(1.-t);
+            }
+            check(std::abs(tread.kerbHeightFactor(8.,1.)-integral)<1.e-6,
+                  "pressure-weighted relief agrees with numerical integration");
+        }
+        check(TreadFootprint{8.,half}.beyond(8.)==.5,"half on each surface");
+    }
+    Drive d;
+    d.reset();
+    double last=1.;
+    for(int step=-25;step<=25;++step) {
+        d.place(4200.,8.2-d.car.setup.track*.5+step*.01,30.);
+        const auto contact=contactAt(d.track,d.car);
+        const double mu=contact.forces.friction[1];
+        check(mu<=last+1.e-9 && last-mu<.041 && contact.forces.friction[0]==1.,
+              "shoulder to grass progressively loads one side");
+        if(step==0){
+            std::printf("shoulder edge FR %.4f RR %.4f rolling loss %.4f\n",
+                mu,contact.forces.friction[3],contact.forces.resistance);
+            check(std::abs(mu-.715)<.03 && contact.forces.resistance>.15 &&
+                  contact.forces.resistance<.24,"split surface weight");
+        }
+        last=mu;
+    }
+    check(last==.47,"fully on grass");
+}
 }
 
 int main() {
     using namespace shsim;
+    contactWidth();
     Drive d;
     d.reset();
     double minZ=0, maxZ=0, minSlope=0, maxSlope=0;
@@ -53,7 +94,7 @@ int main() {
     check(patch.onKerb>.8 && patch.loose==0.,"kerb sound signal");
     check(patch.forces.friction[0]==1. && patch.forces.friction[2]==1. &&
           patch.forces.friction[1]<.85 && patch.forces.friction[3]<.85,"kerb-side wheels only");
-    d.place(4200,7.3);
+    d.place(4200,7.15); // Whole tread on the shoulder, clear of the grass edge.
     const auto shoulder = contactAt(d.track,d.car);
     check(shoulder.forces.friction[1]==.96 && shoulder.forces.friction[0]==1.,"flat paved shoulder");
     d.place(4200,10.);

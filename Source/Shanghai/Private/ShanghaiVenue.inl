@@ -20,24 +20,47 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             if (Style%7==0) continue;
             const FVector Root = Seat+Along*((K-(Count-1)*.5)*.601+.015*(Style%7-3));
             const double Rise=(Style%13==3 || Style%11==5) ? .327 : 0.;
-            const FVector Neck = Root+Up*(.41+Rise+.016*(Style%9))+Along*(.019*(Style%5-2));
-            const FVector Head = Neck+Up*(.162+.009*(Style%5))+Forward*(.024*(Style%4));
+            const FVector Neck = Root+Up*(.427+Rise+.017*(Style%9))+Along*(.029*(Style%5-2))
+                +Forward*(.035*(Style%6));
+            const FVector Head = Neck+Up*(.171+.009*(Style%5))+Forward*(.024*(Style%4))
+                +Along*(.015*(Style%3-1));
             FSurface& Shirt = Style%4==0 ? Navy : (Style%7==1 ? Jade :
                 (Style%5==2 ? Crystal : (Style%9==2 ? Amber : (Style%3 ? Cherry : Pearl))));
             const FVector Half = Along*(.183+.009*(Style%6));
             const FVector Waist=Root+Up*Rise;
             if(Rise>0.) Navy.Quad(Root-Half*.69,Root+Half*.69,Waist+Half*.77,Waist-Half*.77,Forward);
             const FVector Shoulder=Neck-Up*.064;
-            Shirt.Quad(Waist-Half*.77,Waist+Half*.77,Shoulder+Half,Shoulder-Half,Forward);
-            Shirt.Quad(Shoulder-Half,Shoulder+Half,Neck+Half*.55,Neck-Half*.55,Forward);
+            // The shoulder line is shared. Lean and neck height vary across the
+            // stand without duplicating two vertices on every shirt.
+            const int32 Start=Shirt.Positions.Num();
+            const bool Reverse=Along.X*Forward.Y-Along.Y*Forward.X<0.;
+            const FVector ArmSpan=Reverse ? -Half : Half;
+            for(FVector V:{Waist-ArmSpan*.77,Waist+ArmSpan*.77,
+                           Shoulder-ArmSpan,Shoulder+ArmSpan,Neck-ArmSpan*.55,Neck+ArmSpan*.55})
+            {
+                Shirt.Positions.Add(V*100.);
+                Shirt.Normals.Add(Forward);
+            }
+            for(int32 Row=0;Row<2;++Row)
+            {
+                const int32 A=Start+Row*2;
+                Shirt.Indices.Append({A,A+1,A+3,A,A+3,A+2});
+            }
             Ochre.Quad(Neck-Along*.099,Neck+Along*.099,Head+Along*.085,Head-Along*.085,Forward);
             (Style%2 ? Navy : Pearl).Quad(Head-Along*.115,Head+Along*.115,
                 Head+Along*.079+Up*.065,Head-Along*.079+Up*.065,Forward);
             if (Style%6==2)
             {
-                const FVector Hand=Head+Half*1.8+Up*.15;
+                const FVector Hand=Head+Half*(1.25+.12*(Style%5))+Up*(.12+.026*(Style%7));
                 Shirt.Quad(Neck+Half-Up*.117,Neck+Half,Hand,Hand-Up*.109,Forward);
                 Ochre.Quad(Hand-Up*.105,Hand,Hand+Along*.071+Up*.064,Hand+Along*.109-Up*.041,Forward);
+                if(Style%11==3)
+                {
+                    const FVector Tip=Hand+Up*.39+Half*.15;
+                    const FVector Edge=Tip+Half*2.14+Forward*.11-Up*.064;
+                    Pearl.Quad(Hand,Hand+Half*.093,Tip+Half*.093,Tip,Forward);
+                    (K%2?Cherry:Jade).Quad(Tip,Edge,Edge-Up*.258,Tip-Up*.235,Forward);
+                }
             }
             if(bNear)
             {
@@ -198,6 +221,105 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         for(double Z:{8.68,9.08}) Aluminium.Box(Point(0.,18.74,Z),{6.48,.041,.032},P.yaw);
         // A contrasting band runs under the roof line.
         (Bay%3==1 ? Jade : Cherry).Box(Point(0.,17.813,12.41),{6.44,.173,.101},P.yaw);
+        // Shade the pit apron under a perforated cantilever. The soffit and
+        // horizontal glazing stay above the open workshop and walking route.
+        Aluminium.Box(Point(0.,18.75,6.44),{6.49,.84,.085},P.yaw);
+        Navy.Box(Point(0.,17.88,6.44),{6.49,.078,.117},P.yaw);
+        for(int32 J=-4;J<=4;++J)
+        {
+            const double X=J*1.398;
+            Pearl.Box(Point(X,18.79,6.321),{.093,.68,.038},P.yaw);
+            if(J%2==0)
+                VenueBrace(Navy,Point(X,19.79,5.34),Point(X,18.06,6.32),.061);
+        }
+        for(double Sign:{-1.,1.})
+        {
+            const double X=Sign*5.81;
+            VenueBrace(Pearl,Point(X,20.13,11.87),Point(X,18.27,10.17),.069);
+            VenueBrace(Aluminium,Point(X,18.27,10.17),Point(X,18.27,12.11),.058);
+            if(Bay<8 || Bay>10)
+            {
+                for(int32 K=0;K<5;++K)
+                    Mark(Aluminium,Sign*3.02,19.632,4.91+K*.125,2.61,.026);
+                Mark(Navy,Sign*5.32,19.556,1.54,.113,.32);
+                Mark(Amber,Sign*5.32,19.538,1.72,.092,.054);
+                Mark(Jade,Sign*5.32,19.538,1.37,.092,.054);
+            }
+        }
+        if(Bay%2==0)
+        {
+            const FVector Pole=Point(-3.83,22.38,15.13);
+            VenueBrace(Aluminium,Pole,Pole+Up*3.96,.041);
+            Flag(Pole,Along,-Facing,Bay*7+3);
+        }
+        if(Bay==0 || Bay==30)
+        {
+            const double End=Bay==0 ? -1. : 1.;
+            auto EndPanel=[&](FSurface& Skin,double Y,double Z,double W,double H,double Shift)
+            {
+                const FVector C=Point(End*(6.72+Shift),Y,Z);
+                const FVector U=Facing*W, V=Up*H;
+                Skin.Quad(C-U-V,C+U-V,C+U+V,C-U+V,Along*End);
+            };
+            EndPanel(Navy,25.82,3.1,6.15,3.18,.01);
+            EndPanel(Crystal,25.82,6.95,6.15,.71,.01);
+            EndPanel(Crystal,25.82,10.09,5.72,1.83,.01);
+            for(int32 J=0;J<9;++J)
+            {
+                const double Y=20.15+J*1.423;
+                EndPanel(Aluminium,Y,6.41,.096,5.76,.11);
+                EndPanel(Pearl,Y,13.86,.041,1.07,.11);
+            }
+            for(double H:{1.01,3.66,5.92,7.85,9.74,11.74,13.42,14.92})
+                EndPanel(Aluminium,25.82,H,6.12,.071,.13);
+            EndPanel(Cherry,25.82,4.86,6.13,.876,.19);
+            Trackside::Lettering(Pearl,Point(End*6.99,25.82,4.86),Facing*(-End),Along*End,.184);
+            for(int32 K=0;K<10;++K)
+            {
+                const double Y=-16.9-K*3.;
+                const double H=K<3?1.9+K*2.65:11.36+(K-3)*2.29;
+                EndPanel(Navy,Y,H*.5,1.41,H*.48,.09);
+                for(double Level=1.6;Level<H-1.;Level+=3.52)
+                {
+                    EndPanel(Crystal,Y,Level,1.25,1.13,.14);
+                    EndPanel(Aluminium,Y,Level-.96,1.29,.04,.21);
+                    EndPanel(Aluminium,Y,Level,.05,1.12,.22);
+                }
+            }
+        }
+    }
+
+    // The three open team bays form a deeper room than the adjacent shallow
+    // garages. Wrap the service yard behind the workshop, not across its
+    // entrance. The live room reaches D=37.31 and X=-22.65..16.65 relative to
+    // the box, so the permanent walls stay clear even during the walk-in shot.
+    {
+        const auto BoxAxis=Circuit.at(shsim::Session::boxS);
+        const FVector LongAxis(FMath::Cos(BoxAxis.yaw),FMath::Sin(BoxAxis.yaw),0.);
+        const FVector BackAxis(-LongAxis.Y,LongAxis.X,0.);
+        const FVector Base=At(BoxAxis,24.,0.)-LongAxis*3.;
+        auto ReturnPanel=[&](FSurface& Mat,double X,double D,double H,double Width,double Depth,double Height)
+        {
+            Mat.Box(Base+LongAxis*X+BackAxis*(D-24.)+Up*H,{Width,Depth,Height},BoxAxis.yaw);
+        };
+        ReturnPanel(Navy,0.,38.31,3.15,21.83,.21,3.48);
+        ReturnPanel(Navy,0.,35.26,6.39,21.84,3.26,.134);
+        for(double Sign:{-1.,1.})
+        {
+            ReturnPanel(Navy,Sign*20.84,28.94,3.11,.87,9.42,3.39);
+            ReturnPanel(Aluminium,Sign*20.84,19.49,3.06,.88,.084,3.12);
+            ReturnPanel(Cherry,Sign*20.84,19.39,4.76,.89,.034,.11);
+        }
+        for(int32 J=-3;J<=3;++J)
+        {
+            const double X=J*5.69;
+            ReturnPanel(Crystal,X,38.,3.04,2.68,.046,1.36);
+            ReturnPanel(Pearl,X,37.93,4.46,2.69,.057,.062);
+            ReturnPanel(Aluminium,X,37.93,1.67,2.69,.057,.052);
+            ReturnPanel(Cherry,X,37.93,.42,2.8,.06,.083);
+            for(double Sign:{-1.,1.})
+                ReturnPanel(Navy,X+Sign*.91,37.879,3.05,.051,.05,1.31);
+        }
     }
 
     // The opposite ribbon after T15 leaves little room for the pit-side
@@ -343,6 +465,30 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     const auto Line=Circuit.at(0.);
     const FVector Front(-FMath::Cos(Line.yaw),-FMath::Sin(Line.yaw),0);
     const FVector Across(Front.Y,-Front.X,0);
+    // Timing arch. The central recess contains the original five light pairs.
+    const FVector Arch=At(Line,0.,7.4)+Front*.641;
+    for(double Sign:{-1.,1.})
+    {
+        const FVector Board=Arch+Across*(Sign*6.71);
+        Crystal.Box(Board,{.094,3.78,.591},Line.yaw);
+        Trackside::Lettering(Pearl,Board+Front*.11,Across,Front,.132);
+        for(int32 I=0;I<4;++I)
+            for(int32 J=0;J<4;++J)
+            {
+                const FVector C=Arch+Across*(Sign*(1.96+I*.259))+Up*((J-1.5)*.26)+Front*.14;
+                (I%2==J%2?Navy:Pearl).Quad(C-Across*.13-Up*.13,C+Across*.13-Up*.13,
+                    C+Across*.13+Up*.13,C-Across*.13+Up*.13,Front);
+            }
+    }
+    for(int32 J=-10;J<=19;++J)
+    {
+        const FVector Hook=Arch+Across*J+Up*.57-Front*.57;
+        VenueBrace(Aluminium,Hook,Hook+Up*.98,.034);
+        const double Z=J%2==0?.94:.11;
+        VenueBrace(Aluminium,Hook+Up*Z,Hook+Across+Up*(1.05-Z),.026);
+    }
+    for(double H:{.64,1.52})
+        VenueBrace(Aluminium,Arch-Across*10.+Up*H-Front*.57,Arch+Across*20.+Up*H-Front*.57,.045);
     for (int32 K=0; K<5; ++K)
     {
         for (double H : {5.73,6.37})

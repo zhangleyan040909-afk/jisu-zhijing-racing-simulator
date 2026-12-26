@@ -19,6 +19,7 @@ class UCameraComponent;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 class UDirectionalLightComponent;
+class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
@@ -42,9 +43,12 @@ public:
     void BuildRoad(const shsim::Circuit& Circuit);
     void SetWeather(double Wetness);
     void SetMorning(bool bEnabled);
+    void SetDaylight(int32 Preset);
     void SetLights(int32 Count);
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
+    UPROPERTY() TObjectPtr<USkyLightComponent> Skylight;
+    int32 Daylight = 0;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
     bool bDawn = false;
     int32 Moisture = INDEX_NONE;
@@ -68,7 +72,7 @@ public:
     bool HasWheel() const { return WheelController.Ready(); }
     bool IsPausedDrive() const { return bHolding; }
     bool IsInGarage() const { return bGarage; }
-    bool InCockpit() const { return bCockpit && !bGarage; }
+    bool InCockpit() const { return bCockpit && !bGarage && !bPhoto; }
     bool IsClay() const { return bClay; }
     int32 GetPractice() const { return Practice; }
     int32 GetRadioCue() const;
@@ -89,7 +93,13 @@ private:
     float WheelRange=360.f, WheelLock=360.f;
     bool bFixedView=false;
     bool bSettings=false;
+    bool bPhoto=false;
+    double PhotoYaw=36., PhotoLift=124., PhotoZoom=1.;
+    bool PhotoInput(APlayerController* PC,float Dt);
+    void SetPhotoView(double Yaw,double Lift,double Magnification);
     int32 SettingRow=0,Quality=1,CockpitFov=94,Motion=1,Hands=1;
+    int32 SessionLight=0, FinishWetness=INDEX_NONE;
+    void ReleaseControls();
     int32 EngineLevel=10,AmbientLevel=9,RadioLevel=10;
     void Preferences(bool bSave);
     bool SettingsInput(APlayerController* PC);
@@ -99,11 +109,15 @@ private:
     void BeginBoarding();
     void AdvanceOpening(float Dt, bool bSkip);
     void OpeningReview();
+    void KeyboardReview(APlayerController* PC);
+    double TapPeak=0.,HoldPeak=0.,TapTime=0.;
     int32 ReviewFrame = 0;
     bool bReviewOpening = false;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<USceneCaptureComponent2D> RearCamera;
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RearFeed;
+    UPROPERTY() TObjectPtr<USceneCaptureComponent2D> RightMirrorCamera;
+    UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RightMirrorFeed;
     UPROPERTY() TObjectPtr<UMaterialInterface> MirrorPaint;
     UPROPERTY() TObjectPtr<UMaterialInterface> CoachPaint;
     double MirrorLast = -1.;

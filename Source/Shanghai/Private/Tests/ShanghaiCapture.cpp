@@ -88,22 +88,32 @@ void AShanghaiCar::CaptureDrive()
             {4270.,2.,0.,TEXT("WetTyres"),false},
             {460.,0.,0.,TEXT("Preferences"),false},
             {4270.,2.,0.,TEXT("Tread"),false},
-            {5320.,-1.,0.,TEXT("CockpitData"),true}
+            {5320.,-1.,0.,TEXT("CockpitData"),true},
+            {5428.,0.,.0,TEXT("RB20Day"),false},
+            {5428.,0.,.0,TEXT("W15Day"),false},
+            {5428.,0.,.0,TEXT("SF24Day"),false},
+            {5414.,0.,.0,TEXT("Dusk"),false},
+            {5428.,0.,.0,TEXT("Dawn"),false},
+            {5250.,0.,.0,TEXT("Overpass"),false},
+            {3100.,0.,.0,TEXT("Trees"),false},
+            {3880.,0.,.0,TEXT("Mirrors"),true}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
         {
-            bSettings=false;
+            bSettings=bPhoto=false;
+            Raceway->SetDaylight(SessionLight);
             RaceFrame=1;
             return;
         }
         const auto& View = Views[I];
         if (SurveyFrame%18==1)
         {
+            bPhoto=false;
             bSettings=I==13;
             bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I==11?1:I==14?0:I%3);
+            SelectSetup(I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
             StartDrive(1);
             if(I==12 || I==14)Drive.run.compound=4;
             Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
@@ -117,6 +127,31 @@ void AShanghaiCar::CaptureDrive()
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
+            if(I>=16 && I<=22) {
+                Raceway->SetDaylight(I==19?2:I==20?1:0);
+                bPhoto=true;
+                AdjustCamera();
+                SetPhotoView(-39.,121.,1.08);
+                if(I==21 || I==22){
+                    const FVector Eye=I==21?FVector(-2550.,-400.,515.):FVector(-1140.,275.,175.);
+                    Camera->SetRelativeLocationAndRotation(Eye,(FVector(500.,0.,145.)-Eye).Rotation());
+                    Camera->SetFieldOfView(I==21?76.f:62.f);
+                }
+            }
+            if(I==23){
+                StartDrive(4);
+                Race.phase=shsim::RacePhase::Racing;
+                Race.position=1;
+                Drive.place(View.S,0.,26.);
+                int32 Other=0;
+                for(auto& Bot:Race.bots){
+                    Bot.s=View.S-7.5-Other*3.7;
+                    Bot.offset=Other%2==0?-3.3:3.3;
+                    ++Other;
+                }
+                MirrorLast=-1.;
+                ApplyPose();
+            }
             if(I==14)
             {
                 const FVector RearWheel(-338,158,96);
@@ -151,6 +186,7 @@ void AShanghaiCar::CaptureDrive()
                     Drive.kerbSound,GetActorRotation().Roll);
             }
         }
+        if(I==23)UpdateMirrors();
         if(I==10 || I==11)
         {
             Drive.drsRequest=I==11;
