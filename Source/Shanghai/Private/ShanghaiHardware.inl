@@ -29,10 +29,11 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     auto AtHub=[&](double A,double Radius,double Z) {
         return Ray(A)*Radius+Out*(Z+Pack.center);
     };
-    constexpr int32 Slices=64;
+    const bool Detailed=Variant==0;
+    const int32 Slices=Detailed?WheelStudy::Study::rotor(bFront).columns:64;
     for(int32 I=0;I<Slices;++I)
     {
-        const double A=I*UE_DOUBLE_PI/32.,B=(I+1)*UE_DOUBLE_PI/32.;
+        const double A=I*2.*UE_DOUBLE_PI/Slices,B=(I+1)*2.*UE_DOUBLE_PI/Slices;
         auto Arc=[&](FSurface& L,double R0,double R1,double Z0,double Z1,FVector N) {
             L.Quad(AtHub(A,R0,Z0),AtHub(B,R0,Z0),AtHub(B,R1,Z1),AtHub(A,R1,Z1),N);
         };
@@ -43,21 +44,24 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
             Arc(Bell,.027,.055,Sign*.027,Sign*.027,Out*Sign);
             Arc(Slots,.008,.027,Sign*.036,Sign*.027,Out*Sign);
         }
-        const auto Normal=Ray((A+B)*.5);
-        Arc(Disc,R,R,-H,H,Normal);
-        // Recessed vent pattern represented in compact radial arrays.
-        for(double Sign:{-1.,1.})
-            Slots.Quad(AtHub(A,R+.00045,Sign*.002),AtHub(B-.024,R+.00045,Sign*.002),
-                       AtHub(B-.024,R+.00045,Sign*.011),AtHub(A,R+.00045,Sign*.011),Normal);
-        if(I%4==0)
+        if(!Detailed)
+        {
+            const auto Normal=Ray((A+B)*.5);
+            Arc(Disc,R,R,-H,H,Normal);
+            for(double Sign:{-1.,1.})
+                Slots.Quad(AtHub(A,R+.00045,Sign*.002),AtHub(B-.024,R+.00045,Sign*.002),
+                           AtHub(B-.024,R+.00045,Sign*.011),AtHub(A,R+.00045,Sign*.011),Normal);
+        }
+        if((I*16)%Slices<16)
             Arc(Slots,.062,Bore-.004,H+.008,H+.002,Out);
-        if(I%8==0)
+        if((I*8)%Slices<8)
         {
             const FVector Centre=AtHub(A,.052,.027);
             Tube(Bell,Centre,Centre+Out*.006,.0055);
             Slots.Box(Centre+Out*.006,{.003,.001,.003});
         }
     }
+    if(Detailed)WheelStudy::VentWall(Disc,Slots,bFront,Side);
     // Two cheeks straddle the rotor, linked by three bridges above the OD.
     const double Center=bFront ? UE_DOUBLE_PI+.16 : -.26;
     const double Base=R*.635, Tip=R+Pack.caliperExtra;
@@ -95,6 +99,9 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     }
     // Stub axle and inboard intake. The mouth moves with the steering axis.
     Tube(Hardware,Out*(Pack.center+.024),Out*(Pack.outer-.014),.024);
+    if(Detailed)WheelStudy::Cooling(Mount,Casting,Hardware,bFront,Side);
+    else
+    {
     const double Axle=.008-shsim::coachwork::TyreProfile::fitted(bFront).inner();
     const FRing Inlet{.144,Side*(Axle-.021),.023,.029,.074,.57,.017};
     Loft(Mount,{{-.007,Side*(Axle-.024),.014,.037,.082},Inlet},nullptr,0,true);
@@ -102,6 +109,7 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     for(int32 N=-2;N<=2;++N)
         Tube(Hardware,{.132,Side*(Axle-.039),.023+N*.018},
                       {.132,Side*(Axle-.003),.023+N*.018},.0015);
+    }
     const FLinearColor Finish[]={{.125f,.139f,.172f},{.252f,.31f,.328f},{.306f,.122f,.092f}};
     Mount.Upload(Caliper,0,Paint,{.009f,.011f,.014f},2.f,.34f,.18f);
     Casting.Upload(Caliper,1,Paint,Finish[Variant],0.f,.27f,.69f);
