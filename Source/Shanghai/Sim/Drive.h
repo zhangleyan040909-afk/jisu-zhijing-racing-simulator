@@ -247,11 +247,15 @@ public:
         // Last-resort reset for gaps between barriers and ambiguous projections.
         if(std::abs(road.offset)>24)recover();
     }
-    void advance(double frameSeconds, DriverInput demand) {
+    void advance(double frameSeconds, DriverInput demand, double wetTarget=-1.) {
         if(prologue.waiting())return;
         remainder+=std::clamp(frameSeconds,0.,.125);
         while(remainder+1e-12>=Vehicle::dt) {
             remainder-=Vehicle::dt;
+            if (wetTarget>=0.) {
+                constexpr double step=.09*Vehicle::dt;
+                wetness+=std::clamp(std::min(1.,wetTarget)-wetness,-step,step);
+            }
             tick(demand);
         }
     }

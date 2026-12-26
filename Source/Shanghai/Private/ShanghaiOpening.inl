@@ -1,6 +1,8 @@
 // The opening and the race share the same vehicle, circuit and camera.
 void AShanghaiCar::Garage(bool bReplay)
 {
+    WheelController.Suspend();
+    DriverView={};
     StopRumble();
     RaceAudio->ResetDrive();
     Race={};

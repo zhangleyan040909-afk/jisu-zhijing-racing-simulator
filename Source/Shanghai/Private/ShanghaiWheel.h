@@ -11,6 +11,7 @@ public:
     ~FShanghaiWheel();
     void Open(bool bForce, int GasAxis, int BrakeAxis);
     shsim::DriverInput Poll(double Trail);
+    void Suspend();
     void Close();
     bool Ready() const { return State!=nullptr; }
 private:

@@ -1,4 +1,5 @@
 #include "ShanghaiRace.h"
+#include "Camera/CameraComponent.h"
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
@@ -71,7 +72,7 @@ void AShanghaiCar::CaptureDrive()
             {3410.,6.9,.06,TEXT("T13"),false},
             {4675.,-3.,0.,TEXT("Hairpin"),false},
             {4310.,1.,0.,TEXT("Lotus"),false},
-            {5124.,.6,.02,TEXT("Galleries"),false},
+            {5195.,.2,0.,TEXT("Galleries"),false},
             {5320.,-1.,0.,TEXT("MainStraight"),true}
         };
         const int32 I = (SurveyFrame-1)/18;
@@ -90,6 +91,11 @@ void AShanghaiCar::CaptureDrive()
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
+            if (I==7)
+            {
+                Camera->SetRelativeLocationAndRotation(FVector(-980,0,630),FRotator(-5.,0.,0.));
+                Camera->SetFieldOfView(83.f);
+            }
             if (I==4)
             {
                 UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),

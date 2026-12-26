@@ -1,4 +1,5 @@
 #include "ShanghaiWheel.h"
+#include "Sim/Controls.h"
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
 #include "Windows/AllowWindowsPlatformTypes.h"
@@ -42,34 +43,41 @@ void FShanghaiWheel::Open(bool bForce,int GasAxis,int BrakeAxis)
     if(bForce){
         // Explicit opt-in. Bounded to 12% and expires on its own if gameplay stops.
         DWORD Axis=DIJOFS_X;
-        LONG Direction=10000;
+        LONG Direction=0; // Single axis, sign is carried by lMagnitude.
         DICONSTANTFORCE Force{};
         DIEFFECT Spec{};
         Spec.dwSize=sizeof(Spec); Spec.dwFlags=DIEFF_CARTESIAN|DIEFF_OBJECTOFFSETS;
         Spec.dwDuration=80000; Spec.dwGain=1200; Spec.dwTriggerButton=DIEB_NOTRIGGER;
         Spec.cAxes=1;Spec.rgdwAxes=&Axis;Spec.rglDirection=&Direction;
         Spec.cbTypeSpecificParams=sizeof(Force);Spec.lpvTypeSpecificParams=&Force;
-        S->Device->CreateEffect(GUID_ConstantForce,&Spec,&S->Motor,nullptr);
+        if(FAILED(S->Device->CreateEffect(GUID_ConstantForce,&Spec,&S->Motor,nullptr)))
+            S->Motor=nullptr;
     }
     State=S;
+}
+void FShanghaiWheel::Suspend()
+{
+    if (!State) return;
+    if (State->Motor) State->Motor->Stop();
+    State->bIdleSeen=false;
 }
 shsim::DriverInput FShanghaiWheel::Poll(double Trail)
 {
     if(!State)return {};
     auto& S=*State;
     if(GetForegroundWindow()!=S.Window){
-        if(S.Motor)S.Motor->Stop();
-        S.bIdleSeen=false;
+        Suspend();
         return {};
     }
     if(FAILED(S.Device->Poll())){
+        Suspend();
         if(FAILED(S.Device->Acquire()) || FAILED(S.Device->Poll()))return {};
     }
     DIJOYSTATE2 Data{};
-    if(FAILED(S.Device->GetDeviceState(sizeof(Data),&Data)))return {};
+    if(FAILED(S.Device->GetDeviceState(sizeof(Data),&Data))){Suspend();return {};}
     const LONG Axis[]={Data.lX,Data.lY,Data.lZ,Data.lRx,Data.lRy,Data.lRz,Data.rglSlider[0],Data.rglSlider[1]};
     const double Throttle=1.-Axis[S.Gas]/65535., Brake=1.-Axis[S.Brake]/65535.;
-    if(Throttle<.08 && Brake<.08)S.bIdleSeen=true;
+    if(!S.bIdleSeen && shsim::pedal(Throttle)==0. && shsim::pedal(Brake)==0.){S.bIdleSeen=true;Trail=0.;}
     if(!S.bIdleSeen)return {};
     const double Steer=Axis[0]/32767.5-1.;
     if(S.Motor){
@@ -87,5 +95,6 @@ void FShanghaiWheel::Close(){delete State;State=nullptr;}
 void FShanghaiWheel::Open(bool,int,int){}
 void FShanghaiWheel::Close(){}
 shsim::DriverInput FShanghaiWheel::Poll(double){return {};}
+void FShanghaiWheel::Suspend(){}
 #endif
 FShanghaiWheel::~FShanghaiWheel(){Close();}

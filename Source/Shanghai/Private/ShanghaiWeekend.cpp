@@ -43,12 +43,18 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     Drive.drsRequest=Wing;
     if(Race.phase!=RacePhase::Idle)
     {
+        const auto Before=Race.phase;
         Race.advance(Drive,Delta,Demand);
+        if (Before!=Race.phase && (Race.phase==RacePhase::Grid || Race.phase==RacePhase::Finished))
+        {
+            WheelController.Suspend();
+            DriverView={};
+            StopRumble();
+        }
     }
     else
     {
-        Drive.wetness=FMath::FInterpConstantTo(Drive.wetness,WetTarget,Delta,.09);
-        Drive.advance(Delta,Demand);
+        Drive.advance(Delta,Demand,WetTarget);
         BestTimes[Drive.paint]=Drive.run.bestLap;
     }
     if(bTelemetry) WriteTelemetry();

@@ -1,9 +1,15 @@
 #include "DriverFeedback.h"
-#include "Vehicle.h"
+#include "Drive.h"
 #include <cassert>
 #include <cstdio>
 using namespace shsim;
 int main() {
+    Drive run30, run120;
+    run30.reset(1);run120.reset(1);
+    for(int i=0;i<60;++i)run30.advance(1./30.,{.65,0.,0.},.78);
+    for(int i=0;i<240;++i)run120.advance(1./120.,{.65,0.,0.},.78);
+    assert(std::abs(run30.wetness-.18)<1.e-7 && run30.wetness==run120.wetness);
+    assert(std::abs(run30.road.s-run120.road.s)<1.e-8 && std::abs(run30.car.speed-run120.car.speed)<1.e-8);
     Vehicle corner;
     corner.speed=32.;
     corner.yawRate=.34;

@@ -315,6 +315,7 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
 
 void AShanghaiCar::StartDrive(int32 Mode)
 {
+    WheelController.Suspend();
     ShowClay(false);
     bGarage = false;
     bOpeningStage=false;
@@ -451,6 +452,8 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     {
         bHolding=!bHolding;
         StopRumble();
+        WheelController.Suspend();
+        DriverView.trail=DriverView.buzz=0.;
         // Paused frames stop feeding the short PCM queue. Preserve the current radio exchange.
     }
     if (bHolding) return;
