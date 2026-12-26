@@ -42,7 +42,7 @@ void Kneeboard(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint)
     Alloy.Upload(Mesh,3,Paint,{.23f,.27f,.32f},0.f,.36f,.72f);
 }
 
-// Three intermediate rings per pattern row support diagonal darts, a
+// Three subdivisions per pattern row support diagonal darts, a
 // gathered waistband and shallow compression folds above both hip bones.
 void Jacket(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint)
 {
@@ -337,21 +337,36 @@ void PullBars(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint)
     for(double S:{-1.,1.})
     {
         const FVector Centre(S*FRemoval::handle,FRemoval::depth,FRemoval::top);
-        Tube(Webbing,Centre-FVector(.072,0,0),Centre+FVector(.072,0,0),.012);
+        Tube(Webbing,Centre-FVector(.071,0,0),Centre+FVector(.071,0,0),.011);
         for(double Side:{-1.,1.})
         {
             const FVector Knot=Centre+FVector(.064*Side,0,0);
-            const FVector Base(Knot.X,.055,FMath::Sqrt(.378*.378-Knot.X*Knot.X)-.005);
-            for(double Shift:{-.009,0.,.009})
-                Tube(Edge,Base+FVector(0,Shift,0),Knot+FVector(0,Shift,0),.006);
-            Tube(Buckles,Knot-FVector(.009,0,0),Knot+FVector(.009,0,0),.014);
-            Buckles.Box(Base+FVector(0,0,.019),{.009,.022,.012});
-            Edge.Box(Base+FVector(.01*S,0,.018),{.003,.011,.004});
+            const FVector Base(Knot.X,.055,FMath::Sqrt(.379*.379-Knot.X*Knot.X)-.011);
+            const double Rise=Knot.Z-Base.Z;
+            // Doubled woven strap with narrow bound edges. A cam lock
+            // straddles the webbing, instead of a solid block at its foot.
+            Webbing.Box(Base+FVector(0,0,.5*Rise),{.004,.016,.5*Rise});
+            for(double H:{-1.,1.})
+            {
+                Tube(Edge,Base+FVector(0,H*.016,0),Knot+FVector(0,H*.016,0),.0027);
+                Buckles.Box(Base+FVector(0,H*.020,.032),{.008,.003,.014});
+                Buckles.Box(Base+FVector(0,0,.032+H*.012),{.008,.021,.0025});
+            }
+            Buckles.Box(Base+FVector(Side*.006,0,.032),{.002,.017,.003});
+            for(double X:{-.009,.009})
+                Tube(Buckles,Knot+FVector(X-.0015,0,0),Knot+FVector(X+.0015,0,0),.0125);
+            Round(Webbing,Knot+FVector(.008*Side,0,0),{.004,.011,.011},12);
+            Round(Buckles,Knot+FVector(.012*Side,0,0),{.002,.005,.005},10);
+            for(int32 Row=0;Row<3;++Row)
+            {
+                const FVector P=Knot+FVector(.004*Side,0,-.021-.005*Row);
+                Tube(Edge,P-FVector(0,.010,0),P+FVector(0,.010,0),.001);
+            }
         }
     }
-    Webbing.Upload(Mesh,0,Paint,{.009f,.016f,.027f},3.f,.72f);
+    Webbing.Upload(Mesh,0,Paint,{.017f,.023f,.032f},3.f,.72f);
     Edge.Upload(Mesh,1,Paint,{.927f,.112f,.033f},3.f,.49f);
-    Buckles.Upload(Mesh,2,Paint,{.27f,.29f,.31f},0.f,.31f,.72f);
+    Buckles.Upload(Mesh,2,Paint,{.21f,.25f,.29f},0.f,.29f,.76f);
 }
 
 // Keep a single grid topology and the material UVs from the rest pose.
@@ -373,7 +388,8 @@ void Blanket(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,bool bFron
         }
     FSurface Fabric[3];
     for(int32 K=0;K<3;++K) {
-        const int32 Count=K==0 ? (Lanes-2)*Arcs : K==1 ? Arcs*2 : Lanes*Arcs+2*(Lanes+Arcs);
+        const int32 Count=K==0 ? (Lanes-2)*Arcs : K==1 ? Arcs*2 : Lanes*Arcs+2*(Lanes+Arcs)
+            +2*Arcs+Arcs/4*Lanes;
         Fabric[K].Positions.Reserve(4*Count);
         Fabric[K].Normals.Reserve(4*Count);
         Fabric[K].Indices.Reserve(6*Count);
@@ -397,6 +413,28 @@ void Blanket(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,bool bFron
         for(int32 J=0;J<Lanes;++J)
             if(!I)Fabric[2].Quad(P[I][J],Lining(I,J),Lining(I,J+1),P[I][J+1],FVector::ZeroVector);
             else Fabric[2].Quad(P[I][J],P[I][J+1],Lining(I,J+1),Lining(I,J),FVector::ZeroVector);
+    // Raised piping follows the same displaced grid as the blanket.
+    // Index order is fixed for UpdateMeshSection even on a folded panel.
+    for(int32 I=0;I<Arcs;++I)
+    {
+        for(int32 J:{1,Lanes-1})
+        {
+            auto Thread=[&](int32 Row,double Side){
+                const FVector Across=(P[Row][J+1]-P[Row][J-1]).GetSafeNormal();
+                return P[Row][J]+N[Row][J]*.002+Across*(Side*.0024);
+            };
+            Fabric[2].Quad(Thread(I,-1.),Thread(I,1.),Thread(I+1,1.),Thread(I+1,-1.),FVector::ZeroVector);
+        }
+        if(I%4!=2)continue;
+        for(int32 J=0;J<Lanes;++J)
+        {
+            auto Stitch=[&](int32 Lane,double Offset){
+                return P[I][Lane]+N[I][Lane]*.0013+
+                    (P[I+1][Lane]-P[I-1][Lane]).GetSafeNormal()*Offset;
+            };
+            Fabric[2].Quad(Stitch(J,-.0011),Stitch(J+1,-.0011),Stitch(J+1,.0011),Stitch(J,.0011),FVector::ZeroVector);
+        }
+    }
     for(int32 K=0;K<3;++K) {
         if(!Mesh->GetProcMeshSection(K)) {
             const FLinearColor Shades[]={{.026f,.039f,.066f},{.83f,.092f,.024f},{.007f,.011f,.017f}};
