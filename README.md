@@ -1,6 +1,38 @@
 # Project Shanghai
 
-Windows · Unreal Engine 5 · 2026 上海国际赛车场单人计时原型
+上海国际赛车场单人计时原型，开发平台为 Windows x64 和 Unreal Engine 5。
+
+[进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
+
+![Windows 试车版车库](Docs/Images/Garage.png)
+
+## 开始试车
+
+双击 `Builds/Shanghai.exe`。如果使用压缩包，请先完整解压，保留程序旁的 DLL、字形文件和 radio 目录。此版本使用 raylib 快速验证共享 C++ 驾驶模型，画面、声音和操作入口独立于 UE 编辑器。
+
+| 场景 | 操作 |
+|---|---|
+| 车库 | A / D 切换赛车，鼠标拖动旋转，滚轮缩放 |
+| 开始 | 1 整圈计时，2 后直道练习，3 换胎练习。按 Enter 或点击开始驾驶 |
+| 行驶 | W 油门，S 刹车，A / D 转向。C 切换跟车、座舱、车载俯视。R 回正会使行驶中的圈无效 |
+| 维修区 | M 选软胎、中性胎或硬胎，P 请求或取消，L 开关限速器 |
+| 其他 | T 无线电测试，V 静音，F11 切换无边框全屏，Esc 暂停。暂停后 Enter 继续，G 回车库，R 重开 |
+
+第一次建议选 **3 换胎练习**。车在停车位前约 110 米，已请求更换软胎并开启 80 km/h 限速。按 M 可以改胎。直行到离车位约 16 米时松 W 并按住 S。纵向误差不超过 4 米、横向误差不超过 1.75 米且速度低于 0.2 m/s 时开始 2.5 秒换胎。放行后沿通道行驶，通过限速终点后轻按 A 向左并线，按 L 解除限速。
+
+![Windows 试车版赛道](Docs/Images/Track.png)
+
+## 从源码构建
+
+在 Windows PowerShell 7 中进入仓库根目录。首次构建需要 Python 和 pip。脚本在本仓库的 .local 目录安装固定版本 Zig 和校验过的 raylib，使用系统字体。安装英语桌面语音后可本地生成九条工程师通话。
+
+```powershell
+.\Tools\Build.ps1 -Setup
+.\Tools\Build.ps1 -TestsOnly
+.\Tools\PackagePreview.ps1
+```
+
+关闭试车程序后可以用 `-PreviewOnly` 更新程序。切换到其他电脑时，最佳圈速可从程序旁的 best.txt 单独迁移。分发时保留赛道数据和 raylib 许可文件。
 
 ## 协作约定
 核心模块使用标准 C++17，单位为米、秒、弧度。UE 渲染边界换算为厘米。平面坐标 X 向前、Y 向右，正转角表示右转。

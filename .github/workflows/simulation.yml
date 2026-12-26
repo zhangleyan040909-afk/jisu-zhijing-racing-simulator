@@ -1,0 +1,30 @@
+name: Shared simulation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and run every simulation test
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in Tests/*Tests.cpp; do
+            exe="$RUNNER_TEMP/$(basename "$test" .cpp)"
+            echo "::group::$test"
+            g++ -std=c++17 -O2 -Wall -Wextra -Werror -ISource/Shanghai/Sim "$test" -o "$exe"
+            "$exe"
+            echo "::endgroup::"
+          done
