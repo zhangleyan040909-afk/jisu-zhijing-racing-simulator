@@ -9,6 +9,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
 {
     FSurface Navy, Pearl, Cherry, Jade, Ochre, Signals[5];
     FSurface Aluminium, Amber, Crystal, Water;
+    TrackDetail::Grid(Circuit,Pearl,Amber,Navy);
     ShanghaiPavilions::Garden(Water,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
     Trackside::Facilities(Circuit,Navy,Pearl,Cherry,Jade,Ochre,Aluminium,Amber,Crystal);
     AddSkyGalleries(Circuit,Aluminium,Cherry,Navy,Crystal,Amber);

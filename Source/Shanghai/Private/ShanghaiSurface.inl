@@ -1,3 +1,5 @@
+#include "ShanghaiTrackDetail.inl"
+
 // Included inside ShanghaiMesh. Parameters and all local vertices are in metres.
 struct FTrackLayers
 {
@@ -36,6 +38,7 @@ double GrooveAt(double Station)
 void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                  FSurface& White, FSurface& Red, FSurface& Teal, FTrackLayers& Layers)
 {
+    TrackDetail::PitDrain(Circuit,Layers.Rail,Layers.Scuff,Layers.Apron);
     // A shallow continuous landscape, with a depressed corridor wide enough
     // for a complete cell diagonal, a wall and a safety margin at hairpins.
     // Keep these vertices below every physical road sample in that corridor.
@@ -225,9 +228,11 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         if (bDivider)
         {
             const double HalfLength = Span.Size()*.5;
-            White.Box(Center+FVector(0,0,.50),{HalfLength,Wall.radius-1.,.55},Angle);
+            TrackDetail::Divider(Rail,Graphite,Center,Span.GetSafeNormal(),
+                FVector(-FMath::Sin(Angle),FMath::Cos(Angle),0.));
+            White.Box(Center+FVector(0,0,.50),{HalfLength,Wall.radius-1.006,.55},Angle);
             (Wall.station%40<10 ? Red : Graphite).Box(Center+FVector(0,0,.80),
-                {HalfLength,.346,.16},Angle);
+                {HalfLength,Wall.radius-1.,.16},Angle);
             Graphite.Box(Center+FVector(0,0,2.),{.045,.045,1.},Angle);
             Graphite.Box(Center+FVector(0,0,2.95),{HalfLength,.055,.055},Angle);
             continue;
@@ -313,6 +318,8 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         if (Wall.station%6==0)
         {
             Rail.Box(A+Foot+FVector(0,0,1.24),{.047,.047,1.27},Angle);
+            if(bMain) TrackDetail::Bracket(Rail,Graphite,A+Foot,A+Tip,A+Lip,Inward,
+                Span.GetSafeNormal());
             const FVector W = Span.GetSafeNormal()*.05;
             Rail.Quad(A+Tip-W,A+Tip+W,A+Lip+W,A+Lip-W,Inward);
         }
@@ -423,6 +430,11 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
         const double S=Index*37.+11.;
         const double D=-(shsim::surfaceAt(S,0.).halfWidth+.68);
         if(shsim::kerbZone(S,-1)>.01 || shsim::kerbZone(S+1.,-1)>.01)continue;
+        if(S>=5208. || S<231.)
+        {
+            TrackDetail::Drain(Circuit,Rubber,Scuff,S,D);
+            continue;
+        }
         const auto P=Circuit.at(S), Q=Circuit.at(S+1.);
         Rubber.Quad(At(P,D-.165,.008),At(P,D+.165,.008),
                     At(Q,D+.165,.008),At(Q,D-.165,.008),FVector::UpVector);
@@ -455,17 +467,7 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
         }
     }
 
-    for (int32 Slot=0; Slot<20; ++Slot)
-    {
-        const double Start = shsim::RaceControl::gridStation(Slot+1)+2.45;
-        const double Y = shsim::RaceControl::gridLane(Slot+1);
-        const auto A = Circuit.at(Start-3.5), B = Circuit.at(Start+.7+Slot%4);
-        for (double Tyre : {-.8,.8})
-        {
-            Rubber.Quad(At(A,Y+Tyre-.15,.008),At(A,Y+Tyre+.15,.008),
-                        At(B,Y+Tyre+.035,.008),At(B,Y+Tyre-.035,.008),FVector::UpVector);
-        }
-    }
+    TrackDetail::Launch(Circuit,Rubber,Scuff);
 }
 
 void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
