@@ -154,10 +154,26 @@ void AShanghaiCar::AdjustCamera()
     {
         const double Angle = FMath::DegreesToRadians(OrbitAngle);
         // Keep the whole wheelbase inside the free space to the right of the menu at broadside.
-        const double Radius = 685. + 180.*FMath::Square(FMath::Sin(Angle));
+        const double Radius = 735. + 175.*FMath::Square(FMath::Sin(Angle));
         const FVector Position(Radius*FMath::Cos(Angle),Radius*FMath::Sin(Angle),OrbitHeight);
         FRotator Aim = (FVector(0.,0.,40.)-Position).Rotation();
-        Aim.Yaw -= 7.3;
+        // Centre the projected silhouette, including the larger overhang of the nose.
+        // Merely offsetting the pivot lets the front wing drift under the menu.
+        Aim.Yaw -= 8.;
+        const double Target = .286*FMath::Tan(FMath::DegreesToRadians(28.5));
+        for (int32 Pass=0; Pass<3; ++Pass)
+        {
+            double Left=10., Right=-10.;
+            for (double Side : {-1.,1.})
+                for (const FVector& Corner : {FVector(276.,100.*Side,14.),FVector(212.,100.*Side,45.),
+                        FVector(-193.,100.*Side,40.),FVector(-232.,58.*Side,101.),FVector(-232.,58.*Side,9.)})
+                {
+                    const FVector Eye = Aim.UnrotateVector(Corner-Position);
+                    Left = FMath::Min(Left,Eye.Y/Eye.X);
+                    Right = FMath::Max(Right,Eye.Y/Eye.X);
+                }
+            Aim.Yaw += .9*FMath::RadiansToDegrees(FMath::Atan((Left+Right)*.5-Target));
+        }
         Camera->SetRelativeLocation(Position);
         Camera->SetRelativeRotation(Aim);
         Camera->SetFieldOfView(57.f);
