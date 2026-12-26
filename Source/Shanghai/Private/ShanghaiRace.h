@@ -65,6 +65,10 @@ private:
     void BuildCar();
     void AdjustCamera();
     void ApplyPose();
+#if WITH_EDITOR
+    int32 CaptureFrame = 0;
+    void CaptureDrive();
+#endif
 };
 
 UCLASS()

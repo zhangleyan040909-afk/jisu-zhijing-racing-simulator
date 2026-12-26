@@ -12,6 +12,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -151,6 +153,14 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !PC->IsLocalPlayerController()) return;
+#if WITH_EDITOR
+    static const bool bCapture = FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture"));
+    if (bCapture && GetWorld()->WorldType == EWorldType::Game)
+    {
+        CaptureDrive();
+        return;
+    }
+#endif
     if (PC->WasInputKeyJustPressed(EKeys::V)) RaceAudio->ToggleMute();
     if (PC->WasInputKeyJustPressed(EKeys::G))
     {
