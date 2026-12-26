@@ -151,7 +151,7 @@ private:
         static constexpr V geo[] = {
 #include "ShanghaiCoordinates.inl"
         };
-        constexpr std::size_t n = sizeof(geo) / sizeof(geo[0]);
+        static constexpr std::size_t n = sizeof(geo) / sizeof(geo[0]);
         constexpr double degToM = 111195.0;
         const double eastScale = degToM * std::cos(31.34 * 3.141592653589793 / 180.0);
         V cp[n];

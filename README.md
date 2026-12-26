@@ -1,4 +1,14 @@
-# Project Shanghai
+# 上海 · 极速之境
+
+**1.0.0 RC1 · Windows x64 · 单人离线**　[下载页](https://zhangleyan040909-afk.github.io/shanghai-first-drive/)　·　[本地复现及验收](Docs/Release.md)　·　[驾驶指南](Tools/Distribution/DriverGuide.txt)
+
+本工作副本基于 Project Shanghai 的 `58566c3`，当前分支为 `release/first-drive`。成品在 `Builds/Shipping/Windows/Shanghai.exe`。第一次进入时，空格可跳过镜头，方向键选车，Enter 上车。收到电台询问后按 T 确认，再用 W 起步。离开维修区限速段后按 L 解除限速。
+
+此工作副本包含游戏源码。公开发行仓库只存放经核对的网页文件与宣传媒体，游戏成品作为 Release 附件单独发布。
+
+## 原型开发记录
+
+以下记录对应较早版本。RC1 的操作与打包步骤见上方链接。
 
 上海国际赛车场单人计时原型，开发平台为 Windows x64 和 Unreal Engine 5。
 

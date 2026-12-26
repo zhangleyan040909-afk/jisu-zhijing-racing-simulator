@@ -24,5 +24,10 @@ int main() {
     std::printf("pit s=%.2f offset=%.2f stops=%d\n",a.road.s,a.road.offset,a.run.stops);
     check(a.run.stops==1 && a.run.compound==0,"drive directly to service");
     a.reset(1);check(!a.run.valid && a.car.speed>0,"practice");
+    for (int i=0;i<180;++i) a.tick({.18,0.,.4});
+    check(a.wheelSpin[0]!=a.wheelSpin[1],"per-wheel corner rotation");
+    check(a.tyreTemp[0]>a.tyreTemp[1] && a.tyreWear[0]>a.tyreWear[1],"outside tyre under load");
+    const double meanWear=.25*(a.tyreWear[0]+a.tyreWear[1]+a.tyreWear[2]+a.tyreWear[3]);
+    check(std::abs(meanWear-a.run.wear)<1e-8,"local wear preserves nominal stint life");
     std::puts("PASS: drive integration");
 }

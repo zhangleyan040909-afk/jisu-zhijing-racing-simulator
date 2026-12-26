@@ -171,8 +171,8 @@ namespace ShanghaiCoachwork
         }
         Hub.Box({0,0,0},{.014,W+.003,.014});
         const FLinearColor Metal[]={{.151f,.179f,.192f},{.25f,.32f,.366f},{.204f,.186f,.167f}};
-        Tyre.Upload(Wheel,0,Paint,{.011f,.012f,.014f});
-        Rim.Upload(Wheel,1,Paint,Metal[Variant]);
+        Tyre.Upload(Wheel,0,Paint,{.016f,.017f,.019f},3.f,.68f);
+        Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.29f,.78f);
         Hub.Upload(Wheel,2,Paint,{.003f,.004f,.008f});
         Marking.Upload(Wheel,3,Paint,{.957f,.488f,.013f});
     }
@@ -422,14 +422,39 @@ void AShanghaiCar::BuildCar()
 
     const FLinearColor Bodies[] = {{.009f,.029f,.143f},{.463f,.546f,.61f},{.601f,.006f,.014f}};
     const FLinearColor Stripes[] = {{1.f,.124f,.004f},{.007f,.67f,.51f},{1.f,.7f,.071f}};
-    Shell.Upload(Body,0,Paint,Bodies[Drive.paint]);
-    Carbon.Upload(Body,1,Paint,{.011f,.015f,.021f});
-    Accent.Upload(Body,2,Paint,Stripes[Drive.paint]);
-    Alloy.Upload(Body,3,Paint,{.245f,.278f,.31f});
+    Shell.Upload(Body,0,CoachPaint,Bodies[Drive.paint]);
+    Carbon.Upload(Body,1,Paint,{.018f,.022f,.028f},2.f,.36f,.13f);
+    Accent.Upload(Body,2,CoachPaint,Stripes[Drive.paint]);
+    Alloy.Upload(Body,3,Paint,{.245f,.278f,.31f},0.f,.23f,.72f);
     Dark.Upload(Body,4,Paint,{.003f,.004f,.008f});
     Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.63f,.008f) : FLinearColor(.86f,.89f,.92f));
     Visor.Upload(Body,6,Paint,{.014f,.058f,.115f});
     Halo.Upload(Body,7,Paint,{.012f,.018f,.026f});
+
+    // One wide rear feed, split with slight overlap. The right vector of the rear
+    // camera points left, so reverse the texture horizontally on the mirror glass.
+    TArray<FVector> GlassPoints, GlassNormals;
+    TArray<FVector2D> GlassUV;
+    TArray<int32> GlassTriangles;
+    for (double Side : {-1.,1.})
+    {
+        const int32 First=GlassPoints.Num();
+        for (int32 I=0; I<24; ++I)
+        {
+            const double T=I*UE_DOUBLE_PI/12.;
+            const double Y=FMath::Sin(T), Z=FMath::Cos(T);
+            GlassPoints.Emplace(18.22,Side*56.9+9.15*Y,72.7+3.22*Z);
+            GlassNormals.Emplace(-1,0,0);
+            GlassUV.Emplace(.5-Side*.205-Y*.273,.50-Z*.39);
+        }
+        for(int32 K=1; K<23; ++K)
+            GlassTriangles.Append({First,First+K+1,First+K});
+    }
+    Body->CreateMeshSection_LinearColor(8,GlassPoints,GlassTriangles,GlassNormals,GlassUV,
+        TArray<FLinearColor>(),TArray<FProcMeshTangent>(),false,false);
+    auto* Reflector=UMaterialInstanceDynamic::Create(MirrorPaint,Body);
+    Reflector->SetTextureParameterValue(TEXT("ViewFeed"),RearFeed);
+    Body->SetMaterial(8,Reflector);
 
     // Section 3 remains the dynamically recoloured tyre mark.
     for (int32 Index=0; Index<Wheels.Num(); ++Index)

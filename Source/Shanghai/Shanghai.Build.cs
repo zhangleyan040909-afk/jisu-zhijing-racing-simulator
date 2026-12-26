@@ -10,8 +10,9 @@ public class Shanghai : ModuleRules
         PrivateIncludePaths.Add(ModuleDirectory);
         PrivateDependencyModuleNames.AddRange(new string[]
         {
-            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
+            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent", "SlateCore", "Slate", "ImageWrapper", "RenderCore", "RHI"
         });
+        if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.AddRange(new string[] { "dinput8.lib", "dxguid.lib", "user32.lib" });
         RuntimeDependencies.Add("$(ProjectDir)/ThirdParty/f1-circuits/LICENSE.md", StagedFileType.NonUFS);
     }
 }

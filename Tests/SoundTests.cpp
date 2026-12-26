@@ -28,6 +28,23 @@ double energy(Mixer& m, float rpm, float speed, float throttle, float slip) {
 }
 
 int main() {
+    Mixer opening;
+    double levels[4]={};
+    const float marks[]={22.f,31.f,34.f,36.f};
+    for (int m=0;m<4;++m) {
+        std::array<float,4800> audio{};
+        opening.renderIntro(audio.data(),static_cast<int>(audio.size()),marks[m]);
+        for (float sample:audio) {
+            check(std::isfinite(sample) && std::abs(sample)<=.93f,"intro range");
+            levels[m]+=sample*sample;
+        }
+    }
+    check(levels[0]>0. && levels[1]>levels[0] && levels[2]>levels[0] &&
+          levels[3]>levels[0],"ambience, self-test, starter and idle");
+    Mixer service, parked;
+    service.serviceTime=0;
+    check(energy(service,4100,0,0,0) > energy(parked,4100,0,0,0),"wheel guns");
+    std::puts("PASS: introduction sound and tyre service");
     Mixer idle, power, fast, slide;
     const double a = energy(idle, 4100, 0, 0, 0);
     const double b = energy(power, 11700, 0, 1, 0);

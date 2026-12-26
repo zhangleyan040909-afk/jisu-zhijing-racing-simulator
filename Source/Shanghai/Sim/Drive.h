@@ -4,12 +4,15 @@
 #include "Vehicle.h"
 #include "Contact.h"
 #include "Walls.h"
+#include "Prologue.h"
 
 namespace shsim {
 struct Drive {
     Circuit track;
     Vehicle car;
     Session run;
+    Prologue prologue;
+    std::array<double,4> wheelSpin{}, tyreTemp{{72.,72.,72.,72.}}, tyreWear{};
     Projection road{};
     DriverInput input{};
     double remainder=0, spin=0;
@@ -32,16 +35,22 @@ struct Drive {
         remainder=0;
         kerbSound=looseSound=0;
     }
-    // 0 standing time trial, 1 T13 approach, 2 practice stopping at the box.
+    bool confirmRadio() { return prologue.confirm(run); }
+    // 0 standing time trial, 1 T13 approach, 2 pit practice, 3 interactive opening.
     void reset(int start=0, int setup=0) {
         run=Session{};
+        prologue=Prologue{};
+        wheelSpin.fill(0.);
         paint=std::clamp(setup,0,2);
-        spin=0; running=(start==1); limiter=start==2;
-        if(start==2){place(5240,Session::boxOffset);aimAtBox();
+        spin=0; running=(start==1); limiter=start==2 || start==3;
+        if(start==3){place(Session::boxS,Session::boxOffset);prologue.begin(run);}
+        else if(start==2){place(5240,Session::boxOffset);aimAtBox();
             run.requestPit();run.selected=0;}
         else if(start==1)place(3390,0,22);
         else place(0);
         if(start!=0)run.step(road.s,road.offset,car.speed);
+        tyreTemp.fill(run.temperature);
+        tyreWear.fill(run.wear);
     }
     void recover() {
         // Never invalidate a standing start or interrupt an active tyre change.
@@ -69,6 +78,36 @@ struct Drive {
         return (road.s>=5050 || road.s<=230) && road.offset>8 && road.offset<=18;
     }
 private:
+    void advanceRubber(double oldTemp, double oldWear, int oldStops) {
+        if (oldStops != run.stops) {
+            tyreTemp.fill(run.temperature);
+            tyreWear.fill(0.);
+            return;
+        }
+        // Session supplies the base cooling and distance-dependent wear.
+        // Redistribute that wear across the four patches by their load and
+        // slip work. Extra slip heat is local and dissipates over time.
+        double work[4]={}, total=0.;
+        for (int i=0;i<4;++i) {
+            const auto& w=car.wheels[i];
+            wheelSpin[i]=std::fmod(wheelSpin[i]+w.omega*Vehicle::dt,6.283185307);
+            work[i]=.55+.45*std::clamp(w.load/2600.,0.,3.)+w.slip+3.*w.brakeLock;
+            total+=work[i];
+        }
+        const double heat=run.temperature-oldTemp;
+        const double wearStep=(std::max)(0.,run.wear-oldWear);
+        const double flow=std::clamp(car.speed/35.,0.,1.);
+        for (int i=0;i<4;++i) {
+            const auto& w=car.wheels[i];
+            const double deformation=.65*std::clamp(w.load/3400.,0.,2.) *
+                std::clamp(std::abs(w.slipAngle)*15.,0.,1.);
+            const double slipHeat=flow*(deformation+2.0*w.slip+12.*w.brakeLock);
+            tyreTemp[i]=std::clamp(tyreTemp[i]+heat+
+                Vehicle::dt*((oldTemp-tyreTemp[i])/18.+slipHeat),25.,145.);
+            tyreWear[i]=std::clamp(tyreWear[i]+wearStep*4.*work[i]/total,0.,1.);
+        }
+        run.temperature=(tyreTemp[0]+tyreTemp[1]+tyreTemp[2]+tyreTemp[3])*.25;
+    }
     void aimAtBox() {
         const auto box=track.at(Session::boxS);
         car.yaw=std::atan2(box.y+Session::boxOffset*std::cos(box.yaw)-car.y,
@@ -113,6 +152,7 @@ private:
 
 public:
     void tick(DriverInput demand) {
+        if(prologue.waiting())return;
         if(!running && demand.throttle<=.01)return;
         running=true;
         auto slew=[](double current,double target,double rate){
@@ -126,18 +166,24 @@ public:
             input={};car.speed=car.lateralSpeed=car.yawRate=0;
             car.step(input,run.grip());
         }else{
-            const auto patches=contactAt(track,car);
+            auto patches=contactAt(track,car);
+            for(int i=0;i<4;++i)
+                patches.forces.friction[i]*=run.gripFor(tyreTemp[i],tyreWear[i]);
             // Catch short contacts between audio blocks at low render rates.
             kerbSound=(std::max)(patches.onKerb,kerbSound*.91);
             looseSound=(std::max)(patches.loose,looseSound*.93);
-            car.step(input,run.grip(),patches.forces);
+            car.step(input,1.,patches.forces);
         }
         road=track.project(car.x,car.y);
         if(resolveWalls()){
             road=track.project(car.x,car.y);
             run.valid=false;
         }
+        const double oldTemp=run.temperature, oldWear=run.wear;
+        const int oldStops=run.stops;
         run.step(road.s,road.offset,car.speed,surfaceAt(road.s).halfWidth);
+        advanceRubber(oldTemp,oldWear,oldStops);
+        prologue.update(run,road.s);
         spin=std::fmod(spin+car.speed*Vehicle::dt/.355,6.283185307);
         // Last-resort reset for gaps between barriers and ambiguous projections.
         if(std::abs(road.offset)>24)recover();

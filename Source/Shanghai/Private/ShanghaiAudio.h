@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "Sim/RaceSound.h"
 #include "Sim/Session.h"
+#include "Sim/Prologue.h"
 #include "ShanghaiAudio.generated.h"
 
 class UAudioComponent;
@@ -18,6 +19,8 @@ class SHANGHAI_API UShanghaiAudio : public UActorComponent
     GENERATED_BODY()
 public:
     void UpdateDrive(const shsim::Drive& Drive);
+    void SetIntro(float Seconds);
+    static const TCHAR* Caption(int32 Cue, bool bChinese = false);
     void ResetDrive();
     void RadioCheck() { bCheckRequested = true; }
     void ToggleMute();
@@ -38,6 +41,8 @@ private:
     int32 ActiveCue = -1;
     double CueUntil = 0;
     double NextLockWarning = 0;
+    shsim::Phase PreviousPhase = shsim::Phase::Off;
+    void QueueSound(const shsim::Drive* Drive, float IntroSeconds);
 
     void LoadCalls();
     void DetectCall(const shsim::Drive& Drive);

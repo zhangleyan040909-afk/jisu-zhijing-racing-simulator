@@ -152,12 +152,24 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
             continue;
         }
         const bool bService = Wall.kind==shsim::WallKind::PitOuter;
+        const bool bBox = bService && Wall.station>=5328 && Wall.station<=5364;
         const FVector Top(0,0,bService ? .74 : 1.12);
         const double Sign = bCap && Wall.station!=282 ? -Wall.side : Wall.side;
         const FVector Inward = FVector(Span.Y,-Span.X,0).GetSafeNormal()*Sign;
         const FVector Back = -Inward*.38;
         const bool bColour = (Wall.station/36)%4==1;
         FSurface& Face = bService ? Graphite : ((bCap || bColour) ? Red : White);
+        if (bBox)
+        {
+            // Open rail across the team apron. Keep its face exactly on the
+            // simulated collision wall and leave a clear view under the rail.
+            const FVector Up(0,0,1);
+            for(double H : {.12,.70})
+                Rail.Box(Center+Back*.19+Up*H,{Span.Size()*.5,.070,.045},Angle);
+            Graphite.Box(A+Back*.19+Up*.35,{.066,.066,.39},Angle);
+            Red.Box(A+Back*.19+Up*.59,{.071,.071,.042},Angle);
+            continue;
+        }
         Face.Quad(A,B,B+Top,A+Top,Inward);
         Graphite.Quad(A+Top,B+Top,B+Top+Back,A+Top+Back,FVector::UpVector);
         Rail.Quad(A+Back+Top,B+Back+Top,{B.X+Back.X,B.Y+Back.Y,-7.1},

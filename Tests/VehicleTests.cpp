@@ -57,6 +57,23 @@ void testBrakeAndGrip() {
     check(stopped == dry.x && dry.y == 0 && dry.yaw == 0, "stationary steering stability");
 }
 
+void testIndependentLockAndRelease() {
+    Vehicle car;
+    car.speed=58.;
+    shsim::GroundForces contact;
+    contact.friction[0]=.25;
+    for(int i=0;i<50;++i) car.step({0,.56,0},1.,contact);
+    check(car.wheels[0].brakeLock>.95 && car.wheels[0].omega<.5,
+          "low-grip left front reduces to a stopped tyre");
+    check(car.wheels[1].brakeLock<.15 && car.wheels[1].omega>90.,
+          "opposite wheel keeps rolling");
+    check(car.wheels[0].slipRatio<-.95,"negative braking slip");
+    advance(car,80,{});
+    check(car.wheels[0].brakeLock==0 && car.wheels[0].omega>90. &&
+          std::abs(car.wheels[0].slipRatio)<.01,"wheel recovers after brake release");
+    std::cout << "PASS: individual wheel lock, opposite wheel rolling and release\n";
+}
+
 void testSteeringAndLoads() {
     Vehicle right, left;
     right.speed = left.speed = 30;
@@ -110,6 +127,7 @@ Vehicle replay(int fps) {
 int main() {
     testDriveAndLimit();
     testBrakeAndGrip();
+    testIndependentLockAndRelease();
     testSteeringAndLoads();
     const Vehicle a = replay(30), b = replay(60), c = replay(120);
     check(a.x == b.x && b.x == c.x && a.y == b.y && b.y == c.y

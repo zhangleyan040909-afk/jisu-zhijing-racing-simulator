@@ -18,7 +18,9 @@ struct WheelState {
     double load = 0;               // N
     double slipAngle = 0;          // rad, velocity relative to wheel heading
     double slip = 0;               // normalized feedback signal, not slip ratio
-    double brakeLock = 0;          // 0..1 force-demand estimate, not measured wheel RPM
+    double brakeLock = 0;          // 0..1 from individual wheel speed deficit
+    double omega = 0;              // rad/s
+    double slipRatio = 0;          // negative under braking
     double longitudinalForce = 0;  // N, in wheel axes
     double lateralForce = 0;
 };
@@ -102,7 +104,10 @@ struct Vehicle {
             const double axleLoad = front ? frontLoad : totalLoad - frontLoad;
             const double rollShare = front ? cfg.frontRollShare : 1.0 - cfg.frontRollShare;
             WheelState& wheel = wheels[i];
+            const double lastOmega = wheel.omega;
+            const bool grounded = wheel.load > 1.;
             wheel = WheelState{};
+            wheel.omega = lastOmega;
             wheel.load = std::clamp(axleLoad * 0.5 - side * transfer * rollShare, 0.0, axleLoad);
             if (wheel.load < 1.0) continue;
 
@@ -124,9 +129,22 @@ struct Vehicle {
             // Combined slip: allocate a single traction budget to both tyre forces.
             const double ratio = std::hypot(demandX, demandY) / budget;
             const double excess = std::clamp((ratio - 0.82) * 1.5, 0.0, 1.0);
-            wheel.brakeLock = std::clamp((std::abs(brakeForce) / budget - 1.0) * 1.4, 0.0, 1.0)
-                * std::clamp(std::abs(forward) / 3.0, 0.0, 1.0);
-            wheel.slip = excess * std::clamp((speed + std::abs(lateralSpeed)) / 3.0, 0.0, 1.0);
+            // Integrate unbalanced hub torque about each axle. Reattach to
+            // the rolling speed only when the available contact patch torque
+            // can absorb the mismatch. Projected wheel speed includes yaw.
+            constexpr double radius = .355;
+            const double inertia = front ? 1.45 : 1.75;
+            const double rolling = (std::max)(forward,0.) / radius;
+            const double initial = grounded ? lastOmega : rolling;
+            const double neutral = initial + dt * demandX * radius / inertia;
+            const double recovery = dt * budget * radius / inertia;
+            const double next = neutral + std::clamp(rolling-neutral,-recovery,recovery);
+            wheel.omega = std::clamp(next,0.,rolling+80.);
+            wheel.slipRatio = (wheel.omega*radius-(std::max)(forward,0.)) /
+                (std::max)(std::abs(forward),3.);
+            wheel.brakeLock = brake > .001 ? std::clamp(-wheel.slipRatio,0.,1.) : 0.;
+            wheel.slip = (std::max)(excess, wheel.brakeLock) *
+                std::clamp((speed + std::abs(lateralSpeed)) / 3.0, 0.0, 1.0);
             peakSlip = (std::max)(peakSlip, wheel.slip);
             const double scale = (1.0 - 0.12 * wheel.brakeLock) / (std::max)(1.0, ratio);
             wheel.longitudinalForce = demandX * scale;

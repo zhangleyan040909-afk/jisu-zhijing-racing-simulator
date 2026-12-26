@@ -4,6 +4,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Engine/TextureRenderTarget2D.h"
 
 namespace ShanghaiMesh
 {
@@ -50,14 +51,25 @@ namespace ShanghaiMesh
         }
 
         void Upload(UProceduralMeshComponent* Component, int32 Section,
-                    UMaterialInterface* Paint, const FLinearColor& Colour) const
+                    UMaterialInterface* Paint, const FLinearColor& Colour,
+                    float Layer=0.f, float Rough=.56f, float Metal=0.f) const
         {
+            TArray<FVector2D> UV;
+            UV.Reserve(Positions.Num());
+            for (const FVector& P : Positions)
+                UV.Emplace(P.X+.57*P.Z,P.Y+.71*P.Z);
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
-                TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
+                UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
             if (Paint)
             {
                 auto* Instance = UMaterialInstanceDynamic::Create(Paint, Component);
                 Instance->SetVectorParameterValue(TEXT("Color"), Colour);
+                if (Layer!=0.f || Rough!=.56f || Metal!=0.f)
+                {
+                    Instance->SetScalarParameterValue(TEXT("Layer"),Layer);
+                    Instance->SetScalarParameterValue(TEXT("Roughness"),Rough);
+                    Instance->SetScalarParameterValue(TEXT("Metallic"),Metal);
+                }
                 Component->SetMaterial(Section, Instance);
             }
         }
@@ -126,7 +138,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     for (int32 Bay=0; Bay<22; ++Bay)
     {
         const auto Point = Circuit.at(5230+Bay*13.);
-        Graphite.Box(At(Point,26,3.3),{6.45,6,3.3},Point.yaw);
+        if (Bay < 8 || Bay > 10) Graphite.Box(At(Point,26,3.3),{6.45,6,3.3},Point.yaw);
         White.Box(At(Point,25,7.3),{6.45,6.8,1.1},Point.yaw);
         Glass.Box(At(Point,18.15,7.3),{6.3,.08,.71},Point.yaw);
         Red.Box(At(Point,19.9,4.8),{6.35,.18,.105},Point.yaw);
@@ -141,25 +153,26 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     FSurface Foliage, LeafShade, LeafLight;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight);
-    Grass.Upload(Pavement,0,Paint,{.069f,.165f,.048f});
-    Road.Upload(Pavement,1,Paint,{.060f,.068f,.079f});
-    White.Upload(Pavement,2,Paint,{.85f,.88f,.92f});
-    Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f});
-    Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f});
-    Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f});
-    Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f});
-    Foliage.Upload(Pavement,7,Paint,{.042f,.119f,.036f});
-    TrackLayers.Worn.Upload(Pavement,8,Paint,{.054f,.061f,.071f});
-    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.046f,.052f,.060f});
-    TrackLayers.Scuff.Upload(Pavement,10,Paint,{.034f,.039f,.045f});
-    TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f});
-    TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f});
-    TrackLayers.Gravel.Upload(Pavement,13,Paint,{.315f,.254f,.166f});
-    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f});
-    TrackLayers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f});
-    LeafShade.Upload(Pavement,16,Paint,{.022f,.066f,.028f});
-    LeafLight.Upload(Pavement,17,Paint,{.101f,.195f,.057f});
+    Grass.Upload(Pavement,0,Paint,{.069f,.165f,.048f},4.f,.86f);
+    Road.Upload(Pavement,1,Paint,{.060f,.068f,.079f},1.f,.81f);
+    White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
+    Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f},1.f,.54f);
+    Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f},1.f,.53f);
+    Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f},0.f,.52f,.18f);
+    Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f},0.f,.15f,.58f);
+    Foliage.Upload(Pavement,7,Paint,{.042f,.119f,.036f},4.f,.76f);
+    TrackLayers.Worn.Upload(Pavement,8,Paint,{.054f,.061f,.071f},1.f,.72f);
+    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.046f,.052f,.060f},1.f,.62f);
+    TrackLayers.Scuff.Upload(Pavement,10,Paint,{.034f,.039f,.045f},1.f,.69f);
+    TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f},1.f,.8f);
+    TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f},1.f,.58f);
+    TrackLayers.Gravel.Upload(Pavement,13,Paint,{.315f,.254f,.166f},4.f,.93f);
+    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f},0.f,.36f,.61f);
+    TrackLayers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f},4.f,.9f);
+    LeafShade.Upload(Pavement,16,Paint,{.022f,.066f,.028f},4.f,.81f);
+    LeafLight.Upload(Pavement,17,Paint,{.101f,.195f,.057f},4.f,.80f);
 }
 
 #include "ShanghaiCar.inl"
 #include "ShanghaiCockpit.inl"
+#include "ShanghaiStage.inl"

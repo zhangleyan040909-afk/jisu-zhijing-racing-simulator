@@ -22,6 +22,7 @@ struct Session {
     int compound = 1, selected = 1, stops = 0; // soft, medium, hard
     bool valid = true, lastValid = false, outLap = false;
     bool requested = false, speeding = false, missedBox = false;
+    bool pitRequestEnabled = true;
     double temperature = 72, wear = 0, serviceLeft = 0;
 
     bool servicing() const { return heldTicks_ > 0; }
@@ -29,7 +30,7 @@ struct Session {
     bool inLimitZone() const { return pit_ && (previousS_ >= 5160 || previousS_ <= 150); }
 
     void requestPit() {
-        if (servicing()) return;
+        if (servicing() || !pitRequestEnabled) return;
         requested = !requested;
         missedBox = false;
     }
@@ -38,11 +39,13 @@ struct Session {
         if (!servicing()) selected = (selected + 1) % 3;
     }
 
-    double grip() const {
+    double gripFor(double degrees, double used) const {
         constexpr double peak[3] = {1.035, 1.0, 0.975};
-        const double cold = std::clamp((92.0 - temperature) / 65.0, 0.0, 1.0);
-        return peak[compound] * (1.0 - 0.18 * cold - 0.24 * wear * wear);
+        const double cold = std::clamp((92.0 - degrees) / 65.0, 0.0, 1.0);
+        const double hot = std::clamp((degrees - 105.0) / 35.0, 0.0, 1.0);
+        return peak[compound] * (1.0 - 0.18 * cold - 0.24 * used * used - .19 * hot);
     }
+    double grip() const { return gripFor(temperature,wear); }
 
     // Call once every fixed step, starting from a stationary car at s=0.
     void step(double s, double offset, double speed, double halfWidth = 8.) {

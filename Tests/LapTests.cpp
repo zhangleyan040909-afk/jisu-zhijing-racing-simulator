@@ -36,10 +36,21 @@ public:
         }
     }
 
-    DriverInput drive(const Drive& d) const {
+    DriverInput drive(const Drive& d, bool pitLane = false) const {
         const auto& c = d.car;
         const double look = 4.0 + c.speed * 0.52;
-        const auto aim = d.track.at(d.road.s + look);
+        auto aim = d.track.at(d.road.s + look);
+        if (pitLane) {
+            const double t=std::fmod(d.road.s+look,Circuit::Length);
+            auto smooth=[](double x) {
+                x=std::clamp(x,0.,1.);
+                return x*x*(3.-2.*x);
+            };
+            const double lateral=t>5000 ? 14.*smooth((t-5030.)/145.) :
+                                 14.*(1.-smooth((t-130.)/98.));
+            aim.x-=lateral*std::sin(aim.yaw);
+            aim.y+=lateral*std::cos(aim.yaw);
+        }
         const double dx = aim.x - c.x, dy = aim.y - c.y;
         // Aim from the chassis heading. Chasing the sliding velocity vector overcorrects on exit.
         const double curvature = 2.0 * (dy * std::cos(c.yaw) - dx * std::sin(c.yaw))
@@ -48,7 +59,18 @@ public:
         const double steeringRange = 0.010 + 0.479 / (1.0 + c.speed * c.speed / 360.0);
         const double roadAngle = std::atan((c.setup.frontArm + c.setup.rearArm) * curvature);
         const int station = static_cast<int>(d.road.s + 0.32 * c.speed) % count;
-        const double delta = limits[station] - c.speed;
+        double limit=limits[station];
+        if (pitLane) {
+            if (d.road.s>4600 || d.road.s<235)
+                limit=(std::min)(limit, d.road.s>4600 && d.road.s<5020 ?
+                      std::sqrt(18.*18.+15.*(5020.-d.road.s)) : 18.);
+            if (d.run.requested && d.road.s>5150) {
+                const double toBox=Session::boxS-d.road.s;
+                limit=(std::min)(limit,std::sqrt(8.*(std::max)(0.,toBox)));
+                if (toBox < .7) return {0.,1.,0.};
+            }
+        }
+        const double delta = limit - c.speed;
         return {std::clamp(0.08 + 0.18 * delta, 0., 1.),
                 std::clamp(-0.10 * delta, 0., 0.55),
                 std::clamp(roadAngle / steeringRange, -1., 1.)};
@@ -94,9 +116,70 @@ void lap(int setup) {
                 "  max offset %.2f m  top %.1f km/h\n", setup, r.sector[0], r.sector[1],
                 r.sector[2], r.lastLap, distance, maxOffset, topSpeed * 3.6);
 }
+void interactiveOpening() {
+    Drive d;
+    d.reset(3);
+    const TestDriver driver(d.track);
+    const double x=d.car.x, y=d.car.y, clock=d.run.clock;
+    d.run.requestPit();
+    require(!d.run.requested,"no instant service on the start marks",d);
+    for (int i=0;i<240*4;++i) d.tick({1,0,0});
+    require(d.prologue.waiting() && d.run.inPit() && d.car.x==x && d.car.y==y &&
+            d.run.clock==clock && d.run.compound==0,"radio gate",d);
+    require(d.confirmRadio() && !d.confirmRadio(),"radio acknowledged exactly once",d);
+    bool warmed=false, timed=false, requested=false, serviced=false, released=false;
+    double begin=0., previousBest=0.;
+    int serviceSteps=0;
+    for(int i=0;i<240*900 && d.prologue.phase!=Phase::Complete;++i) {
+        const Phase phase=d.prologue.phase;
+        if (phase==Phase::WarmUp) {
+            warmed=true;
+            require(!d.run.pitRequestEnabled,"do not serve on the out lap",d);
+            require(d.run.outLap && !d.run.valid && !d.run.bestLap,"warming lap excluded",d);
+            if (!d.run.inLimitZone()) d.limiter=false;
+        }
+        if (phase==Phase::Timed) {
+            timed=true;
+            require(warmed && d.run.lap==2 && !d.run.outLap && !d.run.bestLap,
+                    "timing started after out lap",d);
+        }
+        if (phase==Phase::Box && !requested) {
+            require(timed && d.run.bestLap>100. && d.run.lap==3 &&
+                    d.run.wear<.20 && d.prologue.timedLaps==1,"first timed lap invites stop",d);
+            require(!d.run.requested && d.run.compound==0,"no forced pit stop",d);
+            previousBest=d.run.bestLap;
+            d.run.cycleTyre();
+            d.run.requestPit();
+            requested=true;
+        }
+        if (phase==Phase::Service) {
+            require(requested && d.run.servicing() && d.run.selected==1,"medium service",d);
+            if(!serviced) begin=d.run.clock;
+            serviced=true;
+            ++serviceSteps;
+        }
+        if (phase==Phase::Exit && !released) {
+            require(serviced && d.run.stops==1 && d.run.compound==1 && !d.run.requested &&
+                    d.tyreTemp[0]==72 && !d.tyreWear[0] && d.run.bestLap==previousBest,
+                    "medium fit and timing preserved",d);
+            require(std::abs((d.run.clock-begin)-599./240.)<.0001,"service time",d);
+            released=true;
+        }
+        if (phase==Phase::Box && d.road.s>5010.) d.limiter=true;
+        const bool lane=phase==Phase::Release || phase==Phase::Exit ||
+                    (phase==Phase::Box && d.road.s>4600.);
+        d.tick(d.run.servicing() ? DriverInput{0,1,0} : driver.drive(d,lane));
+        require(!d.run.missedBox && !d.run.speeding,"clean pit transit",d);
+    }
+    require(released && serviceSteps==599 && d.prologue.phase==Phase::Complete &&
+            !d.run.inPit() && d.run.stops==1,"opening complete on rejoining track",d);
+    std::printf("PASS: continuous interactive opening %.2fs, timed lap %.3fs, %d medium stop, rejoin s=%.2f m\n",
+                d.run.clock,d.run.bestLap,d.run.stops,d.road.s);
+}
 } // namespace
 
 int main() {
     for (int i = 0; i < 3; ++i) lap(i);
+    interactiveOpening();
     std::puts("PASS: full laps driven using ordinary controls");
 }

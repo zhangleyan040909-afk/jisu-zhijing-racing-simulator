@@ -5,7 +5,12 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "ShanghaiInput.h"
 #include "ShanghaiRace.generated.h"
+
+class UFont;
+class UTexture2D;
+enum class EDriveScreen : uint8 { Opening, Home, Select, Walk, Power, Racing, Pause, Options, Record, Quit };
 
 class UCameraComponent;
 class UMaterialInterface;
@@ -62,12 +67,47 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
 
+    friend class AShanghaiHUD;
+    UPROPERTY() TObjectPtr<UMaterialInterface> CoachPaint;
+    UPROPERTY() TObjectPtr<UMaterialInterface> SmokePaint;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StageParts;
+    double StageTime=0.;
+    float ServiceAfterglow=0.f;
+    int32 StageSeed=0;
+    void BuildStage();
+    void AnimateStage(float DeltaSeconds, float BoardingSeconds);
     shsim::Drive Drive;
+    UPROPERTY() TObjectPtr<class USceneCaptureComponent2D> RearCamera;
+    UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> RearFeed;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MirrorPaint;
+    double MirrorLast=-1.;
+    void UpdateMirrors();
+    FShanghaiInput RaceInput;
+    EDriveScreen Screen = EDriveScreen::Opening;
+    EDriveScreen PreviousScreen = EDriveScreen::Home;
+    int32 MenuIndex = 0, OptionIndex = 0, PauseIndex = 0, QuitIndex = 0;
+    int32 RaceTyre = 0;
+    float Intro = 0.f, WheelMenu = 0.f, Motion = 0.f, Zoom = 1.f;
+    float HUDClock = 0.f, LastSavedTime = 0.f;
+    bool bIntroSeen=false, bChinese=true, bShake=true, bMap=true, bFeedback=true;
+    bool bFirstDrive = true, bFinished = false, bAutoCheck = false, bTrailer = false;
+    int32 ReviewFrame=0, Quality=2, FrameLimit=1;
+    double TotalDistance=0., Laps=0., Stops=0.;
+    void SaveProgress();
+    void ReadProgress();
+    void OpenGarage(bool bStory);
+    void DirectCamera();
+    void UpdateScreen(APlayerController* PC,float DeltaSeconds);
+    void ChangeSetting(int32 Direction);
+    void ResumeDrive();
+    void Review(float DeltaSeconds);
+    bool bBench=false;
+    void BenchInput(FShanghaiKeys& Keys,float DeltaSeconds);
     bool bCockpit = false;
     bool bGarage = true;
     bool bClay = false;
-    double OrbitAngle = 42.;
-    double OrbitHeight = 225.;
+    double OrbitAngle = 48.;
+    double OrbitHeight = 116.;
     int32 Practice = 0;
     int32 ShownCompound = INDEX_NONE;
     double BestTimes[3] = {};
@@ -92,4 +132,8 @@ class SHANGHAI_API AShanghaiHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+private:
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> Symbol;
+    UPROPERTY(Transient) TObjectPtr<UFont> Han;
+    UPROPERTY(Transient) TObjectPtr<UFont> Latin;
 };

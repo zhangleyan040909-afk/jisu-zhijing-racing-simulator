@@ -120,16 +120,46 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         Block(White,0,25.1,12.2,6.5,7.4,.19);
         Block(Graphite,0,18.05,8.34,6.5,.3,.09);
         Block(White,0,19.68,5.83,6.5,.48,.16);
+        const bool bTeam = Bay >= 8 && Bay <= 10;
         for (double X : {-6.,0.,6.})
         {
-            Block(White,X,19.87,2.8,.22,.25,2.85);
+            if (!bTeam) Block(White,X,19.87,2.8,.22,.25,2.85);
             Block(White,X,20.,10.21,.095,.18,1.87);
         }
         for (double X : {-3.,3.})
         {
-            Block(Glass,X,19.94,2.1,2.66,.09,1.86);
-            Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
+            if (!bTeam)
+            {
+                Block(Glass,X,19.94,2.1,2.66,.09,1.86);
+                Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
+                for (int32 Door=0; Door<4; ++Door)
+                    Block(Graphite,X,19.81,.72+Door*.87,2.67,.05,.031);
+            }
             Block(White,X,19.17,5.5,1.56,.14,.085);
+        }
+
+        // Individual seat backs face the grid. Keep the aisles and guard rails
+        // visible in the low sweep past the front rows of the main grandstand.
+        if (Bay>=2 && Bay<=20)
+        {
+            for (int32 Row=0;Row<12;++Row)
+            {
+                const double Deck=Row<7 ? 2.+1.32*Row : 11.56+1.14*(Row-7);
+                const double Y=Row<7 ? -16.-1.45*Row : -26.15-1.48*(Row-7);
+                Block(Graphite,0.,Y+.12,Deck+.13,5.91,.21,.082);
+                for (int32 Col=0;Col<21;++Col)
+                {
+                    const double X=(Col-10)*.555;
+                    FSurface& Seat=(Col+Row*2+Bay*6)%18<4 ? White : ((Bay+Row/3)%3 ? Red : Glass);
+                    Block(Seat,X,Y-.24,Deck+.43,.226,.069,.342);
+                    Block(Seat,X,Y+.025,Deck+.25,.225,.227,.062);
+                }
+                for (double Side : {-1.,1.})
+                {
+                    Block(Graphite,Side*5.98,Y,Deck+.43,.032,.032,.49);
+                    Block(Graphite,Side*5.98,Y,Deck+.92,.032,.7,.028);
+                }
+            }
         }
 
         // Upper spectator tier, aisle, structure and curved canopy.
@@ -157,6 +187,22 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         Panel(White,-13.,17.71,-13.,18.45,Right);
         Panel(Red,-13.,17.46,-13.,17.71,Right);
         Panel(Glass,-35.,16.,-35.,20.6,Right);
+        for (int32 J=0; J<14; ++J)
+        {
+            const double Y=-13.28-J*1.63;
+            const double Z=17.32+(Y+13.)*(-3.1/26.);
+            const auto A=Roof(-6.5,Y,Z), B=Roof(6.5,Y,Z);
+            const FVector Normal(0,0,.145);
+            White.Quad(A,B,B+Normal,A+Normal,Right);
+            if (J%3==0)
+                White.Quad(A,B,B-Right*.16,A-Right*.16,-FVector::UpVector);
+        }
+        for (int32 Frame=0; Frame<6; ++Frame)
+        {
+            const double X=-6.42+Frame*2.166;
+            Block(Graphite,X,18.02,7.28,.038,.085,.87);
+            Block(Graphite,X,20.02,10.22,.045,.16,1.79);
+        }
         Block(White,0,-34.,20.,.36,.46,4.65);
         White.Quad(Roof(0,-34.,17.7),Roof(0,-13.,17.32),Roof(0,-13.,17.52),
                    Roof(0,-34.,20.23),Along);
