@@ -114,7 +114,9 @@ void AShanghaiCar::CaptureDrive()
             {5428.,0.,0.,TEXT("StartBoxes"),false},
             {5390.,0.,0.,TEXT("Gantry"),false},
             {4570.,0.,0.,TEXT("BackStraight"),false},
-            {135.,0.,0.,TEXT("Verge"),false}
+            {135.,0.,0.,TEXT("Verge"),false},
+            {3688.,-4.,0.,TEXT("DRSBack"),false},
+            {5258.,-4.,0.,TEXT("DRSMain"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -176,6 +178,11 @@ void AShanghaiCar::CaptureDrive()
                 else if(I>=37) {
                     Raceway->SetWeather(I==37?.87:0.);
                     if(I==37)SetPhotoView(-36.,92.,1.08);
+                    else if(I==42 || I==43) {
+                        const FVector Eye(-710.,-225.,215.), Target(1580.,I==42?-695.:-459.,207.);
+                        Camera->SetRelativeLocationAndRotation(Eye,(Target-Eye).Rotation());
+                        Camera->SetFieldOfView(62.f);
+                    }
                     else {
                         const FVector Eye=I==38?FVector(-1750.,-230.,815.):I==39?FVector(-1050.,366.,118.):
                             I==40?FVector(-1330.,-327.,157.):FVector(-978.,-584.,71.);

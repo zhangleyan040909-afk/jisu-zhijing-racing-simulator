@@ -42,7 +42,7 @@ try {
                       'RB20Day','W15Day','SF24Day','Dawn','Dusk','Overpass','Trees','Mirrors',
                       'Paddock','Clubhouse','TowerView','RB20Profile','W15Profile','SF24Profile',
                       'Helmet','Groves','Floor','RB20Brake','W15Brake','SF24Brake','RearBrake',
-                      'WetGrid','StartBoxes','Gantry','BackStraight','Verge') {
+                      'WetGrid','StartBoxes','Gantry','BackStraight','Verge','DRSBack','DRSMain') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)
