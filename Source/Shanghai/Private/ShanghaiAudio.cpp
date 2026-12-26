@@ -201,6 +201,11 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     Scene.venue(Drive.road.s,Drive.wetness,Drive.car.floorContact,bSeated,Drive.road.offset);
     Mixer.setGear(Drive.car.gear);
     Mixer.roadContact(Drive.kerbSound, Drive.looseSound);
+    for(int32 WheelId=0;WheelId<4;++WheelId)
+    {
+        const auto& Tyre=Drive.car.wheels[WheelId];
+        Scene.wheel(WheelId,Tyre.brakeLock,Tyre.slip,Tyre.load);
+    }
     const double Duration = shsim::Session::serviceTicks / shsim::Session::hz;
     Mixer.serviceTime = Drive.run.servicing() ? static_cast<float>(Duration - Drive.run.serviceLeft) : -1.f;
     QueueSound(&Drive, 0.f);

@@ -10,6 +10,11 @@ struct AcousticScene {
         float pitchTarget=260.f, gainTarget=0.f, panTarget=0.f;
     };
     std::array<PassingCar,5> field{};
+    std::array<ContactPatch,4> patches{};
+    float wake=0.f;
+    void wheel(int id,double brake,double slip,double load) {
+        if(id>=0&&id<4) patches[id].aim(brake,slip,load);
+    }
     std::array<float,8192> early{};
     // First return from each wall in PCM frames. Interpolate the fractional
     // delay to avoid clicks or a pitch staircase while moving across the road.
@@ -74,7 +79,17 @@ struct AcousticScene {
         hiss+=.27f*(white-hiss);
         buzz+=.04f*(white-buzz);
         const float v=std::clamp(speed/85.f,0.f,1.f);
-        const float spray=water*(.08f+.18f*v)*hiss+grind*v*(.47f*buzz+.052f*white);
+        // Water from the tyres vanishes at a stop. Both contact pairs
+        // have an independent noise field and a small near-ear bias.
+        const float spray=water*(.075f*std::clamp(v*6.f,0.f,1.f)+.18f*v)*hiss+grind*v*(.47f*buzz+.052f*white);
+        rng=rng*1664525u+1013904223u;
+        const float grain=static_cast<float>(rng>>8)/8388608.f-1.f;
+        wake+=.193f*(grain-wake);
+        const float lhs=patches[0].tick(speed,water,white)+.73f*patches[2].tick(speed,water,grain);
+        const float rhs=patches[1].tick(speed,water,grain)+.73f*patches[3].tick(speed,water,white);
+        const float shadow=.28f+.14f*cab;
+        const float patchGain=duck*(1.f-.32f*cab);
+        const float mist=.066f*v*water*(wake-hiss);
         float left=0.f, right=0.f;
         for(auto& c:field){
             if(c.gainTarget==0.f && c.gain<.00002f)continue;
@@ -96,8 +111,8 @@ struct AcousticScene {
         cursor=(cursor+1u)&8191u;
         const float returnMix=walls*(1.f-.47f*cab);
         const float other=ambience*duck*(1.f-.28f*cab);
-        pair[0]=effects*(mono+l*returnMix)+other*(left+spray+.013f*v*buzz);
-        pair[1]=effects*(mono+r*returnMix)+other*(right+spray-.013f*v*buzz);
+        pair[0]=effects*(mono+l*returnMix+patchGain*(lhs+shadow*rhs))+other*(left+spray+.013f*v*buzz-mist);
+        pair[1]=effects*(mono+r*returnMix+patchGain*(rhs+shadow*lhs))+other*(right+spray-.013f*v*buzz+mist);
     }
     void render(Mixer& mix,float* stereo,int frames,float rpm,float speed,float gas,float slip) {
         for(int k=0;k<frames;++k) {
