@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "ShanghaiAudio.h"
+#include "Sim/Controls.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -14,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -88,6 +90,10 @@ AShanghaiCar::AShanghaiCar()
     SteeringWheel = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SteeringWheel"));
     SteeringWheel->SetupAttachment(RootComponent);
     SteeringWheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PitCrew=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("PitCrew"));
+    PitCrew->SetupAttachment(RootComponent);
+    PitCrew->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PitCrew->SetVisibility(false);
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> DisplayAsset(
         TEXT("/Engine/EngineMaterials/EmissiveMeshMaterial.EmissiveMeshMaterial"));
     DisplayPaint = DisplayAsset.Object;
@@ -139,6 +145,14 @@ void AShanghaiCar::BeginPlay()
     RearCamera->HideActorComponents(this);
     BuildCar();
     BuildCockpit();
+    BuildGloves();
+    if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
+    {
+        int32 Gas=2, Brake=5;
+        FParse::Value(FCommandLine::Get(),TEXT("GasAxis="),Gas);
+        FParse::Value(FCommandLine::Get(),TEXT("BrakeAxis="),Brake);
+        WheelController.Open(FParse::Param(FCommandLine::Get(),TEXT("WheelFFB")),Gas,Brake);
+    }
     auto* Clay = UMaterialInstanceDynamic::Create(Paint, Body);
     Clay->SetVectorParameterValue(TEXT("Color"), FLinearColor(.76f,.77f,.79f));
     ClayPaint = Clay;
@@ -148,6 +162,8 @@ void AShanghaiCar::BeginPlay()
 
 void AShanghaiCar::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    WheelController.Close();
+    StopRumble();
     if (EndPlayReason == EEndPlayReason::Destroyed && IsValid(Raceway)) Raceway->Destroy();
     Super::EndPlay(EndPlayReason);
 }
@@ -189,6 +205,8 @@ void AShanghaiCar::ShowClay(bool bEnabled)
 
 void AShanghaiCar::AdjustCamera()
 {
+    for(int32 I=69;I<=71;++I) SteeringWheel->SetMeshSectionVisible(I,InCockpit());
+    Body->SetMeshSectionVisible(8,InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,!InCockpit() && (!bClay || Section==7));
@@ -251,7 +269,16 @@ void AShanghaiCar::StartDrive(int32 Mode)
     ShowClay(false);
     bGarage = false;
     Practice = Mode;
-    Drive.reset(Mode,Drive.paint);
+    bHolding=false;
+    StopRumble();
+    Race={};
+    WetTarget=0.;
+    Drive.wetness=0.;
+    if (Mode==3) Race.qualify(Drive);
+    else if (Mode==4) Race.grid(Drive);
+    else Drive.reset(Mode,Drive.paint);
+    TelemetryFile.Reset();
+    TelemetryNext=0.;
     Drive.run.bestLap = BestTimes[Drive.paint];
     AdjustCamera();
     ApplyPose();
@@ -278,7 +305,7 @@ void AShanghaiCar::ApplyPose()
             if (auto* Label = Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(3)))
                 Label->SetVectorParameterValue(TEXT("Color"),Sidewalls[ShownCompound]);
     }
-    const auto Contact = shsim::contactAt(Drive.track, Car);
+    const auto Contact = shsim::contactAt(Drive.track, Car, Drive.wetness);
     SetActorLocationAndRotation(FVector(Car.x*100, Car.y*100, Contact.z*100),
         FRotator(FMath::RadiansToDegrees(Contact.pitch), FMath::RadiansToDegrees(Car.yaw),
             FMath::RadiansToDegrees(Contact.roll)));
@@ -294,6 +321,8 @@ void AShanghaiCar::ApplyPose()
             FRotator(-FMath::RadiansToDegrees(Drive.spin), Yaw, 0));
     }
     UpdateCockpit();
+    UpdatePitCrew();
+    UpdateField();
     UpdateMirrors();
 }
 
@@ -302,19 +331,22 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     auto* PC = Cast<APlayerController>(GetController());
     if (!PC || !PC->IsLocalPlayerController()) return;
-#if WITH_EDITOR
     static const bool bCapture = FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture"));
     if (bCapture && GetWorld()->WorldType == EWorldType::Game)
     {
         CaptureDrive();
         return;
     }
-#endif
-    if (PC->WasInputKeyJustPressed(EKeys::V)) RaceAudio->ToggleMute();
-    if (PC->WasInputKeyJustPressed(EKeys::G))
+    const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
+    if (Press(EKeys::V)) RaceAudio->ToggleMute();
+    if (Press(EKeys::G) || (!bGarage && Press(EKeys::Gamepad_Special_Left)))
     {
+        StopRumble();
         RaceAudio->ResetDrive();
         bGarage = true;
+        bHolding=false;
+        Race={};
+        Drive.wetness=WetTarget=0.;
         SelectSetup(Drive.paint);
         return;
     }
@@ -322,9 +354,14 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (PC->WasInputKeyJustPressed(EKeys::One)) ChosenMode = 0;
     if (PC->WasInputKeyJustPressed(EKeys::Two)) ChosenMode = 1;
     if (PC->WasInputKeyJustPressed(EKeys::Three)) ChosenMode = 2;
+    if (Press(EKeys::Four)) ChosenMode=3;
+    if (Press(EKeys::Five)) ChosenMode=4;
     if (bGarage)
     {
-        if (PC->WasInputKeyJustPressed(EKeys::B)) ShowClay(!bClay);
+        if (Press(EKeys::Escape)) { UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return; }
+        if (Press(EKeys::B)||Press(EKeys::Gamepad_FaceButton_Left)) ShowClay(!bClay);
+        if (Press(EKeys::Gamepad_DPad_Up)) Practice=(Practice+4)%5;
+        if (Press(EKeys::Gamepad_DPad_Down)) Practice=(Practice+1)%5;
         const int32 Orbit = int32(PC->IsInputKeyDown(EKeys::E)) - int32(PC->IsInputKeyDown(EKeys::Q));
         const int32 Lift = int32(PC->IsInputKeyDown(EKeys::Up)) - int32(PC->IsInputKeyDown(EKeys::Down));
         if (Orbit || Lift)
@@ -333,35 +370,55 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             OrbitHeight = FMath::Clamp(OrbitHeight + Lift*DeltaSeconds*240., 64., 620.);
             AdjustCamera();
         }
-        if (PC->WasInputKeyJustPressed(EKeys::A) || PC->WasInputKeyJustPressed(EKeys::Left))
+        if (Press(EKeys::A) || Press(EKeys::Left) || Press(EKeys::Gamepad_DPad_Left))
             SelectSetup((Drive.paint+2)%3);
-        if (PC->WasInputKeyJustPressed(EKeys::D) || PC->WasInputKeyJustPressed(EKeys::Right))
+        if (Press(EKeys::D) || Press(EKeys::Right) || Press(EKeys::Gamepad_DPad_Right))
             SelectSetup((Drive.paint+1)%3);
         if (ChosenMode != INDEX_NONE) Practice = ChosenMode;
-        if (PC->WasInputKeyJustPressed(EKeys::Enter)) StartDrive(Practice);
+        if (Press(EKeys::Enter)||Press(EKeys::Gamepad_FaceButton_Bottom)) StartDrive(Practice);
         return;
     }
     if (ChosenMode != INDEX_NONE) StartDrive(ChosenMode);
-    if (PC->WasInputKeyJustPressed(EKeys::T)) RaceAudio->RadioCheck();
-    if (PC->WasInputKeyJustPressed(EKeys::C))
+    if (Press(EKeys::Escape)||Press(EKeys::Gamepad_Special_Right))
+    {
+        bHolding=!bHolding;
+        StopRumble();
+        if (bHolding) RaceAudio->ResetDrive();
+    }
+    if (bHolding) return;
+    if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
+    if (Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down)) RaceAudio->RadioCheck();
+    if (Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top))
     {
         bCockpit = !bCockpit;
         AdjustCamera();
     }
-    if (PC->WasInputKeyJustPressed(EKeys::R)) Drive.recover();
-    if (PC->WasInputKeyJustPressed(EKeys::P)) Drive.run.requestPit();
-    if (PC->WasInputKeyJustPressed(EKeys::M)) Drive.run.cycleTyre();
-    if (PC->WasInputKeyJustPressed(EKeys::L)) Drive.limiter = !Drive.limiter;
+    if (Race.phase==shsim::RacePhase::Finished) { StopRumble(); return; }
+    if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid) Drive.recover();
+    if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
+    if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) Drive.run.cycleTyre();
+    if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
+    if (Press(EKeys::K)) Race.deploySafety();
+    if (Press(EKeys::N))
+    {
+        if (Race.phase!=shsim::RacePhase::Idle) Race.toggleWeather();
+        else WetTarget=WetTarget>.1 ? 0. : .78;
+    }
 
     shsim::DriverInput Demand;
     Demand.throttle = PC->IsInputKeyDown(EKeys::W) ? 1.0 : 0.0;
     Demand.brake = PC->IsInputKeyDown(EKeys::S) ? 1.0 : 0.0;
     Demand.steer = (PC->IsInputKeyDown(EKeys::D) ? 1.0 : 0.0)
                  - (PC->IsInputKeyDown(EKeys::A) ? 1.0 : 0.0);
-    Drive.advance(DeltaSeconds, Demand);
-    BestTimes[Drive.paint] = Drive.run.bestLap;
-    RaceAudio->UpdateDrive(Drive);
-    ApplyPose();
+    shsim::DriverInput Pad;
+    Pad.throttle=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
+    Pad.brake=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
+    Pad.steer=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
+    const auto WheelInput=WheelController.Poll(FMath::Clamp(Drive.car.speed*.024,0.,1.));
+    Demand=shsim::combineInput(Demand,Pad,WheelInput);
+    RunSession(DeltaSeconds,Demand,
+        PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
+        PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
 }
 
 void AShanghaiHUD::DrawHUD()
@@ -371,6 +428,8 @@ void AShanghaiHUD::DrawHUD()
     if (!Car || !Canvas || !GEngine) return;
     const auto& Sim = Car->GetDrive();
     const auto& Run = Sim.run;
+    const auto& Race = Car->GetRace();
+    using shsim::RacePhase;
     const float Scale = FMath::Clamp(FMath::Min(Canvas->SizeX / 1280.f, Canvas->SizeY / 720.f), .5f, 2.6f);
     const float Bottom = Canvas->SizeY - 110*Scale;
     const FLinearColor Panel(.009f,.017f,.032f,.86f), Accent(0.f,.87f,.76f);
@@ -384,30 +443,51 @@ void AShanghaiHUD::DrawHUD()
     {
         const TCHAR* Cars[] = {TEXT("INDIGO    /    Balanced"), TEXT("SILVER    /    Low drag"),
                                TEXT("SCARLET  /    High downforce")};
-        const TCHAR* Modes[] = {TEXT("1     Time trial"), TEXT("2     Back straight"), TEXT("3     Pit stop drill")};
-        const float Y = FMath::Max(16.f,Canvas->SizeY*.5f-211*Scale);
-        DrawRect(Panel,18*Scale,Y,347*Scale,422*Scale);
+        const TCHAR* Modes[] = {TEXT("1     Time trial"), TEXT("2     Back straight"), TEXT("3     Pit stop drill"),
+            TEXT("4     Qualifying + 3 lap race"),TEXT("5     Quick race    /    P6 start")};
+        const float Y = FMath::Max(16.f,Canvas->SizeY*.5f-276*Scale);
+        DrawRect(Panel,18*Scale,Y,347*Scale,552*Scale);
         DrawRect(Accent,18*Scale,Y,347*Scale,4*Scale);
-        Row(Y+18*Scale,TEXT("PROJECT  SHANGHAI"),FLinearColor::White,1.55f);
-        Row(Y+60*Scale,TEXT("5.451 km     /     16 turns     /     DRY"),Accent);
-        Row(Y+108*Scale,TEXT("A   /   D        SELECT CAR"),FLinearColor::Gray);
+        Row(Y+19*Scale,TEXT("PROJECT  SHANGHAI"),FLinearColor::White,1.63f);
+        Row(Y+57*Scale,TEXT("5.451 KM    /    16 TURNS    /    1.0"),Accent);
+        Row(Y+102*Scale,TEXT("01    CHASSIS                    A  /  D"),FLinearColor::Gray);
         for (int32 I=0; I<3; ++I)
         {
-            Row(Y+(140+I*29)*Scale,Cars[I],Sim.paint==I ? Accent : FLinearColor::White,1.05f);
-            Row(Y+(247+I*29)*Scale,Modes[I],Car->GetPractice()==I ? Accent : FLinearColor::White,1.05f);
+            if(Sim.paint==I)DrawRect(Accent,18*Scale,Y+(132+I*30)*Scale,4*Scale,24*Scale);
+            Row(Y+(134+I*30)*Scale,Cars[I],Sim.paint==I ? Accent : FLinearColor::White,1.1f);
         }
-        Row(Y+356*Scale,TEXT("ENTER    /    DRIVE"),Accent,1.35f);
-        Row(Y+391*Scale,Car->IsClay() ? TEXT("B   Paint    Q E   Orbit    Up Dn   Lift") :
+        Row(Y+244*Scale,TEXT("02    SESSION                    1  -  5"),FLinearColor::Gray);
+        for(int32 I=0;I<5;++I)
+        {
+            if(Car->GetPractice()==I)DrawRect(Accent,18*Scale,Y+(271+I*30)*Scale,4*Scale,24*Scale);
+            Row(Y+(273+I*30)*Scale,Modes[I],Car->GetPractice()==I ? Accent : FLinearColor::White,1.08f);
+        }
+        DrawRect(Accent,32*Scale,Y+444*Scale,316*Scale,42*Scale);
+        Row(Y+452*Scale,TEXT("    ENTER      /      DRIVE     >"),FLinearColor::Black,1.28f);
+        Row(Y+497*Scale,Car->IsClay() ? TEXT("B   Paint    Q E   Orbit    Up Dn   Lift") :
             TEXT("B   Clay     Q E   Orbit    Up Dn   Lift"),FLinearColor::White,.95f);
+        Row(Y+520*Scale,Car->HasWheel()?TEXT("WHEEL ACTIVE                  ESC   Exit"):TEXT("D-pad   Select    A   Drive    ESC   Exit"),FLinearColor::Gray,.92f);
         return;
     }
-    const TCHAR* State = Run.valid ? TEXT("TIMED") : Run.outLap ? TEXT("OUT LAP") :
+    const TCHAR* State = Race.phase==RacePhase::Qualifying ? (Run.valid?TEXT("QUALI"):TEXT("INVALID")) :
+        Race.showField()?TEXT("RACE"):Run.valid ? TEXT("TIMED") : Run.outLap ? TEXT("OUT LAP") :
         (Car->GetPractice()!=0 && Run.lap==1 ? TEXT("PRACTICE") : TEXT("INVALID"));
+    if (Sim.wetness>.01)
+    {
+        const double Clock=GetWorld()->GetTimeSeconds();
+        const float Speed=static_cast<float>(Sim.car.speed*.28);
+        for (int32 I=0; I<int32(190*Sim.wetness); ++I)
+        {
+            const float X=FMath::Frac((I*79%197)/197.f+.019f*Clock)*Canvas->SizeX;
+            const float Y=FMath::Frac(I*.317+Clock*(1.31+.08*(I%7)))*Canvas->SizeY;
+            DrawLine(X,Y,X+4*Scale,Y+(11+Speed)*Scale,FLinearColor(.68f,.8f,.96f,.24f),.93f*Scale);
+        }
+    }
     DrawRect(Panel, 18*Scale, 16*Scale, 475*Scale, 100*Scale);
     DrawRect(Accent,18*Scale,16*Scale,4*Scale,100*Scale);
     const int32 LapMillis = FMath::RoundToInt(Run.lapTime*1000.);
     Row(24*Scale, FString::Printf(TEXT("SHANGHAI    LAP %02d     %02d:%02d.%03d    %s"),
-        Run.lap, LapMillis/60000, (LapMillis/1000)%60, LapMillis%1000, State),
+        Race.showField()?Race.lap:Run.lap, LapMillis/60000, (LapMillis/1000)%60, LapMillis%1000, State),
         Run.valid ? Accent : Caution, 1.22f);
     // Bake the circuit outline once, then draw sector gates and the live car.
     struct FMap
@@ -445,6 +525,13 @@ void AShanghaiHUD::DrawHUD()
         const auto P=MapPoint(FVector2D(-Gate.x,-Gate.y));
         DrawRect(Accent,P.X-3*Scale,P.Y-3*Scale,6*Scale,6*Scale);
     }
+    if (Race.showField())
+        for (const auto& Bot : Race.bots)
+        {
+            const auto Point=Sim.track.at(Bot.s);
+            const auto Pixel=MapPoint(FVector2D(-Point.x,-Point.y));
+            DrawRect(FLinearColor(.92f,.02f,.12f),Pixel.X-3*Scale,Pixel.Y-3*Scale,6*Scale,6*Scale);
+        }
     const auto Dot=MapPoint(FVector2D(-Sim.car.x,-Sim.car.y));
     DrawRect(Panel,Dot.X-6*Scale,Dot.Y-6*Scale,12*Scale,12*Scale);
     DrawRect(Caution,Dot.X-4*Scale,Dot.Y-4*Scale,8*Scale,8*Scale);
@@ -512,4 +599,5 @@ void AShanghaiHUD::DrawHUD()
         DrawRect(Panel,18*Scale,124*Scale,475*Scale,38*Scale);
         Row(130*Scale,FString(Car->IsRadioMuted()?TEXT("MUTE    "):TEXT("RADIO   "))+Cues[Cue], Accent);
     }
+    #include "ShanghaiDashboard.inl"
 }

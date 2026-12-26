@@ -1,5 +1,8 @@
 #include "ShanghaiRace.h"
-#if WITH_EDITOR
+#include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformTime.h"
+#include "Engine/World.h"
 #include "ShanghaiAudio.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
@@ -13,10 +16,48 @@ void AShanghaiCar::CaptureDrive()
     ++CaptureFrame;
     auto Shot = [](const TCHAR* Name)
     {
+#if !UE_BUILD_SHIPPING
         const auto File = FPaths::ConvertRelativePathToFull(
             FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ShanghaiCapture"),FString(Name)+TEXT(".png")));
         FScreenshotRequest::RequestScreenshot(File, false, false);
+#endif
     };
+    if(RaceFrame>0)
+    {
+        if(RaceFrame==1)
+        {
+            bCockpit=false;
+            StartDrive(4);
+        }
+        if(RaceFrame==184) Race.toggleWeather();
+        if(RaceFrame==315) Race.deploySafety();
+        if(RaceFrame==355) bTelemetry=true;
+        RunSession(1./30.,{RaceFrame<300?1.:.18,0.,0.},true,false);
+        if(RaceFrame==155) Shot(TEXT("Grid"));
+        if(RaceFrame==242) Shot(TEXT("Field"));
+        if(RaceFrame==460) Shot(TEXT("Rain"));
+        const double Now=FPlatformTime::Seconds();
+        if(RaceFrame>197 && RaceFrame<440 && RaceFrame!=243)
+            FrameTimes.Add(static_cast<float>((Now-PerfStart)*1000.));
+        PerfStart=Now;
+        if(RaceFrame==482)
+        {
+            FrameTimes.Sort();
+            const bool bValid=Race.phase==shsim::RacePhase::Racing && Race.safetyLeft>0. &&
+                Drive.wetness>.1 && Rivals.Num()==5 && Race.elapsed>9 && Drive.road.s>5. &&
+                Drive.road.s<480. && IFileManager::Get().FileSize(*TelemetryFile)>200;
+            const FString Report=FString::Printf(TEXT("%s cars=%d racing_s=%.2f wet=%.2f vsc=%.2f station=%.2f frames=%d p50_ms=%.2f p95_ms=%.2f"),
+                bValid?TEXT("PASS"):TEXT("FAIL"),Rivals.Num()+1,Race.elapsed,Drive.wetness,Race.safetyLeft,Drive.road.s,
+                FrameTimes.Num(),FrameTimes[FrameTimes.Num()/2],FrameTimes[FrameTimes.Num()*95/100]);
+            const FString Folder=FPaths::ProjectSavedDir()/TEXT("ShanghaiCapture");
+            IFileManager::Get().MakeDirectory(*Folder,true);
+            FFileHelper::SaveStringToFile(Report,*(Folder/TEXT("Acceptance.txt")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            UE_LOG(LogTemp,Display,TEXT("Shanghai weekend %s"),*Report);
+            FPlatformMisc::RequestExit(false);
+        }
+        ++RaceFrame;
+        return;
+    }
     // Preserve the driven pit test result. Only the following scenic inspection
     // points are staged and do not count towards lap or service validation.
     if (SurveyFrame>0)
@@ -33,7 +74,7 @@ void AShanghaiCar::CaptureDrive()
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
         {
-            FPlatformMisc::RequestExit(false);
+            RaceFrame=1;
             return;
         }
         const auto& View = Views[I];
@@ -122,4 +163,3 @@ void AShanghaiCar::CaptureDrive()
         else FPlatformMisc::RequestExit(false);
     }
 }
-#endif

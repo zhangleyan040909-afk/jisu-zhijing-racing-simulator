@@ -84,6 +84,7 @@ namespace ShanghaiMesh
 
     #include "ShanghaiLandmarks.inl"
     #include "ShanghaiSurface.inl"
+    #include "ShanghaiVenue.inl"
 }
 
 void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
@@ -171,7 +172,20 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     TrackLayers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f},4.f,.9f);
     LeafShade.Upload(Pavement,16,Paint,{.022f,.066f,.028f},4.f,.81f);
     LeafLight.Upload(Pavement,17,Paint,{.101f,.195f,.057f},4.f,.80f);
+    AddVenue(Circuit,Pavement,Paint);
+}
+
+void AShanghaiCircuit::SetLights(int32 Count)
+{
+    if (Lit==Count) return;
+    Lit=Count;
+    for (int32 I=0; I<5; ++I)
+        if (auto* Light=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(23+I)))
+            Light->SetVectorParameterValue(TEXT("Color"), I<Count ?
+                FLinearColor(12.f,.015f,.005f) : FLinearColor(.042f,.003f,.003f));
 }
 
 #include "ShanghaiCar.inl"
 #include "ShanghaiCockpit.inl"
+#include "ShanghaiGloves.inl"
+#include "ShanghaiPitCrew.inl"

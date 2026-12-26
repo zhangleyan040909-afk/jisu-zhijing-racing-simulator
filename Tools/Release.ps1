@@ -1,0 +1,45 @@
+param(
+    [string]$EngineRoot='E:\EpicGames\UE_5.9',
+    [ValidateSet('Shipping','Development')][string]$Config='Shipping',
+    [switch]$SkipEditor,[switch]$SkipValidation,[switch]$CookOnly,[switch]$SkipCook
+)
+$ErrorActionPreference='Stop'
+$root=& "$PSScriptRoot\ProjectRoot.ps1"
+$project=Join-Path $root 'Shanghai.uproject'
+$out=Join-Path $root "Builds\UE-$Config"
+$oldCache=[Environment]::GetEnvironmentVariable('UE-LocalDataCachePath')
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+Push-Location $root
+try {
+    [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',"$root\.local\DDC")
+    $bin="$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
+    $batch="$EngineRoot\Engine\Build\BatchFiles"
+    if (!(Test-Path -LiteralPath "$root\Builds\radio\8.wav")) { & "$PSScriptRoot\Radio.ps1" }
+    if (!$SkipEditor) { & "$PSScriptRoot\VerifyUE.ps1" -EngineRoot $EngineRoot -Jobs 1 -BuildOnly }
+    if (!$SkipValidation) {
+        & $bin $project -run=DataValidation -nullrhi -nop4 -unattended -NoLiveCoding -nosound -corelimit=4 "-abslog=$out\validate.log" *> "$out\validation-console.log"
+        if ($LASTEXITCODE) { throw "Asset validation failed. Inspect $out\validate.log" }
+    }
+    if (!$CookOnly) {
+        & "$batch\Build.bat" Shanghai Win64 $Config "-Project=$project" -NoUBA -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=1 *> "$out\game-build.log"
+        if ($LASTEXITCODE) { Get-Content "$out\game-build.log" -Tail 12; throw 'Win64 game compilation failed.' }
+    }
+    $uat=@('BuildCookRun',"-project=$project",'-nop4','-platform=Win64',"-clientconfig=$Config",
+           '-nocompileeditor','-skipbuild','-installed','-unattended','-utf8output','-map=/Engine/Maps/Entry')
+    if ($SkipCook) { $uat+='-skipcook' }
+    else { $uat+=@('-cook','-AdditionalCookerOptions=-corelimit=4 -nosound -unattended -NoLiveCoding') }
+    if ($CookOnly) { $uat+=@('-skipstage','-noarchive') }
+    else { $uat+=@('-stage','-pak','-iostore','-archive',"-archivedirectory=$out") }
+    & "$batch\RunUAT.bat" @uat *> "$out\uat.log"
+    if ($LASTEXITCODE) {Get-Content "$out\uat.log" -Tail 15;throw "RunUAT failed. See $out\uat.log"}
+    if (!$CookOnly) {
+        $archive=Join-Path $out 'Windows'
+        foreach ($file in 'Shanghai.exe','Shanghai\Content\Paks\*.pak','Shanghai\Content\Paks\*.utoc','Shanghai\Content\Paks\*.ucas','Shanghai\Builds\radio\8.wav','Shanghai\ThirdParty\f1-circuits\LICENSE.md') {
+            if (!(Test-Path "$archive\$file")) { throw "Missing packaged file $file" }
+        }
+        Write-Host "Win64 package ready at $archive"
+    }
+} finally {
+    [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',$oldCache)
+    Pop-Location
+}
