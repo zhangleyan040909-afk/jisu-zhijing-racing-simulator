@@ -78,7 +78,7 @@ struct RaceControl {
     }
     void toggleWeather() {
         manualWeather=true;
-        rainTarget=rainTarget>.01?0.:.68;
+        rainTarget=rainTarget>.01?0.:1.;
     }
 
     // A replacement for Drive::advance only while running the race weekend.
