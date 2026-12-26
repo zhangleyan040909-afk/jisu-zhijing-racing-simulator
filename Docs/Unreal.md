@@ -1,6 +1,6 @@
 # UE 5.9 本地运行与验证
 
-## 1.1.0 三款赛车、片头和比赛回归
+## 2.0.0 三款赛车、片头和比赛回归
 
 片头及车库是游戏内的实时场景。默认播放片头，车库按 0 重播，按 6 选序章，1 至 5 仍是原来的周末比赛及练习模式。`-SkipIntro` 能直接进入车库。
 
@@ -14,12 +14,13 @@
 $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
 .\Tools\ReviewOpening.ps1 -StageDir $arc
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\1.1.0"
+.\Tools\EnduranceWin64.ps1 -Archive $arc
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\2.0.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
-TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和遥测。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 39 列遥测。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [2.0 验收](v2.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 
@@ -117,7 +118,7 @@ TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际�
 
 运行 `Tools/Release.ps1` 依次进行编辑器构建、资产验证、Shipping 目标编译、Cook、Stage 和 Archive。运行 `Tools/SmokeWin64.ps1` 在独立输出目录启动打包程序并检查当次生成的报告和 CSV。默认请求 1920 × 1080 离屏渲染，统计一段短赛过程的帧间隔，包含引擎和脚本开销，不能等同于长期实玩性能。
 
-1.1.0 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。旧试车版还需要 9 条语音，若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
+2.0.0 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。旧试车版还需要 9 条语音，若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
 
 历史版本 1.0.0 使用 `Tools/ArchiveWin64.ps1` 打包，解压后入口是 `Windows/Shanghai.exe`。该脚本默认文件名固定为 1.0.0，仅用于复现旧版。
 
