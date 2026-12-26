@@ -1,0 +1,2 @@
+1920 x 1080. Win64 Shipping, Shanghai.exe, exit 0, telemetry rows 11
+PASS cars=6 racing_s=10.07 wet=0.12 vsc=12.40 station=181.04 frames=241 p50_ms=8.57 p95_ms=9.58

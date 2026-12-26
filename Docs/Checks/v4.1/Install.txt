@@ -1,0 +1,1 @@
+PASS | 66 files matched by SHA-256 | Chinese path | 2 shortcuts | uninstall | save and local file retained

@@ -2,6 +2,18 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 4.1.0 · 晨印与切线
+
+[开发分支与实机检查](Docs/v4.1.md) · [集成审查 #13](../../pull/13) · [私有发行版](../../releases/tag/v4.1.0)
+
+| 并行分支 | 工作范围 |
+|---|---|
+| opening/film | A、B 字标、镜头、车库和电台交互 |
+| opening/crew | 四名技师、双手抓取、保温毯变形 |
+| opening/stage | 座舱开口、约束带、车手支撑、工位灯和清晨 |
+| opening/sound | 立体声、机械声、环境与电台衔接 |
+| opening/integration | 分支复核、编译、实机反馈、Windows 构建 |
+
 ## 4.0.0 · 上赛与四轮动力学
 
 [集成审查 #12](../../pull/12) · [实机与性能验收](Docs/v4.0.md) · [三车对照页](Docs/Scale.html) · [私有发行版](../../releases/tag/v4.0.0)

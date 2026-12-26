@@ -1,6 +1,12 @@
 # UE 5.9 本地运行与验证
 
-## 4.0.0 三款赛车、片头和比赛回归
+## 4.1.0 片头和比赛回归
+
+片头以车辆状态和场景时间驱动。默认首次完整播放，完整看完后写入当前用户的 FirstLightSeen 标记。再次启动播放约 10 秒，按 0 随时重播完整片头。命令行参数 `-FullIntro` 强制完整版，`-ShortIntro` 强制短版，`-SkipIntro` 直接进入车库。
+
+在 Shipping 版上运行 ReviewOpening 会导出 26 个状态的截图并调用 TestOpeningArt。后者以居中安全区坐标检查题字和三种车型铭牌。可另用 `.\Tools\TestOpeningArt.ps1 -Gallery $folder` 重检已有目录。构建时必须保留 Content/Brand 内的透明 PNG。两枚中文 SVG 母版保存在 Build/Opening。
+
+### 延续自 4.0.0 的检查
 
 整合版测试覆盖 24 组独立程序、UE 进站自动化与 44 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
 
@@ -20,7 +26,7 @@ $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
 .\Tools\KeyboardWin64.ps1 -Archive $arc
 .\Tools\EnduranceWin64.ps1 -Archive $arc
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\4.0.0"
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\4.1.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
