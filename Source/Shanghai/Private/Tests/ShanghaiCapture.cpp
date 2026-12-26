@@ -96,12 +96,22 @@ void AShanghaiCar::CaptureDrive()
             {5428.,0.,.0,TEXT("Dawn"),false},
             {5250.,0.,.0,TEXT("Overpass"),false},
             {3100.,0.,.0,TEXT("Trees"),false},
-            {3880.,0.,.0,TEXT("Mirrors"),true}
+            {3880.,0.,.0,TEXT("Mirrors"),true},
+            {5400.,0.,0.,TEXT("Paddock"),false},
+            {5400.,0.,0.,TEXT("Clubhouse"),false},
+            {5400.,0.,0.,TEXT("TowerView"),false},
+            {5428.,0.,0.,TEXT("RB20Profile"),false},
+            {5428.,0.,0.,TEXT("W15Profile"),false},
+            {5428.,0.,0.,TEXT("SF24Profile"),false},
+            {4300.,0.,0.,TEXT("Helmet"),false},
+            {3100.,0.,0.,TEXT("Groves"),false},
+            {5428.,0.,0.,TEXT("Floor"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
         {
             bSettings=bPhoto=false;
+            PhotoSite=0;
             Raceway->SetDaylight(SessionLight);
             RaceFrame=1;
             return;
@@ -110,10 +120,11 @@ void AShanghaiCar::CaptureDrive()
         if (SurveyFrame%18==1)
         {
             bPhoto=false;
+            PhotoSite=0;
             bSettings=I==13;
             bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
+            SelectSetup(I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
             StartDrive(1);
             if(I==12 || I==14)Drive.run.compound=4;
             Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
@@ -136,6 +147,27 @@ void AShanghaiCar::CaptureDrive()
                     const FVector Eye=I==21?FVector(-2550.,-400.,515.):FVector(-1140.,275.,175.);
                     Camera->SetRelativeLocationAndRotation(Eye,(FVector(500.,0.,145.)-Eye).Rotation());
                     Camera->SetFieldOfView(I==21?76.f:62.f);
+                }
+            }
+            if(I>=24) {
+                bPhoto=true;
+                AdjustCamera();
+                Raceway->SetDaylight(I==25?1:0);
+                if(I<27) {
+                    PhotoSite=I-23;
+                    SetPhotoView(0.,120.,1.);
+                }
+                else if(I<30) {
+                    // Identical side-on framing. Keep the lens inside the 13 m barrier.
+                    Camera->SetRelativeLocationAndRotation(FVector(18.,-1190.,92.),FRotator(-1.83,90.,0.));
+                    Camera->SetFieldOfView(31.f);
+                }
+                else {
+                    const FVector Eye=I==30?FVector(119.,-151.,128.):
+                        I==31?FVector(-1840.,0.,285.):FVector(-515.,302.,91.);
+                    const FVector Subject=I==30?FVector(-28.,0.,74.):I==31?FVector(380.,-320.,211.):FVector(-28.,0.,38.);
+                    Camera->SetRelativeLocationAndRotation(Eye,(Subject-Eye).Rotation());
+                    Camera->SetFieldOfView(I==30?41.f:I==31?69.f:49.f);
                 }
             }
             if(I==23){

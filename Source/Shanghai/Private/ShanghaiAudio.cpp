@@ -188,7 +188,7 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.profile=Drive.paint;
-    Scene.venue(Drive.road.s,Drive.wetness,Drive.car.floorContact,bSeated);
+    Scene.venue(Drive.road.s,Drive.wetness,Drive.car.floorContact,bSeated,Drive.road.offset);
     Mixer.setGear(Drive.car.gear);
     Mixer.roadContact(Drive.kerbSound, Drive.looseSound);
     const double Duration = shsim::Session::serviceTicks / shsim::Session::hz;

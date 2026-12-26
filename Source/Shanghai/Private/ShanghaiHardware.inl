@@ -95,7 +95,7 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     }
     // Stub axle and inboard intake. The mouth moves with the steering axis.
     Tube(Hardware,Out*(Pack.center+.024),Out*(Pack.outer-.014),.024);
-    const double Axle=-(bFront?.143:.179);
+    const double Axle=.008-shsim::coachwork::TyreProfile::fitted(bFront).inner();
     const FRing Inlet{.144,Side*(Axle-.021),.023,.029,.074,.57,.017};
     Loft(Mount,{{-.007,Side*(Axle-.024),.014,.037,.082},Inlet},nullptr,0,true);
     Duct(Mount,Mount,Mount,Inlet,.048);

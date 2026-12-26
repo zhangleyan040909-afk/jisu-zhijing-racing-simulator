@@ -52,5 +52,21 @@ int main() {
     a.radio(3);left.voice=1.f;
     left.render(a,audio[0].data(),frames,10000,40,.7f,.1f);
     require(audio[0][88]==audio[0][89] && std::abs(audio[0][88])>.0001f,"centred isolated radio");
+    // A centreline impulse reaches the pit divider before the grandstand.
+    // Move 3 m left and the order reverses. The headset stays isolated.
+    for (double offset : {0.,-3.,13.}) {
+        AcousticScene wall;
+        wall.venue(5.,0.,0.,false,offset);
+        wall.walls=1.f;
+        int onset[2]={-1,-1};
+        float pair[2];
+        for(int j=0;j<6500;++j){
+            wall.spread(j==0?1.f:0.f,0.f,1.f,pair);
+            for(int k=0;k<2;++k)if(j>0 && onset[k]==-1 && std::abs(pair[k])>.0001f)onset[k]=j;
+        }
+        const double d[2]={offset>8.?offset-8.1:13.+offset,offset>8.?19.-offset:8.1-offset};
+        for(int k=0;k<2;++k) require(std::abs(onset[k]-d[k]*2.*rate/343.)<1.1,"wall impulse time of flight");
+        std::printf("wall return lateral %.1f sample L %d R %d\n",offset,onset[0],onset[1]);
+    }
     std::puts("PASS: three exhaust profiles, stereo reflections, directional opponents, isolated radio");
 }

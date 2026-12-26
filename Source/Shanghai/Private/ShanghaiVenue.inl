@@ -1,14 +1,19 @@
 // Included inside ShanghaiMesh. Extend the existing seating terraces and pits.
 // All dimensions are authored in metres, in the local road frame.
 #include "ShanghaiTrackside.inl"
+#include "ShanghaiSpectators.inl"
+#include "ShanghaiPavilions.inl"
+#include "ShanghaiGalleries.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint)
 {
     FSurface Navy, Pearl, Cherry, Jade, Ochre, Signals[5];
-    FSurface Aluminium, Amber, Crystal;
+    FSurface Aluminium, Amber, Crystal, Water;
+    ShanghaiPavilions::Garden(Water,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
     Trackside::Facilities(Circuit,Navy,Pearl,Cherry,Jade,Ochre,Aluminium,Amber,Crystal);
     AddSkyGalleries(Circuit,Aluminium,Cherry,Navy,Crystal,Amber);
     AddGrandstandRoof(Circuit,Aluminium,Navy,Cherry,Amber,Crystal);
+    ShanghaiGalleries::Detail(Circuit,Aluminium,Navy,Cherry,Pearl,Crystal,Amber);
     const FVector Up = FVector::UpVector;
     // Batch the crowd into the facade draw calls. A staggered row has empty
     // seats, contrasting shirts, faces and team caps visible from the track.
@@ -30,25 +35,32 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const FVector Waist=Root+Up*Rise;
             if(Rise>0.) Navy.Quad(Root-Half*.69,Root+Half*.69,Waist+Half*.77,Waist-Half*.77,Forward);
             const FVector Shoulder=Neck-Up*.064;
-            // The shoulder line is shared. Lean and neck height vary across the
-            // stand without duplicating two vertices on every shirt.
-            const int32 Start=Shirt.Positions.Num();
             const bool Reverse=Along.X*Forward.Y-Along.Y*Forward.X<0.;
             const FVector ArmSpan=Reverse ? -Half : Half;
-            for(FVector V:{Waist-ArmSpan*.77,Waist+ArmSpan*.77,
-                           Shoulder-ArmSpan,Shoulder+ArmSpan,Neck-ArmSpan*.55,Neck+ArmSpan*.55})
+            FSurface& Hat=Style%5==0 ? Navy : (Style%3 ? (Style%2 ? Cherry : Pearl) : Amber);
+            if(bNear)
             {
-                Shirt.Positions.Add(V*100.);
-                Shirt.Normals.Add(Forward);
+                ShanghaiSpectators::Person(Shirt,Ochre,Hat,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
             }
-            for(int32 Row=0;Row<2;++Row)
+            else
             {
-                const int32 A=Start+Row*2;
-                Shirt.Indices.Append({A,A+1,A+3,A,A+3,A+2});
+                // Far rows retain a six-vertex silhouette, including a shared shoulder seam.
+                const int32 Start=Shirt.Positions.Num();
+                for(FVector V:{Waist-ArmSpan*.77,Waist+ArmSpan*.77,
+                               Shoulder-ArmSpan,Shoulder+ArmSpan,Neck-ArmSpan*.55,Neck+ArmSpan*.55})
+                {
+                    Shirt.Positions.Add(V*100.);
+                    Shirt.Normals.Add(Forward);
+                }
+                for(int32 Row=0;Row<2;++Row)
+                {
+                    const int32 A=Start+Row*2;
+                    Shirt.Indices.Append({A,A+1,A+3,A,A+3,A+2});
+                }
+                Ochre.Quad(Neck-Along*.08,Neck+Along*.08,Head+Along*.093,Head-Along*.093,Forward);
+                Hat.Quad(Head-Along*.115,Head+Along*.115,
+                    Head+Along*.079+Up*.065,Head-Along*.079+Up*.065,Forward);
             }
-            Ochre.Quad(Neck-Along*.099,Neck+Along*.099,Head+Along*.085,Head-Along*.085,Forward);
-            (Style%2 ? Navy : Pearl).Quad(Head-Along*.115,Head+Along*.115,
-                Head+Along*.079+Up*.065,Head-Along*.079+Up*.065,Forward);
             if (Style%6==2)
             {
                 const FVector Hand=Head+Half*(1.25+.12*(Style%5))+Up*(.12+.026*(Style%7));
@@ -64,16 +76,9 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             }
             if(bNear)
             {
-                // Close rows are usually seen at grazing incidence down the straight.
-                // Give shirts, heads and caps a side silhouette in both directions.
-                const FVector Back=Forward*(.192+.008*(Style%7));
                 for(double Sign:{-1.,1.})
                 {
                     const FVector Arm=Half*Sign;
-                    const FVector Brow=Head+Along*(.085*Sign);
-                    const FVector Jaw=Neck+Along*(.099*Sign);
-                    Shirt.Quad(Waist+Arm*.77,Shoulder+Arm,Shoulder+Arm*.78-Back,
-                               Waist+Arm*.8-Back,Along*Sign);
                     if(Sign<0. || Style%6!=2) {
                         const FVector Elbow=Shoulder+Arm*1.13-Up*(.19+.012*(Style%5))+Forward*.046;
                         const FVector Wrist=Root+Up*(Rise+.121)+Arm*.59+Forward*.18;
@@ -83,9 +88,6 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     if(Style%5==1)
                         Pearl.Quad(Shoulder+Arm*.13,Shoulder+Arm*.61,
                             Shoulder+Arm*.61-Up*.052+Forward*.013,Shoulder+Arm*.13-Up*.052+Forward*.013,Forward);
-                    Ochre.Quad(Jaw,Brow,Brow-Back*.82,Jaw-Back*.64,Along*Sign);
-                    (Style%2 ? Navy : Pearl).Quad(Brow+Forward*.054,Brow-Back*.85,
-                        Brow-Back*.68+Up*.063,Brow+Up*.065,Along*Sign);
                 }
                 const FVector Lap=Root+Forward*(.128+.018*(Style%6));
                 Navy.Quad(Root-Half*.86,Root+Half*.86,Lap+Half*.74-Up*.077,
@@ -142,7 +144,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
         if(Bay%3)
         {
-            Crowd(Point(0.,19.38,8.513),Along,-Facing,12,1382+Bay*13);
+            Crowd(Point(0.,19.38,8.513),Along,-Facing,12,1382+Bay*13,true);
             if(Bay%3==1) Flag(Point(-4.71,19.41,8.58),Along,-Facing,146+Bay);
         }
         // Dark return behind the first rank of seats. Glass and balcony
@@ -167,7 +169,30 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const double Depth=-16.-1.45*Row, Level=2.+1.32*Row;
             const FVector A=Point(-5.89,Depth-.05,Level+.042);
             const FVector B=A+Along*11.78;
-            ((Bay/3+Row/2)%3 ? Navy : Crystal).Quad(A,B,B+Up*.34,A+Up*.34,Facing);
+            ((Bay/2+Row/2)%3 ? Cherry : Amber).Quad(A,B,B+Up*.34,A+Up*.34,Facing);
+        }
+        // Red, ochre and ivory inserts break the continuous concrete risers
+        // into banks of individual seat backs with staggered aisle steps.
+        for(int32 Row=0;Row<7;++Row)
+        {
+            FSurface& Seat=((Bay+Row/2)%5==0)?Pearl:((Bay/2+Row/2)%3?Cherry:Amber);
+            const double H=2.+Row*1.32;
+            const double D=-16.-Row*1.45;
+            for(int32 K=-9;K<=9;++K)
+            {
+                const FVector Foot=Point(K*.601,D-.33,H+.013);
+                const FVector Top=Foot+Up*.46-Facing*.143;
+                Seat.Quad(Foot-Along*.264,Foot+Along*.264,Top+Along*.242,Top-Along*.242,Facing);
+            }
+            if(Row==6)continue;
+            for(int32 Step=0;Step<4;++Step)
+            {
+                const double R=Step*.3625;
+                const FVector L=Point(5.78,D+.21-R,H+(Step+1)*.33);
+                const FVector B=L+Along*.69;
+                Aluminium.Quad(L-Up*.33,B-Up*.33,B,L,Facing);
+                Pearl.Quad(L,B,B-Facing*.366,L-Facing*.366,Up);
+            }
         }
         if (Bay%2==0) Flag(Point(-5.7,-23.26,8.63),Along,Facing,Bay);
         // Shallow door trim is only visible from the apron. Keep each strip
@@ -351,7 +376,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             for (double Sign : {-1.,1.})
             {
                 const FVector Offset=Along*(Sign*Half*.5);
-                (Row%4==0 ? Crystal : (Row/2%2 ? Navy : Cherry)).Box(
+                (Row%4==0 ? Pearl : (Row/2%2 ? Amber : Cherry)).Box(
                     Step+Offset+Up*(H+.25),{Half*.45,.48,.257},P.yaw);
                 const FVector End=Step+Along*(Sign*Half);
                 Aluminium.Quad(End-Away*Tread*.5-Up*7.,End+Away*Tread*.5-Up*7.,
@@ -371,6 +396,35 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
         if(!bLotus)
         {
+            // Approaching T1, T6 and T11: raked end stringers, upper fences,
+            // internal aisles and modular windbreaks in the braking zones.
+            for(double Sign:{-1.,1.})
+            {
+                const FVector U=Anchor+Along*((Half+.052)*Sign);
+                const FVector A=U+Up*2.49, B=A+Away*(Tread*7.)+Up*(1.37*7.);
+                VenueBrace(Navy,A,B,.127);
+                VenueBrace(Cherry,A+Up*1.12,B+Up*1.12,.073);
+                for(int32 K=0;K<8;++K)
+                {
+                    const FVector M=U+Away*(K*Tread);
+                    const double H=2.55+K*1.37;
+                    VenueBrace(Aluminium,M-Up*6.,M+Up*(H+1.12),.078);
+                    if(K>=4)
+                    {
+                        const FVector N=M+Along*(Sign*.102);
+                        Crystal.Quad(N-Away*.77+Up*.27,N+Away*.77+Up*.27,
+                                     N+Away*.77+Up*2.17,N-Away*.77+Up*2.17,Along*Sign);
+                    }
+                    if(K==7)continue;
+                    for(int32 J=0;J<4;++J)
+                    {
+                        const FVector L=Anchor+Away*((K+.21+J*.25)*Tread)+Up*(H+(J+1)*.3425);
+                        const FVector R=L+Along*(.389*Sign);
+                        Pearl.Quad(L,R,R+Away*(Tread*.25),L+Away*(Tread*.25),Up);
+                        Aluminium.Quad(L-Up*.3425,R-Up*.3425,R,L,-Away);
+                    }
+                }
+            }
             // Rear screen on two masts, with a low fascia facing the track.
             const FVector Toe=Anchor-Away*Tread*.53;
             const FVector L=Toe-Along*Half, R=Toe+Along*Half;
@@ -381,6 +435,12 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 VenueBrace(Navy,Back+Up*12.,Back+Up*14.4,.105);
             }
             Crystal.Box(Rear+Up*13.42,{Half,.10,.67},P.yaw);
+            Trackside::Lettering(Pearl,Rear+Up*13.42-Away*.14,-Along*Side,-Away,.148);
+            for(int32 K=-4;K<=4;++K)
+            {
+                const FVector Hook=Rear+Along*(K*Half*.245);
+                VenueBrace(Navy,Hook+Up*12.13,Hook+Up*14.16,.06);
+            }
             Pearl.Box(Rear+Up*14.18,{Half,.13,.085},P.yaw);
             return;
         }
@@ -513,5 +573,6 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     Ochre.Upload(Pavement,22,Paint,{.45f,.252f,.147f});
     Aluminium.Upload(Pavement,28,Paint,{.508f,.558f,.617f},0.f,.38f,.31f);
     Amber.Upload(Pavement,29,Paint,{.977f,.292f,.031f},0.f,.43f,.18f);
+    Water.Upload(Pavement,31,Paint,{.032f,.103f,.121f},6.f,.128f,.24f);
     Crystal.Upload(Pavement,30,Paint,{.053f,.119f,.157f},0.f,.21f,.47f);
 }

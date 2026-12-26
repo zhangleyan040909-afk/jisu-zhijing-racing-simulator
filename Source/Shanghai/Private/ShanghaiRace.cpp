@@ -58,6 +58,8 @@ AShanghaiCircuit::AShanghaiCircuit()
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
         TEXT("/Game/Finishes/M_Surface.M_Surface"));
     Paint = Material.Object;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Leaves(TEXT("/Game/Finishes/M_Spray.M_Spray"));
+    Spray = Leaves.Object;
 
     auto* Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
     KeyLight = Sun;
@@ -101,6 +103,12 @@ AShanghaiCircuit::AShanghaiCircuit()
     Mist->SetFogDensity(.007f);
 }
 
+void AShanghaiCircuit::SetDetail(int32 Level)
+{
+    Pavement->SetMeshSectionVisible(33,Level>0);
+    KeyLight->SetDynamicShadowCascades(Level==0?3:4);
+    KeyLight->SetDynamicShadowDistanceMovableLight(Level==0?12500.f:Level==1?19300.f:25400.f);
+}
 void AShanghaiCircuit::SetMorning(bool bEnabled)
 {
     if(bDawn==bEnabled) return;
@@ -127,12 +135,12 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const float Amount=Level*.01f;
     const int32 Hour=bDawn?1:Daylight;
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
-    const float Flux[]={7.9f,9.4f,7.4f};
-    const float Haze[]={.011f,.017f,.022f};
+    const float Flux[]={7.1f,8.75f,8.26f};
+    const float Haze[]={.0097f,.015f,.018f};
     KeyLight->SetLightColor(FMath::Lerp(Tints[Hour],FLinearColor(.78f,.845f,1.f),Amount));
     KeyLight->SetIntensity(Flux[Hour]*(1.f-.844f*Amount));
     KeyLight->SetLightSourceAngle(1.14f+Amount*3.6f);
-    Skylight->SetIntensity((Hour==2?1.38f:1.14f)+.32f*Amount);
+    Skylight->SetIntensity((Hour==2?1.64f:1.31f)+.32f*Amount);
     Skylight->SetLightColor(FMath::Lerp(FLinearColor(.98f,.989f,1.f),FLinearColor(.68f,.742f,.84f),Amount));
     Mist->SetFogDensity(Haze[Hour]+.047f*Amount);
     Mist->SetFogInscatteringColor(FMath::Lerp(Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f),
@@ -246,8 +254,15 @@ AShanghaiCar::AShanghaiCar()
     PP.bOverride_ColorSaturation=true;
     PP.ColorSaturation=FVector4(1.,1.,1.,.96);
     PP.bOverride_BloomIntensity=PP.bOverride_VignetteIntensity=true;
-    PP.BloomIntensity=.28f;
-    PP.VignetteIntensity=.24f;
+    PP.bOverride_ScreenSpaceReflectionIntensity=PP.bOverride_ScreenSpaceReflectionQuality=true;
+    PP.ScreenSpaceReflectionIntensity=87.f;
+    PP.ScreenSpaceReflectionQuality=66.f;
+    PP.bOverride_ColorContrast=true;
+    PP.ColorContrast=FVector4(1.,1.,1.,1.028);
+    PP.bOverride_FilmShoulder=true;
+    PP.FilmShoulder=.29f;
+    PP.BloomIntensity=.22f;
+    PP.VignetteIntensity=.17f;
     RaceAudio = CreateDefaultSubobject<UShanghaiAudio>(TEXT("RaceAudio"));
 }
 
@@ -355,6 +370,8 @@ void AShanghaiCar::AdjustCamera()
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
+    for (int32 Section : {13,14})
+        Body->SetMeshSectionVisible(Section,!InCockpit() && !bGarage && !bClay);
     if (bGarage)
     {
         const double Angle = FMath::DegreesToRadians(OrbitAngle);
@@ -491,7 +508,8 @@ void AShanghaiCar::ApplyPose()
         // Fit residual wheel travel after the support plane accounts for pitch and roll.
         const double X = Index<2 ? Car.setup.frontArm : -Car.setup.rearArm;
         const double Y = Car.setup.track*(Index%2==0 ? -.5 : .5);
-        const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - Y*FMath::Tan(Contact.roll);
+        const double CentreY=Car.setup.contactTrack(Index<2)*(Index%2==0 ? -.5 : .5);
+        const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - CentreY*FMath::Tan(Contact.roll);
         const double Travel = Contact.wheelZ[Index] - GroundZ;
         Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
             FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));

@@ -45,6 +45,7 @@ public:
     void SetMorning(bool bEnabled);
     void SetDaylight(int32 Preset);
     void SetLights(int32 Count);
+    void SetDetail(int32 Level);
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
     UPROPERTY() TObjectPtr<USkyLightComponent> Skylight;
@@ -55,6 +56,7 @@ private:
     int32 Lit = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Spray;
 };
 
 UCLASS()
@@ -94,6 +96,7 @@ private:
     bool bFixedView=false;
     bool bSettings=false;
     bool bPhoto=false;
+    int32 PhotoSite=0;
     double PhotoYaw=36., PhotoLift=124., PhotoZoom=1.;
     bool PhotoInput(APlayerController* PC,float Dt);
     void SetPhotoView(double Yaw,double Lift,double Magnification);

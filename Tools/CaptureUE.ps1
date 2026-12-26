@@ -39,7 +39,9 @@ try {
     foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service',
                       'T1','T2','T6','T11','T13','Hairpin','Lotus','Galleries','MainStraight','Uprights',
                       'WingClosed','WingOpen','WetTyres','Preferences','Tread','CockpitData','Grid','Field','Rain',
-                      'RB20Day','W15Day','SF24Day','Dawn','Dusk','Overpass','Trees','Mirrors') {
+                      'RB20Day','W15Day','SF24Day','Dawn','Dusk','Overpass','Trees','Mirrors',
+                      'Paddock','Clubhouse','TowerView','RB20Profile','W15Profile','SF24Profile',
+                      'Helmet','Groves','Floor') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)
@@ -69,6 +71,17 @@ try {
                 if ($lit -lt 285) { throw "Unlit road or terrain in $name ($lit/330)" }
             }
         } finally { $bmp.Dispose() }
+    }
+    # Textured barriers can fill every picture and still pass contrast checks.
+    foreach ($pair in @('RB20Profile W15Profile','W15Profile SF24Profile','SF24Profile RB20Profile')) {
+        $left,$right=$pair.Split(' ')
+        $sum=0.
+        for ($i=0; $i -lt $frames[$left].Count; ++$i) {
+            $sum += [Math]::Abs($frames[$left][$i] - $frames[$right][$i])
+        }
+        $mean=$sum/$frames[$left].Count
+        Write-Host ("Side views {0} mean delta {1:F2}" -f $pair,$mean)
+        if ($mean -lt 2.) { throw "Occluded or duplicate vehicle views in $pair" }
     }
     $delta = 0
     for ($i=0; $i -lt $frames.Track.Count; ++$i) {

@@ -1,0 +1,130 @@
+// Independent cladding and steelwork share the structural datums of the
+// two galleries. Reuse the pit building draw calls, in the road frame.
+namespace ShanghaiGalleries
+{
+    void Detail(const shsim::Circuit& Circuit,FSurface& Aluminium,FSurface& Navy,
+                FSurface& Cherry,FSurface& Pearl,FSurface& Crystal,FSurface& Amber)
+    {
+        const FVector Z=FVector::UpVector;
+        for(double Sign:{-1.,1.})
+        {
+            const auto P=Circuit.at(-26.+Sign*182.);
+            const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            const FVector Y(-X.Y,X.X,0.);
+            const FVector Centre=At(P,0.,0.);
+            const FVector Label=Centre+X*(3.6*Sign-18.634)+Z*29.37;
+            // Continuous lettering, including the city's 'shang' mark, at the
+            // same anchors as the old sign. Edge returns prevent exposed gaps.
+            Cherry.Box(Label,{.079,13.98,1.98},P.yaw);
+            Trackside::Lettering(Pearl,Label-X*.106+Y*.27,Y,-X,.489);
+            for(double S:{-1.,1.})
+            {
+                Navy.Box(Label+Z*(1.974*S),{.112,14.,.049},P.yaw);
+                Aluminium.Box(Label+Y*(13.981*S),{.099,.051,1.96},P.yaw);
+            }
+            auto Rib=[&](double T,double U,double H)
+            {
+                const double R=5.6+12.8*FMath::Sqrt(1.001-T*T);
+                return Centre+X*(Sign*(3.6-6.4*T*T)+U*R)+Y*(69.*T)+Z*(H+2.6*T*T);
+            };
+            // Flush sunshades cant out over the two bands of glazing. Retain
+            // the spindle silhouette and a continuous rolled lower edge.
+            for(int32 I=0;I<68;++I)
+            {
+                const double T0=(I-34)/34., T1=(I-33)/34.;
+                for(double S:{-1.,1.})
+                {
+                    const FVector Out=X*S;
+                    for(double H:{31.56,34.43})
+                    {
+                        const double D=H<32.?.975:.993;
+                        const FVector A=Rib(T0,D*S,H),B=Rib(T1,D*S,H);
+                        const FVector U=Out*.451-Z*.055;
+                        Aluminium.Quad(A,B,B+U,A+U,-Z);
+                        Pearl.Quad(A+U,B+U,B+U+Z*.129,A+U+Z*.129,Out);
+                    }
+                    const FVector A=Rib(T0,.73*S,26.961),B=Rib(T1,.73*S,26.961);
+                    Navy.Quad(A,B,B+Out*.13,A+Out*.13,-Z);
+                    if(I%3==1)
+                    {
+                        const FVector C=Rib(T0,.292*S,25.894);
+                        Navy.Box(C,{.54,.46,.116},P.yaw);
+                        Pearl.Box(C-Z*.127,{.464,.385,.047},P.yaw);
+                    }
+                }
+            }
+
+            for(double S:{-1.,1.})
+            {
+                const FVector Core=Centre+Y*(54.*S)-X*Sign*.38;
+                auto Radial=[&](int32 K)
+                {
+                    const double A=K*UE_DOUBLE_PI/24.;
+                    return Y*FMath::Cos(A)+X*FMath::Sin(A);
+                };
+                for(int32 K=0;K<48;++K)
+                {
+                    const FVector U=Radial(K), V=Radial(K+1);
+                    auto Rim=[&](FSurface& Batch,double A,double H,double B,double Level,FVector N)
+                    {
+                        Batch.Quad(Core+U*A+Z*H,Core+V*A+Z*H,
+                                   Core+V*B+Z*Level,Core+U*B+Z*Level,N);
+                    };
+                    if(S>0.)
+                    {
+                        // Splayed control room glass, continuous sill, projecting
+                        // observation deck with an open handrail on its nosing.
+                        VenueBrace(Pearl,Core+U*13.48+Z*22.39,Core+U*14.32+Z*27.46,.075);
+                        Rim(Aluminium,13.42,22.39,15.24,22.43,Z);
+                        Rim(Navy,15.24,22.43,15.24,22.08,U+V);
+                        Rim(Aluminium,15.24,22.08,13.09,22.,-Z);
+                        VenueBrace(Navy,Core+U*15.14+Z*22.41,Core+U*15.14+Z*23.5,.043);
+                        Rim(Aluminium,15.14,23.45,15.14,23.54,U+V);
+                        Rim(Crystal,15.12,22.56,15.12,23.12,U+V);
+                        if(K%3==0)
+                            VenueBrace(Navy,Core+U*10.55+Z*17.,Core+U*15.04+Z*22.09,.19);
+                    }
+                    else
+                    {
+                        // Flutes and a brass-edged head on the red lift shaft.
+                        Rim(Amber,8.43,38.48,8.91,38.79,U+V);
+                        Rim(Cherry,8.91,38.79,8.91,39.65,U+V);
+                        Rim(Amber,8.91,39.65,8.33,40.08,U+V);
+                        if(K%2==1) VenueBrace(Cherry,Core+U*8.46+Z*.45,Core+U*8.46+Z*25.72,.109);
+                    }
+                }
+            }
+        }
+        // Vierendeel-like roof trusses at the bay boundaries, keeping clear
+        // of the lanterns and the glazed rear clerestory.
+        for(int32 Bay=2;Bay<=29;++Bay)
+        {
+            const auto P=Circuit.at(-227.5+Bay*13.);
+            const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            const FVector Y(-X.Y,X.X,0.);
+            auto Soffit=[&](double D){return At(P,-13.4-D,26.33+11.07*D/40.6);};
+            auto Beam=[&](int32 K,double Down)
+            {
+                const double D=.27+K*3.12;
+                return Soffit(D)-Z*(.11+Down*(.21+.047*D));
+            };
+            VenueBrace(Pearl,Beam(0,1.),Beam(12,1.),.105);
+            for(int32 I=0;I<12;++I)
+            {
+                VenueBrace(Aluminium,Beam(I,I%2),Beam(I+1,(I+1)%2),.069);
+                if(I%3==0) VenueBrace(Aluminium,Beam(I,0.),Beam(I,1.),.081);
+            }
+            if(Bay%3==2)
+            {
+                const FVector Mast=Beam(0,1.)-Z*.31;
+                VenueBrace(Navy,Mast+Z*.31,Mast-Z*1.38,.09);
+                for(int32 K=0;K<4;++K)
+                {
+                    const FVector Box=Mast-Z*(.405*K)-Y*(.041*K*K);
+                    Navy.Box(Box,{.49,.29,.177},P.yaw);
+                    Crystal.Box(Box+Y*.291,{.428,.023,.129},P.yaw);
+                }
+            }
+        }
+    }
+}

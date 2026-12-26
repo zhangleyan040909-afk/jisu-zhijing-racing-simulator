@@ -60,6 +60,23 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         }
         Block(White,0.,19.78,13.38,6.47,.056,.046);
         Block(Graphite,0.,18.72,8.92,6.47,.05,.049);
+        // Set the pit-deck diaphragm in front of the dark return. Recessed
+        // double louvres and metal corner posts read at grazing incidence.
+        if(!bTeam)
+        {
+            for(double X:{-6.,0.,6.})
+            {
+                Block(Graphite,X,19.556,2.27,.189,.062,2.18);
+                Block(White,X,19.467,2.34,.074,.039,2.14);
+                Block(Teal,X,19.408,.585,.124,.03,.339);
+            }
+            for(double X:{-3.,3.})
+            {
+                Block(Graphite,X,19.62,3.911,2.61,.087,.072);
+                Block(White,X,19.46,3.924,2.5,.069,.034);
+                Block(Graphite,X,19.42,.17,2.57,.112,.082);
+            }
+        }
         for(double X:{-6.,6.})
         {
             const FVector Foot=At(Point,20.16,8.4)+Along*X;
@@ -179,6 +196,30 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Booth(Graphite,K*1.25,8.65,1.77,.59,.172,.402);
             Booth(Glass,K*1.25,8.83,1.77,.52,.034,.325);
             Booth(Glass,K*1.25,8.47,1.77,.52,.034,.325);
+            // Physical monitor banks are visible in either direction. Small
+            // tracers, column dividers, tilting rain shields and status lamps.
+            for(double Side:{-1.,1.})
+            {
+                const FVector Out(-X.Y*Side,X.X*Side,0.);
+                const FVector U=At(P,8.65+Side*.222,1.77)+X*(K*1.25);
+                auto Strip=[&](FSurface& Ink,double Left,double Right,double Low,double Hi)
+                {
+                    const FVector A=U+X*Left,B=U+X*Right;
+                    const FVector Z=FVector::UpVector;
+                    Ink.Quad(A+Z*Low,B+Z*Low,B+Z*Hi,A+Z*Hi,Out);
+                };
+                Strip(White,-.47,.47,.234,.252);
+                Strip(Graphite,-.086,-.067,-.261,.223);
+                for(int32 Row=0;Row<4;++Row)
+                {
+                    const double H=.09-.098*Row;
+                    Strip(Row==1?Teal:White,-.439,-.196+.021*((K+Row+7)%4),H,H+.026);
+                    Strip((K+Row)%3 ? Teal : Red,.018,.165+.055*((K+I+Row+9)%6),H,H+.032);
+                }
+                const FVector Front=U+FVector::UpVector*.43;
+                const FVector Stem=Front+Out*.29-FVector::UpVector*.063;
+                Graphite.Quad(Front-X*.61,Front+X*.61,Stem+X*.61,Stem-X*.61,FVector::UpVector);
+            }
         }
     }
 
@@ -221,6 +262,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         const double Height=Floors*3.35;
         const double W=I%4 ? 9.+(I*7)%11 : 24.;
         const double D=I%4 ? 8.+(I*11)%10 : 18.;
+        Graphite.Box(Base+FVector(0.,0.,-3.58),{W+2.9,D+2.9,4.45});
         FSurface& Frame=I%3 ? White : Graphite;
         Frame.Box(Base+FVector(0,0,Height*.5-3.9),{W,D,Height*.5+3.9});
         White.Box(Base+FVector(0,0,Height),{W+.59,D+.59,.39});
@@ -336,8 +378,10 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
     }
 }
 
+struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
+template<class Emit=FNoBranches>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
-              FSurface& LeafShade, FSurface& LeafLight)
+              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -345,6 +389,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
     auto Tree = [&](double S, double Offset, int32 Seed)
     {
         const FVector Base = At(Circuit.at(S),Offset,0.);
+        if(FMath::Abs(Base.X)<156. && Base.Y>125. && Base.Y<215.)return;
         const auto Nearest = Circuit.project(Base.X,Base.Y);
         const double D = FMath::Abs(Nearest.offset), T = Nearest.s;
         if ((T>4900. && T<5180. && Nearest.offset>0. && D<65.) || D<32. || ((T<225. || T>5180.) && D<72.)) return;
@@ -355,14 +400,18 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         ++Planted;
         const double P = Seed*2.39996;
         const bool Narrow=Seed%6==1 || Seed%11==4;
-        const double H = 10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053)+(Narrow ? 2.6 : 0.);
-        const double Spread = H*((Narrow?.175:.31)+.047*FMath::Cos(P*1.71));
+        const double Size=10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053)+(Narrow ? 2.6 : 0.);
+        const double Radius=Size*((Narrow?.19:.31)+.047*FMath::Cos(P*1.71));
+        Decorate(Base,Size,Radius,P,D);
+        // Recess the opaque leaf mass behind the individually cut branches.
+        const double H=Size*.84;
+        const double Spread=Radius*.60;
         const double Top = Base.Z+H*.67;
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
         AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
                      {Spread,.92*Spread,H*.305},P,false,D<105.);
-        AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.60),
+        AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.67),
                      {Spread*.8,Spread*.90,H*.24},P+.83);
         AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
                      {Spread*.92,Spread*.76,H*.26},P-.51);
@@ -370,7 +419,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         {
             // Anchor the crown within the main ellipsoid, avoiding detached cards.
             AddLeafClump(Seed%3 ? Foliage : LeafLight,
-                Base+Branch*.46+FVector(0,0,H*.955),
+                Base+Branch*.46+FVector(0,0,H*.905),
                 {Spread*.64,Spread*.55,H*.178},P+.29);
         }
         const int32 Boughs=D<77. ? 10 : D<98. ? 6 : 0;
@@ -378,8 +427,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         {
             const double A=P+J*2.399963;
             const double Band=J%3==0 ? .565 : J%3==1 ? .79 : 1.005;
-            const double Radius=Spread*(J%3==2?.54:.89);
-            const FVector Outer=Base+FVector(FMath::Cos(A)*Radius,FMath::Sin(A)*Radius,H*Band);
+            const double TwigR=Spread*(J%3==2?.54:.89);
+            const FVector Outer=Base+FVector(FMath::Cos(A)*TwigR,FMath::Sin(A)*TwigR,H*Band);
             FSurface& Leaves=J%3==0 ? LeafShade : (J+Seed)%3==1 ? Foliage : LeafLight;
             AddBough(Leaves,Outer,A,Spread*(.295+.071*FMath::Cos(P+J*1.6)),
                      J%3==0?-.46:(Narrow?.83:.38),P+J*1.73);
@@ -444,6 +493,38 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             const FVector Base=At(Circuit.at(S),Side*69.7,.67);
             AddLeafClump(I%3 ? Foliage : LeafLight,Base,{2.51,2.16,.91},S*.32,true);
         }
+
+    // The garden's east bank is above natural ground. The retaining wall
+    // meets a planted berm, with a maintenance path and two staggered rows.
+    for(int32 I=0;I<=24;++I)
+    {
+        const double Pos=(I-12)*12.;
+        auto Rim=[](double M) {
+            const double X=(M-12.)*12.;
+            return FVector(X,205.44-3.5*FMath::Cos(M*.64+.21)-.038*FMath::Abs(X),3.67);
+        };
+        if(I<24)
+        {
+            const FVector A=Rim(I),B=Rim(I+1);
+            const FVector Walk(0.,3.4,-.11),Bank(0.,12.,-4.2),Foot(0.,16.,-11.);
+            Graphite.Quad(A,B,B+Walk,A+Walk,FVector::UpVector);
+            Foliage.Quad(A+Walk,B+Walk,B+Bank,A+Bank,FVector(0.,.48,1.));
+            Foliage.Quad(A+Bank,B+Bank,B+Foot,A+Foot,FVector(0.,1.7,1.));
+        }
+        for(int32 Row=0;Row<2;++Row)
+        {
+            const double P=I*2.39996+Row*1.618;
+            const FVector Base=Row ? FVector(Pos+2.3*FMath::Sin(P),94.+1.8*FMath::Cos(P),.83)
+                : Rim(I)+FVector(0.,6.4+FMath::Cos(P),2.14-3.67);
+            if(FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<62.)continue;
+            const double H=7.9+2.22*FMath::Cos(P)+.85*FMath::Sin(3.*P);
+            const double R=H*(I%4==0?.24:.38);
+            Graphite.Box({Base.X,Base.Y,(Base.Z+H*.69-7.6)*.5},{.14,.14,(Base.Z+H*.69+7.6)*.5},P);
+            AddLeafClump(I%3?Foliage:LeafLight,Base+FVector(0.,0.,H*.64),{R*.59,R*.66,H*.31},P);
+            AddLeafClump(LeafShade,Base+FVector(R*.29,R*.12,H*.54),{R*.54,R*.5,H*.27},P+.35);
+            Decorate(Base,H,R,P,86.);
+        }
+    }
 
     // Double rows behind the opening complex and the T11 braking point.
     for (int32 I=0; I<56; ++I)

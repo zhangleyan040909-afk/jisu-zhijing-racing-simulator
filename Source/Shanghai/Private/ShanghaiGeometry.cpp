@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
+#include "Sim/Canopy.h"
 #include "Sim/Surface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -111,6 +112,7 @@ namespace ShanghaiMesh
                        shsim::surfaceAt(Point.station,Right).z+Height);
     }
 
+    #include "ShanghaiFoliage.inl"
     #include "ShanghaiLandmarks.inl"
     #include "ShanghaiSurface.inl"
     #include "ShanghaiVenue.inl"
@@ -182,17 +184,23 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 
     FSurface Foliage, LeafShade, LeafLight;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
-    AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight);
+    FCanopyMesh Crown,Verge;
+    AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,[&](const FVector& Base,double H,double W,double Seed,double Range){
+        Crown.Tree(Base,H,W,Seed,Range);
+    });
+    Verge.Grass(Circuit);
+    Crown.Upload(Pavement,32,Spray);
+    Verge.Upload(Pavement,33,Spray);
     Grass.Upload(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
-    Road.Upload(Pavement,1,Paint,{.041f,.046f,.052f},1.f,.79f);
+    Road.Upload(Pavement,1,Paint,{.037f,.042f,.049f},1.f,.79f);
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
     Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f},1.f,.54f);
     Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f},1.f,.53f);
     Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f},0.f,.52f,.18f);
     Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f},0.f,.15f,.58f);
     Foliage.Upload(Pavement,7,Paint,{.030f,.066f,.020f},4.32f,.76f);
-    TrackLayers.Worn.Upload(Pavement,8,Paint,{.049f,.053f,.060f},1.04f,.74f);
-    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.044f,.047f,.053f},1.15f,.69f);
+    TrackLayers.Worn.Upload(Pavement,8,Paint,{.040f,.045f,.052f},1.04f,.74f);
+    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.038f,.043f,.050f},1.15f,.69f);
     TrackLayers.Scuff.Upload(Pavement,10,Paint,{.030f,.032f,.038f},1.24f,.67f);
     TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f},1.f,.8f);
     TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f},1.f,.58f);
