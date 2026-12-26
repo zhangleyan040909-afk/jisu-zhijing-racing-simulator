@@ -62,7 +62,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Box(326,33,628,654,Base);
         Box(326,33,5,75,Red);
         Text(TEXT("驾驶设置"),366,53,30,White);
-        Text(TEXT("PROJECT SHANGHAI     /     03.00"),912,67,13,Soft,1,true);
+        Text(TEXT("PROJECT SHANGHAI     /     04.00"),912,67,13,Soft,1,true);
         Box(366,108,548,1,Muted);
         const TCHAR* Labels[]={TEXT("键盘转向    A / D"),TEXT("赛道光照"),TEXT("图像质量"),TEXT("驾驶舱视野"),TEXT("镜头惯性"),TEXT("车手双手"),TEXT("引擎和传动"),TEXT("赛道环境"),TEXT("车队无线电")};
         const TCHAR* Response[]={TEXT("柔和"),TEXT("渐进"),TEXT("快速")};
@@ -148,7 +148,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(Profile[Team],963,651,15,TeamColours[Team]);
         SymbolAt(38,29,86,1);
         Text(TEXT("上海 · 极速之境"),135,29,25,White);
-        Text(TEXT("PROJECT   SHANGHAI    /    3.0.0"),136,62,11,Soft,0,true);
+        Text(TEXT("PROJECT   SHANGHAI    /    4.0.0"),136,62,11,Soft,0,true);
         Box(40,101,309,1,Muted);
         Text(TEXT("选择赛车   /   A  D"),43,117,16,Soft);
         Text(TEXT("2024  SPEC"),338,119,13,Soft,1,true);
@@ -175,7 +175,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(Car->Practice==5?TEXT("进入座舱"):TEXT("开始驾驶"),60,566,22,White);
         Text(TEXT("ENTER  >"),329,573,15,White,1,true);
         Text(Car->IsClay()?TEXT("B   恢复涂装     Q / E  环绕     滚轮  缩放"):TEXT("B   白模     Q / E  环绕     滚轮  缩放"),43,631,14,White);
-        Text(Car->HasWheel()?TEXT("F2  设置     方向盘在线    ESC  退出"):TEXT("F2 设置    F3 摄影    0 重播    ESC 退出"),43,660,14,Soft);
+        Text(Car->HasWheel()?TEXT("F2  设置     方向盘在线    ESC  退出"):TEXT("F2 设置    F3 摄影  F4 机位  0 重播    ESC 退出"),43,660,14,Soft);
         return;
     }
     using Phase=shsim::Phase;

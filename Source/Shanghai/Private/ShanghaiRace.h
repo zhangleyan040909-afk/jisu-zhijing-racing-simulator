@@ -96,6 +96,7 @@ private:
     bool bFixedView=false;
     bool bSettings=false;
     bool bPhoto=false;
+    int32 PhotoSite=0;
     double PhotoYaw=36., PhotoLift=124., PhotoZoom=1.;
     bool PhotoInput(APlayerController* PC,float Dt);
     void SetPhotoView(double Yaw,double Lift,double Magnification);
