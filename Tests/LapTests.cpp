@@ -1,0 +1,102 @@
+#include "../Source/Shanghai/Sim/Drive.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+namespace {
+using namespace shsim;
+
+void require(bool ok, const char* issue, const Drive& d) {
+    if (ok) return;
+    std::fprintf(stderr, "FAIL: %s at %.3fs s=%.2f m offset=%.2f m speed=%.1f km/h steer=%.2f\n",
+                 issue, d.run.clock, d.road.s, d.road.offset, d.car.speed * 3.6, d.input.steer);
+    std::exit(1);
+}
+
+// Conservative centreline follower. It only observes track and car, and
+// supplies the same normalised controls as the player at each physics tick.
+class TestDriver {
+    static constexpr int count = static_cast<int>(Circuit::Length);
+    std::vector<double> limits;
+
+public:
+    explicit TestDriver(const Circuit& track) : limits(count, 0) {
+        // Estimate corner speed from local curvature. Sweep backwards twice
+        // so braking for bends after the timing line propagates across it.
+        for (int s = 0; s < count; ++s) {
+            const double angle = track.at(s + 4).yaw - track.at(s - 4).yaw;
+            const double curvature = std::abs(std::atan2(std::sin(angle), std::cos(angle))) / 8;
+            limits[s] = std::sqrt(10.0 / (std::max)(curvature, 0.0018));
+        }
+        for (int s = 2 * count - 1; s >= 0; --s) {
+            const double next = limits[(s + 1) % count];
+            limits[s % count] = (std::min)(limits[s % count], std::sqrt(next * next + 2 * 9.0));
+        }
+    }
+
+    DriverInput drive(const Drive& d) const {
+        const auto& c = d.car;
+        const double look = 4.0 + c.speed * 0.52;
+        const auto aim = d.track.at(d.road.s + look);
+        const double dx = aim.x - c.x, dy = aim.y - c.y;
+        // Aim from the chassis heading. Chasing the sliding velocity vector overcorrects on exit.
+        const double curvature = 2.0 * (dy * std::cos(c.yaw) - dx * std::sin(c.yaw))
+                               / (std::max)(dx * dx + dy * dy, 1.0);
+        // Invert the preview speed-sensitive steering ratio for a normalised demand.
+        const double steeringRange = 0.010 + 0.479 / (1.0 + c.speed * c.speed / 360.0);
+        const double roadAngle = std::atan((c.setup.frontArm + c.setup.rearArm) * curvature);
+        const int station = static_cast<int>(d.road.s + 0.32 * c.speed) % count;
+        const double delta = limits[station] - c.speed;
+        return {std::clamp(0.08 + 0.18 * delta, 0., 1.),
+                std::clamp(-0.10 * delta, 0., 0.55),
+                std::clamp(roadAngle / steeringRange, -1., 1.)};
+    }
+};
+
+void lap(int setup) {
+    Drive d;
+    d.reset(0, setup);
+    const TestDriver driver(d.track);
+    double distance = 0, maxOffset = 0, topSpeed = 0;
+    int gates = 0;
+    for (int tick = 0; tick < 240 * 300 && d.run.lap == 1; ++tick) {
+        const double oldX = d.car.x, oldY = d.car.y, oldS = d.road.s;
+        d.tick(driver.drive(d));
+        const double ds = std::hypot(d.car.x - oldX, d.car.y - oldY);
+        require(ds < 0.46 && std::isfinite(d.car.yaw), "position discontinuity", d);
+        const double progress = d.road.s - oldS + (d.run.lap == 2 ? Circuit::Length : 0.0);
+        require(progress >= 0 && progress < 0.55, "projection jumped or went backwards", d);
+        require(d.car.speed >= 0 && d.car.speed < 100, "speed outside envelope", d);
+        require(d.run.valid && !d.run.inPit(), "invalid or pit lap", d);
+        require(std::abs(d.road.offset) <= 8, "outside track limits", d);
+        distance += ds;
+        maxOffset = (std::max)(maxOffset, std::abs(d.road.offset));
+        topSpeed = (std::max)(topSpeed, d.car.speed);
+        if (d.run.lap == 1 && d.run.completedSectors != gates) {
+            const double gate = gates == 0 ? 1430.0 : 2999.0;
+            require(gates < 2 && oldS < gate && d.road.s >= gate &&
+                    d.run.completedSectors == gates + 1, "incorrect split gate", d);
+            require(d.run.sector[gates] > 10, "unrealistic split duration", d);
+            ++gates;
+        }
+    }
+    const auto& r = d.run;
+    require(r.lap == 2 && gates == 2 && r.lastValid && r.bestLap == r.lastLap,
+            "no complete valid timed lap", d);
+    require(r.clock >= r.lastLap && r.clock - r.lastLap < Vehicle::dt,
+            "timing line outside the final tick", d);
+    require(r.sector[2] > 20 && std::abs(r.sector[0] + r.sector[1] + r.sector[2] - r.lastLap) < 1e-7,
+            "sector total", d);
+    require(distance > 5350 && distance < 5550 && topSpeed > 50, "lap distance/speed", d);
+    std::printf("setup %d  S1 %.3f  S2 %.3f  S3 %.3f  valid lap %.3fs  distance %.1f m"
+                "  max offset %.2f m  top %.1f km/h\n", setup, r.sector[0], r.sector[1],
+                r.sector[2], r.lastLap, distance, maxOffset, topSpeed * 3.6);
+}
+} // namespace
+
+int main() {
+    for (int i = 0; i < 3; ++i) lap(i);
+    std::puts("PASS: full laps driven using ordinary controls");
+}
