@@ -132,6 +132,14 @@ AShanghaiCar::AShanghaiCar()
         Wheel->SetupAttachment(RootComponent);
         Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Wheels.Add(Wheel);
+        if(Index<2)
+        {
+            auto* Guard=CreateDefaultSubobject<UProceduralMeshComponent>(
+                FName(*FString::Printf(TEXT("Deflector%d"), Index)));
+            Guard->SetupAttachment(RootComponent);
+            Guard->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Deflectors.Add(Guard);
+        }
     }
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
         TEXT("/Game/Finishes/M_Surface.M_Surface"));
@@ -248,6 +256,7 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         RimMaterials.Reset();
         BodyMaterials.Reset();
     }
+    for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
     AdjustCamera();
 }
 
@@ -377,6 +386,9 @@ void AShanghaiCar::ApplyPose()
         const double Travel = Contact.wheelZ[Index] - GroundZ;
         Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
             FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));
+        if(Index<2)
+            Deflectors[Index]->SetRelativeLocationAndRotation(
+                Wheels[Index]->GetRelativeLocation(),FRotator(0.,Yaw,0.));
     }
     UpdateCockpit();
     UpdatePitCrew();

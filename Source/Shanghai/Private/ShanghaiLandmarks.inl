@@ -132,8 +132,8 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
     // Staggered grid slots and five signal heads below the timing gantry.
     for (int32 Slot=0; Slot<20; ++Slot)
     {
-        const double S = 83.-Slot*8.;
-        const double Y = Slot%2 ? -3.85 : 3.85;
+        const double S = shsim::RaceControl::gridStation(Slot+1)+2.45;
+        const double Y = shsim::RaceControl::gridLane(Slot+1);
         const auto Nose = Circuit.at(S+.55), Side = Circuit.at(S-.4);
         White.Box(At(Nose,Y,.019),{.07,1.21,.006},Nose.yaw);
         for (double Sign : {-1.,1.})
@@ -227,7 +227,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         if ((T>4900. && T<5180. && Nearest.offset>0. && D<65.) || D<32. || ((T<225. || T>5180.) && D<72.)) return;
         if (D<61. && ((T>440. && T<565.) || (T>1365. && T<1560.) ||
                       (T>2980. && T<3102.) || (T>4360. && T<4790.))) return;
-        // At most 650 x (6 trunk + 72 canopy + 19 average secondary details) quads.
+        // Limit secondary details to the inner shelterbelts.
         if (Planted>=650) return;
         ++Planted;
         const double P = Seed*2.39996;
@@ -242,6 +242,27 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                      {Spread*.8,Spread*.90,H*.24},P+.83);
         AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
                      {Spread*.92,Spread*.76,H*.26},P-.51);
+        if(D<90.)
+        {
+            // Split up the continuous top edge into sunlit tufts and shaded
+            // pockets. Reuse the existing three material batches.
+            for(int32 K=0;K<10;++K)
+            {
+                const double Theta=P+K*2.39996;
+                const FVector Out(FMath::Cos(Theta),FMath::Sin(Theta),0.);
+                const FVector Span(-Out.Y,Out.X,0.);
+                const double Size=Spread*(.18+.061*FMath::Sin(Theta*7.));
+                const double Alt=.71+.275*(K%4)/3.;
+                const FVector Center=Base+Out*(Spread*(K%4==3 ? .69 : 1.))+FVector(0,0,H*Alt);
+                const FVector Peak=Center+FVector(0,0,Size*1.39);
+                const FVector Left=Center-Span*Size, Right=Center+Span*Size;
+                const FVector Tip=Center+Out*(Size*.91);
+                FSurface& Lit=(Seed+K)%3 ? Foliage : LeafLight;
+                Lit.Quad(Left,Tip,Peak+Span*(Size*.36),Peak-Span*(Size*.33),Out-Span);
+                Lit.Quad(Tip,Right,Peak-Out*(Size*.38),Peak+Span*(Size*.36),Out+Span);
+                LeafShade.Quad(Right,Tip,Left,Center-FVector(0,0,Size),Out-FVector::UpVector);
+            }
+        }
         if(Planted%4==0)
         {
             // Uneven sunlit crown, broken outer contour and a shaded fork.

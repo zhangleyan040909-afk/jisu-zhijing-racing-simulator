@@ -10,7 +10,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     const FVector Up = FVector::UpVector;
     // Batch the crowd into the facade draw calls. A staggered row has empty
     // seats, contrasting shirts, faces and team caps visible from the track.
-    auto Crowd = [&](FVector Seat, FVector Along, FVector Forward, int32 Count, int32 Seed)
+    auto Crowd = [&](FVector Seat, FVector Along, FVector Forward, int32 Count, int32 Seed, bool bNear=false)
     {
         for (int32 K=0; K<Count; ++K)
         {
@@ -31,6 +31,26 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 const FVector Hand=Head+Half*1.8+Up*.15;
                 Shirt.Quad(Neck+Half-Up*.117,Neck+Half,Hand,Hand-Up*.109,Forward);
                 Ochre.Quad(Hand-Up*.105,Hand,Hand+Along*.071+Up*.064,Hand+Along*.109-Up*.041,Forward);
+            }
+            if(bNear)
+            {
+                // Close rows are usually seen at grazing incidence down the straight.
+                // Give shirts, heads and caps a side silhouette in both directions.
+                const FVector Back=Forward*(.192+.008*(Style%7));
+                for(double Sign:{-1.,1.})
+                {
+                    const FVector Arm=Half*Sign;
+                    const FVector Brow=Head+Along*(.085*Sign);
+                    const FVector Jaw=Neck+Along*(.099*Sign);
+                    Shirt.Quad(Root+Arm*.77,Neck+Arm,Neck+Arm*.78-Back,
+                               Root+Arm*.8-Back,Along*Sign);
+                    Ochre.Quad(Jaw,Brow,Brow-Back*.82,Jaw-Back*.64,Along*Sign);
+                    (Style%2 ? Navy : Pearl).Quad(Brow+Forward*.054,Brow-Back*.85,
+                        Brow-Back*.68+Up*.063,Brow+Up*.065,Along*Sign);
+                }
+                const FVector Lap=Root+Forward*(.128+.018*(Style%6));
+                Navy.Quad(Root-Half*.86,Root+Half*.86,Lap+Half*.74-Up*.077,
+                          Lap-Half*.74-Up*.077,Up);
             }
         }
     };
@@ -66,7 +86,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         {
             const double Y=Row<7 ? -15.83-Row*1.45 : -25.95-(Row-7)*1.48;
             const double H=Row<7 ? 2.+Row*1.32 : 12.12+(Row-7)*1.14;
-            Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row);
+            Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row,Row<5);
         }
         // Shaded risers at the lower seven seating levels keep the crowd from
         // reading as isolated dots against alternating white concrete steps.
@@ -165,7 +185,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 const FVector End=Step+Along*(Sign*Half);
                 Aluminium.Quad(End-Away*Tread*.5-Up*7.,End+Away*Tread*.5-Up*7.,
                     End+Away*Tread*.5+Up*H,End-Away*Tread*.5+Up*H,Along*Sign);
-                Crowd(Step+Offset+Up*(H+.51),Along,-Away,16,Seed+Row*79+(Sign>0. ? 0 : 17));
+                Crowd(Step+Offset+Up*(H+.51),Along,-Away,16,Seed+Row*79+(Sign>0. ? 0 : 17),Row<2);
             }
         }
         Navy.Quad(Rear-Along*Half-Up*7.,Rear+Along*Half-Up*7.,Rear+Along*Half+Up*12.14,

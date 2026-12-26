@@ -329,7 +329,7 @@ namespace ShanghaiCoachwork
     }
 }
 
-void AShanghaiCar::BuildCar()
+void AShanghaiCar::BuildCar(bool bRival)
 {
     using namespace ShanghaiCoachwork;
     FSurface Shell, Carbon, Accent, Alloy, Dark, Helmet, Visor, Halo, Fairings, White, Stop;
@@ -596,9 +596,12 @@ void AShanghaiCar::BuildCar()
             const FRing Brake{X+.144,Edge-S*.021,.383,.029,.074,.57,.017};
             Loft(Carbon,{{X-.007,Edge-S*.024,.374,.037,.082},Brake},nullptr,0,true);
             Duct(Carbon,Carbon,Dark,Brake,.048);
-            // The inboard tyre deflector follows a small arc of the tyre.
+            // The deflector turns with the upright, never with the spinning rim.
+            // Simplified opponents retain the part in the static carbon mesh.
             if(bForward)
             {
+                FSurface Moving;
+                FSurface& Shield=bRival?Carbon:Moving;
                 for (int32 K=0; K<14; ++K)
                 {
                     auto Arc=[&](int32 J,double Y)
@@ -606,12 +609,20 @@ void AShanghaiCar::BuildCar()
                         const double T=-.91+J*.107;
                         return FVector(X+.379*FMath::Sin(T),Edge+S*Y,.36+.379*FMath::Cos(T));
                     };
-                    Carbon.Quad(Arc(K,-.027),Arc(K,.043),Arc(K+1,.043),Arc(K+1,-.027),{0,0,1});
-                    Carbon.Quad(Arc(K,-.027),Arc(K+1,-.027),Arc(K+1,.043),Arc(K,.043),{0,0,-1});
-                    Carbon.Quad(Arc(K,-.027),Arc(K+1,-.027),Arc(K+1,-.027)-FVector(0,0,.039),
+                    Shield.Quad(Arc(K,-.027),Arc(K,.043),Arc(K+1,.043),Arc(K+1,-.027),{0,0,1});
+                    Shield.Quad(Arc(K,-.027),Arc(K+1,-.027),Arc(K+1,.043),Arc(K,.043),{0,0,-1});
+                    Shield.Quad(Arc(K,-.027),Arc(K+1,-.027),Arc(K+1,-.027)-FVector(0,0,.039),
                                 Arc(K,-.027)-FVector(0,0,.039),{0,-S,0});
                 }
-                Tube(Carbon,{X-.123,Edge-S*.019,.71},{X-.073,Edge-S*.019,.441},.014);
+                Tube(Shield,{X-.123,Edge-S*.019,.71},{X-.073,Edge-S*.019,.441},.014);
+                if(!bRival)
+                {
+                    const FVector Pivot=FVector(X,Hub,.36)*100.;
+                    for(FVector& Point:Moving.Positions) Point-=Pivot;
+                    auto* Guard=Deflectors[S<0.?0:1].Get();
+                    Moving.Upload(Guard,0,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+                    Guard->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
+                }
             }
         }
 

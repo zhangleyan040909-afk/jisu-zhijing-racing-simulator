@@ -276,8 +276,8 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
 
     for (int32 Slot=0; Slot<20; ++Slot)
     {
-        const double Start = 83.-Slot*8.;
-        const double Y = Slot%2 ? -3.85 : 3.85;
+        const double Start = shsim::RaceControl::gridStation(Slot+1)+2.45;
+        const double Y = shsim::RaceControl::gridLane(Slot+1);
         const auto A = Circuit.at(Start-3.5), B = Circuit.at(Start+.7+Slot%4);
         for (double Tyre : {-.8,.8})
         {

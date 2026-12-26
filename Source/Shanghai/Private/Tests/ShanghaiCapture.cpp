@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "Camera/CameraComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
@@ -28,6 +29,7 @@ void AShanghaiCar::CaptureDrive()
         if(RaceFrame==1)
         {
             bCockpit=false;
+            SelectSetup(2); // Keep the same driver for comparisons across survey runs.
             StartDrive(4);
         }
         if(RaceFrame==184) Race.toggleWeather();
@@ -73,7 +75,8 @@ void AShanghaiCar::CaptureDrive()
             {4675.,-3.,0.,TEXT("Hairpin"),false},
             {4310.,1.,0.,TEXT("Lotus"),false},
             {5195.,.2,0.,TEXT("Galleries"),false},
-            {5320.,-1.,0.,TEXT("MainStraight"),true}
+            {5320.,-1.,0.,TEXT("MainStraight"),true},
+            {4720.,0.,.41,TEXT("Uprights"),true}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -87,14 +90,31 @@ void AShanghaiCar::CaptureDrive()
             bCockpit=View.Cockpit;
             SelectSetup(I%3);
             StartDrive(1);
-            Drive.place(View.S,View.Right,31.);
+            Drive.place(View.S,View.Right,I==9 ? 12. : 31.);
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
             if (I==7)
             {
-                Camera->SetRelativeLocationAndRotation(FVector(-980,0,630),FRotator(-5.,0.,0.));
+                Camera->SetRelativeLocationAndRotation(FVector(-5300,0,780),FRotator(3.,0.,0.));
                 Camera->SetFieldOfView(83.f);
+            }
+            if(I==9)
+            {
+                for(int32 Wheel=0;Wheel<2;++Wheel)
+                {
+                    const auto* Guard=Deflectors[Wheel].Get();
+                    const double Angle=FMath::RadiansToDegrees(Drive.car.roadWheelAngle(Wheel));
+                    const FRotator Rot=Guard->GetRelativeRotation();
+                    if(FMath::Abs(Angle)<12. || !FMath::IsNearlyEqual(Rot.Yaw,Angle,.01) ||
+                       !FMath::IsNearlyZero(Rot.Pitch,.01) ||
+                       !Guard->GetRelativeLocation().Equals(Wheels[Wheel]->GetRelativeLocation(),.01))
+                    {
+                        UE_LOG(LogTemp,Error,TEXT("Front deflector test failed for wheel %d"),Wheel);
+                        FPlatformMisc::RequestExit(false);
+                        return;
+                    }
+                }
             }
             if (I==4)
             {

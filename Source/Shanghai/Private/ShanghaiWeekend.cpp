@@ -134,7 +134,7 @@ void AShanghaiCar::UpdateField()
         for(int32 Team=0;Team<3;++Team)
         {
             Drive.paint=Team;
-            BuildCar();
+            BuildCar(true);
             for(int32 Seat=0;Seat<2;++Seat)
             {
                 if(Team==RivalPaint && Seat==0) continue;

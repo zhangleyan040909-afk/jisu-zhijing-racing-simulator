@@ -128,6 +128,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BodyMaterials;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> RimMaterials;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Deflectors;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
 
@@ -142,7 +143,7 @@ private:
     double BestTimes[3] = {};
     void SelectSetup(int32 NewSetup);
     void StartDrive(int32 Mode);
-    void BuildCar();
+    void BuildCar(bool bRival=false);
     void BuildCockpit();
     void UpdateCockpit();
     void ShowClay(bool bEnabled);

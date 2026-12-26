@@ -64,6 +64,11 @@ void controls() {
     r.grid(d);
     positions(r);
     check(r.gridPosition==6 && r.position==6 && r.showField(),"unqualified start at back");
+    check(std::abs(d.road.s-(Circuit::Length-48.))<.01 && std::abs(d.road.offset-2.55)<.01,
+          "P6 aligns with the right grid box");
+    for(const auto& b:r.bots)
+        check(std::abs(b.distance+8.*b.position)<.01 &&
+              std::abs(b.offset-(b.position%2?-2.55:2.55))<.01,"staggered AI grid marks");
     r.qualifyingTime=156.;
     r.grid(d);
     positions(r);
