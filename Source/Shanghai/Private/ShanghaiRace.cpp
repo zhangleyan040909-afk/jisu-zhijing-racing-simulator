@@ -63,6 +63,12 @@ AShanghaiCar::AShanghaiCar()
     Body = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Monocoque"));
     Body->SetupAttachment(RootComponent);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    SteeringWheel = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SteeringWheel"));
+    SteeringWheel->SetupAttachment(RootComponent);
+    SteeringWheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> DisplayAsset(
+        TEXT("/Engine/EngineMaterials/EmissiveMeshMaterial.EmissiveMeshMaterial"));
+    DisplayPaint = DisplayAsset.Object;
     for (int32 Index = 0; Index < 4; ++Index)
     {
         auto* Wheel = CreateDefaultSubobject<UProceduralMeshComponent>(
@@ -90,6 +96,10 @@ void AShanghaiCar::BeginPlay()
     Raceway = GetWorld()->SpawnActor<AShanghaiCircuit>();
     if (ensure(Raceway)) Raceway->BuildRoad(Drive.track);
     BuildCar();
+    BuildCockpit();
+    auto* Clay = UMaterialInstanceDynamic::Create(Paint, Body);
+    Clay->SetVectorParameterValue(TEXT("Color"), FLinearColor(.76f,.77f,.79f));
+    ClayPaint = Clay;
     AdjustCamera();
     ApplyPose();
 }
@@ -100,21 +110,48 @@ void AShanghaiCar::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
+void AShanghaiCar::ShowClay(bool bEnabled)
+{
+    if (bClay == bEnabled) return;
+    bClay = bEnabled;
+    if (bClay)
+    {
+        BodyMaterials.Reset();
+        for (int32 Index = 0; Index < Body->GetNumSections(); ++Index)
+        {
+            BodyMaterials.Add(Body->GetMaterial(Index));
+            Body->SetMaterial(Index, ClayPaint);
+        }
+    }
+    else
+    {
+        for (int32 Index = 0; Index < BodyMaterials.Num(); ++Index)
+            Body->SetMaterial(Index, BodyMaterials[Index]);
+        BodyMaterials.Reset();
+    }
+    AdjustCamera();
+}
+
 void AShanghaiCar::AdjustCamera()
 {
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
-        Body->SetMeshSectionVisible(Section,bGarage || !bCockpit);
+        Body->SetMeshSectionVisible(Section,!InCockpit() && (!bClay || Section==7));
     if (bGarage)
     {
-        const FVector Position(530.,472.,225.);
+        const double Angle = FMath::DegreesToRadians(OrbitAngle);
+        // Keep the whole wheelbase inside the free space to the right of the menu at broadside.
+        const double Radius = 685. + 180.*FMath::Square(FMath::Sin(Angle));
+        const FVector Position(Radius*FMath::Cos(Angle),Radius*FMath::Sin(Angle),OrbitHeight);
+        FRotator Aim = (FVector(0.,0.,40.)-Position).Rotation();
+        Aim.Yaw -= 7.3;
         Camera->SetRelativeLocation(Position);
-        Camera->SetRelativeRotation((FVector(-44.,25.,35.)-Position).Rotation());
+        Camera->SetRelativeRotation(Aim);
         Camera->SetFieldOfView(57.f);
         return;
     }
-    Camera->SetRelativeLocation(bCockpit ? FVector(-48,0,100) : FVector(-734,0,266));
-    Camera->SetRelativeRotation(FRotator(bCockpit ? -4.0 : -12.0, 0, 0));
+    Camera->SetRelativeLocation(bCockpit ? FVector(-51,0,98.5) : FVector(-734,0,266));
+    Camera->SetRelativeRotation(FRotator(bCockpit ? -7.0 : -12.0, 0, 0));
     Camera->SetFieldOfView(bCockpit ? 94.f : 78.f);
 }
 
@@ -126,13 +163,21 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
     const bool bChanged = Drive.paint != NewSetup;
     Drive.reset(0,NewSetup);
     Drive.run.bestLap = BestTimes[NewSetup];
-    if (bChanged) BuildCar();
+    if (bChanged)
+    {
+        const bool bRestoreClay = bClay;
+        ShowClay(false);
+        BuildCar();
+        ShownCompound = INDEX_NONE;
+        ShowClay(bRestoreClay);
+    }
     ApplyPose();
     AdjustCamera();
 }
 
 void AShanghaiCar::StartDrive(int32 Mode)
 {
+    ShowClay(false);
     bGarage = false;
     Practice = Mode;
     Drive.reset(Mode,Drive.paint);
@@ -160,6 +205,7 @@ void AShanghaiCar::ApplyPose()
         const double Yaw = Index < 2 ? FMath::RadiansToDegrees(Car.steering) : 0;
         Wheels[Index]->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(Drive.spin), Yaw, 0));
     }
+    UpdateCockpit();
 }
 
 void AShanghaiCar::Tick(float DeltaSeconds)
@@ -189,6 +235,15 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (PC->WasInputKeyJustPressed(EKeys::Three)) ChosenMode = 2;
     if (bGarage)
     {
+        if (PC->WasInputKeyJustPressed(EKeys::B)) ShowClay(!bClay);
+        const int32 Orbit = int32(PC->IsInputKeyDown(EKeys::E)) - int32(PC->IsInputKeyDown(EKeys::Q));
+        const int32 Lift = int32(PC->IsInputKeyDown(EKeys::Up)) - int32(PC->IsInputKeyDown(EKeys::Down));
+        if (Orbit || Lift)
+        {
+            OrbitAngle = FMath::UnwindDegrees(OrbitAngle + Orbit*DeltaSeconds*66.);
+            OrbitHeight = FMath::Clamp(OrbitHeight + Lift*DeltaSeconds*240., 64., 620.);
+            AdjustCamera();
+        }
         if (PC->WasInputKeyJustPressed(EKeys::A) || PC->WasInputKeyJustPressed(EKeys::Left))
             SelectSetup((Drive.paint+2)%3);
         if (PC->WasInputKeyJustPressed(EKeys::D) || PC->WasInputKeyJustPressed(EKeys::Right))
@@ -253,7 +308,8 @@ void AShanghaiHUD::DrawHUD()
             Row(Y+(247+I*29)*Scale,Modes[I],Car->GetPractice()==I ? Accent : FLinearColor::White,1.05f);
         }
         Row(Y+356*Scale,TEXT("ENTER    /    DRIVE"),Accent,1.35f);
-        Row(Y+391*Scale,TEXT("G   Garage             V   Mute"),FLinearColor::Gray,.88f);
+        Row(Y+391*Scale,Car->IsClay() ? TEXT("B   Paint    Q E   Orbit    Up Dn   Lift") :
+            TEXT("B   Clay     Q E   Orbit    Up Dn   Lift"),FLinearColor::White,.95f);
         return;
     }
     const TCHAR* State = Run.valid ? TEXT("TIMED") : Run.outLap ? TEXT("OUT LAP") :
@@ -318,10 +374,6 @@ void AShanghaiHUD::DrawHUD()
     Row(81*Scale, FString::Printf(TEXT("BEST  %.3f     LAST  %.3f     %04.0f / 5451 m"),
         Run.bestLap, Run.lastLap, Sim.road.s), FLinearColor::White);
 
-    DrawRect(Panel, 18*Scale, Bottom, 720*Scale, 98*Scale);
-    Row(Bottom+6*Scale, FString::Printf(TEXT("%03.0f km/h    G%d    %05.0f rpm    %s    %.0f C   %.0f%% wear"),
-        Sim.car.speed*3.6, Sim.car.gear, Sim.car.rpm, Tyres[Run.compound],
-        Run.temperature, Run.wear*100), FLinearColor::White, 1.18f);
     FString Status = FString::Printf(TEXT("P PIT %s    M NEXT %s    L LIMITER %s"),
         Run.requested ? TEXT("YES") : TEXT("NO"), Tyres[Run.selected],
         Sim.limiter ? TEXT("ON") : TEXT("OFF"));
@@ -338,9 +390,29 @@ void AShanghaiHUD::DrawHUD()
             shsim::Session::boxS-Sim.road.s, Sim.road.offset-shsim::Session::boxOffset, Tyres[Run.selected],
             Sim.limiter ? TEXT("ON") : TEXT("OFF"));
     if (Run.speeding && Sim.lane()) Status += TEXT("    PIT SPEED!");
-    Row(Bottom+37*Scale, Status, Run.speeding && Sim.lane() ? Caution : Accent);
-    Row(Bottom+66*Scale, TEXT("WASD    C camera    R recover    G garage    T radio    V mute    1 / 2 / 3 restart"),
-        FLinearColor::White);
+    if (Car->InCockpit())
+    {
+        // Leave the wheel, driver display and shift lights clear.
+        DrawRect(Panel,18*Scale,Bottom+32*Scale,314*Scale,66*Scale);
+        Row(Bottom+40*Scale,FString::Printf(TEXT("%s    %.0f C   %.0f%% wear"),Tyres[Run.compound],
+            Run.temperature,Run.wear*100),FLinearColor::White,1.08f);
+        Row(Bottom+70*Scale,TEXT("C  Camera     G  Garage     T  Radio"),Accent,.94f);
+        if (Run.requested || Sim.lane() || Run.missedBox || Sim.limiter)
+        {
+            DrawRect(Panel,18*Scale,170*Scale,535*Scale,36*Scale);
+            Row(177*Scale,Status,Run.speeding && Sim.lane() ? Caution : Accent);
+        }
+    }
+    else
+    {
+        DrawRect(Panel, 18*Scale, Bottom, 720*Scale, 98*Scale);
+        Row(Bottom+6*Scale, FString::Printf(TEXT("%03.0f km/h    G%d    %05.0f rpm    %s    %.0f C   %.0f%% wear"),
+            Sim.car.speed*3.6, Sim.car.gear, Sim.car.rpm, Tyres[Run.compound],
+            Run.temperature, Run.wear*100), FLinearColor::White, 1.18f);
+        Row(Bottom+37*Scale, Status, Run.speeding && Sim.lane() ? Caution : Accent);
+        Row(Bottom+66*Scale, TEXT("WASD    C camera    R recover    G garage    T radio    V mute    1 / 2 / 3 restart"),
+            FLinearColor::White);
+    }
     const TCHAR* Cues[] = {TEXT("Radio check. Do you copy?"),TEXT("Copy. Box this lap."),
         TEXT("Stay out."),TEXT("Watch pit speed."),TEXT("Go, go, go!"),
         TEXT("Personal best!"),TEXT("Lap invalid."),TEXT("Front lock up. Ease off the brakes."),

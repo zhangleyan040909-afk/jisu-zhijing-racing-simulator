@@ -44,6 +44,8 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     const shsim::Drive& GetDrive() const { return Drive; }
     bool IsInGarage() const { return bGarage; }
+    bool InCockpit() const { return bCockpit && !bGarage; }
+    bool IsClay() const { return bClay; }
     int32 GetPractice() const { return Practice; }
     int32 GetRadioCue() const;
     bool IsRadioMuted() const;
@@ -51,6 +53,10 @@ private:
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
+    UPROPERTY() TObjectPtr<UMaterialInterface> DisplayPaint;
+    UPROPERTY() TObjectPtr<UMaterialInterface> ClayPaint;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BodyMaterials;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
@@ -58,12 +64,18 @@ private:
     shsim::Drive Drive;
     bool bCockpit = false;
     bool bGarage = true;
+    bool bClay = false;
+    double OrbitAngle = 42.;
+    double OrbitHeight = 225.;
     int32 Practice = 0;
     int32 ShownCompound = INDEX_NONE;
     double BestTimes[3] = {};
     void SelectSetup(int32 NewSetup);
     void StartDrive(int32 Mode);
     void BuildCar();
+    void BuildCockpit();
+    void UpdateCockpit();
+    void ShowClay(bool bEnabled);
     void AdjustCamera();
     void ApplyPose();
 #if WITH_EDITOR
