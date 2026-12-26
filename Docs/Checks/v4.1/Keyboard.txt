@@ -1,0 +1,2 @@
+PASS tap_ms=100.00 right_peak_deg=1.246 left_held_deg=22.140 return_deg=-0.0000 profile=0
+PASS saved soft

@@ -56,13 +56,19 @@ void UShanghaiAudio::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
-void UShanghaiAudio::ResetDrive()
+void UShanghaiAudio::ResetDrive(bool bCarryPower)
 {
-    if (IsValid(Output)) Output->Stop();
-    if (IsValid(Stream)) Stream->ResetAudio();
-    shsim::sound::Mixer Clean;
-    Clean.voice.swap(Mixer.voice);
-    Mixer = MoveTemp(Clean);
+    // Retain the running engine phase and queued tail for the cut to the
+    // first headset call. A skip before ignition and every replay start clean.
+    if (!(bCarryPower && bIntro && !bMuted && Mixer.introTime>=34.43))
+    {
+        if (IsValid(Output)) Output->Stop();
+        if (IsValid(Stream)) Stream->ResetAudio();
+        shsim::sound::Mixer Clean;
+        Clean.profile=Mixer.profile;
+        Clean.voice.swap(Mixer.voice);
+        Mixer = MoveTemp(Clean);
+    }
     const auto EngineGain=Scene.effects,TrackGain=Scene.ambience,RadioGain=Scene.voice;
     Scene=shsim::sound::AcousticScene{};
     Scene.effects=EngineGain;
@@ -86,6 +92,7 @@ void UShanghaiAudio::ToggleMute()
     }
     if (IsValid(Stream)) Stream->ResetAudio();
     Mixer.cue = -1;
+    Mixer.voiceLevel = 0.f;
 }
 
 int32 UShanghaiAudio::CurrentCue() const
@@ -164,7 +171,7 @@ void UShanghaiAudio::DetectCall(const shsim::Drive& Drive)
     {
         ActiveCue = Cue;
         CueUntil = Now + FMath::Max(2.6, static_cast<double>(Mixer.voice[Cue].size()) / shsim::sound::rate + .30);
-        Mixer.radio(Cue);
+        if(!bMuted) Mixer.radio(Cue);
     }
 }
 
@@ -185,6 +192,9 @@ void UShanghaiAudio::SetRival(int32 Id,double Ahead,double Right,double Relative
 void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
 {
     bIntro = false;
+    // Pausing UI advances world time while the procedural voice cursor is frozen.
+    if(!bMuted && IsValid(Output) && Stream && Scene.voice>0.f && Mixer.cue==0 && ActiveCue==0)
+        CueUntil=FMath::Max(CueUntil,double(GetWorld()->GetTimeSeconds())+.1);
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.profile=Drive.paint;
@@ -226,12 +236,7 @@ void UShanghaiAudio::QueueSound(const shsim::Drive* Snapshot, float IntroSeconds
         }
         else
         {
-            Mixer.renderIntro(Signal, Frames, IntroSeconds);
-            for(int32 I=Frames-1;I>=0;--I)
-            {
-                const float Value=Signal[I]*Scene.ambience;
-                Signal[2*I]=Signal[2*I+1]=Value;
-            }
+            Mixer.renderIntroStereo(Signal,Frames,IntroSeconds,Scene.effects,Scene.ambience);
         }
         for (int32 I=0; I<2*Frames; ++I) Pcm[I] = static_cast<int16>(Signal[I]*32767.f);
         Stream->QueueAudio(reinterpret_cast<const uint8*>(Pcm), BytesPerBlock);

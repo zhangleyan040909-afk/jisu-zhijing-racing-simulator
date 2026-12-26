@@ -23,11 +23,12 @@ public:
     void SetRival(int32 Id,double Ahead,double Right,double RelativeSpeed,double Speed);
     static const TCHAR* Caption(int32 Cue, bool bChinese = false);
     void Reply() { bReplyRequested = true; }
-    void ResetDrive();
+    void ResetDrive(bool bCarryPower=false);
     void RadioCheck() { bCheckRequested = true; }
     void ToggleMute();
     bool IsMuted() const { return bMuted; }
     int32 CurrentCue() const;
+    float VoiceLevel() const { return bMuted || Scene.voice<=0.f || CurrentCue()<0 ? 0.f : Mixer.voiceLevel; }
 
 protected:
     virtual void BeginPlay() override;

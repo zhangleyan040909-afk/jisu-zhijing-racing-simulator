@@ -2,6 +2,7 @@
 #include "ShanghaiAudio.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
 #include "InputKeyEventArgs.h"
 #include "HAL/PlatformTime.h"
@@ -121,7 +122,9 @@ void AShanghaiCircuit::SetDaylight(int32 Preset)
 {
     Daylight=FMath::Clamp(Preset,0,2);
     const FRotator Direction[]={FRotator(-39.,-37.,0.),FRotator(-22.,62.,0.),FRotator(-13.,-122.,0.)};
-    KeyLight->SetRelativeRotation(bDawn?FRotator(-24,57,0):Direction[Daylight]);
+    KeyLight->SetRelativeRotation(bDawn?FRotator(-18,57,0):Direction[Daylight]);
+    Mist->SetStartDistance(bDawn?2250.f:3600.f);
+    Mist->SetFogMaxOpacity(bDawn?.68f:.76f);
     const double Wetness=FMath::Max(0,Moisture)*.01;
     Moisture=INDEX_NONE;
     SetWeather(Wetness);
@@ -137,14 +140,19 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
     const float Flux[]={7.1f,8.75f,8.26f};
     const float Haze[]={.0097f,.015f,.018f};
-    KeyLight->SetLightColor(FMath::Lerp(Tints[Hour],FLinearColor(.78f,.845f,1.f),Amount));
-    KeyLight->SetIntensity(Flux[Hour]*(1.f-.844f*Amount));
-    KeyLight->SetLightSourceAngle(1.14f+Amount*3.6f);
-    Skylight->SetIntensity((Hour==2?1.64f:1.31f)+.32f*Amount);
-    Skylight->SetLightColor(FMath::Lerp(FLinearColor(.98f,.989f,1.f),FLinearColor(.68f,.742f,.84f),Amount));
-    Mist->SetFogDensity(Haze[Hour]+.047f*Amount);
-    Mist->SetFogInscatteringColor(FMath::Lerp(Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f),
-        FLinearColor(.36f,.432f,.506f),Amount));
+    // Warm low direct sun, cool soft sky and neutral distant air. Preserve
+    // the regular time-of-day presets when leaving the prologue.
+    const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
+    const auto SkyTint=bDawn?FLinearColor(.772f,.861f,1.f):FLinearColor(.98f,.989f,1.f);
+    const auto Air=bDawn?FLinearColor(.363f,.407f,.496f):
+        Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f);
+    KeyLight->SetLightColor(FMath::Lerp(SunTint,FLinearColor(.78f,.845f,1.f),Amount));
+    KeyLight->SetIntensity((bDawn?8.16f:Flux[Hour])*(1.f-.844f*Amount));
+    KeyLight->SetLightSourceAngle((bDawn?1.55f:1.14f)+Amount*3.6f);
+    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.64f:1.31f)+.32f*Amount);
+    Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
+    Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.047f*Amount);
+    Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
     for (int32 Index : {0,1,2,3,4,7,8,9,10,11,12,13,15,16,17})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
@@ -203,6 +211,12 @@ AShanghaiCar::AShanghaiCar()
             Sleeve->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Sleeve->SetVisibility(false);
             Forearms.Add(Sleeve);
+            auto* Hand=CreateDefaultSubobject<UProceduralMeshComponent>(
+                FName(*FString::Printf(TEXT("Glove%d"),Index)));
+            Hand->SetupAttachment(SteeringWheel);
+            Hand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Hand->SetVisibility(false);
+            GripHands.Add(Hand);
         }
     }
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
@@ -310,6 +324,10 @@ void AShanghaiCar::BeginPlay()
     else {
         BuildStage();
         Garage(!FParse::Param(FCommandLine::Get(),TEXT("SkipIntro")));
+        bool bSeen=false;
+        GConfig->GetBool(TEXT("Shanghai.Driver"),TEXT("FirstLightSeen"),bSeen,GGameUserSettingsIni);
+        bShortIntro=!bReviewOpening && !FParse::Param(FCommandLine::Get(),TEXT("FullIntro")) &&
+            (bSeen || FParse::Param(FCommandLine::Get(),TEXT("ShortIntro")));
     }
 }
 
@@ -362,7 +380,7 @@ void AShanghaiCar::ShowClay(bool bEnabled)
 void AShanghaiCar::AdjustCamera()
 {
     const bool bDriver=!bGarage && Hands && !bClay;
-    for(int32 I=69;I<=71;++I) SteeringWheel->SetMeshSectionVisible(I,bDriver);
+    for(const auto& Hand:GripHands) Hand->SetVisibility(bDriver);
     for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(bDriver);
     if(bDriver) PoseForearms();
     Body->SetMeshSectionVisible(8,InCockpit());
@@ -435,6 +453,8 @@ void AShanghaiCar::StartDrive(int32 Mode)
     ShowClay(false);
     bGarage = false;
     bOpeningStage=false;
+    RadioAge=0.f;
+    ClearCineLens();
     Screen=EDriveScreen::Racing;
     Practice = Mode;
     DriverView={};
@@ -455,7 +475,7 @@ void AShanghaiCar::StartDrive(int32 Mode)
     if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
     AdjustCamera();
     ApplyPose();
-    RaceAudio->ResetDrive();
+    RaceAudio->ResetDrive(Mode==5);
     RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     if(Mode==5) RaceAudio->UpdateDrive(Drive);
 }
@@ -556,9 +576,12 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         DeltaSeconds=1.f/60.f;
         KeyboardReview(PC);
     }
+    if(Screen==EDriveScreen::Select && (PC->WasInputKeyJustPressed(EKeys::F2)||PC->WasInputKeyJustPressed(EKeys::F3) ||
+        PC->WasInputKeyJustPressed(EKeys::Gamepad_RightThumbstick)))
+        AdvanceSelect(0.f,true);
     if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
-    if(bGarage)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
+    if(Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
     const bool Accept=Press(EKeys::Enter)||Press(EKeys::Gamepad_FaceButton_Bottom);
     if (Press(EKeys::V)) RaceAudio->ToggleMute();
@@ -579,6 +602,8 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (Press(EKeys::Six)) ChosenMode=5;
     if (bGarage)
     {
+        if(Press(EKeys::Tab) || Press(EKeys::Gamepad_FaceButton_Top)) bModeList=!bModeList;
+        if(bModeList && (Press(EKeys::Escape)||Press(EKeys::Gamepad_FaceButton_Right))) { bModeList=false; return; }
         if (Press(EKeys::Escape)) { UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return; }
         if (Press(EKeys::B)||Press(EKeys::Gamepad_FaceButton_Left)) ShowClay(!bClay);
         if (Press(EKeys::Gamepad_DPad_Up)) Practice=(Practice+5)%6;
@@ -594,10 +619,12 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             AdjustCamera();
         }
         if (Press(EKeys::A) || Press(EKeys::Left) || Press(EKeys::Gamepad_DPad_Left))
-            SelectSetup((Drive.paint+2)%3);
+            RequestCar(-1);
         if (Press(EKeys::D) || Press(EKeys::Right) || Press(EKeys::Gamepad_DPad_Right))
-            SelectSetup((Drive.paint+1)%3);
-        if (ChosenMode != INDEX_NONE) Practice = ChosenMode;
+            RequestCar(1);
+        if (ChosenMode != INDEX_NONE) {Practice=ChosenMode; bModeList=false;}
+        AdvanceSelect(DeltaSeconds,Accept || Press(EKeys::LeftMouseButton));
+        RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
         RaceAudio->Intro(22.f);
         AnimateStage(DeltaSeconds,-1.f);
         if (Accept || Press(EKeys::LeftMouseButton))
@@ -620,6 +647,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (Press(EKeys::F)) { bFixedView=!bFixedView; Motion=bFixedView?0:1; AdjustCamera(); }
     const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
     if (Drive.prologue.waiting()) {
+        RadioAge=FMath::Min(10.f,RadioAge+DeltaSeconds);
         if (Answer || Accept) Drive.confirmRadio();
         else {
             RaceAudio->UpdateDrive(Drive);

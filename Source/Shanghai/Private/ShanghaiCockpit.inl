@@ -11,8 +11,7 @@ namespace ShanghaiCockpit
         Weave, Marking, Lcd, PitLamp, LimitLamp, FirstLamp, FirstDigit = FirstLamp + LampCount
     };
 
-    // Sections 69 to 71 belong to the v1 cockpit gloves.
-    constexpr int32 NeutralGlyph=FirstDigit+40+3;
+    constexpr int32 NeutralGlyph=FirstDigit+40;
     constexpr int32 FirstBand=NeutralGlyph+1;
 
     static FVector MM(double X, double Y, double Z)
@@ -252,8 +251,16 @@ void AShanghaiCar::BuildCockpit()
     };
     static_assert(UE_ARRAY_COUNT(Colours)==FirstLamp);
     auto* Light=DisplayPaint ? DisplayPaint.Get() : Paint.Get();
+    // Real highlights on the brightwork and cover glass, softer response
+    // on the handles. Emissive sections remain entirely separate.
     for(int32 I=0; I<FirstLamp; ++I)
-        Parts[I].Upload(SteeringWheel,I,I>=Lcd ? Light : Paint.Get(),Colours[I]);
+    {
+        const float Layer=I==Fascia || I==Weave ? 2.f : I==Rubber ? 3.f : 0.f;
+        const float Rough=I==Glass ? .17f : I==Rubber ? .79f : I==Fascia ? .38f :
+            I==Silver ? .25f : I==Edge ? .37f : I>=Lcd ? .56f : .46f;
+        const float Metal=I==Silver ? .83f : I==Edge ? .50f : I==Glass ? .15f : 0.f;
+        Parts[I].Upload(SteeringWheel,I,I>=Lcd ? Light : Paint.Get(),Colours[I],Layer,Rough,Metal);
+    }
     for(int32 I=0; I<LampCount; ++I)
     {
         const FLinearColor V=I<5 ? FLinearColor(.025f,2.8f,.17f) :

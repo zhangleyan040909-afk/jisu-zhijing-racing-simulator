@@ -3,6 +3,7 @@
 #include "Components/RectLightComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Texture2D.h"
+#include "Sim/OpeningBlanket.h"
 
 namespace ShanghaiStage
 {
@@ -10,9 +11,10 @@ namespace ShanghaiStage
     using ShanghaiCoachwork::Tube;
 
     constexpr int32 CrewCount=4;
-    // Body, helmet, four arm segments and tyre blanket. Actual service
-    // resides in ShanghaiPitCrew.inl and manipulates the wheels independently.
-    constexpr int32 Stride=7;
+    // Per-technician component order in BuildStage. Actual pit service has
+    // its own rig in ShanghaiPitCrew.inl and manipulates wheels independently.
+    constexpr int32 FirstArm=3, ArmParts=4; // upper, forearm, palm, digits
+    constexpr int32 BlanketSlot=FirstArm+ArmParts*2, Stride=BlanketSlot+2;
     constexpr int32 FirstParticle=CrewCount*Stride;
     constexpr int32 ParticleCount=32;
     constexpr int32 ContactIndex=FirstParticle+ParticleCount;
@@ -264,169 +266,58 @@ namespace ShanghaiStage
             }
         }
         // Localisation by colour keeps the car readable during the factory tour.
-        Floor.Upload(Room,0,Paint,{.109f,.124f,.142f},1.f,.43f,.09f);
-        Silver.Upload(Room,1,Paint,{.388f,.423f,.464f},0.f,.29f,.67f);
+        Floor.Upload(Room,0,Paint,{.079f,.092f,.111f},1.08f,.51f,.06f);
+        Silver.Upload(Room,1,Paint,{.357f,.392f,.435f},0.f,.31f,.76f);
         Steel.Upload(Room,2,Paint,{.111f,.137f,.172f},0.f,.37f,.57f);
         Ink.Upload(Room,3,Paint,{.014f,.019f,.027f},0.f,.57f);
         Red.Upload(Room,4,Paint,{.745f,.033f,.023f},0.f,.28f,.16f);
         Gold.Upload(Room,5,Paint,{.9f,.312f,.026f},0.f,.37f,.08f);
         Wall.Upload(Room,6,Paint,{.67f,.704f,.75f},0.f,.28f,.18f);
         Glass.Upload(Room,7,Paint,{.014f,.039f,.054f},0.f,.17f,.58f);
-        Lacquer.Upload(Room,8,Paint,{.027f,.049f,.081f},0.f,.26f,.39f);
+        Lacquer.Upload(Room,8,Paint,{.022f,.037f,.057f},0.f,.31f,.35f);
         Glow.Upload(Room,9,Light,{2.65f,2.92f,3.32f});
         Monitor.Upload(Room,10,Light,{.16f,1.32f,1.69f});
         Amber.Upload(Room,11,Light,{2.4f,.37f,.068f});
 
-        for (int32 I=0;I<3;++I)
+        // Match the actual suspended strips. A warm back edge separates
+        // the tyre from the bay, a diffuse row lights the consoles, and the
+        // cool nose strip is the only local light that renders a shadow.
+        struct FStrip
+        {
+            FVector Source,Aim;
+            FLinearColor Colour;
+            float Flux,Width,Height,Radius,Specular;
+            bool bShadow;
+        };
+        const FStrip Strips[]={
+            {{-368,-270,476},{-96,  0,65},{1.f,.721f,.446f},775.f,326.f,28.f,805.f,.64f,false},
+            {{   0, 794,476},{  0,935,93},{.71f,.822f,1.f}, 717.f,362.f,32.f,817.f,.62f,false},
+            {{ 389,   0,403},{ 14, 12,53},{.84f,.924f,1.f},490.f,351.f,42.f,760.f,.45f,true}
+        };
+        for (const auto& Strip:Strips)
         {
             auto* Lamp=NewObject<URectLightComponent>(Course);
             Lamp->SetupAttachment(Room);
             Lamp->SetMobility(EComponentMobility::Movable);
-            Lamp->SetRelativeLocation(FVector((I-1)*360.,I==1 ? 533. : 8.,405.));
-            Lamp->SetRelativeRotation(FRotator(I==1 ? -85. : -58., I==1 ? 96. : I==0 ? 0. : 180.,0.));
+            Lamp->SetRelativeLocationAndRotation(Strip.Source,(Strip.Aim-Strip.Source).Rotation());
             Lamp->SetIntensityUnits(ELightUnits::Lumens);
-            Lamp->SetIntensity(I==1 ? 890.f : 1190.f);
-            Lamp->SetSourceWidth(342.f);
-            Lamp->SetSourceHeight(22.f);
-            Lamp->SetAttenuationRadius(870.f);
-            Lamp->SetLightColor(I==0 ? FLinearColor(.76f,.88f,1.f) : FLinearColor(1.f,.902f,.78f));
-            Lamp->SetCastShadows(false);
+            Lamp->SetIntensity(Strip.Flux);
+            Lamp->SetSourceWidth(Strip.Width);
+            Lamp->SetSourceHeight(Strip.Height);
+            Lamp->SetAttenuationRadius(Strip.Radius);
+            Lamp->SetLightColor(Strip.Colour);
+            Lamp->SetSpecularScale(Strip.Specular);
+            Lamp->SetCastShadows(Strip.bShadow);
+            Lamp->ShadowResolutionScale=.6f;
+            // Cull all three lights outside the bay approach.
+            Lamp->SetMaxDrawDistance(3150.f);
+            Lamp->SetMaxDistanceFadeRange(950.f);
             Lamp->RegisterComponent();
         }
     }
 
 
-    // The pit team is modelled in a kneeling posture, facing local -Y. Upper
-    // arms and forearms are independent meshes and solved to glove positions.
-    // The work suit has stitched shoulder caps, a three-piece collar, a broad
-    // lap belt and two protective knee cups, all with smooth round profiles.
-    void Suit(UProceduralMeshComponent* Mesh, UMaterialInterface* Paint)
-    {
-        FSurface Fabric, Trim, Pads, Tape;
-        const FVector Waist(0.,.054,.532), Neck(0.,-.137,.926);
-        Round(Fabric,Waist,{.178,.144,.124},16);
-        Round(Fabric,{0.,-.014,.678},{.17,.136,.212},16);
-        Round(Fabric,{0.,-.087,.831},{.201,.141,.184},18);
-        Round(Pads,{0,.041,.587},{.189,.147,.045},16);
-        Pads.Box({0,-.103,.59},{.064,.018,.034});
-        Trim.Box({0,-.126,.59},{.041,.005,.011});
-        // A low knee board with four inset rollers supports the wheel-gun
-        // operator's lateral travel without moving either knee through a tyre.
-        Pads.Box({0.,-.02,.002},{.294,.321,.013});
-        for(double X : {-.258,.258})
-            for (double Y : {-.29,.25})
-                Round(Pads,{X,Y,-.004},{.035,.028,.014},8);
-        Tube(Fabric,Neck,Neck+FVector(0,-.043,.142),.091);
-        Tube(Trim,{0,-.143,.964},{0,-.152,.993},.108);
-        Tube(Tape,{0,-.168,.984},{0,-.174,1.004},.105);
-        for(double S : {-1.,1.})
-        {
-            const FVector Hip(.103*S,.057,.515);
-            const FVector Knee=S<0. ? FVector(-.18,-.182,.095) : FVector(.228,-.364,.411);
-            const FVector Ankle=S<0. ? FVector(-.211,.216,.083) : FVector(.231,-.198,.082);
-            const FVector Shoulder(.183*S,-.107,.91);
-            const FVector Boot=Ankle+FVector(0.,S<0. ? .088 : -.052,-.016);
-            Tube(Fabric,Hip,Knee,.09);
-            Tube(Fabric,Knee,Ankle,.071);
-            Round(Fabric,Knee,{.092,.091,.084});
-            Round(Pads,Knee+FVector(0.,-.048,-.015),{.085,.06,.071});
-            Round(Pads,Boot,{.062,.142,.063});
-            Round(Fabric,Ankle+FVector(0,0,.025),{.069,.073,.067});
-            Tube(Trim,Boot+FVector(.06*S,-.051,.022),Boot+FVector(.06*S,.044,-.022),.009);
-            Round(Fabric,Shoulder,{.081,.089,.085},16);
-            Tube(Trim,{.145*S,-.181,.977},{.084*S,-.201,.96},.012);
-            Tube(Trim,{.142*S,.001,.947},{.092*S,.033,.923},.017);
-            Tube(Tape,{.127*S,.037,.889},{.031*S,.067,.882},.011);
-            Tube(Trim,Hip+FVector(.087*S,0.,0.),Knee+FVector(.068*S,.028,.056),.009);
-            Tube(Tape,Hip+FVector(.084*S,.022,0.),Knee+FVector(.054*S,.045,.051),.006);
-            Trim.Box({S*.124,-.199,.887},{.032,.011,.012});
-        }
-        Tube(Trim,{-.056,-.238,.855},{.046,-.238,.855},.009);
-        Tube(Tape,{.046,-.238,.855},{.073,-.235,.886},.009);
-        Fabric.Upload(Mesh,0,Paint,{.025f,.049f,.093f},3.f,.65f);
-        Trim.Upload(Mesh,1,Paint,{.86f,.071f,.018f},0.f,.39f,.21f);
-        Pads.Upload(Mesh,2,Paint,{.008f,.014f,.019f},2.f,.45f);
-        Tape.Upload(Mesh,3,Paint,{.643f,.69f,.724f},0.f,.34f,.22f);
-    }
-
-    void Helmet(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint)
-    {
-        FSurface Shell, Visor, Edge, Comms;
-        Round(Shell,{0,0,.011},{.137,.159,.151},24);
-        Round(Shell,{0,-.082,-.054},{.121,.111,.076},18);
-        Round(Visor,{0,-.075,.009},{.135,.124,.086},24);
-        Round(Comms,{0,.009,-.089},{.124,.123,.058},16);
-        for(int32 I=0;I<20;++I)
-        {
-            auto Line=[](double A){return FVector(.139*FMath::Cos(A),.161*FMath::Sin(A),.09-.019*FMath::Sin(A));};
-            Tube(Edge,Line(I*UE_DOUBLE_PI*.1),Line((I+1)*UE_DOUBLE_PI*.1),.007);
-        }
-        for(double S : {-1.,1.})
-        {
-            Round(Comms,{.132*S,-.012,-.014},{.029,.066,.063},12);
-            Round(Edge,{.154*S,-.014,-.009},{.013,.043,.042},12);
-            Tube(Edge,{.123*S,-.141,-.047},{.015*S,-.191,-.067},.008);
-        }
-        Tube(Comms,{-.142,0.,-.029},{-.14,.087,.052},.008);
-        Tube(Comms,{-.14,.087,.052},{-.135,.09,.193},.005);
-        Shell.Upload(Mesh,0,Paint,{.59f,.66f,.74f},0.f,.23f,.38f);
-        Visor.Upload(Mesh,1,Paint,{.014f,.032f,.046f},0.f,.11f,.66f);
-        Edge.Upload(Mesh,2,Paint,{.978f,.103f,.027f},0.f,.26f,.32f);
-        Comms.Upload(Mesh,3,Paint,{.009f,.015f,.026f},2.f,.39f);
-    }
-
-    // Limbs use the local X axis. Nominal length is one third of a metre.
-    void Sleeve(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,bool bForearm)
-    {
-        FSurface Fabric, Black, Trim;
-        const double R=bForearm ? .056 : .069;
-        Tube(Fabric,{0.,0.,0.},{.304,0.,0.},R);
-        Round(Fabric,{.061,0,0},{.099,R*1.035,R*1.035});
-        if (bForearm)
-        {
-            Tube(Trim,{.18,0,0},{.203,0,0},R*1.061);
-            Tube(Black,{.229,0,0},{.293,0,0},R*1.07);
-            Round(Black,{.336,0,0},{.088,.047,.052});
-            Round(Black,{.322,0,.036},{.048,.031,.042});
-        }
-        else
-        {
-            Tube(Trim,{.046,0,0},{.081,0,0},R*1.076);
-            Tube(Trim,{.093,0,0},{.104,0,0},R*1.056);
-            Round(Black,{.306,0.,0.},{.074,.068,.071});
-        }
-        Fabric.Upload(Mesh,0,Paint,{.027f,.055f,.105f},3.f,.56f);
-        Black.Upload(Mesh,1,Paint,{.015f,.016f,.021f},3.f,.54f);
-        Trim.Upload(Mesh,2,Paint,{.964f,.086f,.02f},0.f,.34f,.17f);
-    }
-
-    void Blanket(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,double Half)
-    {
-        FSurface Cloth, Seam, Band;
-        const FVector Z=FVector::ZeroVector;
-        constexpr double A=-1.13, B=UE_DOUBLE_PI+1.13;
-        Hoop(Cloth,Z,.381,.381,-Half,Half,A,B);
-        for(double S : {-1.,1.})
-        {
-            Hoop(Cloth,Z,.381,.357,S*Half,S*(Half+.017),A,B);
-            Hoop(Cloth,Z,.357,.073,S*(Half+.017),S*(Half+.021),A,B);
-            Hoop(Seam,Z,.382,.382,S*(Half-.023),S*(Half-.004),A,B);
-            Hoop(Seam,Z,.322,.316,S*(Half+.023),S*(Half+.025),A,B);
-            Hoop(Band,Z,.221,.178,S*(Half+.025),S*(Half+.028),A,B);
-        }
-        for(int32 I=0; I<19; ++I)
-        {
-            const double R=A+(B-A)*I/18.;
-            Tube(Seam,{.382*FMath::Cos(R),-Half,.382*FMath::Sin(R)},
-                {.382*FMath::Cos(R),Half,.382*FMath::Sin(R)},.0039);
-        }
-        for (double S : {-1.,1.})
-            Tube(Band,{.11*S,.016,.364},{.082*S,.016,.426},.017);
-        Tube(Band,{-.082,.016,.426},{.082,.016,.426},.017);
-        Cloth.Upload(Mesh,0,Paint,{.022f,.034f,.051f},3.f,.76f);
-        Seam.Upload(Mesh,1,Paint,{.101f,.136f,.193f},2.f,.59f);
-        Band.Upload(Mesh,2,Paint,{.927f,.112f,.033f},3.f,.49f);
-    }
+    #include "ShanghaiBoarding.inl"
 
     // Two runtime masks. The billboards use an engine translucent material with
     // a texture and a tint parameter; no external particle assets or modules.
@@ -520,31 +411,9 @@ namespace ShanghaiStage
         Mesh->SetMaterial(0,MID);
     }
 
-    // Two-link arm solver in the kneeling operator's coordinates. Clamping the
-    // wrist target before solving the elbow keeps both limb lengths constant.
-    void Reach(UProceduralMeshComponent* Upper,UProceduralMeshComponent* Lower,
-               const FTransform& Pose,double Side,FVector Target)
-    {
-        const FVector Origin(.183*Side,-.107,.91);
-        constexpr double L1=.319,L2=.354;
-        const FVector D=Target-Origin;
-        const FVector Axis=D.GetSafeNormal();
-        const double Dist=FMath::Clamp(D.Size(),.19,L1+L2-.003);
-        const double Along=(L1*L1-L2*L2+Dist*Dist)/(2.*Dist);
-        const double Out=FMath::Sqrt(FMath::Max(0.,L1*L1-Along*Along));
-        const FVector Bias(.74*Side,.37,-.27);
-        const FVector Bend=(Bias-Axis*FVector::DotProduct(Bias,Axis)).GetSafeNormal();
-        const FVector Elbow=Origin+Axis*Along+Bend*Out;
-        auto Limb=[&](UProceduralMeshComponent* Mesh,FVector P,FVector Q,double Size)
-        {
-            const FVector Aim=Pose.TransformVectorNoScale(Q-P);
-            Mesh->SetWorldLocationAndRotation(Pose.TransformPosition(P*100.),Aim.Rotation());
-            Mesh->SetWorldScale3D({Size/.33,1.,1.});
-        };
-        Limb(Upper,Origin,Elbow,L1);
-        Limb(Lower,Elbow,Origin+Axis*Dist,L2);
-    }
 }
+
+#include "ShanghaiBoardingArm.inl"
 
 void AShanghaiCar::BuildStage()
 {
@@ -553,6 +422,7 @@ void AShanghaiCar::BuildStage()
     const auto Pit=Drive.track.at(shsim::Session::boxS);
     UMaterialInterface* Lamps=DisplayPaint ? DisplayPaint.Get() : Paint.Get();
     Workshop(Raceway,Paint,Lamps,Pit);
+    BuildBoardingArm();
     auto NewPart=[&]() -> UProceduralMeshComponent*
     {
         auto* Mesh=Part(Raceway);
@@ -563,14 +433,18 @@ void AShanghaiCar::BuildStage()
     StageParts.Reserve(ContactIndex+1);
     for(int32 I=0;I<CrewCount;++I)
     {
-        Suit(NewPart(),Paint);
+        Kneeboard(NewPart(),Paint);
+        Jacket(NewPart(),Paint);
         Helmet(NewPart(),Paint);
         for(int32 Arm=0;Arm<2;++Arm)
         {
             Sleeve(NewPart(),Paint,false);
             Sleeve(NewPart(),Paint,true);
+            Glove(NewPart(),Paint,Arm==0?-1.:1.);
+            Fingers(NewPart(),Paint,Arm==0?-1.:1.);
         }
-        Blanket(NewPart(),Paint,shsim::coachwork::TyreProfile::fitted(I<2).halfWidth+.013);
+        Blanket(NewPart(),Paint,I<2,FRemoval(0.,I));
+        PullBars(NewPart(),Paint);
     }
     UTexture2D* Plume=Mask(false);
     for(int32 I=0;I<ParticleCount;++I)
@@ -584,6 +458,7 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
 {
     using namespace ShanghaiStage;
     if (StageParts.Num()!=ContactIndex+1) return;
+    PoseBoardingHand();
     const double Before=StageTime;
     StageTime+=FMath::Clamp(double(DeltaSeconds),0.,.12);
     const double Dt=StageTime-Before;
@@ -610,42 +485,58 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
     }
     else
     {
+        const bool bEnter=!StageParts[0]->IsVisible();
         for (int32 I=0;I<CrewCount;++I)
         {
             const int32 Base=I*Stride;
             const double S=(I%2==0) ? -1. : 1.;
             const double Axle=I<2 ? Drive.car.setup.frontArm : -Drive.car.setup.rearArm;
             const double TyreY=Drive.car.setup.contactTrack(I<2)*.5;
-            const FVector Hub(Axle,TyreY*S,.36);
-            const FRotator Inward(0,S>0. ? 0. : 180.,0.);
-            const FQuat LocalQ=Chassis.GetRotation()*Inward.Quaternion();
-            const double Lift=SplineRamp(BoardingSeconds,1.3+.32*I,2.04+.32*I);
-            const double Pull=SplineRamp(BoardingSeconds,1.74+.32*I,3.09+.32*I);
-            const double Back=SplineRamp(BoardingSeconds,2.41+.32*I,4.11+.32*I);
-            const double Idle=FMath::Sin(StageTime*2.96+I*1.384);
-            const double Offset=.71+.84*Pull+.48*Back;
-            const double StartX=Axle+(I<2 ? .46 : -.46)*Back;
-            const FVector Foot(StartX,(TyreY+Offset)*S,.018);
+            const FRemoval Cue(BoardingSeconds,I);
+            const FQuat Inward=FRotator(0,S>0. ? 0. : 180.,0.).Quaternion();
+            const FQuat LocalQ=Chassis.GetRotation()*Inward;
+            const double X=Axle+(I<2 ? Cue.rootX() : -Cue.rootX());
+            const FVector Foot(X,(TyreY+Cue.operatorY())*S,.018);
             const FTransform Pose(LocalQ,Chassis.TransformPosition(Foot*100.));
+            // Shift the chest over the handles for the initial latch, then
+            // return upright as the blanket clears the tyre and takes weight.
+            const double Breath=FMath::Sin(Cue.time*2.81+I*1.384);
+            const double Lean=Cue.lean(I);
+            const FQuat Tilt(FVector::ForwardVector,Lean);
+            const FTransform Spine(Tilt,HipPivot-Tilt.RotateVector(HipPivot));
             SetPart(Base,true)->SetWorldTransform(Pose);
-            const double Nod=FMath::Sin(2.*StageTime+1.2*I)*3.8;
-            SetPart(Base+1,true)->SetWorldLocationAndRotation(Pose.TransformPosition({0.,-20.,110.+Idle*.77}),
-                LocalQ*FRotator(0.,Nod*1.8,18.+Nod).Quaternion());
-
-            const double Retreat=.584*Pull+.426*Pull*Pull+.31*Back;
-            const double Rise=.136*Lift-.093*Pull;
-            const FVector GripTarget(0.,.052+Retreat-Offset,.342+Rise+.426*(1.-.49*Pull));
-            for(int32 Arm=0; Arm<2; ++Arm)
+            SetPart(Base+1,true)->SetWorldLocationAndRotation(
+                Pose.TransformPosition(Spine.GetTranslation()*100.),LocalQ*Tilt);
+            const double Check=SplineRamp(Cue.time,3.2,4.1)*(1.-SplineRamp(Cue.time,5.2,6.1));
+            const FQuat Look=FRotator(0.,S*Check*27.+Breath*2.,17.+6.*Cue.grip-11.*Cue.pull
+                +3.*FMath::Sin(Cue.time*2.2+1.3*I)).Quaternion();
+            SetPart(Base+2,true)->SetWorldLocationAndRotation(
+                Pose.TransformPosition(Spine.TransformPosition(FVector(0.,-.169,1.10))*100.),LocalQ*Tilt*Look);
+            for(int32 Arm=0;Arm<2;++Arm)
             {
-                const double Sign=Arm==0 ? -1. : 1.;
-                Reach(SetPart(Base+2+Arm*2,true),SetPart(Base+3+Arm*2,true),
-                      Pose,Sign,GripTarget+FVector(Sign*.107,.002,-.006));
+                const int32 Slot=Base+FirstArm+Arm*ArmParts;
+                Reach(SetPart(Slot,true),SetPart(Slot+1,true),SetPart(Slot+2,true),SetPart(Slot+3,true),
+                      Pose,Spine,Arm==0 ? -1. : 1.,Cue);
             }
-            auto* Cover=SetPart(Base+6,true);
-            const FVector O=Hub+FVector(StartX-Axle+.03*Pull,S*Retreat,Rise);
-            Cover->SetWorldLocationAndRotation(Chassis.TransformPosition(O*100.),
-                LocalQ*FRotator(12.*Pull,8.*Pull,11.*Lift).Quaternion());
-            Cover->SetWorldScale3D({1.-.56*Pull,1.+.24*Pull,1.-.49*Pull});
+            const FVector Centre(X,S*(TyreY+Cue.clothY()),.36+Cue.lift());
+            const FTransform CoverPose(LocalQ,Chassis.TransformPosition(Centre*100.));
+            auto* Cover=SetPart(Base+BlanketSlot,true);
+            Cover->SetWorldTransform(CoverPose);
+            SetPart(Base+BlanketSlot+1,true)->SetWorldTransform(CoverPose);
+            // Repose once after a skip or replay, and only stream vertices
+            // during the peel. Transport and grips stay at the game rate.
+            const int32 Frame=Cue.clothFrame();
+            if(bEnter || LastBlanketFrame[I]!=Frame)
+            {
+                Blanket(Cover,Paint,I<2,FRemoval::clothPose(Frame));
+                LastBlanketFrame[I]=Frame;
+            }
+            if(bEnter)
+                for(int32 PartIndex=0;PartIndex<Stride;++PartIndex) {
+                    const bool bGarment=PartIndex<FirstArm ||
+                        (PartIndex<BlanketSlot && (PartIndex-FirstArm)%ArmParts<2);
+                    TeamColours(StageParts[Base+PartIndex].Get(),Drive.paint,bGarment);
+                }
         }
     }
 

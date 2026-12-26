@@ -1,0 +1,9 @@
+Title red=1051 light=4398
+Weekend red=129 light=848
+Qualifying red=68 light=474
+Grid red=112 light=446
+Select red=0 light=2321
+W15 red=0 light=1655
+SF24 red=0 light=1991
+PASS First Light seal, Tangent qualifying/grid/weekend and three chassis plates
+PASS opening, radio, release, return, 6-car grid, qualifying, short replay, all skips
