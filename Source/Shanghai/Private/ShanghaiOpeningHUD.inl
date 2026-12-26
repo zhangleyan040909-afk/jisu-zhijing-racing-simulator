@@ -248,14 +248,14 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
             Veil(.56f);
             Box(305,84,670,552,Base);
             Text(TEXT("驾驶模式"),351,120,28,Paper);
-            Text(TEXT("TAB    /    收起"),923,131,15,Soft,1);
+            Text(TEXT("1 – 6    选择      TAB    收起"),923,131,15,Soft,1);
             for(int32 I=0; I<6; ++I){
                 const float Y=189+43*I;
                 const bool Active=Car->Practice==I;
                 if(Active){Box(348,Y,580,41,Muted);Box(348,Y,4,41,Ember);}
                 Text(FString::Printf(TEXT("%02d"),I+1),366,Y+10,18,Active?Paper:Soft,0,true);
                 Text(I==4?TEXT("快速正赛  ·  第六位发车"):Modes[I],431,Y+9,18,White);
-                if(Active)Text(TEXT("ENTER    选择"),905,Y+11,15,Paper,1);
+                if(Active)Text(I==5?TEXT("ENTER    进入座舱"):TEXT("ENTER    开始驾驶"),905,Y+11,15,Paper,1);
             }
             Box(348,470,580,1,Muted);
             Text(TEXT("A / D  选车      Q / E  环绕      ↑ / ↓  高度      滚轮  缩放"),353,493,16,White);
@@ -371,7 +371,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         const float Time=Car->RadioAge;
         const float Voice=Car->RaceAudio->VoiceLevel();
         const float Talk=1.f-FMath::SmoothStep(3.35f,3.82f,Time);
-        const float Reply=Car->IsRadioMuted()?1.f:FMath::SmoothStep(1.85f,2.21f,Time);
+        const float Reply=(Car->IsRadioMuted() || Car->RadioLevel==0)?1.f:FMath::SmoothStep(1.85f,2.21f,Time);
         Shade(306,.97f);
         if(Talk>.001f) {
             for(int32 I=0; I<11; ++I) {

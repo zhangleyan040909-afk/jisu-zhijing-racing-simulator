@@ -2,6 +2,7 @@
 #include "ShanghaiAudio.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
 #include "InputKeyEventArgs.h"
 #include "HAL/PlatformTime.h"

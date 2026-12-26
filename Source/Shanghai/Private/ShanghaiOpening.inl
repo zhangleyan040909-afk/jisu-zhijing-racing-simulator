@@ -159,14 +159,14 @@ void AShanghaiCar::DirectCamera()
         } else if(T<5.5) {
             const double A=Blend(24.28f,27.7f);
             const double Step=bFixedView?0.:FMath::Sin(10.95*T)*1.1;
-            Lens({432.-398.*A,-292.+162.*A,150.+Step+17.*A},
-                 {111.-130.*A,-17.+6.*A,51.+16.*A},70.f);
+            Lens({432.-448.*A,-292.+207.*A,150.+Step+6.*A},
+                 {111.-131.*A,-17.-A,51.+15.*A},70.f);
         } else {
             // Follow the head over the near halo rail before lowering into the seat.
             const double Reach=Blend(27.5f,29.24f), Sit=Blend(28.55f,30.4f);
             const double A=Blend(27.5f,30.3f);
-            Lens({34.-80.*Reach,-130.+127.*Reach,167.+17.*FMath::Sin(Reach*UE_DOUBLE_PI)-58.*Sit},
-                 {-19.+60.*A,-11.+11.*A,67.-17.*Reach+16.*Sit},float(70.+10.*A));
+            Lens({-16.-30.*Reach,-85.+82.*Reach,156.+20.*FMath::Sin(Reach*UE_DOUBLE_PI)-47.*Sit},
+                 {-20.+61.*A,-18.+18.*A,66.-16.*Reach+16.*Sit},float(70.+10.*A));
         }
     } else if(Screen==S::Power) {
         const double A=Blend(31.45f,37.85f);
@@ -266,7 +266,10 @@ void AShanghaiCar::OpeningReview()
         bool bReady=Race.phase==shsim::RacePhase::Qualifying;
         Garage(true);
         bShortIntro=true;
-        for(int32 I=0;I<101;++I) AdvanceOpening(.1f,false);
+        for(int32 I=0;I<101;++I) {
+            AdvanceOpening(.1f,false);
+            if(I==59) bReady &= Screen==EDriveScreen::Opening && FMath::Abs(Intro-18.f)<.01f;
+        }
         bReady &= Screen==EDriveScreen::Select;
         for(int32 I=0;I<3;++I) {
             Garage(true);

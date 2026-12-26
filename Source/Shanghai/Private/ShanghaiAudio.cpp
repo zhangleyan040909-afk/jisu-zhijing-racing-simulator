@@ -192,6 +192,9 @@ void UShanghaiAudio::SetRival(int32 Id,double Ahead,double Right,double Relative
 void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
 {
     bIntro = false;
+    // Pausing UI advances world time while the procedural voice cursor is frozen.
+    if(!bMuted && IsValid(Output) && Stream && Scene.voice>0.f && Mixer.cue==0 && ActiveCue==0)
+        CueUntil=FMath::Max(CueUntil,double(GetWorld()->GetTimeSeconds())+.1);
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.profile=Drive.paint;
