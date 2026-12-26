@@ -122,11 +122,24 @@ void AShanghaiCar::ShowClay(bool bEnabled)
             BodyMaterials.Add(Body->GetMaterial(Index));
             Body->SetMaterial(Index, ClayPaint);
         }
+        RimMaterials.Reset();
+        for (const auto& Wheel : Wheels)
+        {
+            RimMaterials.Add(Wheel->GetMaterial(1));
+            Wheel->SetMaterial(1,ClayPaint);
+            Wheel->SetMeshSectionVisible(3,false);
+        }
     }
     else
     {
         for (int32 Index = 0; Index < BodyMaterials.Num(); ++Index)
             Body->SetMaterial(Index, BodyMaterials[Index]);
+        for (int32 Index = 0; Index < RimMaterials.Num(); ++Index)
+        {
+            Wheels[Index]->SetMaterial(1,RimMaterials[Index]);
+            Wheels[Index]->SetMeshSectionVisible(3,true);
+        }
+        RimMaterials.Reset();
         BodyMaterials.Reset();
     }
     AdjustCamera();

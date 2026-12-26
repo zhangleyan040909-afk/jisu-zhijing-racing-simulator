@@ -57,6 +57,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> DisplayPaint;
     UPROPERTY() TObjectPtr<UMaterialInterface> ClayPaint;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BodyMaterials;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> RimMaterials;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
