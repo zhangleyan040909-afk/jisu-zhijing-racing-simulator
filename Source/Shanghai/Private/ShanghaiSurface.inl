@@ -36,8 +36,33 @@ double GrooveAt(double Station)
 void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                  FSurface& White, FSurface& Red, FSurface& Teal, FTrackLayers& Layers)
 {
-    Grass.Quad({-2600,-2600,-7},{2600,-2600,-7},{2600,2600,-7},
-               {-2600,2600,-7},FVector::UpVector);
+    // A shallow continuous landscape, with a depressed corridor wide enough
+    // for a complete cell diagonal, a wall and a safety margin at hairpins.
+    // Keep these vertices below every physical road sample in that corridor.
+    Grass.Quad({-3800,-3800,-7.6},{3800,-3800,-7.6},{3800,3800,-7.6},
+               {-3800,3800,-7.6},FVector::UpVector);
+    constexpr int32 Columns=97;
+    FVector Field[2][Columns];
+    for(int32 Row=0;Row<=96;++Row)
+    {
+        auto& Current=Field[Row%2];
+        auto& Prior=Field[(Row+1)%2];
+        for(int32 Col=0;Col<Columns;++Col)
+        {
+            const double X=(Col-48)*24., Y=(Row-38)*24.;
+            const double Range=FMath::Abs(Circuit.project(X,Y).offset);
+            const double Hill=.76+1.45*FMath::Sin(X*.023+Y*.016)+
+                .65*FMath::Cos(Y*.054-X*.026)+.37*FMath::Cos(Y*.042+X*.039);
+            const double Edge=FMath::Min(FMath::Min(Col,96-Col),FMath::Min(Row,96-Row));
+            const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(54.,101.,Range);
+            Current[Col]=FVector(X,Y,-7.18+Gain*(7.18+Hill));
+            if(Col && Row)
+            {
+                FSurface& Mat=(Col/4+Row/6)%3 ? Grass : Layers.Turf;
+                Mat.Quad(Prior[Col-1],Prior[Col],Current[Col],Current[Col-1],FVector::UpVector);
+            }
+        }
+    }
 
     // Grade the two concourses up to the flat main straight. Keep the inner
     // edge just under the barrier and the outboard strips on a common axis
@@ -214,6 +239,33 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
                   {A.X+Back.X,A.Y+Back.Y,-7.1},-Inward);
         if (bService || bCap) continue;
 
+        const bool bMain=Wall.station>5180 || Wall.station<282;
+        const bool bHeavy=(Wall.station>378 && Wall.station<811) ||
+                          (Wall.station>1440 && Wall.station<1630) ||
+                          (Wall.station>3010 && Wall.station<3170) ||
+                          (Wall.station>4400 && Wall.station<4920);
+        // Precast bases with expansion cuts and dark toe seals. The coloured
+        // impact cassettes sit on the face, retaining the simulation outline.
+        const FVector Seal=Inward*.012;
+        Graphite.Quad(A+Seal,B+Seal,B+Seal+FVector(0,0,.105),A+Seal+FVector(0,0,.105),Inward);
+        if(bMain || bHeavy)
+        {
+            const FVector Joint=A+Span.GetSafeNormal()*.028;
+            Rail.Quad(A+Seal,Joint+Seal,Joint+Seal+Top,A+Seal+Top,Inward);
+            if(!bMain && shsim::hasRunoff(Wall.station,Wall.side))
+            {
+                for(int32 K=0; K<3; ++K)
+                {
+                    const FVector C=A+Span*((K+.015)/3.)+Inward*.031;
+                    const FVector D=C+Span*(.97/3.);
+                    const FVector Up=FVector::UpVector;
+                    FSurface& Sleeve=(Wall.station/12)%2 ? Red : White;
+                    Sleeve.Quad(C+Up*.16,D+Up*.16,D+Up*1.06,C+Up*1.06,Inward);
+                    Rail.Quad(C+Up*.52,D+Up*.52,D+Up*.567,C+Up*.567,Inward);
+                }
+            }
+        }
+
         // Open catch fence with tension cables and a short inward cant.
         const FVector Foot = Back*.43+Top;
         const FVector Tip = Foot+FVector(0,0,2.50);
@@ -226,6 +278,20 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
             Rail.Quad(A+Shift,B+Shift,B+Shift+Width,A+Shift+Width,Inward);
         }
         Rail.Quad(A+Lip,B+Lip,B+Lip+FVector(0,0,.056),A+Lip+FVector(0,0,.056),Inward);
+        if(bMain || bHeavy)
+        {
+            // Diagonal bracing only where catch fencing is close enough to
+            // resolve. Staggered panels share a single projected cable edge.
+            const FVector Delta(0.,0.,.033);
+            for(int32 K=0;K<3;++K)
+            {
+                const FVector L=A+Foot+Span*(K/3.)+Inward*.056;
+                const FVector R=L+Span/3.;
+                const FVector Rise(0.,0.,2.49);
+                Rail.Quad(L,R+Rise,R+Rise+Delta,L+Delta,Inward);
+                Rail.Quad(R,L+Rise,L+Rise+Delta,R+Delta,Inward);
+            }
+        }
         if (Wall.station%6==0)
         {
             Rail.Box(A+Foot+FVector(0,0,1.24),{.047,.047,1.27},Angle);
@@ -311,6 +377,31 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
     Trace(4611.,39,.66,-.90);
     Trace(4692.,27,1.33,-2.06);
     Trace(4737.,14,-.58,1.12);
+    Trace(4575.,32,-.48,1.36);
+    Trace(4656.,22,1.93,-1.13);
+    Trace(438.,17,1.36,-1.14);
+    Trace(867.,14,1.18,-.67);
+
+    // Small broken streaks where tyres clip the painted kerb. Sample the
+    // same parabolic ridge as the tyre solver, including entry and exit ramps.
+    for(const auto& Band:shsim::profile::kerbs)
+    {
+        for(double S=Band.start+8.; S<Band.end-7.; S+=3.)
+        {
+            const double Phase=S*.427;
+            if(FMath::Cos(Phase)<-.34) continue;
+            const auto P=Circuit.at(S);
+            const auto Q=Circuit.at(S+.92+.62*FMath::Sin(Phase));
+            const double From=.48+.26*FMath::Sin(Phase*2.);
+            auto Cut=[&](const shsim::TrackPoint& Point,double D)
+            {
+                const double Edge=shsim::surfaceAt(Point.station,0.).halfWidth;
+                return At(Point,Band.side*(Edge+D),.004);
+            };
+            Rubber.Quad(Cut(P,From-.076),Cut(P,From+.076),Cut(Q,From+.146),
+                        Cut(Q,From+.078),FVector::UpVector);
+        }
+    }
 
     for (int32 Slot=0; Slot<20; ++Slot)
     {

@@ -1,0 +1,172 @@
+// Execute the actual static venue generators without a renderer or UE SDK.
+// Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
+#include "../Source/Shanghai/Sim/RaceControl.h"
+#include "../Source/Shanghai/Sim/Walls.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+namespace {
+using int32 = int;
+constexpr double UE_DOUBLE_PI=3.141592653589793;
+struct FVector {
+    double X=0.,Y=0.,Z=0.;
+    FVector()=default;
+    FVector(double x,double y,double z):X(x),Y(y),Z(z){}
+    static const FVector UpVector;
+    FVector operator+(FVector b) const {return {X+b.X,Y+b.Y,Z+b.Z};}
+    FVector operator-(FVector b) const {return {X-b.X,Y-b.Y,Z-b.Z};}
+    FVector operator-() const {return {-X,-Y,-Z};}
+    FVector operator*(double k) const {return {X*k,Y*k,Z*k};}
+    FVector operator/(double k) const {return *this*(1./k);}
+    static FVector CrossProduct(FVector a,FVector b) {
+        return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};
+    }
+    double Size() const {return std::sqrt(X*X+Y*Y+Z*Z);}
+    FVector GetSafeNormal() const {const double n=Size();return n>1.e-9 ? *this/n : FVector();}
+};
+const FVector FVector::UpVector(0.,0.,1.);
+namespace FMath {
+    double Sin(double x){return std::sin(x);}
+    double Cos(double x){return std::cos(x);}
+    double Abs(double x){return std::abs(x);}
+    double Sqrt(double x){return std::sqrt(x);}
+    double Atan2(double y,double x){return std::atan2(y,x);}
+    int Min(int a,int b){return std::min(a,b);}
+    double SmoothStep(double a,double b,double x){
+        const double t=std::clamp((x-a)/(b-a),0.,1.);
+        return t*t*(3.-2.*t);
+    }
+}
+void require(bool ok,const char* why){
+    if(!ok){std::fprintf(stderr,"Venue check failed: %s\n",why);std::exit(1);}
+}
+struct UProceduralMeshComponent {};
+struct UMaterialInterface {};
+struct FLinearColor {float r,g,b;};
+struct VecList : std::vector<FVector> {
+    void Add(FVector v){push_back(v);}
+    int Num()const{return static_cast<int>(size());}
+};
+struct IndexList : std::vector<int> {
+    void Append(std::initializer_list<int> x){insert(end(),x);}
+};
+int quads=0;
+int uploaded[31]={};
+struct FSurface {
+    VecList Positions,Normals;
+    IndexList Indices;
+    int emittedQuads=0;
+    void Quad(FVector a,FVector b,FVector c,FVector d,FVector outward) {
+        ++quads;
+        ++emittedQuads;
+        for(auto v:{a,b,c,d}){
+            require(std::isfinite(v.Size()) && v.Size()<6000.,"invalid vertex");
+            Positions.push_back(v*100.);
+            Normals.push_back(outward.GetSafeNormal());
+        }
+    }
+    void Box(FVector p,FVector half,double yaw=0.){
+        require(half.X>0 && half.Y>0 && half.Z>0,"nonpositive box");
+        const FVector x=FVector(std::cos(yaw),std::sin(yaw),0.)*half.X;
+        const FVector y=FVector(-std::sin(yaw),std::cos(yaw),0.)*half.Y;
+        const FVector z(0.,0.,half.Z);
+        for(double s:{-1.,1.}){
+            auto n=p+x*s;
+            Quad(n-y-z,n+y-z,n+y+z,n-y+z,x*s);
+            n=p+y*s;
+            Quad(n-x-z,n+x-z,n+x+z,n-x+z,y*s);
+            n=p+z*s;
+            Quad(n-x-y,n+x-y,n+x+y,n-x+y,z*s);
+        }
+    }
+    void Upload(UProceduralMeshComponent*,int slot,UMaterialInterface*,FLinearColor,
+                float=0.f,float=.56f,float=0.f) const {
+        require(slot>=18 && slot<31 && !uploaded[slot],"venue material slot");
+        uploaded[slot]=Positions.Num()/4;
+    }
+};
+FVector At(const shsim::TrackPoint& p,double d,double h){
+    return {p.x-std::sin(p.yaw)*d,p.y+std::cos(p.yaw)*d,shsim::surfaceAt(p.station,d).z+h};
+}
+#include "../Source/Shanghai/Private/ShanghaiLandmarks.inl"
+#include "../Source/Shanghai/Private/ShanghaiSurface.inl"
+#include "../Source/Shanghai/Private/ShanghaiVenue.inl"
+}
+
+int main(){
+    const shsim::Circuit circuit;
+    // Inspect all gantry and marshal stand triangles, including interpolated
+    // centres. Low structures stay behind barriers and cross-track beams clear cars.
+    {
+        FSurface mat;
+        Trackside::Facilities(circuit,mat,mat,mat,mat,mat,mat,mat,mat);
+        auto clear=[&](FVector v){
+            const auto probe=circuit.project(v.X,v.Y);
+            const double dz=v.Z-shsim::surfaceAt(probe.s,probe.offset).z;
+            if(std::abs(probe.offset)<19. && dz<5.5){
+                std::fprintf(stderr,"Clearance failure near %.2f, lateral %.2f, above %.2f\n",probe.s,probe.offset,dz);
+                std::exit(1);
+            }
+        };
+        for(int i=0;i<mat.Positions.Num();i+=4){
+            FVector avg;
+            for(int j=0;j<4;++j){
+                auto v=mat.Positions[i+j]*.01;
+                clear(v);
+                avg=avg+v*.25;
+            }
+            clear(avg);
+        }
+        std::printf("Checked %d venue points for clearance\n",mat.Positions.Num()*5/4);
+    }
+    quads=0;
+    FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
+    FTrackLayers layers;
+    AddTrackBed(circuit,grass,road,white,red,teal,layers);
+    // Before trees and banks are added the field grid is shared between
+    // the two grass layers. Every corner near the ribbons must be below grade.
+    int groundCorners=0;
+    for(const auto* layer:{&grass,&layers.Turf}){
+        for(auto v:layer->Positions){
+            v=v*.01;
+            if(std::abs(v.X)>1152. || v.Y < -912. || v.Y>1392. ||
+               std::abs(std::remainder(v.X,24.))>1.e-7 || std::abs(std::remainder(v.Y,24.))>1.e-7)
+                continue;
+            const auto nearest=circuit.project(v.X,v.Y);
+            if(std::abs(nearest.offset)<54.)require(v.Z< -7.,"terrain penetrates a road corridor");
+            ++groundCorners;
+        }
+    }
+    require(groundCorners>=96*96*4,"incomplete distant ground");
+    AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
+    AddTrackWalls(circuit,white,red,steel,layers.Rail);
+    AddDistanceBoards(circuit,white,red,steel);
+    AddBanks(circuit,grass,layers.Turf);
+    AddLandmarks(circuit,white,red,teal,steel,glass);
+    AddTrees(circuit,steel,foliage,shade,light);
+    AddVenue(circuit,nullptr,nullptr);
+    for(int slot=18;slot<=30;++slot)require(uploaded[slot]>0,"missing material or start lamp");
+    int foliageVertices=0, foliageTriangles=0;
+    for(const auto* layer:{&foliage,&light,&shade}){
+        require(layer->Positions.size()==layer->Normals.size(),"normal count");
+        const auto& triangles=layer->Indices;
+        require(triangles.size()%3==0 && !triangles.empty(),"missing leaf triangles");
+        for(int index:triangles)require(index>=0 && index<layer->Positions.Num(),"foliage index");
+        for(size_t i=0;i<triangles.size();i+=3){
+            const auto& p=layer->Positions;
+            auto a=p[triangles[i]], b=p[triangles[i+1]], c=p[triangles[i+2]];
+            require(FVector::CrossProduct(c-a,b-a).Size()>1.e-4,"invalid foliage triangle");
+        }
+        for(auto n:layer->Normals)require(std::abs(n.Size()-1.)<1.e-6,"foliage normal");
+        foliageVertices+=layer->Positions.Num()-layer->emittedQuads*4;
+        foliageTriangles+=static_cast<int>(triangles.size()/3);
+    }
+    std::printf("Venue geometry: %d vertices, %d triangles, %d shared vegetation vertices, %d rail quads\n",
+        quads*4+foliageVertices,quads*2+foliageTriangles,foliageVertices,layers.Rail.Positions.Num()/4);
+    require(quads*4+foliageVertices<1500000 && quads*2+foliageTriangles<1000000,"venue geometry budget exceeded");
+    require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
+    std::puts("PASS: venue generation, material slots, trackside clearance and budget");
+}
