@@ -13,6 +13,7 @@ struct WheelState {
     double brakeLock = 0;          // 0..1 force-demand estimate, not measured wheel RPM
     double longitudinalForce = 0;  // N, in wheel axes
     double lateralForce = 0;
+    double aligningMoment = 0;     // N m at contact, positive clockwise
     double compression = 0;        // m from static ride height, positive in bump
     double bodyRate = 0;           // m/s relative to the road bed, positive down
     double lastBump = 0;           // m above the road bed
@@ -45,7 +46,23 @@ struct WheelState {
             bodyRate = 0;
         }
         load = (std::max)(0., reaction);
-        slipAngle = slip = brakeLock = longitudinalForce = lateralForce = 0;
+        slipAngle = slip = brakeLock = longitudinalForce = lateralForce = aligningMoment = 0;
+    }
+
+    // Ratio and lateral demand are measured relative to the same tyre
+    // budget. Join the linear and capped responses with matching slopes.
+    static double forceScale(double ratio, double lateralDemand) {
+        // Preserve the longitudinal driveline response at zero slip
+        // angle. Blend in a wider shoulder as side force is requested.
+        const double width=.28*std::clamp(lateralDemand/.35,0.,1.);
+        if (ratio<=1.-width) return 1.;
+        double peak=1.;
+        if (ratio<1.+width && width>0.) {
+            const double u=(ratio-1.+width)/(2.*width);
+            peak=1.-width+2.*width*u*(1.-.5*u);
+        }
+        const double slide=std::clamp((lateralDemand-1.28)/1.7,0.,1.);
+        return (peak/ratio)*(1.-.13*slide*slide*(3.-2.*slide));
     }
 
     double tyreGrip(int compound) const {

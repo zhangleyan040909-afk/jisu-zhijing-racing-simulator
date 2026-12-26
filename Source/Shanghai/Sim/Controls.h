@@ -9,10 +9,24 @@ inline double axisCurve(double value,double dead,double power) {
 inline double pedal(double v) {return std::clamp(axisCurve(v,.035,1.18),0.,1.);}
 inline DriverInput combineInput(DriverInput digital,DriverInput pad,DriverInput wheel) {
     const double stick=axisCurve(pad.steer,.075,1.43);
-    const double rim=axisCurve(wheel.steer,.018,1.03);
-    const double steer=std::abs(digital.steer)>.01 ? digital.steer :
-        (std::abs(rim)>std::abs(stick)?rim:stick);
-    return {(std::max)({digital.throttle,pedal(pad.throttle),pedal(wheel.throttle)}),
-            (std::max)({digital.brake,pedal(pad.brake),pedal(wheel.brake)}),steer};
+    const double rim=axisCurve(wheel.steer,.018,1.);
+    const double gas=(std::max)(pedal(pad.throttle),pedal(wheel.throttle));
+    const double brake=(std::max)(pedal(pad.brake),pedal(wheel.brake));
+    DriverInput out;
+    out.throttle=(std::max)(digital.throttle,gas);
+    out.brake=(std::max)(digital.brake,brake);
+    out.axisThrottle=gas>digital.throttle;
+    out.axisBrake=brake>digital.brake;
+    if(std::abs(digital.steer)>.01) {
+        out.steeringSource=SteeringSource::Keys;
+        out.steer=digital.steer;
+    } else if (std::abs(rim)>std::abs(stick)) {
+        out.steeringSource=SteeringSource::Rim;
+        out.steer=rim;
+    } else {
+        out.steeringSource=stick==0.?SteeringSource::Neutral:SteeringSource::Stick;
+        out.steer=stick;
+    }
+    return out;
 }
 } // namespace shsim
