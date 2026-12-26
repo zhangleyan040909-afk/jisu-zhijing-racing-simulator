@@ -22,14 +22,23 @@ struct Session {
     int compound = 1, selected = 1, stops = 0; // soft, medium, hard
     bool valid = true, lastValid = false, outLap = false;
     bool requested = false, speeding = false, missedBox = false;
+    bool pitRequestEnabled = true;
     double temperature = 72, wear = 0, serviceLeft = 0;
 
     bool servicing() const { return heldTicks_ > 0; }
     bool inPit() const { return pit_; }
     bool inLimitZone() const { return pit_ && (previousS_ >= 5160 || previousS_ <= 150); }
 
+    // Initialise a fresh session on the marks without a synthetic step.
+    // Crossing the line on the way out synchronises the timing clock.
+    void startFromBox() {
+        previousS_ = boxS;
+        pit_ = pitBeforeLine_ = syncAtLine_ = outLap = true;
+        valid = false;
+    }
+
     void requestPit() {
-        if (servicing()) return;
+        if (servicing() || !pitRequestEnabled) return;
         requested = !requested;
         missedBox = false;
     }

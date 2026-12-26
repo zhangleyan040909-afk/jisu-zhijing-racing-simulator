@@ -9,6 +9,11 @@
 #include "ShanghaiWheel.h"
 #include "ShanghaiRace.generated.h"
 
+class UFont;
+class UTexture2D;
+
+enum class EDriveScreen : uint8 { Opening, Select, Walk, Power, Racing };
+
 class UCameraComponent;
 class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
@@ -35,10 +40,12 @@ public:
     AShanghaiCircuit();
     void BuildRoad(const shsim::Circuit& Circuit);
     void SetWeather(double Wetness);
+    void SetMorning(bool bEnabled);
     void SetLights(int32 Count);
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
+    bool bDawn = false;
     int32 Moisture = INDEX_NONE;
     int32 Lit = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
@@ -66,7 +73,24 @@ public:
     int32 GetRadioCue() const;
     bool IsRadioMuted() const;
 private:
+    friend class AShanghaiHUD;
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
+    UPROPERTY() TObjectPtr<UMaterialInterface> SmokePaint;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StageParts;
+    double StageTime = 0.;
+    int32 StageSeed = 0;
+    void BuildStage();
+    void AnimateStage(float DeltaSeconds,float BoardingSeconds);
+    EDriveScreen Screen = EDriveScreen::Opening;
+    bool bOpeningStage = true;
+    float Intro = 0.f, Motion = 0.f, WheelMenu = 0.f, Zoom = 1.f;
+    void DirectCamera();
+    void Garage(bool bReplay);
+    void BeginBoarding();
+    void AdvanceOpening(float Dt, bool bSkip);
+    void OpeningReview();
+    int32 ReviewFrame = 0;
+    bool bReviewOpening = false;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<USceneCaptureComponent2D> RearCamera;
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RearFeed;
@@ -105,9 +129,9 @@ private:
     bool bCockpit = false;
     bool bGarage = true;
     bool bClay = false;
-    double OrbitAngle = 42.;
-    double OrbitHeight = 225.;
-    int32 Practice = 0;
+    double OrbitAngle = 48.;
+    double OrbitHeight = 116.;
+    int32 Practice = 5;
     int32 ShownCompound = INDEX_NONE;
     double BestTimes[3] = {};
     void SelectSetup(int32 NewSetup);
@@ -132,4 +156,9 @@ class SHANGHAI_API AShanghaiHUD : public AHUD
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+private:
+    void OpeningHUD(const AShanghaiCar* Car);
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> Symbol;
+    UPROPERTY(Transient) TObjectPtr<UFont> Han;
+    UPROPERTY(Transient) TObjectPtr<UFont> Latin;
 };

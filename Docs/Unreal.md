@@ -1,5 +1,23 @@
 # UE 5.9 本地运行与验证
 
+## 1.0.1 片头和比赛回归
+
+片头及车库是游戏内的实时场景。默认播放片头，车库按 0 重播，按 6 选序章，1 至 5 仍是原来的周末比赛及练习模式。`-SkipIntro` 能直接进入车库。
+
+在项目根目录用 PowerShell 7.2 或更高版本执行以下命令。发行目录只放成品。
+
+```powershell
+.\Tools\TestDrive.ps1
+.\Tools\Release.ps1
+.\Tools\ReviewOpening.ps1
+.\Tools\SmokeWin64.ps1 -Launcher
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版"
+.\Tools\Distribution.ps1 -StageDir "$PWD\Builds\UE-Shipping\Windows" -OutputDir $out
+.\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
+```
+
+TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、选车、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和遥测。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+
 ## 运行
 
 独立版使用根目录的 `StartRace.cmd`。打包后也可将 `Builds/UE-Shipping/Windows` 整个目录复制到符合规格的电脑，直接启动其中的 `Shanghai.exe`。操作和外设信息见 [驾驶手册](FirstDrive.md)。

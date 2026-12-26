@@ -1,8 +1,10 @@
-# Project Shanghai
+# 上海 · 极速之境
 
 上海国际赛车场单人方程式模拟器，开发平台为 Windows x64 和 Unreal Engine 5.9。
 
-**UE v1.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆仓库后需先按 [UE 构建说明](Docs/Unreal.md) 生成程序，构建产物没有随源码上传。
+**UE v1.0.1** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆仓库后需先按 [UE 构建说明](Docs/Unreal.md) 生成程序，构建产物没有随源码上传。
+
+片头播放至车库后，默认选择 **6 序章 · 第一圈**。按 Enter 上车，等工程师呼叫后按 **T** 回答，W 起步。空格跳过当前片段，G 回车库，车库按 0 重播片头。也可以直接选 1 到 5 进入原有驾驶模式。
 
 在车库用 A / D 换车，B 查看白模，Q / E 环绕。按 **4** 参加排位和三圈正赛，按 **5** 直接从末位发车，Enter 确认。1、2、3 分别为计时圈、后直道和换胎练习。W 加速，S 制动，A / D 转向，C 切换座舱，H 开关遥测，G 返回车库。更多操作见 [中文驾驶手册](Docs/FirstDrive.md)。
 

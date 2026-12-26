@@ -66,6 +66,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         if (Bay%2==0) Flag(Point(-5.7,-23.26,8.63),Along,Facing,Bay);
         for (double Side : {-1.,1.})
         {
+            if (Bay>=8 && Bay<=10) continue; // Open workshop beneath the control deck.
             // Full-height bay mullions, sliding panel joints and overhead light strips.
             const double X=Side*3.;
             Navy.Box(Point(X,19.675,4.31),{1.01,.10,.275},P.yaw);

@@ -10,6 +10,12 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/Font.h"
+#include "Engine/Texture2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
+#include "UnrealClient.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -67,13 +73,23 @@ AShanghaiCircuit::AShanghaiCircuit()
     Mist->SetFogDensity(.003f);
 }
 
+void AShanghaiCircuit::SetMorning(bool bEnabled)
+{
+    if(bDawn==bEnabled) return;
+    bDawn=bEnabled;
+    KeyLight->SetRelativeRotation(bDawn?FRotator(-24,57,0):FRotator(-39,-37,0));
+    KeyLight->SetLightColor(bDawn?FLinearColor(1.f,.72f,.48f):FLinearColor::White);
+    Moisture=INDEX_NONE;
+    SetWeather(0.);
+}
+
 void AShanghaiCircuit::SetWeather(double Wetness)
 {
     const int32 Level=FMath::RoundToInt(Wetness*100.);
     if (Moisture==Level) return;
     Moisture=Level;
     const float Amount=Level*.01f;
-    KeyLight->SetIntensity(8.f-6.3f*Amount);
+    KeyLight->SetIntensity((bDawn?9.8f:8.f)-6.3f*Amount);
     Mist->SetFogDensity(.003f+.037f*Amount);
     for (int32 Index : {1,2,3,4,8,9,10,11,12})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
@@ -110,6 +126,8 @@ AShanghaiCar::AShanghaiCar()
     Paint = Material.Object;
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lacquer(TEXT("/Game/Finishes/M_Coachwork.M_Coachwork"));
     CoachPaint=Lacquer.Object;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> SmokeAsset(TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Translucent.Widget3DPassThrough_Translucent"));
+    SmokePaint=SmokeAsset.Object;
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mirror(TEXT("/Game/Finishes/M_RearView.M_RearView"));
     MirrorPaint=Mirror.Object;
     RearCamera=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("RearCamera"));
@@ -156,8 +174,18 @@ void AShanghaiCar::BeginPlay()
     auto* Clay = UMaterialInstanceDynamic::Create(Paint, Body);
     Clay->SetVectorParameterValue(TEXT("Color"), FLinearColor(.76f,.77f,.79f));
     ClayPaint = Clay;
-    AdjustCamera();
-    ApplyPose();
+    bReviewOpening=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiOpeningReview"));
+    if (FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture"))) {
+        Screen=EDriveScreen::Select;
+        bOpeningStage=false;
+        Practice=0;
+        AdjustCamera();
+        ApplyPose();
+    }
+    else {
+        BuildStage();
+        Garage(!FParse::Param(FCommandLine::Get(),TEXT("SkipIntro")));
+    }
 }
 
 void AShanghaiCar::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -209,18 +237,18 @@ void AShanghaiCar::AdjustCamera()
     Body->SetMeshSectionVisible(8,InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
-        Body->SetMeshSectionVisible(Section,!InCockpit() && (!bClay || Section==7));
+        Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
     if (bGarage)
     {
         const double Angle = FMath::DegreesToRadians(OrbitAngle);
         // Keep the whole wheelbase inside the free space to the right of the menu at broadside.
-        const double Radius = 735. + 175.*FMath::Square(FMath::Sin(Angle));
-        const FVector Position(Radius*FMath::Cos(Angle),Radius*FMath::Sin(Angle),OrbitHeight);
+        const double Radius = Zoom*(648. + 137.*FMath::Square(FMath::Sin(Angle)));
+        const FVector Position(Radius*FMath::Cos(Angle),Radius*FMath::Sin(Angle),FMath::Max(OrbitHeight,92.*FMath::SmoothStep(390.,516.,-Radius*FMath::Sin(Angle))));
         FRotator Aim = (FVector(0.,0.,40.)-Position).Rotation();
         // Centre the projected silhouette, including the larger overhang of the nose.
         // Merely offsetting the pivot lets the front wing drift under the menu.
         Aim.Yaw -= 8.;
-        const double Target = .286*FMath::Tan(FMath::DegreesToRadians(28.5));
+        const double Target = .325*FMath::Tan(FMath::DegreesToRadians(28.5));
         for (int32 Pass=0; Pass<3; ++Pass)
         {
             double Left=10., Right=-10.;
@@ -251,6 +279,7 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
 {
     const bool bChanged = Drive.paint != NewSetup;
     Drive.reset(0,NewSetup);
+    if(bOpeningStage && bGarage) { Drive.run.compound=0; Drive.place(5350.,24.); }
     Drive.run.bestLap = BestTimes[NewSetup];
     if (bChanged)
     {
@@ -268,8 +297,14 @@ void AShanghaiCar::StartDrive(int32 Mode)
 {
     ShowClay(false);
     bGarage = false;
+    bOpeningStage=false;
+    Screen=EDriveScreen::Racing;
     Practice = Mode;
+    Motion=WheelMenu=0.f;
+    Raceway->SetMorning(Mode==5);
+    Camera->PostProcessSettings.AutoExposureBias=Mode==5?-.28f:.1f;
     bHolding=false;
+    if(Mode==5) bTelemetry=false;
     StopRumble();
     Race={};
     WetTarget=0.;
@@ -283,6 +318,7 @@ void AShanghaiCar::StartDrive(int32 Mode)
     AdjustCamera();
     ApplyPose();
     RaceAudio->ResetDrive();
+    if(Mode==5) RaceAudio->UpdateDrive(Drive);
 }
 
 void AShanghaiCar::UpdateMirrors()
@@ -326,6 +362,8 @@ void AShanghaiCar::ApplyPose()
     UpdateMirrors();
 }
 
+#include "ShanghaiOpening.inl"
+
 void AShanghaiCar::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -337,17 +375,16 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         CaptureDrive();
         return;
     }
+    if(bReviewOpening) { OpeningReview(); return; }
     const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
+    const bool Accept=Press(EKeys::Enter)||Press(EKeys::Gamepad_FaceButton_Bottom);
     if (Press(EKeys::V)) RaceAudio->ToggleMute();
-    if (Press(EKeys::G) || (!bGarage && Press(EKeys::Gamepad_Special_Left)))
+    if (Press(EKeys::G) || (!bGarage && Press(EKeys::Gamepad_Special_Left))) { Garage(false); return; }
+    if (bGarage && Press(EKeys::Zero)) { Garage(true); return; }
+    if (Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk || Screen==EDriveScreen::Power)
     {
-        StopRumble();
-        RaceAudio->ResetDrive();
-        bGarage = true;
-        bHolding=false;
-        Race={};
-        Drive.wetness=WetTarget=0.;
-        SelectSetup(Drive.paint);
+        AdvanceOpening(FMath::Min(DeltaSeconds,.1f),Accept || Press(EKeys::SpaceBar) || Press(EKeys::Escape)
+            || Press(EKeys::Gamepad_FaceButton_Right) || Press(EKeys::LeftMouseButton));
         return;
     }
     int32 ChosenMode = INDEX_NONE;
@@ -356,18 +393,21 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (PC->WasInputKeyJustPressed(EKeys::Three)) ChosenMode = 2;
     if (Press(EKeys::Four)) ChosenMode=3;
     if (Press(EKeys::Five)) ChosenMode=4;
+    if (Press(EKeys::Six)) ChosenMode=5;
     if (bGarage)
     {
         if (Press(EKeys::Escape)) { UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return; }
         if (Press(EKeys::B)||Press(EKeys::Gamepad_FaceButton_Left)) ShowClay(!bClay);
-        if (Press(EKeys::Gamepad_DPad_Up)) Practice=(Practice+4)%5;
-        if (Press(EKeys::Gamepad_DPad_Down)) Practice=(Practice+1)%5;
+        if (Press(EKeys::Gamepad_DPad_Up)) Practice=(Practice+5)%6;
+        if (Press(EKeys::Gamepad_DPad_Down)) Practice=(Practice+1)%6;
         const int32 Orbit = int32(PC->IsInputKeyDown(EKeys::E)) - int32(PC->IsInputKeyDown(EKeys::Q));
         const int32 Lift = int32(PC->IsInputKeyDown(EKeys::Up)) - int32(PC->IsInputKeyDown(EKeys::Down));
-        if (Orbit || Lift)
+        const int32 Scroll=int32(Press(EKeys::MouseScrollUp))-int32(Press(EKeys::MouseScrollDown));
+        if (Orbit || Lift || Scroll)
         {
+            Zoom=FMath::Clamp(Zoom-Scroll*.05f,.88f,1.13f);
             OrbitAngle = FMath::UnwindDegrees(OrbitAngle + Orbit*DeltaSeconds*66.);
-            OrbitHeight = FMath::Clamp(OrbitHeight + Lift*DeltaSeconds*240., 64., 620.);
+            OrbitHeight = FMath::Clamp(OrbitHeight + Lift*DeltaSeconds*240., 64., 350.);
             AdjustCamera();
         }
         if (Press(EKeys::A) || Press(EKeys::Left) || Press(EKeys::Gamepad_DPad_Left))
@@ -375,19 +415,36 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         if (Press(EKeys::D) || Press(EKeys::Right) || Press(EKeys::Gamepad_DPad_Right))
             SelectSetup((Drive.paint+1)%3);
         if (ChosenMode != INDEX_NONE) Practice = ChosenMode;
-        if (Press(EKeys::Enter)||Press(EKeys::Gamepad_FaceButton_Bottom)) StartDrive(Practice);
+        RaceAudio->Intro(22.f);
+        AnimateStage(DeltaSeconds,-1.f);
+        if (Accept || Press(EKeys::LeftMouseButton))
+        {
+            if(Practice==5) BeginBoarding();
+            else StartDrive(Practice);
+        }
         return;
     }
+    if (ChosenMode==5) {Garage(false);Practice=5;BeginBoarding();return;}
     if (ChosenMode != INDEX_NONE) StartDrive(ChosenMode);
     if (Press(EKeys::Escape)||Press(EKeys::Gamepad_Special_Right))
     {
         bHolding=!bHolding;
         StopRumble();
-        if (bHolding) RaceAudio->ResetDrive();
+        // Paused frames stop feeding the short PCM queue. Preserve the current radio exchange.
     }
     if (bHolding) return;
     if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
-    if (Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down)) RaceAudio->RadioCheck();
+    const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
+    if (Drive.prologue.waiting()) {
+        if (Answer || Accept) Drive.confirmRadio();
+        else {
+            RaceAudio->UpdateDrive(Drive);
+            AnimateStage(DeltaSeconds,-1.f);
+            return;
+        }
+    }
+    else if (Answer) RaceAudio->RadioCheck();
+    WheelMenu=FMath::Max(0.f,WheelMenu-DeltaSeconds);
     if (Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top))
     {
         bCockpit = !bCockpit;
@@ -396,7 +453,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (Race.phase==shsim::RacePhase::Finished) { StopRumble(); return; }
     if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid) Drive.recover();
     if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
-    if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) Drive.run.cycleTyre();
+    if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(); WheelMenu=3.5f;}
     if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
     if (Press(EKeys::K)) Race.deploySafety();
     if (Press(EKeys::N))
@@ -419,13 +476,23 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
+    Motion+=DeltaSeconds;
+    AnimateStage(DeltaSeconds,-1.f);
+    if(Practice==5 && bCockpit) DirectCamera();
 }
+
+#include "ShanghaiOpeningHUD.inl"
 
 void AShanghaiHUD::DrawHUD()
 {
     Super::DrawHUD();
     const auto* Car = Cast<AShanghaiCar>(GetOwningPawn());
     if (!Car || !Canvas || !GEngine) return;
+    if(Car->Screen!=EDriveScreen::Racing || (Car->Practice==5 && !Car->bHolding && (!Car->bTelemetry || Car->Drive.prologue.waiting())))
+    {
+        OpeningHUD(Car);
+        return;
+    }
     const auto& Sim = Car->GetDrive();
     const auto& Run = Sim.run;
     const auto& Race = Car->GetRace();
@@ -439,36 +506,6 @@ void AShanghaiHUD::DrawHUD()
     {
         DrawText(Line, Ink, 32*Scale, Y, GEngine->GetMediumFont(), Size*Scale);
     };
-    if (Car->IsInGarage())
-    {
-        const TCHAR* Cars[] = {TEXT("INDIGO    /    Balanced"), TEXT("SILVER    /    Low drag"),
-                               TEXT("SCARLET  /    High downforce")};
-        const TCHAR* Modes[] = {TEXT("1     Time trial"), TEXT("2     Back straight"), TEXT("3     Pit stop drill"),
-            TEXT("4     Qualifying + 3 lap race"),TEXT("5     Quick race    /    P6 start")};
-        const float Y = FMath::Max(16.f,Canvas->SizeY*.5f-276*Scale);
-        DrawRect(Panel,18*Scale,Y,347*Scale,552*Scale);
-        DrawRect(Accent,18*Scale,Y,347*Scale,4*Scale);
-        Row(Y+19*Scale,TEXT("PROJECT  SHANGHAI"),FLinearColor::White,1.63f);
-        Row(Y+57*Scale,TEXT("5.451 KM    /    16 TURNS    /    1.0"),Accent);
-        Row(Y+102*Scale,TEXT("01    CHASSIS                    A  /  D"),FLinearColor::Gray);
-        for (int32 I=0; I<3; ++I)
-        {
-            if(Sim.paint==I)DrawRect(Accent,18*Scale,Y+(132+I*30)*Scale,4*Scale,24*Scale);
-            Row(Y+(134+I*30)*Scale,Cars[I],Sim.paint==I ? Accent : FLinearColor::White,1.1f);
-        }
-        Row(Y+244*Scale,TEXT("02    SESSION                    1  -  5"),FLinearColor::Gray);
-        for(int32 I=0;I<5;++I)
-        {
-            if(Car->GetPractice()==I)DrawRect(Accent,18*Scale,Y+(271+I*30)*Scale,4*Scale,24*Scale);
-            Row(Y+(273+I*30)*Scale,Modes[I],Car->GetPractice()==I ? Accent : FLinearColor::White,1.08f);
-        }
-        DrawRect(Accent,32*Scale,Y+444*Scale,316*Scale,42*Scale);
-        Row(Y+452*Scale,TEXT("    ENTER      /      DRIVE     >"),FLinearColor::Black,1.28f);
-        Row(Y+497*Scale,Car->IsClay() ? TEXT("B   Paint    Q E   Orbit    Up Dn   Lift") :
-            TEXT("B   Clay     Q E   Orbit    Up Dn   Lift"),FLinearColor::White,.95f);
-        Row(Y+520*Scale,Car->HasWheel()?TEXT("WHEEL ACTIVE                  ESC   Exit"):TEXT("D-pad   Select    A   Drive    ESC   Exit"),FLinearColor::Gray,.92f);
-        return;
-    }
     const TCHAR* State = Race.phase==RacePhase::Qualifying ? (Run.valid?TEXT("QUALI"):TEXT("INVALID")) :
         Race.showField()?TEXT("RACE"):Run.valid ? TEXT("TIMED") : Run.outLap ? TEXT("OUT LAP") :
         (Car->GetPractice()!=0 && Run.lap==1 ? TEXT("PRACTICE") : TEXT("INVALID"));
@@ -586,18 +623,14 @@ void AShanghaiHUD::DrawHUD()
             Sim.car.speed*3.6, Sim.car.gear, Sim.car.rpm, Tyres[Run.compound],
             Run.temperature, Run.wear*100), FLinearColor::White, 1.18f);
         Row(Bottom+37*Scale, Status, Run.speeding && Sim.lane() ? Caution : Accent);
-        Row(Bottom+66*Scale, TEXT("WASD    C camera    R recover    G garage    T radio    V mute    1 / 2 / 3 restart"),
+        Row(Bottom+66*Scale, TEXT("WASD    C camera    R recover    G garage    T radio    V mute    1 - 6 modes"),
             FLinearColor::White);
     }
-    const TCHAR* Cues[] = {TEXT("Radio check. Do you copy?"),TEXT("Copy. Box this lap."),
-        TEXT("Stay out."),TEXT("Watch pit speed."),TEXT("Go, go, go!"),
-        TEXT("Personal best!"),TEXT("Lap invalid."),TEXT("Front lock up. Ease off the brakes."),
-        TEXT("On the marks. Hold the brakes.")};
     const int32 Cue = Car->GetRadioCue();
-    if (Cue>=0 && Cue<static_cast<int32>(UE_ARRAY_COUNT(Cues)))
+    if (Cue>=0 && Cue<18)
     {
-        DrawRect(Panel,18*Scale,124*Scale,475*Scale,38*Scale);
-        Row(130*Scale,FString(Car->IsRadioMuted()?TEXT("MUTE    "):TEXT("RADIO   "))+Cues[Cue], Accent);
+        DrawRect(Panel,18*Scale,124*Scale,498*Scale,38*Scale);
+        Row(130*Scale,FString(Car->IsRadioMuted()?TEXT("MUTE    "):TEXT("RADIO   "))+UShanghaiAudio::Caption(Cue), Accent,.94f);
     }
     #include "ShanghaiDashboard.inl"
 }

@@ -27,7 +27,7 @@ void UShanghaiAudio::LoadCalls()
 {
     // Optional local files from Tools/Radio.ps1. A missing or incompatible
     // clip still plays the synthesized transmit and release tones.
-    const FString Folder = FPaths::Combine(FPaths::ProjectDir(), TEXT("Builds"), TEXT("radio"));
+    const FString Folder = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Radio"));
     for (int32 Index=0; Index<static_cast<int32>(Mixer.voice.size()); ++Index)
     {
         const FString File = FPaths::Combine(Folder, FString::Printf(TEXT("%d.wav"), Index));
@@ -66,6 +66,8 @@ void UShanghaiAudio::ResetDrive()
     Previous = shsim::Session{};
     ActiveCue = -1;
     bCheckRequested = true;
+    bIntro = bReplyRequested = false;
+    PreviousPhase = shsim::Phase::Off;
     NextLockWarning = CueUntil = 0;
 }
 
@@ -86,9 +88,38 @@ int32 UShanghaiAudio::CurrentCue() const
     return GetWorld() && GetWorld()->GetTimeSeconds() < CueUntil ? ActiveCue : -1;
 }
 
+const TCHAR* UShanghaiAudio::Caption(int32 Cue, bool bChinese)
+{
+    static const TCHAR* const Calls[][2] = {
+        {TEXT("Radio check. Can you hear me clearly?"), TEXT("无线电测试。能听清我说话吗？")},
+        {TEXT("Copy. Box this lap."), TEXT("收到，本圈进站。")},
+        {TEXT("Understood. Stay out."), TEXT("明白，留在赛道上。")},
+        {TEXT("Watch your pit speed."), TEXT("注意维修区限速。")},
+        {TEXT("Go, go, go!"), TEXT("走，走，走！")},
+        {TEXT("Personal best. Nice work."), TEXT("个人最快圈，干得漂亮。")},
+        {TEXT("Lap invalid. Reset for the next one."), TEXT("本圈成绩无效。调整好节奏，准备下一圈。")},
+        {TEXT("Front left lock-up. Watch the front tyres."), TEXT("左前轮抱死，注意前胎。")},
+        {TEXT("On the marks. Hold the brakes."), TEXT("停车到位。踩住刹车。")},
+        {TEXT("Loud and clear. Pit lane is open."), TEXT("听得很清楚。维修区已开放。")},
+        {TEXT("Front right lock-up. Watch the front tyres."), TEXT("右前轮抱死，注意前胎。")},
+        {TEXT("Cold tyres. Build up the pace."), TEXT("轮胎还冷，慢慢提速。")},
+        {TEXT("Timing is live. Push when ready."), TEXT("计时开始，准备好就全力推进。")},
+        {TEXT("We recommend a stop for mediums. Your call."), TEXT("建议进站换中性胎。由你决定。")},
+        {TEXT("You're clear. Bring the new tyres in gently."), TEXT("可以并线。让新胎慢慢升温。")},
+        {TEXT("Missed the box. Try again next lap."), TEXT("错过停车位了。下一圈再试。")},
+        {TEXT("We still need a set of mediums."), TEXT("仍需更换一套中性胎。")},
+        {TEXT("Both fronts locked. Ease off the brakes."), TEXT("两个前轮都抱死了。松一点刹车。")},
+    };
+    return Cue >= 0 && Cue < static_cast<int32>(UE_ARRAY_COUNT(Calls)) ? Calls[Cue][bChinese ? 1 : 0] : TEXT("");
+}
+
 void UShanghaiAudio::DetectCall(const shsim::Drive& Drive)
 {
     const auto& Run = Drive.run;
+    const auto Phase = Drive.prologue.phase;
+    const bool Changed = Phase != PreviousPhase;
+    if (Changed && Phase == shsim::Phase::Release && PreviousPhase == shsim::Phase::Radio)
+        bReplyRequested = true;
     const double Now = GetWorld()->GetTimeSeconds();
     int32 Cue = -1;
     if (bCheckRequested || Run.clock < Previous.clock)
@@ -97,18 +128,32 @@ void UShanghaiAudio::DetectCall(const shsim::Drive& Drive)
         bCheckRequested = false;
         NextLockWarning = 0;
     }
-    else if (Run.stops > Previous.stops) Cue = 4;
+    else if (bReplyRequested && (ActiveCue != 0 || Now >= CueUntil))
+    {
+        // An early T accepts the input immediately, without cutting off the engineer.
+        bReplyRequested = false;
+        Cue = 9;
+    }
+    else if (Run.stops > Previous.stops) Cue = Phase == shsim::Phase::Box ? 16 : 4;
+    else if (Run.missedBox && !Previous.missedBox) Cue = 15;
     else if (Run.servicing() && !Previous.servicing()) Cue = 8;
     else if (Run.speeding && !Previous.speeding) Cue = 3;
     else if (Run.requested != Previous.requested && !Run.missedBox) Cue = Run.requested ? 1 : 2;
+    else if (Changed && Phase == shsim::Phase::WarmUp) Cue = 11;
+    else if (Changed && Phase == shsim::Phase::Timed) Cue = 12;
+    else if (Changed && Phase == shsim::Phase::Box) Cue = 13;
+    else if (Changed && Phase == shsim::Phase::Complete) Cue = 14;
     else if (Run.bestLap > 0 && Run.bestLap != Previous.bestLap) Cue = 5;
     else if (!Run.valid && Previous.valid && !Run.inPit()) Cue = 6;
     else if (Now >= NextLockWarning && Now >= CueUntil && Drive.car.speed > 15 &&
              (Drive.car.wheels[0].brakeLock > .75 || Drive.car.wheels[1].brakeLock > .75))
     {
-        Cue = 7;
+        const bool Left = Drive.car.wheels[0].brakeLock > .75;
+        const bool Right = Drive.car.wheels[1].brakeLock > .75;
+        Cue = Left && Right ? 17 : (Left ? 7 : 10);
         NextLockWarning = Now + 15;
     }
+    PreviousPhase = Phase;
     Previous = Run;
     if (Cue >= 0)
     {
@@ -120,11 +165,28 @@ void UShanghaiAudio::DetectCall(const shsim::Drive& Drive)
 
 void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
 {
+    bIntro = false;
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.setGear(Drive.car.gear);
     Mixer.roadContact(Drive.kerbSound, Drive.looseSound);
+    const double Duration = shsim::Session::serviceTicks / shsim::Session::hz;
+    Mixer.serviceTime = Drive.run.servicing() ? static_cast<float>(Duration - Drive.run.serviceLeft) : -1.f;
+    QueueSound(&Drive, 0.f);
+}
 
+void UShanghaiAudio::Intro(float Seconds)
+{
+    if (!bIntro)
+    {
+        ResetDrive();
+        bIntro = true;
+    }
+    if (!bMuted && IsValid(Output) && Stream) QueueSound(nullptr, Seconds);
+}
+
+void UShanghaiAudio::QueueSound(const shsim::Drive* Snapshot, float IntroSeconds)
+{
     // One producer on the game thread. QueueAudio copies the PCM16 bytes.
     // Fill at most 64 ms per tick, even if the audio device is unavailable.
     constexpr int32 Frames = 512;
@@ -135,9 +197,13 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     int16 Pcm[Frames];
     for (int32 Buffered=Queued; Buffered<TargetBytes; Buffered+=BytesPerBlock)
     {
-        Mixer.render(Signal, Frames, static_cast<float>(Drive.car.rpm),
-                     static_cast<float>(Drive.car.speed), static_cast<float>(Drive.input.throttle),
-                     static_cast<float>(Drive.car.slip));
+        if (Snapshot)
+        {
+            Mixer.render(Signal, Frames, static_cast<float>(Snapshot->car.rpm),
+                         static_cast<float>(Snapshot->car.speed), static_cast<float>(Snapshot->input.throttle),
+                         static_cast<float>(Snapshot->car.slip));
+        }
+        else Mixer.renderIntro(Signal, Frames, IntroSeconds);
         for (int32 I=0; I<Frames; ++I) Pcm[I] = static_cast<int16>(Signal[I]*32767.f);
         Stream->QueueAudio(reinterpret_cast<const uint8*>(Pcm), BytesPerBlock);
     }

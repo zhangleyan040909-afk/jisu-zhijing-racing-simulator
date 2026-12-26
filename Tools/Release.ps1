@@ -3,6 +3,8 @@ param(
     [ValidateSet('Shipping','Development')][string]$Config='Shipping',
     [switch]$SkipEditor,[switch]$SkipValidation,[switch]$CookOnly,[switch]$SkipCook
 )
+$env:DOTNET_gcServer='0'
+$env:DOTNET_PROCESSOR_COUNT='3'
 $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 $project=Join-Path $root 'Shanghai.uproject'
@@ -30,7 +32,7 @@ try {
         if ($LASTEXITCODE) { throw "Asset validation failed. Inspect $out\validate.log" }
     }
     if (!$CookOnly) {
-        & "$batch\Build.bat" Shanghai Win64 $Config "-Project=$project" -NoUBA -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=1 *> "$out\game-build.log"
+        & "$batch\Build.bat" Shanghai Win64 $Config "-Project=$project" -NoDebugInfo -NoPDB -NoLinkerDebugInfo -NoUBA -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=1 *> "$out\game-build.log"
         if ($LASTEXITCODE) { Get-Content "$out\game-build.log" -Tail 12; throw 'Win64 game compilation failed.' }
     }
     $uat=@('BuildCookRun',"-project=$project",'-nop4','-platform=Win64',"-clientconfig=$Config",
@@ -51,6 +53,12 @@ try {
                 throw "Incomplete packaged cue $i"
             }
         }
+        foreach ($i in 0..17) {
+            if ((Get-Item -LiteralPath "$archive\Shanghai\Content\Radio\$i.wav").Length -lt 1024) {
+                throw "Incomplete opening cue $i"
+            }
+        }
+        if (!(Test-Path -LiteralPath "$archive\Shanghai\Content\Brand\Logo.png")) {throw 'Missing opening logo'}
         Write-Host "Win64 package ready at $archive"
     }
 } finally {
