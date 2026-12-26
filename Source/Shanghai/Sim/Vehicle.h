@@ -58,6 +58,10 @@ struct VehicleSetup {
     double scrubRadius = .009; // signed ground offset at front steering pivots, m
     double frontBar = 37000., rearBar = 29000.; // N/m against wheel travel difference
     double ackermann = .58;        // fraction of ideal kinematic correction
+    double diffPreload = 20.;      // baseline clutch torque capacity, N m
+    double diffDrive = .14;        // fraction of commanded shaft torque
+    double diffCoast = .049;       // fraction of applied rear brake torque
+    double diffViscosity = 26.;    // N m per rad/s of rear shaft difference
 };
 
 struct GroundForces {
@@ -87,6 +91,7 @@ struct Vehicle {
     double floorHeight = .044;      // m
     double floorContact = 0., floorDrag = 0.; // 0..1 skid block compression, N
     bool drsOpen = false;
+    double diffTorque = 0.;        // N m, positive when RR transfers to RL
 
     static constexpr double rackLock = .489; // radians at centre of axle
     double steeringRange(SteeringSource source) const {
@@ -112,6 +117,7 @@ struct Vehicle {
     void fitTyres(int type) {
         compound = std::clamp(type, 0, TyreSpec::count-1);
         for (auto& wheel : wheels) wheel.fitTyre();
+        diffTorque=0.;
     }
 
     void advanceRack(const DriverInput& input) {
@@ -123,6 +129,23 @@ struct Vehicle {
         const double response = wheelInput ? .016 : setup.rackResponse*(returning?.62:1.);
         const double rate = wheelInput ? 4.8 : 3.2;
         steering += std::clamp((target-steering)*(dt/response), -rate*dt, rate*dt);
+    }
+
+    // Split off the internal rear clutch impulse before the four tyre solves.
+    // For equal rear inertias, implicit viscous coupling reduces the speed
+    // difference by 1/(1+2*c*dt/I). Capacity limits the impulse further.
+    // This cannot add axle momentum, make an unpowered axle speed up or
+    // reverse the shaft speed ordering. It is not part of electrical regen.
+    double rearTransfer(double driveDemand,double brakeDemand) const {
+        const auto& left=wheels[2];
+        const auto& right=wheels[3];
+        if(!left.spinPrimed || !right.spinPrimed)return 0.;
+        const double capacity=setup.diffPreload+WheelState::radius*
+            (driveDemand*setup.diffDrive+brakeDemand*setup.diffCoast);
+        if(capacity<=0. || setup.diffViscosity<=0.)return 0.;
+        const double delta=right.angularSpeed-left.angularSpeed;
+        const double gain=setup.diffViscosity/(1.+2.*setup.diffViscosity*dt/setup.rearInertia);
+        return std::clamp(gain*delta,-capacity,capacity);
     }
 
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
@@ -209,6 +232,7 @@ struct Vehicle {
         // Side force acts behind the CG and damps high-speed yaw.
         double forceY = -1.5 * lateralSpeed * std::hypot(speed, lateralSpeed);
         double yawMoment = -0.82 * forceY, peakSlip = 0;
+        diffTorque=rearTransfer(engine+assist,decelRequest*(1.-cfg.frontBrakeShare));
         for (int i = 0; i < 4; ++i) {
             const bool front = i < 2;
             const double side = (i % 2 == 0) ? -1.0 : 1.0;
@@ -232,7 +256,7 @@ struct Vehicle {
             const double brakeForce=decelRequest*wheel.brakeEfficiency()*bias*.5;
             const double driveScale=wheel.resolveSpin(forward,across,front?0.:(engine+assist)*.5,
                 brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt,
-                coachwork::TyreProfile::fitted(front).halfTread);
+                coachwork::TyreProfile::fitted(front).halfTread,front?0.:-side*diffTorque);
             peakSlip=(std::max)(peakSlip,wheel.slip);
             const double tread=wheel.angularSpeed*WheelState::radius;
             // Blend regeneration into the requested rear braking. Only

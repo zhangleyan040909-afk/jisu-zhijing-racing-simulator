@@ -56,7 +56,8 @@ struct WheelState {
     // contact demands onto the friction circle. Effective mass is I/r^2.
     // Drive, brake and contact are forces at the tread, not hub torques.
     double resolveSpin(double forward,double across,double drive,double brake,
-                       double budget,double stiffness,double inertia,double dt,double halfTread) {
+                       double budget,double stiffness,double inertia,double dt,double halfTread,
+                       double shaftTorque=0.) {
         const double speed=std::abs(forward);
         const double reference=(std::max)(speed,3.5);
         const double h=dt*radius*radius/inertia;
@@ -82,10 +83,13 @@ struct WheelState {
         // carries spin through sudden changes in surface grip or normal load.
         const double turn=std::clamp(std::abs(y)/limit,0.,.96);
         const double margin=std::sqrt(1.-turn*turn);
+        // Apply the internal differential impulse without rewriting the
+        // previous spin. A braked shaft held at zero must not rotate visually.
+        const double coupled=old+shaftTorque*dt*radius/inertia;
         const double requested=0.11*reference*margin;
-        const double available=budget*margin+std::clamp((requested-(old-forward))*.24/h,-budget,.3*budget);
+        const double available=budget*margin+std::clamp((requested-(coupled-forward))*.24/h,-budget,.3*budget);
         const double driveScale=drive>0. ? std::clamp(available/drive,0.,1.) : 1.;
-        const double free=old+drive*driveScale*h;
+        const double free=coupled+drive*driveScale*h;
         // Backward Euler on both wheel speed and contact shear. If
         // k'=(m*k + (free-forward-h*(braking+Fx))/reference)/(1+m)
         // and Fx=C*k', eliminate k' before applying the combined-slip cap.
