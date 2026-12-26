@@ -97,8 +97,8 @@ namespace ShanghaiPavilions
                 };
                 Walk(Path(Pos)-Face*1.72,C+Face*9.41,1.2);
                 // Pavilion base set on piers, with a projecting terrace over the water.
-                for(double A:{-10.,-5.,0.,5.,10.})
-                    for(double B:{-5.,5.,8.56}) Box(Navy,A,B,-.84,.175,.175,.79);
+                for(double A:{-W-.91,-W*.55,0.,W*.55,W+.91})
+                    for(double B:{-7.1,5.,9.1}) Box(Navy,A,B,-.84,.25,.25,.79);
                 Box(Pearl,0.,.94,-.154,W+1.42,8.63,.154);
                 Box(Navy,0.,0.,.19,W+.19,D+.19,.19);
                 for(int32 Floor=0;Floor<2;++Floor)

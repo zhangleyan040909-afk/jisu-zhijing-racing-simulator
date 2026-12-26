@@ -21,7 +21,10 @@ double braking(double gradient) {
 }
 
 void contactWidth() {
-    for(double half:{.153,.192}){
+    const VehicleSetup chassis;
+    check(std::abs(chassis.contactTrack(true)-1.61)<1.e-9 &&
+          std::abs(chassis.contactTrack(false)-1.544)<1.e-9,"visual and contact track match");
+    for(double half:{.1525,.2025}){
         double previous=0.;
         for(int step=-50;step<=270;++step){
             const TreadFootprint tread{8.+step*.005,half};

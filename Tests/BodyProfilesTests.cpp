@@ -19,7 +19,8 @@ int main() {
         require(duct.y+duct.halfWidth*(1+std::abs(duct.taper))<.90, "sidepod envelope");
         // A wider carcass may overlap in the Y projection. Always check X
         // separation to the nearest endplate and both moving wing edges.
-        require(style.tail.halfSpan+.016 < chassis.track*.5-.192, "rear wing body envelope");
+        constexpr double rearWingHalfEnvelope = .613; // bodywork design limit, independent of tyre width
+        require(style.tail.halfSpan+.016 < rearWingHalfEnvelope, "rear wing body envelope");
         require(-2.131 < -chassis.rearArm-.36, "rear wing endplate clears tyre");
         for(int i=0;i<=40;++i)for(int a=0;a<=20;++a)for(bool trailing:{false,true}){
             const auto& tail=style.tail;

@@ -72,6 +72,17 @@ try {
             }
         } finally { $bmp.Dispose() }
     }
+    # Textured barriers can fill every picture and still pass contrast checks.
+    foreach ($pair in @('RB20Profile W15Profile','W15Profile SF24Profile','SF24Profile RB20Profile')) {
+        $left,$right=$pair.Split(' ')
+        $sum=0.
+        for ($i=0; $i -lt $frames[$left].Count; ++$i) {
+            $sum += [Math]::Abs($frames[$left][$i] - $frames[$right][$i])
+        }
+        $mean=$sum/$frames[$left].Count
+        Write-Host ("Side views {0} mean delta {1:F2}" -f $pair,$mean)
+        if ($mean -lt 2.) { throw "Occluded or duplicate vehicle views in $pair" }
+    }
     $delta = 0
     for ($i=0; $i -lt $frames.Track.Count; ++$i) {
         $delta += [Math]::Abs($frames.Track[$i] - $frames.Cockpit[$i])

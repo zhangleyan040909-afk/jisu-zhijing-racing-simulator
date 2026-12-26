@@ -504,9 +504,11 @@ namespace ShanghaiStage
         else
         {
             Sheet(-.11,0.,.009,2.38,.875);
+            const shsim::VehicleSetup Chassis;
             for(double Side : {-1.,1.})
-                for(double Axle : {-1.56,1.84})
-                    Sheet(Axle,.805*Side,.011,.429,.286);
+                for(bool Front : {false,true})
+                    Sheet(Front ? Chassis.frontArm : -Chassis.rearArm,
+                        .5*Chassis.contactTrack(Front)*Side,.011,.429,.286);
         }
         Mesh->CreateMeshSection_LinearColor(0,V,Triangles,N,UV,TArray<FLinearColor>(),
             TArray<FProcMeshTangent>(),false,false);
@@ -613,7 +615,7 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
             const int32 Base=I*Stride;
             const double S=(I%2==0) ? -1. : 1.;
             const double Axle=I<2 ? Drive.car.setup.frontArm : -Drive.car.setup.rearArm;
-            const double TyreY=Drive.car.setup.track*.5-shsim::coachwork::TyreProfile::fitted(I<2).dish;
+            const double TyreY=Drive.car.setup.contactTrack(I<2)*.5;
             const FVector Hub(Axle,TyreY*S,.36);
             const FRotator Inward(0,S>0. ? 0. : 180.,0.);
             const FQuat LocalQ=Chassis.GetRotation()*Inward.Quaternion();

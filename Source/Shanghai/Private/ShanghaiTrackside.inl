@@ -181,6 +181,23 @@ namespace Trackside
                 const FVector L=Base+Front*9.2-X*(Width-.78)+Z*(1.03+4.14*Floor);
                 const FVector R=L+X*(Width*2.-1.56);
                 Crystal.Quad(L,R,R+Z*2.83,L+Z*2.83,Front);
+                // The hospitality terrace looks onto the return facade. Break
+                // the long blank wall into bays with recessed blinds and fins.
+                if(Hall.D>0. && Hall.S<230.)
+                {
+                    const FVector Back=L-Front*18.4;
+                    for(int32 Span=0;Span<8;++Span)
+                    {
+                        const FVector A=Back+X*((Width-.78)*Span*.25);
+                        const FVector B=A+X*((Width-.78)*.25-.31);
+                        const double Rise=((Floor*7+Span*3)%8)*.18;
+                        Crystal.Quad(A,B,B+Z*2.76,A+Z*2.76,-Front);
+                        const FVector Edge=A-Front*.046+Z*2.76;
+                        Pearl.Quad(Edge,Edge+B-A,Edge+B-A-Z*(.17+Rise),Edge-Z*(.17+Rise),-Front);
+                        VenueBrace(Navy,A-X*.13-Front*.1-Z*.42,A-X*.13-Front*.1+Z*3.52,.074);
+                    }
+                    Pearl.Box(Back+X*(Width-.78)+Z*2.94-Front*.36,{Width+.08,.52,.112},P.yaw);
+                }
                 Pearl.Box((L+R)*.5+Z*2.84+Front*.29,{Width,.42,.107},P.yaw);
             }
             for(int32 K=0;K<=9;++K)

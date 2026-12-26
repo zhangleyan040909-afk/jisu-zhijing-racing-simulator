@@ -201,7 +201,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             for(double Side:{-1.,1.})
             {
                 const FVector Out(-X.Y*Side,X.X*Side,0.);
-                const FVector U=At(P,8.65+Side*.214,1.77)+X*(K*1.25);
+                const FVector U=At(P,8.65+Side*.222,1.77)+X*(K*1.25);
                 auto Strip=[&](FSurface& Ink,double Left,double Right,double Low,double Hi)
                 {
                     const FVector A=U+X*Left,B=U+X*Right;
@@ -262,6 +262,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         const double Height=Floors*3.35;
         const double W=I%4 ? 9.+(I*7)%11 : 24.;
         const double D=I%4 ? 8.+(I*11)%10 : 18.;
+        Graphite.Box(Base+FVector(0.,0.,-3.58),{W+2.9,D+2.9,4.45});
         FSurface& Frame=I%3 ? White : Graphite;
         Frame.Box(Base+FVector(0,0,Height*.5-3.9),{W,D,Height*.5+3.9});
         White.Box(Base+FVector(0,0,Height),{W+.59,D+.59,.39});
@@ -492,6 +493,38 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             const FVector Base=At(Circuit.at(S),Side*69.7,.67);
             AddLeafClump(I%3 ? Foliage : LeafLight,Base,{2.51,2.16,.91},S*.32,true);
         }
+
+    // The garden's east bank is above natural ground. The retaining wall
+    // meets a planted berm, with a maintenance path and two staggered rows.
+    for(int32 I=0;I<=24;++I)
+    {
+        const double Pos=(I-12)*12.;
+        auto Rim=[](double M) {
+            const double X=(M-12.)*12.;
+            return FVector(X,205.44-3.5*FMath::Cos(M*.64+.21)-.038*FMath::Abs(X),3.67);
+        };
+        if(I<24)
+        {
+            const FVector A=Rim(I),B=Rim(I+1);
+            const FVector Walk(0.,3.4,-.11),Bank(0.,12.,-4.2),Foot(0.,16.,-11.);
+            Graphite.Quad(A,B,B+Walk,A+Walk,FVector::UpVector);
+            Foliage.Quad(A+Walk,B+Walk,B+Bank,A+Bank,FVector(0.,.48,1.));
+            Foliage.Quad(A+Bank,B+Bank,B+Foot,A+Foot,FVector(0.,1.7,1.));
+        }
+        for(int32 Row=0;Row<2;++Row)
+        {
+            const double P=I*2.39996+Row*1.618;
+            const FVector Base=Row ? FVector(Pos+2.3*FMath::Sin(P),94.+1.8*FMath::Cos(P),.83)
+                : Rim(I)+FVector(0.,6.4+FMath::Cos(P),2.14-3.67);
+            if(FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<62.)continue;
+            const double H=7.9+2.22*FMath::Cos(P)+.85*FMath::Sin(3.*P);
+            const double R=H*(I%4==0?.24:.38);
+            Graphite.Box({Base.X,Base.Y,(Base.Z+H*.69-7.6)*.5},{.14,.14,(Base.Z+H*.69+7.6)*.5},P);
+            AddLeafClump(I%3?Foliage:LeafLight,Base+FVector(0.,0.,H*.64),{R*.59,R*.66,H*.31},P);
+            AddLeafClump(LeafShade,Base+FVector(R*.29,R*.12,H*.54),{R*.54,R*.5,H*.27},P+.35);
+            Decorate(Base,H,R,P,86.);
+        }
+    }
 
     // Double rows behind the opening complex and the T11 braking point.
     for (int32 I=0; I<56; ++I)

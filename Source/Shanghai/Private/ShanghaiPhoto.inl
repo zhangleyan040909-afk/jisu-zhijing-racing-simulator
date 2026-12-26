@@ -10,7 +10,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         // feature independent of the frozen car's orientation or session mode.
         struct FLocation { FVector Eye,Focus; double Lens; };
         static const FLocation Sites[]={
-            {{210.,260.,90.},{0.,85.,12.},68.},
+            {{210.,260.,66.},{0.,85.,12.},68.},
             {{65.,169.,12.},{15.,147.,8.},66.},
             {{-169.,-5.,21.},{-21.,1.4,8.},72.}
         };

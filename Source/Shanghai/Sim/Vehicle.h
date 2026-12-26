@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WheelDynamics.h"
+#include "TyreProfile.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -30,7 +31,10 @@ struct VehicleSetup {
     double yawInertia = 1120;      // kg m^2
     double frontArm = 1.84;        // CG to front axle, m
     double rearArm = 1.56;
-    double track = 1.61;           // wheel centre to wheel centre
+    double track = 1.61;           // hub mounting centres in the mesh frame
+    constexpr double contactTrack(bool front) const {
+        return track-2.*coachwork::TyreProfile::fitted(front).dish;
+    }
     double cgHeight = 0.30;
     double frontRollShare = 0.52;
     double frontBrakeShare = 0.58;
@@ -167,7 +171,7 @@ struct Vehicle {
         const double frontLoad = std::clamp(support * cfg.rearArm / wheelbase
             + closedLift * cfg.frontAeroShare
             - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
-        const double transfer = cfg.mass * lateralAccel * cfg.cgHeight / cfg.track;
+        const double rollMoment = cfg.mass * lateralAccel * cfg.cgHeight;
         // Predict both ends before integrating either one. Equal and
         // opposite bar forces act only in roll, never in pure heave.
         const auto travel=[&](int i) {
@@ -180,7 +184,7 @@ struct Vehicle {
             const double side = (i % 2 == 0) ? -1.0 : 1.0;
             const double axleLoad = front ? frontLoad : totalLoad - frontLoad;
             const double rollShare = front ? cfg.frontRollShare : 1.0 - cfg.frontRollShare;
-            const double targetLoad = std::clamp(axleLoad*.5 - side*transfer*rollShare, 0., axleLoad);
+            const double targetLoad = std::clamp(axleLoad*.5 - side*rollMoment*rollShare/cfg.contactTrack(front), 0., axleLoad);
             const double share = .5 * (front ? cfg.rearArm : cfg.frontArm) / wheelbase;
             wheels[i].suspend(weight*share, targetLoad, ground.bump[i], cfg.mass*share,
                               cfg.spring, cfg.damper, dt, -side*bars[i/2]);
@@ -205,7 +209,7 @@ struct Vehicle {
             const bool front = i < 2;
             const double side = (i % 2 == 0) ? -1.0 : 1.0;
             const double offsetX = front ? cfg.frontArm : -cfg.rearArm;
-            const double offsetY = side * cfg.track * 0.5;
+            const double offsetY = side * cfg.contactTrack(front) * 0.5;
             WheelState& wheel = wheels[i];
             wheel.load = totalReaction > 1. ? wheel.load * totalLoad / totalReaction : .25*totalLoad;
 

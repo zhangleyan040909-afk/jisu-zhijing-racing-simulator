@@ -158,9 +158,9 @@ void AShanghaiCar::CaptureDrive()
                     SetPhotoView(0.,120.,1.);
                 }
                 else if(I<30) {
-                    // Long lens for a nearly orthogonal side view of the body.
-                    Camera->SetRelativeLocationAndRotation(FVector(18.,-2510.,92.),FRotator(-.87,90.,0.));
-                    Camera->SetFieldOfView(14.2f);
+                    // Identical side-on framing. Keep the lens inside the 13 m barrier.
+                    Camera->SetRelativeLocationAndRotation(FVector(18.,-1190.,92.),FRotator(-1.83,90.,0.));
+                    Camera->SetFieldOfView(31.f);
                 }
                 else {
                     const FVector Eye=I==30?FVector(119.,-151.,128.):

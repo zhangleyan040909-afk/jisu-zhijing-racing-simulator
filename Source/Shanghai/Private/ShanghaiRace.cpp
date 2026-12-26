@@ -508,7 +508,8 @@ void AShanghaiCar::ApplyPose()
         // Fit residual wheel travel after the support plane accounts for pitch and roll.
         const double X = Index<2 ? Car.setup.frontArm : -Car.setup.rearArm;
         const double Y = Car.setup.track*(Index%2==0 ? -.5 : .5);
-        const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - Y*FMath::Tan(Contact.roll);
+        const double CentreY=Car.setup.contactTrack(Index<2)*(Index%2==0 ? -.5 : .5);
+        const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - CentreY*FMath::Tan(Contact.roll);
         const double Travel = Contact.wheelZ[Index] - GroundZ;
         Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
             FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));

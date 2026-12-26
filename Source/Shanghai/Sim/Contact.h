@@ -91,14 +91,14 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
     const double forwardX = std::cos(car.yaw), forwardY = std::sin(car.yaw);
     for (int i=0; i<4; ++i) {
         const double x = i<2 ? setup.frontArm : -setup.rearArm;
-        const double y = setup.track*(i%2==0 ? -.5 : .5);
+        const double y = setup.contactTrack(i<2)*(i%2==0 ? -.5 : .5);
         const auto p = track.project(car.x + forwardX*x - forwardY*y,car.y + forwardY*x + forwardX*y);
         const auto tyre = surfaceAt(p.s,p.offset);
         bed[i] = tyre.z - .04*tyre.kerb;
         const double axis=car.yaw-track.at(p.s).yaw;
         const double along=car.speed*std::cos(axis)-car.lateralSpeed*std::sin(axis);
         result.forces.normalAccel+=.25*verticalCurvature(p.s)*along*along;
-        const double half=i<2?.153:.192;
+        const double half=coachwork::TyreProfile::fitted(i<2).halfTread;
         if(std::abs(p.offset)+half+.13>tyre.halfWidth) {
             // Approximate area as normal load / gauge pressure. Project
             // three longitudinal strips into local road space. The central
@@ -137,10 +137,11 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
     // Fit in the car's axes so the inside of a tight turn and off-axis travel
     // use the physical wheelbase, independent of the centreline arc length.
     result.forces.uphill = (bed[0]+bed[1]-bed[2]-bed[3])/(2.*length);
-    result.forces.riseRight = (bed[1]-bed[0]+bed[3]-bed[2])/(2.*setup.track);
+    const double widthSum=setup.contactTrack(true)+setup.contactTrack(false);
+    result.forces.riseRight = (bed[1]-bed[0]+bed[3]-bed[2])/widthSum;
     result.z = (front*setup.rearArm + rear*setup.frontArm)/length;
     result.pitch = std::atan2(front-rear,length);
-    result.roll = std::atan2(h[0]-h[1]+h[2]-h[3],2.*setup.track);
+    result.roll = std::atan2(h[0]-h[1]+h[2]-h[3],widthSum);
     return result;
 }
 } // namespace shsim
