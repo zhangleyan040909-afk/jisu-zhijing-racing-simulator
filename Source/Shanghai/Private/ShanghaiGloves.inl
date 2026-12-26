@@ -7,6 +7,10 @@ void AShanghaiCar::BuildGloves()
     constexpr int32 FirstGlove = 69;
     static_assert(ShanghaiCockpit::FirstDigit+40<=FirstGlove);
     FSurface Fabric, Leather, Piping;
+    const int32 Livery=Drive.paint;
+    const FLinearColor SuitTones[]={{.009f,.019f,.048f},{.009f,.013f,.019f},{.49f,.008f,.009f}};
+    const FLinearColor Inlays[]={{.703f,.019f,.012f},{.54f,.615f,.631f},{.007f,.009f,.015f}};
+    const FLinearColor Welts[]={{1.f,.58f,.012f},{.024f,.701f,.57f},{1.f,.82f,.54f}};
     struct FRing
     {
         double X,Y,Z,Width,Height;
@@ -43,7 +47,7 @@ void AShanghaiCar::BuildGloves()
                     // Double welt on the visible, inward-facing side of the hand.
                     const int32 Arc=Side>0. ? J : (23-J)%16;
                     const bool bWelt=bPalm && K<=5 && (Arc==4 || Arc==6);
-                    FSurface& Mesh = bWelt ? (K==5 ? Piping : Leather) : *Rings[K].Skin;
+                    FSurface& Mesh = bWelt ? (Arc==4 ? Piping : Leather) : *Rings[K].Skin;
                     Mesh.Quad(A,B,C,D,(A+B+C+D)*.25-(Center(K)+Center(K+1))*.5);
                     // Match the adjoining rings' normals even across trim colours.
                     const int32 End=Mesh.Positions.Num();
@@ -88,40 +92,55 @@ void AShanghaiCar::BuildGloves()
                {-19,104,21,12,13,&Leather},{-10,102,19,10,11,&Fabric},
                {-5,102,18,6,8,&Fabric},{-3,102,18,2,3,&Fabric}});
     }
-    Fabric.Upload(SteeringWheel,FirstGlove,Paint,{.018f,.026f,.046f});
-    Leather.Upload(SteeringWheel,FirstGlove+1,Paint,{.69f,.74f,.79f});
-    Piping.Upload(SteeringWheel,FirstGlove+2,Paint,{.014f,.674f,.565f});
+    Fabric.Upload(SteeringWheel,FirstGlove,Paint,SuitTones[Livery],0.f,.78f);
+    Leather.Upload(SteeringWheel,FirstGlove+1,Paint,Inlays[Livery],0.f,.57f);
+    Piping.Upload(SteeringWheel,FirstGlove+2,Paint,Welts[Livery],0.f,.49f);
 
     // Sleeve origin at the wrist. Its local X axis points to the elbow.
     // Share the same section layout on the left and right.
     FSurface Suit, Stripe, Band;
-    constexpr double Lengths[]={-12.,4.,18.,22.,37.,44.,52.,62.,68.,84.,123.,172.,243.,292.,310.};
-    constexpr double Radii[]={30.,37.,39.,40.,41.,42.,42.,44.,44.,46.,49.,51.,49.,46.,32.};
-    constexpr int32 Segments=24;
-    auto Ring=[](double X,double R,int32 J) {
-        const double T=J*UE_DOUBLE_PI/12.;
-        return MM(X,R*FMath::Cos(T),R*FMath::Sin(T));
+    constexpr double Lengths[]={-12.,4.,16.,19.,23.,26.,35.,38.,47.,52.,55.,58.,64.,68.,74.,79.,
+                                  85.,91.,100.,113.,122.,129.,145.,172.,210.,243.,292.,310.};
+    constexpr double Radii[]={30.,37.,39.,40.,42.,43.,43.,42.,42.,43.,43.,42.,38.,40.,47.,48.,
+                                44.,47.,49.,50.,49.,46.,51.,53.,52.,49.,46.,32.};
+    constexpr int32 Segments=40;
+    constexpr int32 LastRing=static_cast<int32>(UE_ARRAY_COUNT(Lengths))-1;
+    auto Ring=[&](int32 I,int32 J,double Extra=0.) {
+        const double T=J*2.*UE_DOUBLE_PI/Segments;
+        const double X=Lengths[I];
+        const double Fold=FMath::SmoothStep(54.,89.,X);
+        const double Wrinkle=2.4*FMath::Cos(4.*T+.031*X)+1.67*FMath::Cos(7.*T-.011*X);
+        const double R=Radii[I]+Extra+Wrinkle*Fold;
+        return MM(X+Fold*(4.7*FMath::Cos(3.*T)+3.1*FMath::Sin(.021*X+T)),
+                  R*FMath::Cos(T)*.923,R*FMath::Sin(T));
     };
-    for(int32 K=0;K<static_cast<int32>(UE_ARRAY_COUNT(Lengths))-1;++K)
+    auto Normal=[&](int32 I,int32 J){
+        const auto Along=Ring(I==LastRing?I:I+1,J)-Ring(I?I-1:I,J);
+        return FVector::CrossProduct(Ring(I,J+1)-Ring(I,J-1),Along).GetSafeNormal(1.e-19);
+    };
+    for(int32 K=0;K<LastRing;++K)
         for(int32 J=0;J<Segments;++J)
         {
-            FSurface& Cloth=(K==4 || K==7) ? Band :
-                (K==2 || (K>=8 && (J%12==4 || J%12==5))) ? Stripe : Suit;
-            const FVector A=Ring(Lengths[K],Radii[K],J);
-            const FVector B=Ring(Lengths[K],Radii[K],J+1);
-            Cloth.Quad(A,B,Ring(Lengths[K+1],Radii[K+1],J+1),Ring(Lengths[K+1],Radii[K+1],J),
-                       FVector(0.,A.Y+B.Y,A.Z+B.Z));
-            for(int32 V=Cloth.Positions.Num()-4;V<Cloth.Positions.Num();++V)
+            const int32 Panel=J%20;
+            FSurface& Cloth=(K==2 || K==9 || (K>=13 && Panel==6)) ? Band :
+                ((K>=4 && K<=7) || (K>=13 && Panel>=7 && Panel<=10)) ? Stripe : Suit;
+            const FVector A=Ring(K,J), B=Ring(K,J+1);
+            Cloth.Quad(A,B,Ring(K+1,J+1),Ring(K+1,J),FVector(0.,A.Y+B.Y,A.Z+B.Z));
+            const int32 N=Cloth.Normals.Num()-4;
+            Cloth.Normals[N]=Normal(K,J);Cloth.Normals[N+1]=Normal(K,J+1);
+            Cloth.Normals[N+2]=Normal(K+1,J+1);Cloth.Normals[N+3]=Normal(K+1,J);
+            // Two staggered rows of short embroidered stitches over the strap.
+            if((K==4 || K==7) && J%2==0)
             {
-                const auto& Point=Cloth.Positions[V];
-                Cloth.Normals[V]=FVector(0.,Point.Y,Point.Z).GetSafeNormal();
+                const auto P=Ring(K,J,.52),Q=Ring(K,J+1,.52);
+                Band.Quad(P,Q,Q+FVector(.001,0,0),P+FVector(.001,0,0),Normal(K,J));
             }
         }
     for(const auto& Sleeve:Forearms)
     {
-        Suit.Upload(Sleeve,0,Paint,{.018f,.026f,.046f});
-        Stripe.Upload(Sleeve,1,Paint,{.69f,.74f,.79f});
-        Band.Upload(Sleeve,2,Paint,{.014f,.674f,.565f});
+        Suit.Upload(Sleeve,0,Paint,SuitTones[Livery],0.f,.78f);
+        Stripe.Upload(Sleeve,1,Paint,Inlays[Livery],0.f,.65f);
+        Band.Upload(Sleeve,2,Paint,Welts[Livery],0.f,.57f);
     }
 }
 

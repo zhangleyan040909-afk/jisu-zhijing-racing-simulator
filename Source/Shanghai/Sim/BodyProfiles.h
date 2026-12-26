@@ -71,6 +71,63 @@ inline constexpr std::array<BodyProfile,3> profiles{{
      {4,.087,.079,.097,.056,.125,.029}, {.557,.981,.079,.321,20.}, 10,.492,.278,16,.163,.762}
 }};
 
+// Each cross-section is mirrored about the chassis centre. Piecewise cubic
+// interpolation follows the shoulder and rolled tip without kinking the top line.
+struct NoseLoft {
+    struct Ring { double x,z,width,height,round; };
+    static constexpr int count=33;
+    std::array<Ring,count> rings{};
+    explicit NoseLoft(const BodyProfile& style) {
+        const bool blue=style.number==1, silver=style.number==44;
+        const auto n=style.nose;
+        const double h=blue?.398:(silver?.421:.386);
+        const double r=blue?.84:silver?.71:.48;
+        const std::array<Ring,9> keys{{
+            {1.702,h-.007,n.waist+.022,.112,.40},
+            {1.875,h-(silver?.018:.026),n.waist+.004,.103,silver?.46:.39},
+            {2.069,n.height+(blue?.167:silver?.162:.151),n.halfWidth+(blue?.087:silver?.083:.063),.09,.46},
+            {2.247,n.height+(silver?.117:.106),n.halfWidth+(blue?.047:.033),.075,.52},
+            {n.tip-.202,n.height+(blue?.054:silver?.069:.043),n.halfWidth+.018,.067,.53},
+            {n.tip-.064,n.height+.009,n.halfWidth+.007,n.halfDepth+.006,r*.84},
+            {n.tip,n.height,n.halfWidth,n.halfDepth,r},
+            {n.tip+.023,n.height-.002,n.halfWidth*.65,n.halfDepth*.71,r},
+            {n.tip+.031,n.height-.003,n.halfWidth*.24,n.halfDepth*.29,r}
+        }};
+        for(int i=0;i<8;++i)for(int j=0;j<4;++j){
+            const double t=j*.25, dx=keys[i+1].x-keys[i].x;
+            auto interpolate=[&](double Ring::*member) {
+                auto derivative=[&](int k){
+                    return (keys[k+1].*member-keys[k].*member)/(keys[k+1].x-keys[k].x);
+                };
+                auto blend=[](double a,double b) {return a*b<=0.?0.:2.*a*b/(a+b);};
+                const double slope=derivative(i);
+                const double left=i?blend(derivative(i-1),slope):slope;
+                const double right=i<7?blend(slope,derivative(i+1)):slope;
+                return keys[i].*member+dx*t*(slope*t*(3.-2.*t)+(1.-t)*((1.-t)*left-t*right));
+            };
+            rings[4*i+j]={keys[i].x+t*dx,interpolate(&Ring::z),interpolate(&Ring::width),
+                           interpolate(&Ring::height),interpolate(&Ring::round)};
+        }
+        rings.back()=keys.back();
+    }
+};
+
+// Two cubic spans meet with a shared tangent at the shoulder. The final
+// tangent runs transversely so both halves of the halo meet without a kink.
+struct HaloPoint {
+    double x,y,z;
+    static HaloPoint at(double t) {
+        constexpr HaloPoint guide[]={{-.744,.296,.688},{-.619,.308,.902},{-.637,.304,.994},
+            {-.464,.291,.994},{-.118,.265,.994},{.163,.201,.922},{.163,0.,.922}};
+        const auto* p=guide+(t<.5?0:3);
+        const double u=t<.5?2.*t:2.*t-1.,v=1.-u;
+        auto cubic=[&](double HaloPoint::*m) {
+            return v*v*v*(p[0].*m)+3.*v*v*u*(p[1].*m)+3.*v*u*u*(p[2].*m)+u*u*u*(p[3].*m);
+        };
+        return {cubic(&HaloPoint::x),cubic(&HaloPoint::y),cubic(&HaloPoint::z)};
+    }
+};
+
 // Visual actuator only. The car state, including all DRS inhibits, is authoritative.
 inline double flapTravel(double previous,double seconds,bool open) {
     if(seconds<0. || !std::isfinite(seconds))return 0.;
