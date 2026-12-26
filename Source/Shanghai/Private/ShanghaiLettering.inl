@@ -1,37 +1,24 @@
 // Vehicle identifiers on the underside of the upper rear flap. Stroke paths
 // are original condensed lettering, projected onto the camber of the blade.
-template <typename TFlap>
-void RearLettering(FSurface& Ink, const TFlap& Tail, int32 Team)
+template <typename TProject>
+void TeamWord(FSurface& Ink,int32 Team,TProject Surface,FVector Facing)
 {
     const char* Words[]={"RED BULL","MERCEDES","FERRARI"};
     const char* Word=Words[Team];
     const int32 Count=Team==2?7:8;
-    const double Pitch=Tail.halfSpan*1.54/Count;
     for(int32 Char=0;Char<Count;++Char)
     {
-        const double Origin=(Char+.5-Count*.5)*Pitch;
-        auto Surface=[&](double A,double B){
-            const double Y=Origin+(A-3.)*Pitch*.108;
-            const double U=Y/Tail.halfSpan;
-            const double Chord=Tail.depth*(1.-.22*U*U);
-            const double T=.865-.073*B;
-            const double Bulge=FMath::Sin(UE_DOUBLE_PI*T);
-            const double X=-2.583+.026*U*U+(1.-T)*Chord*.716;
-            const double Z=Tail.height-Tail.bowl*(1.-U*U)-(1.-T)*.139
-                           -.008*(.15+1.95*Bulge);
-            return FVector(X-.002,Y,Z-.002);
-        };
         auto Line=[&](double X,double Y,double U,double V) {
             const FVector2D Along=FVector2D(U-X,V-Y).GetSafeNormal();
             const FVector2D Cross(-Along.Y*.76,Along.X*.66);
             const FVector2D A=FVector2D(X,Y)-Along*.34,B=FVector2D(U,V)+Along*.34;
-            auto AtLetter=[&](FVector2D P){return Surface(P.X,P.Y);};
+            auto AtLetter=[&](FVector2D P){return Surface((Char+.5+(P.X-3.)*.108)/Count,P.Y);};
             // Split long strokes so they follow the airfoil instead of bridging it.
             const int32 Steps=FMath::Max(1,FMath::CeilToInt((B-A).Size()/2.));
             for (int32 K=0; K<Steps; ++K)
             {
                 const auto L=A+(B-A)*(double(K)/Steps),R=A+(B-A)*(double(K+1)/Steps);
-                Ink.Quad(AtLetter(L-Cross),AtLetter(L+Cross),AtLetter(R+Cross),AtLetter(R-Cross),{-.7,0,-1.});
+                Ink.Quad(AtLetter(L-Cross),AtLetter(L+Cross),AtLetter(R+Cross),AtLetter(R-Cross),Facing);
             }
         };
         auto Bowl=[&](double Y){
@@ -60,4 +47,26 @@ void RearLettering(FSurface& Ink, const TFlap& Tail, int32 Team)
             default:break;
         }
     }
+}
+
+void RearLettering(FSurface& Ink,const BodyProfile::RearWing& Tail,int32 Team)
+{
+    TeamWord(Ink,Team,[&](double A,double B){
+        const double U=(A-.5)*1.54;
+        const auto Front=Tail.edge(U,true,false),Back=Tail.edge(U,true,true);
+        const double T=.865-.073*B;
+        const double Z=Front.z+(Back.z-Front.z)*T+Tail.loft(T,-1.,Tail.skin);
+        return FVector(Front.x+(Back.x-Front.x)*T-.002,U*Tail.halfSpan,Z-.002);
+    },{-.7,0,-1.});
+}
+
+void SideLettering(FSurface& Ink,const FPod& Pod,int32 Team,double Side)
+{
+    // A separate stroke pass, following the actual reverse curvature of the pod.
+    const double Top=Team==0?7.44:(Team==1?8.65:9.48);
+    const double H=Team==0?3.88:(Team==1?2.81:3.03);
+    TeamWord(Ink,Team,[&](double A,double B){
+        const double Station=4.945+Side*(A-.5)*3.03+.083*(1.-B*.1);
+        return PodAt(Pod,Station,Top+B*.1*H,Side,.007);
+    },{0.,Side,0.});
 }

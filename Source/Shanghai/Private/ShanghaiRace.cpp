@@ -115,6 +115,12 @@ AShanghaiCar::AShanghaiCar()
     Body = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Monocoque"));
     Body->SetupAttachment(RootComponent);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    RearFlap=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("DragReductionFlap"));
+    RearFlap->SetupAttachment(RootComponent);
+    RearFlap->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    FlapRam=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FlapPushrod"));
+    FlapRam->SetupAttachment(RootComponent);
+    FlapRam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     SteeringWheel = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SteeringWheel"));
     SteeringWheel->SetupAttachment(RootComponent);
     SteeringWheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -132,6 +138,16 @@ AShanghaiCar::AShanghaiCar()
         Wheel->SetupAttachment(RootComponent);
         Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Wheels.Add(Wheel);
+        auto* Caliper=CreateDefaultSubobject<UProceduralMeshComponent>(
+            FName(*FString::Printf(TEXT("Caliper%d"),Index)));
+        Caliper->SetupAttachment(RootComponent);
+        Caliper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Calipers.Add(Caliper);
+        auto* Rotor=CreateDefaultSubobject<UProceduralMeshComponent>(
+            FName(*FString::Printf(TEXT("Rotor%d"),Index)));
+        Rotor->SetupAttachment(Caliper);
+        Rotor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Rotors.Add(Rotor);
         if(Index<2)
         {
             auto* Guard=CreateDefaultSubobject<UProceduralMeshComponent>(
@@ -263,6 +279,7 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         BodyMaterials.Reset();
     }
     for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
+    HardwareClay(bEnabled);
     AdjustCamera();
 }
 
@@ -398,6 +415,7 @@ void AShanghaiCar::ApplyPose()
             Deflectors[Index]->SetRelativeLocationAndRotation(
                 Wheels[Index]->GetRelativeLocation(),FRotator(0.,Yaw,0.));
     }
+    UpdateAeroHardware();
     UpdateCockpit();
     UpdatePitCrew();
     UpdateField();
