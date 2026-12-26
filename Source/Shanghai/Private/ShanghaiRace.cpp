@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
@@ -77,6 +78,8 @@ AShanghaiCar::AShanghaiCar()
     Camera->SetupAttachment(RootComponent);
     Camera->bUsePawnControlRotation = false;
     Camera->SetAutoActivate(true);
+    Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
+    Camera->PostProcessSettings.AutoExposureBias = .1f;
     RaceAudio = CreateDefaultSubobject<UShanghaiAudio>(TEXT("RaceAudio"));
 }
 
@@ -99,6 +102,9 @@ void AShanghaiCar::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AShanghaiCar::AdjustCamera()
 {
+    // In the driver's view the lens is inside the head and halo geometry.
+    for (int32 Section=5; Section<=7; ++Section)
+        Body->SetMeshSectionVisible(Section,bGarage || !bCockpit);
     if (bGarage)
     {
         const FVector Position(530.,472.,225.);
@@ -139,6 +145,14 @@ void AShanghaiCar::StartDrive(int32 Mode)
 void AShanghaiCar::ApplyPose()
 {
     const auto& Car = Drive.car;
+    if (ShownCompound != Drive.run.compound)
+    {
+        ShownCompound = Drive.run.compound;
+        const FLinearColor Sidewalls[] = {{.87f,.018f,.014f},{.957f,.488f,.013f},{.88f,.90f,.93f}};
+        for (const auto& Wheel : Wheels)
+            if (auto* Label = Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(3)))
+                Label->SetVectorParameterValue(TEXT("Color"),Sidewalls[ShownCompound]);
+    }
     SetActorLocationAndRotation(FVector(Car.x*100, Car.y*100, 0),
         FRotator(0, FMath::RadiansToDegrees(Car.yaw), 0));
     for (int32 Index = 0; Index < Wheels.Num(); ++Index)
@@ -213,7 +227,7 @@ void AShanghaiHUD::DrawHUD()
     if (!Car || !Canvas || !GEngine) return;
     const auto& Sim = Car->GetDrive();
     const auto& Run = Sim.run;
-    const float Scale = FMath::Clamp(Canvas->SizeX / 1280.f, .65f, 1.75f);
+    const float Scale = FMath::Clamp(FMath::Min(Canvas->SizeX / 1280.f, Canvas->SizeY / 720.f), .5f, 2.6f);
     const float Bottom = Canvas->SizeY - 110*Scale;
     const FLinearColor Panel(.009f,.017f,.032f,.86f), Accent(0.f,.87f,.76f);
     const FLinearColor Caution(1.f,.52f,.08f);
@@ -242,10 +256,58 @@ void AShanghaiHUD::DrawHUD()
         Row(Y+391*Scale,TEXT("G   Garage             V   Mute"),FLinearColor::Gray,.88f);
         return;
     }
+    const TCHAR* State = Run.valid ? TEXT("TIMED") : Run.outLap ? TEXT("OUT LAP") :
+        (Car->GetPractice()!=0 && Run.lap==1 ? TEXT("PRACTICE") : TEXT("INVALID"));
     DrawRect(Panel, 18*Scale, 16*Scale, 475*Scale, 100*Scale);
-    Row(24*Scale, FString::Printf(TEXT("SHANGHAI     LAP %02d      %07.3f s    %s"),
-        Run.lap, Run.lapTime, Run.valid ? TEXT("TIMED") : TEXT("INVALID")),
-        Run.valid ? Accent : Caution, 1.15f);
+    DrawRect(Accent,18*Scale,16*Scale,4*Scale,100*Scale);
+    const int32 LapMillis = FMath::RoundToInt(Run.lapTime*1000.);
+    Row(24*Scale, FString::Printf(TEXT("SHANGHAI    LAP %02d     %02d:%02d.%03d    %s"),
+        Run.lap, LapMillis/60000, (LapMillis/1000)%60, LapMillis%1000, State),
+        Run.valid ? Accent : Caution, 1.22f);
+    // Bake the circuit outline once, then draw sector gates and the live car.
+    struct FMap
+    {
+        FVector2D P[181];
+        double Left=1.e6, Top=1.e6, Span=1.;
+        explicit FMap(const shsim::Circuit& Track)
+        {
+            double Right=-1.e6, Base=-1.e6;
+            for (int32 I=0; I<=180; ++I)
+            {
+                const auto Point = Track.at(shsim::Session::length*I/180.);
+                P[I]=FVector2D(-Point.x,-Point.y);
+                Left=FMath::Min(Left,P[I].X); Top=FMath::Min(Top,P[I].Y);
+                Right=FMath::Max(Right,P[I].X); Base=FMath::Max(Base,P[I].Y);
+            }
+            Span=FMath::Max(Right-Left,Base-Top);
+        }
+    };
+    static const FMap Map(Sim.track);
+    const float MapX=Canvas->SizeX-183*Scale;
+    auto MapPoint = [&](FVector2D P)
+    {
+        return FVector2D(MapX,32*Scale)+(P-FVector2D(Map.Left,Map.Top))*(149.*Scale/Map.Span);
+    };
+    DrawRect(Panel,MapX-15*Scale,16*Scale,180*Scale,198*Scale);
+    for (int32 I=1; I<=180; ++I)
+    {
+        const auto A=MapPoint(Map.P[I-1]), B=MapPoint(Map.P[I]);
+        DrawLine(A.X,A.Y,B.X,B.Y,FLinearColor::White,2.3f*Scale);
+    }
+    for (double Station : {0.,1430.,2999.})
+    {
+        const auto Gate=Sim.track.at(Station);
+        const auto P=MapPoint(FVector2D(-Gate.x,-Gate.y));
+        DrawRect(Accent,P.X-3*Scale,P.Y-3*Scale,6*Scale,6*Scale);
+    }
+    const auto Dot=MapPoint(FVector2D(-Sim.car.x,-Sim.car.y));
+    DrawRect(Panel,Dot.X-6*Scale,Dot.Y-6*Scale,12*Scale,12*Scale);
+    DrawRect(Caution,Dot.X-4*Scale,Dot.Y-4*Scale,8*Scale,8*Scale);
+    int32 Turn=0;
+    while (Turn<16 && shsim::Circuit::TurnS[Turn]<Sim.road.s) ++Turn;
+    const double Distance=shsim::Circuit::TurnS[Turn%16]+(Turn==16 ? shsim::Session::length : 0.)-Sim.road.s;
+    DrawText(FString::Printf(TEXT("T%02d      %04.0f m"),Turn%16+1,Distance),Accent,MapX+12*Scale,185*Scale,
+        GEngine->GetMediumFont(),1.04f*Scale);
     const auto Split = [&](int32 Index)
     {
         if (Run.sector[Index]<=0) return FString(TEXT("---"));

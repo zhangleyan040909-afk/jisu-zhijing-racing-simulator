@@ -59,6 +59,7 @@ private:
     bool bCockpit = false;
     bool bGarage = true;
     int32 Practice = 0;
+    int32 ShownCompound = INDEX_NONE;
     double BestTimes[3] = {};
     void SelectSetup(int32 NewSetup);
     void StartDrive(int32 Mode);
