@@ -42,8 +42,8 @@ void AShanghaiCar::BuildGloves()
                     const FVector C=Vertex(K+1,J+1), D=Vertex(K+1,J);
                     // Double welt on the visible, inward-facing side of the hand.
                     const int32 Arc=Side>0. ? J : (23-J)%16;
-                    const bool bWelt=bPalm && K>=8 && K<=13 && (Arc==4 || Arc==6);
-                    FSurface& Mesh = bWelt ? (K==13 ? Piping : Leather) : *Rings[K].Skin;
+                    const bool bWelt=bPalm && K<=5 && (Arc==4 || Arc==6);
+                    FSurface& Mesh = bWelt ? (K==5 ? Piping : Leather) : *Rings[K].Skin;
                     Mesh.Quad(A,B,C,D,(A+B+C+D)*.25-(Center(K)+Center(K+1))*.5);
                     // Match the adjoining rings' normals even across trim colours.
                     const int32 End=Mesh.Positions.Num();
@@ -60,12 +60,8 @@ void AShanghaiCar::BuildGloves()
                                         Center(K)-Center(K==0 ? 1 : Last-1));
         };
 
-        // Gauntlet, ribbed cuff, wrist, then the padded heel of the palm.
-        Sweep({{-164,207,-123,49,54,&Fabric},{-135,199,-88,47,52,&Fabric},
-               {-119,192,-68,44,48,&Leather},{-114,190,-63,44,48,&Fabric},
-               {-109,187,-57,43,47,&Piping},{-104,185,-53,43,46,&Fabric},
-               {-91,179,-42,41,44,&Fabric},{-81,175,-37,39,42,&Leather},
-               {-78,174,-35,39,42,&Fabric},{-71,171,-31,34,38,&Fabric},
+        // Only the hand is rigidly bound to the rotating rim.
+        Sweep({{-72,166,-27,30,32,&Fabric},{-66,164,-25,34,38,&Fabric},
                {-57,161,-20,33,39,&Fabric},{-42,157,-10,32,41,&Fabric},
                {-31,155,-4,29,43,&Fabric},{-22,156,0,24,43,&Fabric},
                {-14,161,1,19,41,&Leather},{-6,166,1,12,38,&Leather},
@@ -95,4 +91,56 @@ void AShanghaiCar::BuildGloves()
     Fabric.Upload(SteeringWheel,FirstGlove,Paint,{.018f,.026f,.046f});
     Leather.Upload(SteeringWheel,FirstGlove+1,Paint,{.69f,.74f,.79f});
     Piping.Upload(SteeringWheel,FirstGlove+2,Paint,{.014f,.674f,.565f});
+
+    // Sleeve origin at the wrist. Its local X axis points to the elbow.
+    // Share the same section layout on the left and right.
+    FSurface Suit, Stripe, Band;
+    constexpr double Lengths[]={-12.,4.,18.,22.,37.,44.,52.,62.,68.,84.,123.,172.,243.,292.,310.};
+    constexpr double Radii[]={30.,37.,39.,40.,41.,42.,42.,44.,44.,46.,49.,51.,49.,46.,32.};
+    constexpr int32 Segments=24;
+    auto Ring=[](double X,double R,int32 J) {
+        const double T=J*UE_DOUBLE_PI/12.;
+        return MM(X,R*FMath::Cos(T),R*FMath::Sin(T));
+    };
+    for(int32 K=0;K<static_cast<int32>(UE_ARRAY_COUNT(Lengths))-1;++K)
+        for(int32 J=0;J<Segments;++J)
+        {
+            FSurface& Cloth=(K==4 || K==7) ? Band :
+                (K==2 || (K>=8 && (J%12==4 || J%12==5))) ? Stripe : Suit;
+            const FVector A=Ring(Lengths[K],Radii[K],J);
+            const FVector B=Ring(Lengths[K],Radii[K],J+1);
+            Cloth.Quad(A,B,Ring(Lengths[K+1],Radii[K+1],J+1),Ring(Lengths[K+1],Radii[K+1],J),
+                       FVector(0.,A.Y+B.Y,A.Z+B.Z));
+            for(int32 V=Cloth.Positions.Num()-4;V<Cloth.Positions.Num();++V)
+            {
+                const auto& Point=Cloth.Positions[V];
+                Cloth.Normals[V]=FVector(0.,Point.Y,Point.Z).GetSafeNormal();
+            }
+        }
+    for(const auto& Sleeve:Forearms)
+    {
+        Suit.Upload(Sleeve,0,Paint,{.018f,.026f,.046f});
+        Stripe.Upload(Sleeve,1,Paint,{.69f,.74f,.79f});
+        Band.Upload(Sleeve,2,Paint,{.014f,.674f,.565f});
+    }
+}
+
+void AShanghaiCar::PoseForearms()
+{
+    // Solve the elbow on the shoulder-wrist circle. All distances here are
+    // actor-relative centimetres. The two arms bend down and outwards.
+    constexpr double Upper=31., Lower=29.;
+    for(int32 I=0;I<2;++I)
+    {
+        const double Side=I==0 ? -1. : 1.;
+        const FVector Shoulder(-51.,Side*18.5,76.);
+        const FVector Wrist=SteeringWheel->GetRelativeTransform().TransformPosition(FVector(-6.,Side*16.2,-2.2));
+        const FVector Axis=(Wrist-Shoulder).GetSafeNormal();
+        const double D=FMath::Clamp((Wrist-Shoulder).Size(),Upper-Lower+.01,Upper+Lower-.01);
+        const double Reach=(D*D+Upper*Upper-Lower*Lower)/ (2.*D);
+        const FVector Pole(0.,Side*.85,-1.);
+        const FVector Out=(Pole-Axis*FVector::DotProduct(Axis,Pole)).GetSafeNormal();
+        const FVector Elbow=Shoulder+Axis*Reach+Out*FMath::Sqrt(FMath::Max(0.,Upper*Upper-Reach*Reach));
+        Forearms[I]->SetRelativeLocationAndRotation(Wrist,(Elbow-Wrist).Rotation());
+    }
 }

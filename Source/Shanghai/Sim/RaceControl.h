@@ -22,6 +22,9 @@ struct Rival {
 struct RaceControl {
     static constexpr int laps=3;
     static constexpr int fieldSize=6;
+    // Shared one-based slots for physical cars, painted boxes and launch rubber.
+    static constexpr double gridStation(int place) { return -8.*place; }
+    static constexpr double gridLane(int place) { return place%2 ? -2.55 : 2.55; }
     static constexpr double vscLimit=80./3.6;
     RacePhase phase=RacePhase::Idle;
     std::array<Rival,fieldSize-1> bots{};
@@ -52,13 +55,13 @@ struct RaceControl {
             const bool ahead=qualifyingTime<=0 || b.qualifyingTime<qualifyingTime;
             if (ahead) ++position;
             b.position=i+(ahead?1:2);
-            b.distance=-8.*b.position;
+            b.distance=gridStation(b.position);
             b.s=Circuit::Length+b.distance;
             b.offset=gridLane(b.position);
         }
         gridPosition=position;
         d.reset(0,d.paint);
-        d.place(-8.*position,gridLane(position));
+        d.place(gridStation(position),gridLane(position));
         // Prime Session on the negative side of the timing line. Its first
         // crossing synchronises the clock and cannot award a free lap.
         d.run.step(d.road.s,d.road.offset,0.);
@@ -129,7 +132,6 @@ private:
     double buffer=0, playerDistance=0, previousStation=0, contactLock=0, rainTarget=0;
     bool manualWeather=false;
 
-    static double gridLane(int place) { return place%2 ? -2.55 : 2.55; }
     static double gap(double a,double b) {
         const double delta=a-b;
         if (delta>Circuit::Length*.5) return delta-Circuit::Length;

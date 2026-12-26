@@ -1,6 +1,8 @@
 // The opening and the race share the same vehicle, circuit and camera.
 void AShanghaiCar::Garage(bool bReplay)
 {
+    WheelController.Suspend();
+    DriverView={};
     StopRumble();
     RaceAudio->ResetDrive();
     Race={};
@@ -101,15 +103,6 @@ void AShanghaiCar::DirectCamera()
         Camera->SetRelativeLocationAndRotation(FVector(-51,0,98.5+2.7*(1.-A)),FRotator(-18.+11.*A,0.,0.));
         Camera->SetFieldOfView(float(79.+15.*A));
     }
-    if(Screen==EDriveScreen::Racing && bCockpit)
-    {
-        const double Speed=FMath::Clamp(Drive.car.speed/86.,0.,1.);
-        const double Jitter=.042+.14*Speed+.41*Drive.kerbSound+.31*Drive.looseSound;
-        const double Brake=FMath::Clamp(-Drive.car.longitudinalAccel/41.,-.45,1.);
-        Camera->SetRelativeLocation(FVector(-51.+Brake*1.4,0.,98.5+FMath::Sin(103.*Motion)*Jitter));
-        Camera->SetRelativeRotation(FRotator(-7.-Brake*.72+FMath::Sin(79.*Motion)*Jitter*.18,
-            FMath::Clamp(Drive.car.yawRate*1.2,-1.6,1.6),0.));
-    }
 }
 
 
@@ -131,6 +124,11 @@ void AShanghaiCar::OpeningReview()
         if(N==121)Shot(TEXT("Grandstand"));
         if(N==184)Shot(TEXT("Garage"));
         if(N==251)Shot(TEXT("Select"));
+        if(N==252)SelectSetup(1);
+        if(N==264)Shot(TEXT("W15"));
+        if(N==265)SelectSetup(2);
+        if(N==278)Shot(TEXT("SF24"));
+        if(N==279)SelectSetup(0);
     }
     else if(N<456) {
         if(N==285) BeginBoarding();

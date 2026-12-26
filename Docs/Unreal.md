@@ -1,22 +1,25 @@
 # UE 5.9 本地运行与验证
 
-## 1.0.1 片头和比赛回归
+## 1.1.0 三款赛车、片头和比赛回归
 
 片头及车库是游戏内的实时场景。默认播放片头，车库按 0 重播，按 6 选序章，1 至 5 仍是原来的周末比赛及练习模式。`-SkipIntro` 能直接进入车库。
 
-在项目根目录用 PowerShell 7.2 或更高版本执行以下命令。发行目录只放成品。
+在项目根目录用 PowerShell 7.2 或更高版本执行以下命令。发行目录只放成品。下面用 `-Candidate` 做独立构建，旧的 `UE-Shipping/Windows` 可继续启动。复核通过后再切换本机目录。
 
 ```powershell
 .\Tools\TestDrive.ps1
-.\Tools\Release.ps1
-.\Tools\ReviewOpening.ps1
-.\Tools\SmokeWin64.ps1 -Launcher
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版"
-.\Tools\Distribution.ps1 -StageDir "$PWD\Builds\UE-Shipping\Windows" -OutputDir $out
+.\Tools\VerifyUE.ps1 -Jobs 1
+.\Tools\CaptureUE.ps1 -TestMixer
+.\Tools\Release.ps1 -SkipEditor -Candidate
+$arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
+.\Tools\ReviewOpening.ps1 -StageDir $arc
+.\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\1.1.0"
+.\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
-TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、选车、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和遥测。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和遥测。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 
@@ -26,7 +29,7 @@ TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际�
 
 在编辑器里打开 `Shanghai.uproject` 后开始 Play。初始地图是引擎内置 Entry，赛道和车辆由 C++ 在运行时生成。编辑状态下地图是空的。车库使用英文操作提示。
 
-![UE 5.9 车库与方程式原型车](Images/UE-Garage.png)
+![UE 5.9 车库与方程式原型车](Images/V11-RB20.png)
 
 | 状态 | 按键 |
 |---|---|
@@ -42,17 +45,21 @@ TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际�
 
 | 车库名称 | 调校 | 车身特征 |
 |---|---|---|
-| Indigo | 均衡 | 圆鼻、四片弧形前翼、椭圆风道、十二辐轮辋 |
-| Silver | 低阻 | 抬高的窄鼻、三片前翼、竖向进气口、单支柱尾翼、九辐轮辋 |
-| Scarlet | 高下压力 | 扁宽鼻、五片前翼、宽侧箱、深凹尾翼、五对叉辐轮辋 |
+| 红牛 RB20 | 均衡，转向响应快 | 黄鼻尖、双高肩、侧箱竖向开口，前拉杆与后推杆 |
+| 梅赛德斯 W15 | 低阻，中心平稳 | 银黑分色、窄鼻、分隔式风道、单支柱尾翼 |
+| 法拉利 SF-24 | 高下压力 | 宽鼻、前伸下唇、长缓坡侧箱、双支柱尾翼 |
 
-三套原创车身共用 3.40 米轴距和 1.61 米轮距，外形不直接计算空气动力。使用对应的阻力及下压力参数。车手视角隐藏头盔、面罩和座舱保护架。方向盘约为前轮转角的 5.2 倍，左右各限 145°。实际车速、挡位、转速、进站请求与限速状态驱动显示屏和灯组。旋钮、按键及拨片目前仅供观察。
+参考[三车造型研究](CarStudy.md)与[驾驶调校](Handling.md)。三套车身共用 3.40 米轴距和 1.61 米轮距，外形不直接计算空气动力。使用对应的阻力及下压力参数。车手视角隐藏头盔、面罩和座舱保护架。键盘与手柄的方向盘动画约为前轮转角的 5.2 倍，左右各限 145°。外设方向盘跟随 `-WheelLock` 设置。按 F 切换动态镜头，或用 `-FixedCamera` 从固定镜头开始。实际车速、挡位、转速、进站请求与限速状态驱动显示屏和灯组。旋钮、按键及拨片目前仅供观察。
 
-![UE 车身白模](Images/UE-Clay.png)
+![UE 车身白模](Images/V11-Clay.png)
 
-![UE 驾驶舱及方向盘](Images/UE-Cockpit.png)
+![UE 驾驶舱及方向盘](Images/V11-MainStraight.png)
 
-![UE 5.9 发车直道](Images/UE-Track.png)
+![UE 5.9 发车直道](Images/V11-Galleries.png)
+
+![T14 低速大转角](Images/V11-Uprights.png)
+
+以下为早期版本的操作示例，当前版截图见[验收记录](v1.1.md)。
 
 ![UE 5.9 停车换胎](Images/UE-Service.png)
 
@@ -93,12 +100,12 @@ TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际�
 
 1. Radio 在 Builds/radio 中生成临时英语语音。缺少兼容语音时保留无线电提示音。
 2. VerifyUE 构建 ShanghaiEditor，随后使用 NullRHI 运行 Shanghai.Simulation.FixedStepAndPit，检查报告里指定测试的结果。输出在 .local/ue-checks。可指定 -BuildOnly 或 -SkipBuild 分开执行。
-3. CaptureUE 以独立游戏模式离屏渲染，使用同一套相机、HUD 和车辆控制。依次检查三车、白模、计时起步、驾驶舱、进站和停车服务，校验更换硬胎与限速状态。换胎通过后再定点检查 T1、T2、T6、T11、T13 和 T14。T13 还会核验右倾与路肩接触。截图与日志在 Saved/ShanghaiCapture。默认关闭声音，加 -TestMixer 会要求引擎以静音输出启动混音器。两者都不能代替人耳试听。
+3. CaptureUE 以独立游戏模式离屏渲染，使用同一套相机、HUD 和车辆控制。依次检查三车、白模、计时起步、驾驶舱、进站和停车服务，校验更换硬胎与限速状态。换胎通过后再定点检查 T1、T2、T6、T11、T13 和 T14。T13 还会核验右倾与路肩接触。新增莲叶顶、跨线廊桥、主直道座舱和前轮大转角四个视点，参见[场地研究](VenueStudy.md)。截图与日志在 Saved/ShanghaiCapture。默认关闭声音，加 -TestMixer 会要求引擎以静音输出启动混音器。两者都不能代替人耳试听。
 4. PlayUE 可启动编辑器或省略 -Editor 启动游戏。默认给引擎进程指定四核限制，为渲染和系统保留余量。构建时并发上限由 -Jobs 设置，均不更改 Windows 全局设置。
 
 ## 技术边界
 
-三维车身包含金属度、车漆和清漆材质，路面使用程序化粗糙度与湿度。两侧后视镜共用 640 × 192 的后方画面，最高每秒更新 30 次。五名对手使用共用的玩家车身轮廓和各自的涂装，采用预采样弯道速度、跟车和变线逻辑，不逐车求解完整四轮悬挂。手套随方向盘刚性转动，未使用手臂骨骼反向动力学。
+三维车身包含金属度、车漆和清漆材质，路面使用程序化粗糙度与湿度。两侧后视镜共用 640 × 192 的后方画面，最高每秒更新 30 次。每队两辆车，五名对手按车队复用对应的车身网格与涂装，采用预采样弯道速度、跟车和变线逻辑，不逐车求解完整四轮悬挂。手指贴合轮圈，前臂朝向由固定肩位和手腕目标解算。方向盘转角超过半圈时没有重新抓握动作。
 
 - 模拟层和渲染层共用一份以米为单位的中心线、护墙和车辆状态。UE 侧将坐标换算为厘米。驾驶模型自己逐步求解四轮受力和护墙碰撞，未启用额外的 Chaos 车辆刚体求解。
 - 赛道为估算曲面，植被和建筑仍是程序化原型。UE 端最佳成绩仅保留在本次游戏会话中。独立 Windows 预览程序保留 v0.1 车身和界面。
@@ -110,7 +117,7 @@ TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际�
 
 运行 `Tools/Release.ps1` 依次进行编辑器构建、资产验证、Shipping 目标编译、Cook、Stage 和 Archive。运行 `Tools/SmokeWin64.ps1` 在独立输出目录启动打包程序并检查当次生成的报告和 CSV。默认请求 1920 × 1080 离屏渲染，统计一段短赛过程的帧间隔，包含引擎和脚本开销，不能等同于长期实玩性能。
 
-1.0.1 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。旧试车版还需要 9 条语音，若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
+1.1.0 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。旧试车版还需要 9 条语音，若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
 
 历史版本 1.0.0 使用 `Tools/ArchiveWin64.ps1` 打包，解压后入口是 `Windows/Shanghai.exe`。该脚本默认文件名固定为 1.0.0，仅用于复现旧版。
 

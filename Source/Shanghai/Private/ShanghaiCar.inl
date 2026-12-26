@@ -7,6 +7,7 @@ namespace ShanghaiCoachwork
 {
     using ShanghaiMesh::FSurface;
     using shsim::coachwork::BodyProfile;
+    #include "ShanghaiLettering.inl"
 
     // A superellipse section. Taper narrows the bottom of an undercut duct.
     struct FRing
@@ -106,16 +107,153 @@ namespace ShanghaiCoachwork
         }
     }
 
+    // Piecewise-parametric transverse sampling keeps paint on the body
+    // surface, including the reverse curvature just behind each intake.
+    FVector Curve(const FRing& R, double Arc, double S, double Offset = 0.)
+    {
+        const double A = UE_DOUBLE_PI*Arc/20.;
+        auto Power = [&](double V) { return std::copysign(std::pow(std::abs(V),R.Round),V); };
+        const double V=Power(FMath::Cos(A));
+        return {R.X, R.Y+S*Power(FMath::Sin(A))*(R.Width*(1+R.Taper*V)+Offset), R.Z+(R.Height+Offset)*V};
+    }
+
+    // Place a drawn race number on arbitrary body panels in surface coordinates.
+    // Direction is defined from outside the car, including the far side.
+    template<typename Project>
+    void Numerals(FSurface& White, int32 Number, Project Surface, FVector Facing)
+    {
+        const int32 Count=Number>9 ? 2:1;
+        for(int32 I=0; I<Count; ++I)
+        {
+            const int32 Glyph=(I==0 && Count>1)? Number/10 : Number%10;
+            auto Point=[&](double U,double V)
+            {
+                return Surface((I+.07+U*.73+.13*(1.-V))/Count,V);
+            };
+            auto Patch=[&](double X0,double Y0,double X1,double Y1)
+            {
+                White.Quad(Point(X0,Y0),Point(X1,Y0),Point(X1,Y1),Point(X0,Y1),Facing);
+            };
+            if(Glyph==1)
+            {
+                Patch(.42,0,.71,1);
+                White.Quad(Point(.12,.155),Point(.42,0),Point(.42,.25),Point(.12,.385),Facing);
+                Patch(.2,.83,.42,1);
+                Patch(.71,.83,.91,1);
+            }
+            else if(Glyph==4)
+            {
+                Patch(.59,0,.82,1);
+                Patch(.01,.558,.59,.759);
+                Patch(.82,.558,.98,.759);
+                White.Quad(Point(.01,.558),Point(.381,0),Point(.59,0),Point(.281,.558),Facing);
+            }
+            else
+            {
+                Patch(.083,.09,.32,.91);
+                Patch(.32,0,.938,.182);
+                Patch(.32,.401,.738,.589);
+                Patch(.32,.814,.738,1);
+                Patch(.738,.401,.96,.912);
+                White.Quad(Point(.083,.09),Point(.32,0),Point(.32,.09),Point(.083,.145),Facing);
+                White.Quad(Point(.083,.91),Point(.32,.91),Point(.32,1),Point(.105,.922),Facing);
+                White.Quad(Point(.738,.912),Point(.96,.912),Point(.835,1),Point(.738,1),Facing);
+            }
+        }
+    }
+
+    // Simple 5x7 construction lettering. Horizontal runs share a face.
+    // Labels follow the sides of the two rear endplates. No texture atlas.
+    void ModelCode(FSurface& Lettering,int32 Variant,double S,double Offset,double Top)
+    {
+        static constexpr int32 Atlas[][4][7]={
+            {{30,17,17,30,20,18,17},{30,17,17,30,17,17,30},{14,17,1,2,4,8,31},{14,17,19,21,25,17,14}},
+            {{17,17,17,21,21,21,10},{4,12,4,4,4,4,14},{31,16,16,30,1,17,14},{0,0,0,0,0,0,0}},
+            {{15,16,16,14,1,1,30},{31,16,16,30,16,16,16},{14,17,1,2,4,8,31},{2,6,10,18,31,2,2}}
+        };
+        const int32 Count=Variant==1?3:4;
+        auto P=[&](double X,double Y)
+        {
+            return FVector(-2.441+(X-3.*Count)*.011*S+.014*(1.-Y*.1428), S*(Offset+.016),
+                           Top-.138-.01175*Y);
+        };
+        for (int32 Letter=0; Letter<Count; ++Letter)
+            for (int32 Row=0;Row<7;++Row)
+            {
+                const int32 Bits=Atlas[Variant][Letter][Row];
+                int32 X=0;
+                while(X<5)
+                {
+                    if(!(Bits & (16>>X))) {++X;continue;}
+                    const double Start=6.*Letter+X;
+                    while(X<5 && (Bits & (16>>X))) ++X;
+                    const double End=6.*Letter+X;
+                    Lettering.Quad(P(Start,Row),P(End,Row),P(End,Row+1),P(Start,Row+1),{0,S,0});
+                }
+            }
+    }
+
+    // Sweep a thin, cambered element between arbitrary leading and
+    // trailing edges. Each face and its edge trim share the same section samples.
+    template<typename Edges>
+    void Blade(FSurface& Face, FSurface& Underside, FSurface& Trim,
+               int32 Steps, Edges Edge, double Thickness, bool bTrim)
+    {
+        constexpr int32 ChordSteps=6;
+        for(double S:{-1.,1.})
+        {
+            for(int32 K=0; K<Steps; ++K)
+            {
+                const FVector A=Edge(K,false), B=Edge(K,true);
+                const FVector D=Edge(K+1,false), C=Edge(K+1,true);
+                auto Skin=[&](FVector Front,FVector Back,int32 J)
+                {
+                    const double T=J/double(ChordSteps);
+                    const double Bulge=std::sin(UE_DOUBLE_PI*T);
+                    return Front+(Back-Front)*T+FVector(0,0,Thickness*(S*(.15+.85*Bulge)-1.1*Bulge));
+                };
+                for(int32 J=0; J<ChordSteps; ++J)
+                {
+                    auto& PaintLayer=S<0?Underside:((J==0 && bTrim)?Trim:Face);
+                    PaintLayer.Quad(Skin(A,B,J),Skin(A,B,J+1),Skin(D,C,J+1),Skin(D,C,J),{0,0,S});
+                }
+                const FVector First=Edge(K,S>0), Last=Edge(K+1,S>0);
+                const FVector Cap(0,0,Thickness*.15);
+                (S>0?Underside:Face).Quad(First+Cap,Last+Cap,Last-Cap,First-Cap,{-S,0,0});
+            }
+        }
+    }
+
+    // Woven carbon fairing over a wishbone, with a rounded leading edge.
+    void Fairing(FSurface& Layer,FVector A,FVector B,double Chord,double Depth)
+    {
+        const FVector U=(B-A).GetSafeNormal();
+        const FVector Up=FVector::CrossProduct({1,0,0},U).GetSafeNormal();
+        const FVector Fore=FVector::CrossProduct(U,Up);
+        auto Point=[&](int32 K)
+        {
+            const double T=K*UE_DOUBLE_PI/6.;
+            return Fore*(Chord*FMath::Cos(T))+Up*(Depth*FMath::Sin(T)*(1+.32*FMath::Cos(T)));
+        };
+        for (int32 K=0; K<12; ++K)
+        {
+            const FVector P=Point(K), Q=Point(K+1);
+            Layer.Quad(A+P,B+P,B+Q,A+Q,P+Q);
+        }
+    }
+
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
                     const BodyProfile& Shape, int32 Variant)
     {
         const double W=bFront ? .153 : .192;
         FSurface Tyre, Rim, Hub, Marking;
         auto Radial=[](double Angle) { return FVector(FMath::Cos(Angle),0,FMath::Sin(Angle)); };
-        for (int32 J=0; J<72; ++J)
+        constexpr int32 Segments=96;
+        for (int32 J=0; J<Segments; ++J)
         {
-            const FVector A=Radial(J*UE_DOUBLE_PI/36.), B=Radial((J+1)*UE_DOUBLE_PI/36.);
-            const FVector Edge(0,W-.034,0);
+            const FVector A=Radial(J*2.*UE_DOUBLE_PI/Segments);
+            const FVector B=Radial((J+1)*2.*UE_DOUBLE_PI/Segments);
+            const FVector Edge(0,W-.039,0);
             Tyre.Quad(A*.36-Edge,A*.36+Edge,B*.36+Edge,B*.36-Edge,A+B);
             const int32 First=Tyre.Normals.Num()-4;
             for (int32 K=0; K<4; ++K)
@@ -127,188 +265,316 @@ namespace ShanghaiCoachwork
             for (double S : {-1.,1.})
             {
                 const FVector Axis(0,S,0);
-                auto Ring=[&](FSurface& Layer, double R0, double Z0, double R1, double Z1, FVector Out)
+                auto Ring=[&](FSurface& Layer,double R0,double Z0,double R1,double Z1,FVector Out)
                 {
                     Layer.Quad(A*R0+Axis*Z0,B*R0+Axis*Z0,B*R1+Axis*Z1,A*R1+Axis*Z1,Out);
                 };
-                Ring(Tyre,.36,W-.034,.357,W-.018,A+B);
-                Ring(Tyre,.357,W-.018,.349,W-.006,Axis);
-                Ring(Tyre,.349,W-.006,.335,W,Axis);
-                Ring(Tyre,.335,W,.236,W,Axis);
-                Ring(Marking,.316,W+.0015,.308,W+.0015,Axis);
-                if (J%24<9) Ring(Marking,.295,W+.0015,.274,W+.0015,Axis);
-                Ring(Rim,.244,W+.002,.227,W+.002,Axis);
-                Ring(Hub,.227,W+.002,.215,W-.049,-A-B);
-                Ring(Hub,.215,W-.049,.011,W-.049,Axis);
-                Ring(Rim,.176,W-.045,.158,W-.045,Axis);
-                Ring(Rim,.083,W-.012,.052,W-.002,Axis);
-                Ring(Hub,.052,W-.002,.026,W+.004,Axis);
-                Ring(Marking,.027,W+.004,.006,W+.004,Axis);
+                // A rounded shoulder with radial normals blending into the
+                // sidewall. Keep the rolling radius used by the simulation.
+                for(int32 K=0;K<5;++K)
+                {
+                    const double U=UE_DOUBLE_PI*K/10., V=UE_DOUBLE_PI*(K+1)/10.;
+                    Ring(Tyre,.321+.039*FMath::Cos(U),W-.039+.039*FMath::Sin(U),
+                         .321+.039*FMath::Cos(V),W-.039+.039*FMath::Sin(V),A+B+Axis);
+                    for(int32 I=Tyre.Positions.Num()-4;I<Tyre.Positions.Num();++I)
+                    {
+                        const FVector P=Tyre.Positions[I];
+                        const FVector R=FVector(P.X,0,P.Z).GetSafeNormal();
+                        Tyre.Normals[I]=(P-R*32.1-Axis*((W-.039)*100.)).GetSafeNormal();
+                    }
+                }
+                Ring(Tyre,.321,W,.257,W,Axis);
+                Ring(Tyre,.257,W,.231,W-.011,Axis);
+                Ring(Marking,.314,W+.001,.310,W+.001,Axis);
+                Ring(Marking,.262,W+.001,.259,W+.001,Axis);
+                // Compound dashes and paired timing witness marks.
+                const int32 Stamp=J%48;
+                if(Stamp<12 || Stamp==13 || Stamp==15)
+                    Ring(Marking,.301,W+.001,.275,W+.001,Axis);
+                if(Stamp==0 || Stamp==6) Ring(Hub,.293,W+.002,.28,W+.002,Axis);
+                Ring(Rim,.242,W-.001,.229,W-.001,Axis);
+                Ring(Hub,.229,W-.001,.214,W-.012,-A-B);
+                Ring(Rim,.214,W-.012,.201,W-.010,Axis);
+                Ring(Hub,.201,W-.010,.084,W-.022,Axis);
+                Ring(Rim,.084,W-.022,.061,W-.009,Axis);
+                Ring(Hub,.061,W-.009,.031,W-.017,Axis);
+                Ring(Rim,.031,W-.017,.012,W+.002,Axis);
+                Ring(Hub,.012,W+.002,.002,W+.002,Axis);
+                if(J%3==0)Ring(Hub,.212,W-.008,.203,W-.008,Axis);
+                if(J%8==1)Ring(Hub,.080,W-.007,.072,W-.007,Axis);
             }
         }
-        // The spoke roots attach to an inset barrel. Silver has swept turbine
-        // vanes while Scarlet divides each spoke into a pair toward the rim.
-        for (double S : {-1.,1.})
+        // Recessed aero covers and turbine-like vents, rather than an exposed
+        // open-spoke road car rim. The centre nut sits proud of the disc.
+        for(double S:{-1.,1.})
         {
             const FVector Axis(0,S,0);
-            for (int32 I=0; I<Shape.spokes; ++I)
+            for(int32 I=0;I<Shape.vents;++I)
             {
-                const double T=2*UE_DOUBLE_PI*I/Shape.spokes;
-                const int32 Count=Shape.split ? 2 : 1;
-                for (int32 J=0; J<Count; ++J)
-                {
-                    const double Turn=Variant==1 ? .26 : (Shape.split ? (J==0 ? -.17 : .17) : 0.);
-                    const double Width=Variant==1 ? .097 : .042;
-                    const FVector A=Radial(T-.122)*.061+Axis*(W-.011);
-                    const FVector B=Radial(T+.122)*.061+Axis*(W-.011);
-                    const FVector C=Radial(T+Turn+Width)*.222+Axis*(W-.016);
-                    const FVector D=Radial(T+Turn-Width)*.222+Axis*(W-.016);
-                    Rim.Quad(A,B,C,D,Axis);
-                    Hub.Quad(A,D,D-Axis*.012,A-Axis*.012,-Radial(T+UE_DOUBLE_PI*.5));
-                    Hub.Quad(B,C,C-Axis*.012,B-Axis*.012, Radial(T+UE_DOUBLE_PI*.5));
-                }
+                const double Angle=2.*UE_DOUBLE_PI*I/Shape.vents;
+                const double R=Variant==1?.144:.162;
+                const double Sweep=Variant==1?.23:(Variant==2?.06:.135);
+                Rim.Quad(Radial(Angle)*R+Axis*(W-.012),
+                         Radial(Angle+.045)*R+Axis*(W-.012),
+                         Radial(Angle+Sweep+.106)*.198+Axis*(W-.009),
+                         Radial(Angle+Sweep)*.198+Axis*(W-.009),Axis);
             }
         }
-        Hub.Box({0,0,0},{.014,W+.003,.014});
-        const FLinearColor Metal[]={{.151f,.179f,.192f},{.25f,.32f,.366f},{.204f,.186f,.167f}};
-        Tyre.Upload(Wheel,0,Paint,{.016f,.017f,.019f},3.f,.68f);
-        Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.29f,.78f);
-        Hub.Upload(Wheel,2,Paint,{.003f,.004f,.008f});
+        Hub.Box({0,0,0},{.005,W+.002,.005});
+        const FLinearColor Metal[]={{.125f,.138f,.165f},{.198f,.235f,.258f},{.165f,.157f,.149f}};
+        Tyre.Upload(Wheel,0,Paint,{.014f,.015f,.017f},3.f,.69f);
+        Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.31f,.65f);
+        Hub.Upload(Wheel,2,Paint,{.006f,.008f,.011f},0.f,.37f,.21f);
         Marking.Upload(Wheel,3,Paint,{.957f,.488f,.013f});
     }
 }
 
-void AShanghaiCar::BuildCar()
+void AShanghaiCar::BuildCar(bool bRival)
 {
     using namespace ShanghaiCoachwork;
-    FSurface Shell, Carbon, Accent, Alloy, Dark, Helmet, Visor, Halo;
+    FSurface Shell, Carbon, Accent, Alloy, Dark, Helmet, Visor, Halo, Fairings, White, Stop;
     const double Front=Drive.car.setup.frontArm;
     const double Rear=-Drive.car.setup.rearArm;
     const int32 Variant=Drive.paint;
     const BodyProfile& Style=shsim::coachwork::profiles[Variant];
-    const bool bSilver=Variant==1, bScarlet=Variant==2;
+    const bool bSilver=Variant==1, bScarlet=Variant==2, bBlue=Variant==0;
     const auto& Nose=Style.nose;
     const auto& Wing=Style.front;
     const auto& Tail=Style.tail;
+    const auto Pod=shsim::coachwork::pod(Style);
 
-    // Layered floor and cell. The wheel, its column and the driver's view
-    // occupy a clear volume above the cockpit liner.
-    Loft(Carbon,{{-2.18,0,.14,.49,.09},{-1.47,0,.087,.55,.04},{-1.15,0,.069,.79,.027},
-                 {.42,0,.069,.82,.024},{.76,0,.101,.36,.047}});
-    Loft(Shell,{{-2.13,0,.32,.16,.136},{-1.45,0,.325,.28,.207},{-.78,0,.367,.39,.266},
-                {-.31,0,.339,.389,.246},{.21,0,.37,.351,.265},{.51,0,.399,.292,.222},
-                {1.11,0,bSilver?.439:.413,Nose.waist+.056,.141},
-                {1.58,0,bSilver?.427:.384,Nose.waist+.018,.115},
-                {1.962,0,bSilver?.394:.349,Nose.waist,.097,bScarlet?.49:.83},
-                {2.197,0,Nose.height+.123,Nose.halfWidth+.058,.079},
-                {Nose.tip-.17,0,Nose.height+.041,Nose.halfWidth+.032,.068},
-                {Nose.tip,0,Nose.height,Nose.halfWidth,Nose.halfDepth,bScarlet?.42:.9}},
-                &Accent,bSilver ? 1 : (bScarlet ? 6 : 3));
-    if (bSilver)
+    // Two-level floor, rear diffuser throat, longitudinal skid plank and
+    // chassis with a continuous upper nose taper into the centre of the wing.
+    Loft(Carbon,{{-2.19,0,.141,.515,.095,.29},{-1.535,0,.099,.543,.048,.34},
+                 {-1.239,0,.078,.589,.034,.25},{-1.086,0,.075,.776,.031,.24},
+                 {-.862,0,.074,.829,.03,.25},{-.475,0,.068,.835,.024,.25},
+                 {.203,0,.068,.824,.024,.26},{.447,0,.071,.786,.027,.26},
+                 {.618,0,.087,.651,.038,.32},{.763,0,.118,.36,.061,.41}});
+    Dark.Box({-.295,0,.042},{1.015,.135,.003});
+    Loft(Carbon,{{.542,0,.142,.254,.088,.43},{.734,0,.182,.214,.093,.53},
+                  {.818,0,.222,.167,.078,.58},{.906,0,.268,.119,.041,.67}});
+    Loft(Carbon,{{.629,0,.072,.221,.017,.34},{.801,0,.085,.168,.021,.52},
+                  {.914,0,.096,.125,.009,.47}});
+    Tube(Carbon,{.884,0,.093},{.801,0,.251},.012);
+    const double BaseZ=bBlue?.398:(bSilver?.421:.386);
+    auto& NoseColour=bBlue ? Accent : Shell;
+    auto& Cowl=bSilver ? Carbon : Shell;
+    auto& SideColour=bSilver ? Dark : Shell;
+    const FRing Hood{1.056,0,BaseZ+.024,Nose.waist+.061,.147,.39};
+    const FRing Bulkhead{1.702,0,BaseZ-.007,Nose.waist+.022,.112,.40};
+    const FRing TipJoint{2.164,0,Nose.height+.131,Nose.halfWidth+.055,.081,.52};
+    Loft(Shell,{{-2.107,0,.348,.146,.141},{-1.527,0,.358,.255,.186},
+                {-1.219,0,.343,.296,.213},{-.743,0,.371,.367,.268,.5},
+                {-.401,0,.358,.346,.242,.57},{-.107,0,.353,.319,.243,.54},
+                {.261,0,.398,.337,.254,.46},{.532,0,.424,.298,.204,.41},
+                {.833,0,.436,Nose.waist+.091,.166,.44},Hood,Bulkhead,
+                {1.945,0,BaseZ-.038,Nose.waist,.101,.46},TipJoint},
+                &Accent,bSilver?9:(bScarlet?12:14),true);
+    Loft(NoseColour,{TipJoint,{2.316,0,Nose.height+.082,Nose.halfWidth+.028,.076,.52},
+                     {Nose.tip-.133,0,Nose.height+.034,Nose.halfWidth+.014,.064,.51},
+                     {Nose.tip-.051,0,Nose.height+.012,Nose.halfWidth+.007,.057,.53},
+                     {Nose.tip,0,Nose.height,Nose.halfWidth,Nose.halfDepth,bScarlet?.49:.75},
+                     {Nose.tip+.018,0,Nose.height-.003,Nose.halfWidth*.77,Nose.halfDepth*.73,.69},
+                     {Nose.tip+.028,0,Nose.height-.004,Nose.halfWidth*.48,Nose.halfDepth*.48,.72}});
+    // The two sets of numbers share one independently hideable mesh section.
+    // The nose number sits on the flat bridge between two real loft stations.
+    Numerals(White,Style.number,[&](double U,double V)
     {
-        Loft(Carbon,{{2.25,0,.286,.038,.033},{2.486,0,.19,.039,.058},{2.6,0,.127,.022,.026}});
-    }
-    else if (bScarlet)
+        const double T=.181+.566*V;
+        return FVector(Hood.X+(Bulkhead.X-Hood.X)*T,
+            (.5-U)*(bBlue?.176:.26),
+            Hood.Z+Hood.Height+T*(Bulkhead.Z+Bulkhead.Height-Hood.Z-Hood.Height)+.005);
+    },{0,0,1});
+    for (double X : {.495,.705,.827})
     {
-        Loft(Carbon,{{2.305,0,.206,.144,.047},{2.604,0,.124,.163,.031},
-                     {2.734,0,.122,.135,.018}});
+        const double H=.651-(X-.476)*.114;
+        Tube(Carbon,{X,0,H},{X-.009,0,H+(X>.8?.061:.101)},.004);
     }
-    else
-    {
-        Loft(Accent,{{2.401,0,.249,.128,.081},{2.59,0,.20,.109,.064},{2.692,0,.17,.069,.046}});
-    }
-    Loft(Dark,{{-.76,0,.61,.27,.094},{-.299,0,.563,.302,.059},{.15,0,.563,.23,.063}});
+    Loft(Dark,{{-.762,0,.618,.267,.093},{-.439,0,.589,.265,.051},
+               {-.117,0,.578,.257,.042},{.154,0,.591,.227,.046}});
+    Loft(Carbon,{{.133,0,.646,.238,.024},{.228,0,.652,.243,.022},{.292,0,.647,.197,.015}});
 
-    // Three different engine covers and ram-air openings.
-    if (bSilver)
+    // The spine is cut short on the RB20 shape. SF-24 keeps the triangular
+    // inlet and long fin. The W15 version carries a central intake divider.
+    const double H=Style.shoulder;
+    const FRing Intake{-.686,0,1.043,bBlue?.137:(bSilver?.165:.120),
+                      bScarlet?.105:.095,bBlue?.86:(bSilver?.62:.72),bScarlet?-.46:-.09};
+    Loft(Cowl,{{-2.089,0,.417,.121,.108,.59},{-1.905,0,.436,.154,.144,.69},
+               {-1.668,0,.478,.201,.164,.65},{-1.424,0,.523,.234,.207,.65},
+               {-1.191,0,.594,.248,H-.496,.71},{-1.031,0,.631,.239,.36,.81},
+               {-.928,0,.677,.219,.409,.78},{-.789,0,.693,.187,.374,.69},
+               {-.738,0,.68,.165,.263,.62}},&Accent,bSilver?12:9);
+    Loft(Cowl,{{-2.018,0,.591,.009,.081,.41},{-1.786,0,.728,.012,.167,.38},
+               {-1.326,0,.858,.014,.185,.46},{-1.034,0,.917,.017,.179,.48},
+               {-.847,0,.968,.019,.153,.55}},&Accent,bBlue?9:1);
+    Loft(bBlue?Accent:(bSilver?Fairings:Shell),{{-1.239,0,.891,.101,.118},
+         {-1.043,0,1.003,.129,.104},{-.866,0,1.036,Intake.Width+.016,Intake.Height+.005},
+         {-.727,0,1.041,Intake.Width+.01,Intake.Height+.004},Intake},nullptr,0,true);
+    Duct(Carbon,Carbon,Dark,Intake,.054);
+    if(!bBlue) Tube(Carbon,{-.681,0,.938},{-.681,0,1.137},.009);
+    Loft(Accent,{{-.984,0,1.127,.025,.022},{-.824,0,1.160,.028,.036},
+                 {-.717,0,1.160,.026,.028}});
+    Tube(Carbon,{-.799,-.154,1.182},{-.799,.154,1.182},.022);
+    for (double S:{-1.,1.})
     {
-        Loft(Shell,{{-2.15,0,.365,.087,.058},{-1.39,0,.469,.136,.174},
-                    {-.94,0,.646,.158,.296},{-.736,0,.71,.097,.313}},&Accent,2);
-        for (double S : {-1.,1.})
+        Tube(bBlue?Accent:Fairings,{-.799,S*.136,1.182},{-.799,S*.158,1.182},.0225);
+        // Broad race number repeated on the vertical fin.
+        Numerals(White,Style.number,[&](double U,double V)
         {
-            const FRing Opening{-.672,.117*S,1.019,.09,.073,.68};
-            Loft(Carbon,{{-1.11,.048*S,.742,.07,.119},{-.825,.11*S,.948,.103,.121},Opening},
-                 &Accent,4,true);
-            Duct(Accent,Carbon,Dark,Opening,.069);
+            return FVector(-1.657+(U-.5)*S*(bBlue?.136:.229)-.031*V,.017*S,.891+.063*S*(U-.5)-.154*V);
+        },{0,S,0});
+
+        // Upper wishbone nacelle to cockpit padding transition.
+        Loft(Carbon,{{-.757,S*.228,.752,.033,.024,.44},
+                     {-.683,S*.237,.716,.037,.049,.54},
+                     {-.488,S*.242,.657,.031,.022,.46},
+                     {-.121,S*.238,.642,.027,.012,.40},
+                     {.156,S*.221,.661,.044,.011,.57}});
+        Tube(Accent,{-.701,S*.223,.714},{-.522,S*.241,.661},.006);
+        Tube(Dark,{-.554,S*.234,.663},{-.096,S*.235,.646},.007);
+        // Small service hatch terminals and paired rivets on the nose seam.
+        for(double U:{.17,.51,.84})
+        {
+            const auto P=Curve(Hood,2.,S,.0015)*(1.-U)+Curve(Bulkhead,2.,S,.0015)*U;
+            Tube(Alloy,P-FVector(0,0,.0015),P+FVector(0,0,.002),.005);
+            Alloy.Box(P+FVector(0,0,.001),{.004,.004,.002});
         }
-    }
-    else if (bScarlet)
-    {
-        Loft(Shell,{{-2.14,0,.43,.099,.078},{-1.55,0,.511,.217,.186},
-                    {-1.19,0,.624,.25,.271},{-.749,0,.726,.231,.34}},&Accent,8);
-        Loft(Shell,{{-1.87,0,.535,.017,.082},{-1.382,0,.762,.018,.129},
-                    {-.864,0,.916,.023,.166}},&Accent,2);
-        const FRing Opening{-.666,0,1.052,.176,.112,.67,-.35};
-        Loft(Shell,{{-1.128,0,.812,.131,.109},{-.827,0,1.013,.195,.141},Opening},
-             &Accent,7,true);
-        Duct(Carbon,Carbon,Dark,Opening,.062);
-        Tube(Carbon,{-.664,0,.943},{-.664,0,1.16},.011);
-    }
-    else
-    {
-        Loft(Shell,{{-2.15,0,.429,.071,.065},{-1.67,0,.508,.145,.158},
-                    {-1.28,0,.561,.187,.232},{-.961,0,.656,.231,.326},
-                    {-.80,0,.702,.21,.405},{-.75,0,.714,.16,.249}},&Accent,5);
-        const FRing Opening{-.659,0,1.051,.133,.104,.98};
-        Loft(Accent,{{-.96,0,.905,.089,.087},{-.78,0,1.032,.155,.129},Opening},nullptr,0,true);
-        Duct(Accent,Carbon,Dark,Opening,.078);
-    }
-
-    for (double S : {-1.,1.})
-    {
-        const auto& In=Style.side;
-        const FRing Opening{In.x,In.y*S,In.z,In.halfWidth,In.halfHeight,In.rounding,In.taper};
-        if (bSilver)
+        const auto SideStation=[&](int32 I)
         {
-            // A tall, thin intake body with an individual outboard floor fence.
-            Loft(Shell,{{-1.462,S*.28,.268,.103,.097},{-1.069,S*.381,.31,.144,.133},
-                        {-.668,S*.42,.302,.181,.188},{-.338,S*.442,.356,.17,.209},
-                        {.051,S*.464,.37,.136,.182,.56},Opening},&Accent,11,true);
-            Loft(Carbon,{{-1.017,S*.748,.119,.018,.048},{-.485,S*.77,.158,.017,.087},
-                         {.296,S*.778,.103,.012,.036}},&Accent,3);
-            Tube(Accent,{-.93,S*.468,.396},{-.369,S*.545,.508},.012);
-            Tube(Accent,{-.369,S*.545,.508},{.19,S*.531,.51},.012);
-        }
-        else if (bScarlet)
+            const auto& P=Pod[I];
+            return FRing{P.x,S*P.y,P.z,P.width,P.height,P.roundness,P.taper};
+        };
+        const FRing Mouth=SideStation(8);
+        Loft(SideColour,{SideStation(0),SideStation(1),SideStation(2),SideStation(3),
+             SideStation(4),SideStation(5),SideStation(6),SideStation(7),Mouth},nullptr,0,true);
+        Duct(bBlue?Shell:Carbon,Carbon,Dark,Mouth,.092);
+        // Lay paint into the same ring tessellation. Clipping the longitudinal
+        // bands at each facet keeps marks flush at very low viewing angles.
+        auto Ribbon=[&](FSurface& Skin, double Arc0,double Arc1, int32 First,int32 Last)
         {
-            // Broad shoulder, a deep lower scoop and an overhanging lip.
-            Loft(Shell,{{-1.494,S*.33,.289,.119,.092},{-1.21,S*.414,.335,.177,.139},
-                        {-.939,S*.531,.402,.261,.165,.69,.15},{-.462,S*.544,.435,.286,.184,.61,.21},
-                        {.096,S*.551,.461,.292,.154,.59,.23},{.312,S*.549,.478,.28,.122,.55,.16},
-                        Opening},&Accent,13,true);
-            Loft(Carbon,{{-.739,S*.421,.178,.141,.087},{-.189,S*.461,.207,.177,.102},
-                         {.371,S*.465,.249,.15,.059}},&Accent,8);
-            Tube(Carbon,{In.x+.008,S*.304,In.z},{In.x+.008,S*.788,In.z},.012);
-            for (int32 I=0; I<3; ++I)
-                Loft(Carbon,{{-.18,S*(.68+.056*I),.124,.009,.052},
-                             {.356,S*(.62+.063*I),.178,.01,.102}});
+            for (int32 I=First; I<Last; ++I)
+            {
+                const auto P=SideStation(I), Q=SideStation(I+1);
+                Skin.Quad(Curve(P,Arc0,S,.003),Curve(Q,Arc0,S,.003),
+                          Curve(Q,Arc1,S,.003),Curve(P,Arc1,S,.003),{0,S,.2});
+            }
+        };
+        if (bBlue)
+        {
+            // L-shaped inlet: a low upper slot plus a separate vertical
+            // throat against the chassis, below the extended overhang.
+            const FRing Slot{.443,S*.391,.363,.048,.147,.49,.02};
+            Loft(Shell,{{-.117,S*.352,.317,.095,.195,.5},{.285,S*.368,.36,.067,.141,.49},Slot},
+                 nullptr,0,true);
+            Duct(Carbon,Carbon,Dark,Slot,.062);
+            Loft(Shell,{{.277,S*.548,.537,.242,.033,.46},{.428,S*.556,.537,.242,.016,.51},
+                        {.513,S*.562,.536,.218,.009,.47}});
+            Ribbon(Fairings,8,9,2,8);
+            Ribbon(Fairings,9,10,2,8);
+            Ribbon(Accent,10,10.55,2,8);
+            // The pod shoulder encloses the twin high cooling exits.
+            const FRing Cooling{-1.484,S*.197,.648,.123,.059,.66};
+            Loft(Shell,{Cooling,{-1.258,S*.253,.716,.111,.081,.65},
+                 {-1.064,S*.266,.762,.106,.091,.75},{-.873,S*.251,.79,.099,.111},
+                 {-.681,S*.239,.779,.082,.101},{-.53,S*.236,.705,.061,.061}},&Fairings,5);
+            const FRing Exit{-1.487,S*.197,.648,.107,.048,.7};
+            Loft(Dark,{Exit,{-1.477,S*.197,.648,.103,.05,.7}});
         }
         else
         {
-            Loft(Shell,{{-1.51,S*.318,.277,.104,.096},{-1.261,S*.406,.305,.155,.151},
-                        {-.981,S*.501,.337,.235,.198},{-.591,S*.534,.369,.267,.219},
-                        {-.161,S*.539,.396,.275,.209},{.178,S*.541,.414,.266,.164},
-                        Opening},&Accent,7,true);
-            Loft(Carbon,{{-.947,S*.632,.135,.028,.077},{-.056,S*.708,.124,.034,.047},
-                         {.295,S*.747,.119,.022,.061}},&Accent,5);
+            // Forward-projecting lower lips. The W15 carries silver above
+            // a black underbody, the Ferrari a second slim yellow pinline.
+            const double Z=Mouth.Z-Mouth.Height;
+            Loft(bSilver?Accent:Shell,{{Mouth.X-.135,S*.524,Z-.016,Mouth.Width+.039,.037,.45},
+                 {Mouth.X-.016,S*.559,Z,Mouth.Width+.012,.011,.42},
+                 {Mouth.X+(bSilver?.065:.091),S*.557,Z+.006,Mouth.Width-.017,.006,.45}});
+            if (bSilver)
+            {
+                for(int32 N=2;N<7;++N) Ribbon(Shell,N,N+1,2,8);
+                Ribbon(Accent,7,8,1,8);
+                Ribbon(Accent,12,12.45,2,8);
+            }
+            else
+            {
+                Ribbon(Accent,7,8,1,8);
+                Ribbon(Fairings,8,9,1,8);
+                Ribbon(Carbon,13,14,2,8);
+            }
         }
-        Duct(bScarlet?Carbon:Accent,Carbon,Dark,Opening,.118);
-        Tube(Accent,{-1.115,S*.782,.094},{.39,S*.805,.093},.012);
-        Loft(Shell,{{-.776,S*.299,.619,.096,.128},{-.357,S*.324,.614,.065,.096},
-                    {.12,S*.289,.586,.072,.088},{.323,S*.267,.53,.043,.06}},&Accent,3);
-        // Cooling louvres follow the upper surface of each sidepod.
-        const int32 Slats=bSilver ? 4 : (bScarlet ? 8 : 6);
-        for (int32 J=0; J<Slats; ++J)
+        // Diagonal graphic following the tumblehome. The lower section has
+        // enough reverse curvature that each strip needs its own ring sample.
+        if (!bScarlet)
         {
-            const double X=-.21-J*.065;
-            const double Y=bSilver ? .43 : .53;
-            const double Z=bSilver ? .568-J*.011 : (bScarlet ? .635-J*.004 : .607-J*.003);
-            Tube(Carbon,{X,S*(Y-.055),Z-.008},{X-.057,S*(Y+(bSilver?.095:.163)),Z-.049},.013);
+            for(int32 I=3;I<=6;++I)
+            {
+                const auto P=SideStation(I), Q=SideStation(I+1);
+                auto OnPod=[&](double T, double Arc)
+                {
+                    return Curve(P,Arc,S,.004)*(1.-T)+Curve(Q,Arc,S,.004)*T;
+                };
+                if (bBlue)
+                {
+                    const double Start=I==3 ? .26 : .12;
+                    const double W=I==3 ? .29 : .43;
+                    Fairings.Quad(OnPod(Start,10.9),OnPod(Start+W,10.9),
+                        OnPod(Start+W-.14,12.),OnPod(Start-.11,12.),{0,S,-.1});
+                }
+                else
+                {
+                    for(int32 K=0;K<3;++K)
+                    {
+                        const double T=.07+.304*K;
+                        Alloy.Quad(OnPod(T,9),OnPod(T+.095,9),
+                            OnPod(T+.195,9.71),OnPod(T+.061,9.71),{0,S,0});
+                        Accent.Quad(OnPod(T+.077,9.93),OnPod(T+.195,9.93),
+                            OnPod(T+.239,10.33),OnPod(T+.134,10.33),{0,S,0});
+                    }
+                }
+            }
         }
-        // Far enough forward to see the mirror backs at the cockpit FOV.
-        Tube(Carbon,{.071,S*.29,.601},{.254,S*.552,.727},.016);
-        Loft(Shell,{{.191,S*.569,.726,.104,.045},{.269,S*.569,.725,.101,.043},
-                    {.317,S*.569,.724,.061,.023}},&Accent,5);
+        // Upper louvres run tangentially along the pod at the same sampled
+        // stations as the body instead of hovering as individual cylinders.
+        for(int32 K=3;K<=5;++K)
+        {
+            const auto P=SideStation(K), Q=SideStation(K+1);
+            const int32 Vanes=bBlue?3:(bSilver?4:2);
+            auto Point=[&](double T,double Arc)
+            {
+                return Curve(P,Arc,S,.004)*(1.-T)+Curve(Q,Arc,S,.004)*T;
+            };
+            for(int32 J=0;J<Vanes;++J)
+            {
+                for(int32 N=0;N<3;++N)
+                {
+                    const double T=(J+.481-.062*N)/Vanes;
+                    const double Arc=N+.68;
+                    Carbon.Quad(Point(T,Arc),Point(T+.27/Vanes,Arc),
+                        Point(T+.208/Vanes,Arc+1),Point(T-.062/Vanes,Arc+1),{0,S*.51,1});
+                }
+            }
+        }
+        // Widened cockpit lip, floor front fences, brake ducts and a rolled
+        // edge returning beneath the coke-bottle section.
+        Loft(Shell,{{-.816,S*.287,.609,.109,.123},{-.714,S*.301,.641,.092,.115},
+                    {-.341,S*.302,.613,.078,.085},{.127,S*.288,.593,.061,.081},
+                    {.385,S*.247,.557,.056,.076}},&Accent,4);
+        Loft(Carbon,{{-1.102,S*.694,.086,.032,.013},{-.873,S*.784,.119,.054,.014},
+                     {-.601,S*.811,.136,.052,.017},{-.138,S*.834,.112,.031,.015},
+                     {.241,S*.851,.099,.018,.019}});
+        for (int32 K=0; K<4; ++K)
+        {
+            const double Y=.483+K*.097;
+            Loft(Carbon,{{-.122,S*(Y+.047),.146,.005,.078,.41},{.215,S*(Y+.026),.169,.007,.107,.39},
+                         {.437,S*(Y+.016),.149,.006,.078,.43},{.627-K*.047,S*Y,.111,.004,.039,.52}});
+        }
+        for(int32 K=0;K<5;++K)
+            Fairing(Carbon,{.234-K*.076,S*.768,.086},{.182-K*.078,S*.853,.129},.014,.005);
+        Tube(bBlue?Fairings:Accent,{-.912,S*.813,.083},{.31,S*.811,.084},.005);
+        // Mirror stalks and covers. The reflector retains its original UVs.
+        Fairing(Carbon,{.071,S*.29,.601},{.254,S*.552,.727},.024,.012);
+        Tube(Carbon,{.319,S*.56,.536},{.257,S*.597,.697},.008);
+        Loft(Shell,{{.191,S*.569,.726,.104,.045},{.241,S*.569,.725,.107,.044,.64},
+                    {.298,S*.569,.725,.093,.033,.55},{.32,S*.569,.724,.067,.016}},&Accent,5);
         Loft(Alloy,{{.184,S*.569,.727,.095,.034},{.192,S*.569,.727,.094,.035}});
 
         for (double X : {Rear,Front})
@@ -316,101 +582,169 @@ void AShanghaiCar::BuildCar()
             const bool bForward=X==Front;
             const double Hub=S*Drive.car.setup.track*.5;
             const double Pickup=bForward ? Style.frontPickup : Style.rearPickup;
-            const double Arm=bSilver ? .403 : (bScarlet ? .542 : .484);
-            Tube(Carbon,{X-Arm,S*.084,.347},{X,Hub,.251},.023);
-            Tube(Carbon,{X+.184,S*.065,bForward?.324:.26},{X,Hub,.251},.023);
-            Tube(Carbon,{X-Arm*.83,S*.075,bForward?.464:.427},{X,Hub,.431},.022);
-            Tube(Carbon,{X+.18,S*.065,bForward?.389:.41},{X,Hub,.431},.022);
-            Tube(Alloy,{X-.352,S*.079,Pickup},{X,Hub,Pickup>.4?.248:.462},.016);
-            Tube(Dark,{X+.075,S*.089,.357},{X+.082,Hub,.351},.014);
-            Tube(Carbon,{X,Hub*.807,.36},{X,Hub,.36},.093);
+            const double Arm=bSilver ? .46 : (bScarlet ? .542 : .484);
+            const double Edge=Hub-S*(bForward?.143:.179);
+            Fairing(Carbon,{X-Arm,S*.084,.327},{X,Edge,.231},.046,.012);
+            Fairing(Carbon,{X+.184,S*.065,bForward?.294:.268},{X,Edge,.231},.039,.013);
+            Fairing(Carbon,{X-Arm*.86,S*.075,bForward?.473:.421},{X,Edge,.451},.051,.013);
+            Fairing(Carbon,{X+.193,S*.065,bForward?.393:.413},{X,Edge,.451},.035,.011);
+            Fairing(Carbon,{X-.352,S*.079,Pickup},{X,Edge,Pickup>.4?.242:.468},.024,.014);
+            Fairing(Dark,{X+.075,S*.089,.357},{X+.082,Edge,.351},.025,.009);
+            Tube(Carbon,{X,Edge-S*.049,.36},{X,Hub,.36},.141);
+            Tube(Carbon,{X,Edge-S*.014,.231},{X,Edge-S*.014,.455},.029);
+            if (!bForward) Tube(Carbon,{X,S*.183,.36},{X,Edge,.36},.037);
+            const FRing Brake{X+.144,Edge-S*.021,.383,.029,.074,.57,.017};
+            Loft(Carbon,{{X-.007,Edge-S*.024,.374,.037,.082},Brake},nullptr,0,true);
+            Duct(Carbon,Carbon,Dark,Brake,.048);
+            // The deflector turns with the upright, never with the spinning rim.
+            // Simplified opponents retain the part in the static carbon mesh.
+            if(bForward)
+            {
+                FSurface Moving;
+                FSurface& Shield=bRival?Carbon:Moving;
+                for (int32 K=0; K<14; ++K)
+                {
+                    auto Arc=[&](int32 J,double Y)
+                    {
+                        const double T=-.91+J*.107;
+                        return FVector(X+.379*FMath::Sin(T),Edge+S*Y,.36+.379*FMath::Cos(T));
+                    };
+                    Shield.Quad(Arc(K,-.027),Arc(K,.043),Arc(K+1,.043),Arc(K+1,-.027),{0,0,1});
+                    Shield.Quad(Arc(K,-.027),Arc(K+1,-.027),Arc(K+1,.043),Arc(K,.043),{0,0,-1});
+                    Shield.Quad(Arc(K,-.027),Arc(K+1,-.027),Arc(K+1,-.027)-FVector(0,0,.039),
+                                Arc(K,-.027)-FVector(0,0,.039),{0,-S,0});
+                }
+                Tube(Shield,{X-.123,Edge-S*.019,.71},{X-.073,Edge-S*.019,.441},.014);
+                if(!bRival)
+                {
+                    const FVector Pivot=FVector(X,Hub,.36)*100.;
+                    for(FVector& Point:Moving.Positions) Point-=Pivot;
+                    auto* Guard=Deflectors[S<0.?0:1].Get();
+                    Moving.Upload(Guard,0,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+                    Guard->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
+                }
+            }
         }
 
-        // Separate front profiles with curved, swept and near-planar flaps.
         for (int32 J=0; J<Wing.blades; ++J)
         {
             auto Edge=[&](int32 K, bool bTrailing)
             {
-                const double U=K/16.;
+                const double U=K/28.;
                 const auto P=Wing.sample(U,J,bTrailing);
-                return FVector(P.x,S*.966*U,P.z);
+                return FVector(P.x,S*.972*U,P.z);
             };
-            for (int32 K=0; K<16; ++K)
+            FSurface& Foil=J==Wing.blades-1 ? Shell : Carbon;
+            Blade(Foil,Dark,bBlue?Fairings:Accent,28,Edge,J==0?.008:.005,J==0 || J==3);
+            for (int32 K:{7,16,24})
             {
-                const FVector A=Edge(K,false), B=Edge(K,true), C=Edge(K+1,true), D=Edge(K+1,false);
-                FSurface& Foil=J==Wing.blades-1 ? Shell : (J==0 && bSilver ? Accent : Carbon);
-                Foil.Quad(A,B,C,D,{0,0,1});
-                Dark.Quad(A,B,C,D,{0,0,-1});
-                Tube(J==0 ? Accent : Carbon,A,D,.007);
+                if (J==0) continue;
+                const auto P=Wing.sample(K/28.,J-1,true);
+                Tube(Carbon,{P.x,S*.972*K/28.,P.z},Edge(K,false),.004);
             }
         }
         const auto End=Wing.sample(1.,Wing.blades-1,true);
         const auto Start=Wing.sample(1.,0,false);
-        const double FenceTop=End.z+(bScarlet?.073:.034);
-        Loft(Shell,{{End.x-.009,S*.957,(FenceTop+.071)*.5,.015,(FenceTop-.071)*.5},
-                    {2.466,S*.957,(FenceTop+.054)*.5,.017,(FenceTop-.087)*.5},
-                    {Start.x+.019,S*.957,Start.z+.019,.014,.079}},&Accent,bSilver ? 12 : 5);
-        if (bScarlet)
-            Tube(Accent,{End.x,S*.951,FenceTop-.024},{2.562,S*.952,.311},.013);
-        Tube(Carbon,{2.297,S*.063,Nose.height+.089},{2.59,S*.107,.1},.023);
+        const double FenceTop=End.z+.036;
+        Loft(Shell,{{End.x-.012,S*.969,FenceTop-.066,.009,.064,.44},
+                {End.x+.035,S*.969,FenceTop-.114,.011,.114,.49},
+                {2.418,S*.972,FenceTop-.136,.011,.128,.47},
+                {2.548,S*.967,Start.z+.049,.012,.105,.52},
+                {Start.x,S*.954,Start.z+.015,.009,.067,.68}},&Accent,4);
+        Loft(Carbon,{{End.x-.034,S*.96,.083,.031,.011,.38},{2.471,S*.964,.075,.03,.008,.39},
+                     {Start.x,S*.951,.094,.034,.009,.36}});
+        Tube(Carbon,{End.x+.061,S*.941,.243},{End.x+.179,S*.978,.23},.009);
+        // Nose attachment points on the second and third flap.
+        const auto FrontPost=Wing.sample(.052,1,false);
+        Tube(Carbon,{2.418,S*.044,Nose.height+.024},{FrontPost.x,S*.052,FrontPost.z},.018);
+        Tube(Carbon,{2.303,S*.071,Nose.height+.109},{2.405,S*.115,.235},.016);
 
-        // Endplate depth and the support layout follow each rear wing.
+        // Swept rear wing endplates. Two pillars on SF-24, a central spine
+        // below the other two wings. Secondary beam wing below the diffuser.
         const double Top=Tail.height;
-        Loft(Shell,{{-2.609,S*Tail.halfSpan,Top-.146,.015,.171},
-                    {-2.419,S*Tail.halfSpan,Top-.207,.016,.212},
-                    {-2.152,S*Tail.halfSpan,Top-.236,.012,.083}},&Accent,bScarlet?4:9);
-        if (!bSilver)
-        {
-            const double Mount=bScarlet ? .26 : .123;
-            const double U=Mount/Tail.halfSpan;
-            const double Contact=Top-Tail.bowl*(1-U*U)-.121*.193/(Tail.depth*.81);
-            Tube(Carbon,{-1.843,S*.124,.318},{-2.39,S*Mount,Contact},.037);
-        }
+        ModelCode(bSilver?Dark:(bBlue?Accent:Fairings),Variant,S,Tail.halfSpan,Top+.025);
+        Loft(Shell,{{-2.601,S*Tail.halfSpan,Top-.097,.011,.087,.44},
+                    {-2.547,S*Tail.halfSpan,Top-.164,.012,.161,.39},
+                    {-2.401,S*Tail.halfSpan,Top-.209,.014,.197,.43},
+                    {-2.246,S*Tail.halfSpan,Top-.261,.011,.137,.43},
+                    {-2.131,S*Tail.halfSpan,Top-.322,.009,.062,.41}},&Accent,4);
+        Loft(Carbon,{{-2.448,S*Tail.halfSpan,.492,.011,.159,.55},
+                     {-2.279,S*Tail.halfSpan,.476,.014,.185,.47},
+                     {-2.194,S*.487,.402,.009,.102,.55}});
+        for (int32 K=0; K<6; ++K)
+            Stop.Box({-2.606,S*Tail.halfSpan,Top-.149+K*.022},{.004,.009,.007});
+        for(double X:{-2.476,-2.435,-2.394})
+            Tube(Carbon,{X,S*(Tail.halfSpan+.014),Top-.295},
+                        {X+.038,S*(Tail.halfSpan+.014),Top-.255},.005);
+        if (bScarlet)
+            Loft(Carbon,{{-2.401,S*.152,.736,.016,.067,.42},
+                {-2.304,S*.149,.539,.021,.205,.49},{-1.976,S*.116,.397,.014,.092,.41}});
 
         FVector Prev(-.748,S*.298,.697);
-        for (FVector Next : {FVector(-.599,S*.297,.963),FVector(-.479,S*.293,.992),
-                             FVector(-.218,S*.281,.989),FVector(.017,S*.217,.975),
-                             FVector(.121,S*.119,.94),FVector(.163,0,.922)})
+        for (FVector Next : {FVector(-.679,S*.303,.829),FVector(-.599,S*.297,.96),
+                             FVector(-.567,S*.297,.981),FVector(-.519,S*.296,.991),
+                             FVector(-.427,S*.293,.993),FVector(-.218,S*.281,.989),
+                             FVector(-.084,S*.249,.984),FVector(.017,S*.213,.969),
+                             FVector(.092,S*.156,.951),FVector(.141,S*.084,.933),
+                             FVector(.163,0,.922)})
         {
-            Tube(Halo,Prev,Next,.028);
+            Tube(Halo,Prev,Next,.029);
             Prev=Next;
         }
     }
 
-    if (bSilver)
-        Loft(Carbon,{{-2.415,0,.714,.037,.068},{-2.211,0,.54,.038,.084},
-                     {-1.805,0,.344,.059,.089}});
-    // A curved rear wing and slotted flap. Deeper Scarlet package has a
-    // third plane, and Silver uses just two shallow planes.
-    for (int32 J=0; J<(bScarlet ? 3 : 2); ++J)
+    if(!bScarlet)
+        Loft(Carbon,{{-2.473,0,.658,.026,.097,.52},{-2.351,0,.564,.032,.211,.44},
+                     {-2.184,0,.447,.034,.171,.49},{-1.856,0,.354,.052,.104}});
+    for (int32 J=0; J<2; ++J)
     {
-        auto RearEdge=[&](int32 K, bool bLeading)
+        auto RearEdge=[&](int32 K,bool bTrailing)
         {
-            const double U=K/16.;
+            const double U=K/20.-1.;
             const double Z=Tail.height-Tail.bowl*(1-U*U);
-            const double X=-2.583+J*Tail.depth*.61+(bLeading?Tail.depth*.81:0);
-            return FVector(X,U*Tail.halfSpan,Z-J*.097-(bLeading?.121:0.));
+            const double Chord=Tail.depth*(1.-.22*U*U);
+            const double X=-2.583+.026*U*U+J*Chord*.56;
+            return FVector(X+(bTrailing?0.:Chord*.716),U*Tail.halfSpan,Z-J*.112-(bTrailing?0.:.139));
         };
-        for (int32 K=-16; K<16; ++K)
+        Blade(J==0?Shell:Carbon,Carbon,Accent,40,RearEdge,.008,J==0);
+        auto BeamEdge=[&](int32 K,bool bTrailing)
         {
-            const FVector A=RearEdge(K,false), B=RearEdge(K,true);
-            const FVector C=RearEdge(K+1,true), D=RearEdge(K+1,false);
-            (J==0?Shell:Carbon).Quad(A,B,C,D,{0,0,1});
-            Carbon.Quad(A,B,C,D,{0,0,-1});
-            Tube(J==0 ? Accent : Carbon,A,D,.009);
-        }
+            const double U=K/12.-1.;
+            return FVector(-2.446+.156*J+(bTrailing?0.:.176),U*.537,
+                .473-.087*J+.033*U*U-(bTrailing?0.:.095));
+        };
+        Blade(Carbon,Dark,Accent,24,BeamEdge,.005,false);
     }
-    Loft(Carbon,{{-2.248,0,.355,.505,.028},{-2.07,0,.222,.491,.039}});
-    const int32 Fins=bSilver?2:(bScarlet?4:3);
-    for (int32 J=-Fins; J<=Fins; ++J)
-        Loft(Carbon,{{-2.242,J*.453/Fins,.133,.009,.103},{-1.976,J*.453/Fins,.086,.01,.042}});
-    Accent.Box({-2.251,0,.314},{.035,.065,.036});
-    for (double S : {-1.,1.})
+    // The rear element leading edge is reinforced where each endplate meets
+    // the foil, and the spar carries a short, high-contrast race stripe.
+    for(double S:{-1.,1.})
     {
-        const FRing Pipe{-2.293,S*.069,.442,.051,.051,.99};
-        Loft(Alloy,{Pipe,{-2.062,S*.069,.429,.053,.053,.99}});
-        Loft(Dark,{{-2.296,S*.069,.442,.044,.044,.99},{-2.29,S*.069,.442,.044,.044,.99}});
+        const double Y=S*Tail.halfSpan;
+        Loft(Carbon,{{-2.472,Y-S*.025,Tail.height-.186,.017,.069,.51},
+                     {-2.329,Y-S*.023,Tail.height-.229,.021,.078,.57},
+                     {-2.242,Y-S*.026,Tail.height-.294,.028,.048,.59}});
+        Tube(Accent,{-2.581,Y+S*.012,Tail.height-.049},{-2.382,Y+S*.012,Tail.height-.042},.006);
     }
+    // DRS linkage shroud, pivot and actuator. Flap is static in this mesh.
+    Loft(Carbon,{{-2.574,0,Tail.height-Tail.bowl-.035,.027,.021},
+         {-2.448,0,Tail.height-Tail.bowl-.093,.034,.048},
+         {-2.286,0,Tail.height-Tail.bowl-.197,.028,.054},
+         {-2.201,0,Tail.height-Tail.bowl-.282,.019,.021}});
+    Tube(Alloy,{-2.554,0,Tail.height-Tail.bowl-.019},{-2.404,0,Tail.height-Tail.bowl-.12},.009);
+    Tube(Alloy,{-2.526,-.041,Tail.height-Tail.bowl-.046},{-2.526,.041,Tail.height-Tail.bowl-.046},.011);
+
+    Loft(Carbon,{{-2.269,0,.363,.511,.029,.37},{-2.163,0,.289,.514,.017,.35},
+                 {-2.032,0,.206,.504,.039,.37}});
+    for (int32 J=-4; J<=4; ++J)
+        Loft(Carbon,{{-2.266,J*.121,.209,.006,.135,.36},{-2.148,J*.118,.151,.008,.094,.37},
+                     {-1.967,J*.114,.086,.008,.039,.44}});
+    Dark.Box({-2.278,0,.261},{.045,.061,.086});
+    for(int32 I=-2; I<=2; ++I)
+        for(int32 J=-1; J<=1; ++J)
+            Stop.Box({-2.326,.032*J,.26+.028*I},{.004,.013,.011});
+    const FRing Pipe{-2.321,0,.439,.072,.063,.99};
+    Loft(Alloy,{Pipe,{-2.227,0,.436,.067,.061,.99},{-2.015,0,.434,.061,.059,.99}});
+    Loft(Dark,{{-2.322,0,.439,.063,.055,.99},{-2.293,0,.439,.064,.055,.99}});
 
     Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
     Loft(Helmet,{{-.695,0,.721,.149,.101},{-.52,0,.704,.216,.127},{-.311,0,.632,.151,.095}});
@@ -420,16 +754,23 @@ void AShanghaiCar::BuildCar()
     Loft(Visor,{{-.508,0,.89,.161,.053},{-.393,0,.89,.153,.063},
                 {-.296,0,.882,.109,.051},{-.271,0,.877,.069,.031}});
 
-    const FLinearColor Bodies[] = {{.009f,.029f,.143f},{.463f,.546f,.61f},{.601f,.006f,.014f}};
-    const FLinearColor Stripes[] = {{1.f,.124f,.004f},{.007f,.67f,.51f},{1.f,.7f,.071f}};
-    Shell.Upload(Body,0,CoachPaint,Bodies[Drive.paint]);
-    Carbon.Upload(Body,1,Paint,{.018f,.022f,.028f},2.f,.36f,.13f);
-    Accent.Upload(Body,2,CoachPaint,Stripes[Drive.paint]);
-    Alloy.Upload(Body,3,Paint,{.245f,.278f,.31f},0.f,.23f,.72f);
-    Dark.Upload(Body,4,Paint,{.003f,.004f,.008f});
-    Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.63f,.008f) : FLinearColor(.86f,.89f,.92f));
-    Visor.Upload(Body,6,Paint,{.014f,.058f,.115f});
-    Halo.Upload(Body,7,Paint,{.012f,.018f,.026f});
+    const FLinearColor Bodies[]={{.008f,.019f,.063f},{.436f,.535f,.588f},{.655f,.007f,.011f}};
+    const FLinearColor Stripes[]={{1.f,.536f,.002f},{.002f,.633f,.482f},{1.f,.625f,.028f}};
+    const FLinearColor Highlights[]={{.871f,.012f,.024f},{.535f,.008f,.018f},{.937f,.95f,.935f}};
+    Shell.Upload(Body,0,CoachPaint,Bodies[Variant],0.f,bBlue?.41f:.24f,bSilver?.62f:.15f);
+    Carbon.Upload(Body,1,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+    Accent.Upload(Body,2,CoachPaint,Stripes[Variant],0.f,.28f,.12f);
+    Alloy.Upload(Body,3,Paint,{.253f,.28f,.309f},0.f,.24f,.83f);
+    Dark.Upload(Body,4,Paint,{.004f,.005f,.008f},0.f,.54f,.06f);
+    Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.62f,.012f) : FLinearColor(.86f,.89f,.92f));
+    Visor.Upload(Body,6,Paint,{.014f,.058f,.115f},0.f,.12f,.68f);
+    Halo.Upload(Body,7,Paint,{.013f,.018f,.024f},2.f,.4f,.19f);
+    Fairings.Upload(Body,9,CoachPaint,Highlights[Variant],0.f,.31f,.08f);
+    White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
+    Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
+    FSurface TeamInk;
+    RearLettering(TeamInk,Tail,Variant);
+    TeamInk.Upload(Body,12,Paint,bSilver?FLinearColor(.015f,.74f,.52f):FLinearColor(.97f,.97f,.96f),0.f,.37f,.06f);
 
     // One wide rear feed, split with slight overlap. The right vector of the rear
     // camera points left, so reverse the texture horizontally on the mirror glass.

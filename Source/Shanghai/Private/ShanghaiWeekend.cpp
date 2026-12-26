@@ -7,6 +7,26 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "Camera/CameraComponent.h"
+
+void AShanghaiCar::UpdateDriverView()
+{
+    if (bFixedView || Screen!=EDriveScreen::Racing || bGarage) return;
+    const auto& Eye=DriverView;
+    if (bCockpit)
+    {
+        Camera->SetRelativeLocationAndRotation(FVector(-51.+Eye.surge,Eye.sway,98.5+Eye.lift),
+            FRotator(-7.+Eye.pitch,Eye.glance,Eye.bank));
+        Camera->SetFieldOfView(94.f);
+    }
+    else
+    {
+        // Ease towards the corner exit while keeping the rear axle framed.
+        Camera->SetRelativeLocationAndRotation(FVector(-734.+Eye.surge*4.,-Eye.glance*6.,266.+Eye.lift*.42),
+            FRotator(-12.+Eye.pitch*.27,Eye.glance*.66,Eye.bank*.23));
+        Camera->SetFieldOfView(static_cast<float>(78.+Eye.lens*5.2));
+    }
+}
 
 void AShanghaiCar::StopRumble()
 {
@@ -23,17 +43,26 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     Drive.drsRequest=Wing;
     if(Race.phase!=RacePhase::Idle)
     {
+        const auto Before=Race.phase;
         Race.advance(Drive,Delta,Demand);
+        if (Before!=Race.phase && (Race.phase==RacePhase::Grid || Race.phase==RacePhase::Finished))
+        {
+            WheelController.Suspend();
+            DriverView={};
+            StopRumble();
+        }
     }
     else
     {
-        Drive.wetness=FMath::FInterpConstantTo(Drive.wetness,WetTarget,Delta,.09);
-        Drive.advance(Delta,Demand);
+        Drive.advance(Delta,Demand,WetTarget);
         BestTimes[Drive.paint]=Drive.run.bestLap;
     }
     if(bTelemetry) WriteTelemetry();
-    const float Vibration=static_cast<float>(FMath::Clamp(
-        (.44*Drive.kerbSound+.30*Drive.looseSound+.18*Drive.car.slip)*Drive.car.speed/25.,0.,.55));
+    const auto& Vehicle=Drive.car;
+    const double FrontLock=FMath::Max(Vehicle.wheels[0].brakeLock,Vehicle.wheels[1].brakeLock);
+    DriverView.advance(Delta,Vehicle.speed,Vehicle.longitudinalAccel,Vehicle.lateralAccel,
+        Vehicle.yawRate,Drive.kerbSound,Drive.looseSound,Vehicle.slip,FrontLock,Vehicle.frontTrailTorque());
+    const float Vibration=static_cast<float>(FMath::Min(.55,DriverView.buzz));
     if(Vibration>.025f && CaptureFrame==0 && Race.phase!=RacePhase::Finished)
     {
         if(auto* PC=Cast<APlayerController>(GetController()))
@@ -43,6 +72,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     else StopRumble();
     RaceAudio->UpdateDrive(Drive);
     ApplyPose();
+    UpdateDriverView();
 }
 
 void AShanghaiCar::WriteTelemetry()
@@ -83,54 +113,73 @@ void AShanghaiCar::UpdateField()
     }
     // One component per opponent. Bake wheel offsets once. Opponents use a
     // lighter rigid mesh and do not allocate cameras or duplicate the simulation.
+    if (RivalPaint!=Drive.paint)
+    {
+        for(auto& Old : Rivals) if(Old) Old->DestroyComponent();
+        Rivals.Reset();
+        RivalPaint=Drive.paint;
+    }
     if(Rivals.IsEmpty())
     {
-        const FLinearColor Colours[]={{.97f,.23f,.008f},{.02f,.11f,.68f},{.018f,.28f,.17f},
-                                      {.59f,.02f,.10f},{.70f,.77f,.87f}};
-        for(int32 Index=0;Index<5;++Index)
+        // Bake each of the three real profile meshes once, twice per team on
+        // the grid including the player. Never alter the live car components.
+        TGuardValue<int32> SavePaint(Drive.paint,Drive.paint);
+        TGuardValue<int32> SaveMark(ShownCompound,ShownCompound);
+        TGuardValue<TObjectPtr<UProceduralMeshComponent>> SaveBody(Body,
+            TObjectPtr<UProceduralMeshComponent>(NewObject<UProceduralMeshComponent>(this)));
+        TGuardValue<TArray<TObjectPtr<UProceduralMeshComponent>>> SaveWheels(Wheels,
+            TArray<TObjectPtr<UProceduralMeshComponent>>{});
+        for(int32 Wheel=0;Wheel<4;++Wheel)
+            Wheels.Add(NewObject<UProceduralMeshComponent>(this));
+        for(int32 Team=0;Team<3;++Team)
         {
-            auto* Part=NewObject<UProceduralMeshComponent>(Raceway);
-            Part->SetupAttachment(Raceway->GetRootComponent());
-            Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Part->RegisterComponent();
-            Rivals.Add(Part);
-            for(int32 J=0;J<8;++J)
+            Drive.paint=Team;
+            BuildCar(true);
+            for(int32 Seat=0;Seat<2;++Seat)
             {
-                if(const FProcMeshSection* Shell=Body->GetProcMeshSection(J))
-                    Part->SetProcMeshSection(J,*Shell);
-                Part->SetMeshSectionVisible(J,true);
-                if(J==0 || J==2)
+                if(Team==RivalPaint && Seat==0) continue;
+                const int32 Index=Rivals.Num();
+                auto* Part=NewObject<UProceduralMeshComponent>(Raceway);
+                Part->SetupAttachment(Raceway->GetRootComponent());
+                Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Part->RegisterComponent();
+                Rivals.Add(Part);
+                for(int32 J=0;J<Body->GetNumSections();++J)
                 {
-                    auto* Tint=UMaterialInstanceDynamic::Create(CoachPaint,Part);
-                    Tint->SetVectorParameterValue(TEXT("Color"),J==0?Colours[Index]:Colours[(Index+2)%5]);
-                    Part->SetMaterial(J,Tint);
+                    // Skip the live mirror texture and hide the shared race number on the second car.
+                    if(J==8 || (J==10 && Seat==1)) continue;
+                    if(const FProcMeshSection* Shell=Body->GetProcMeshSection(J))
+                    {
+                        Part->SetProcMeshSection(J,*Shell);
+                        Part->SetMeshSectionVisible(J,true);
+                        Part->SetMaterial(J,Body->GetMaterial(J));
+                    }
                 }
-                else Part->SetMaterial(J,Body->GetMaterial(J));
-            }
-            for(int32 W=0;W<4;++W)
-            {
-                auto* Wheel=Wheels[W].Get();
-                for(int32 J=0;J<4;++J)
+                for(int32 W=0;W<4;++W)
                 {
-                    if(!Wheel->GetProcMeshSection(J))continue;
-                    FProcMeshSection Copy=*Wheel->GetProcMeshSection(J);
-                    Copy.SectionLocalBox=FBox(ForceInit);
-                    for(auto& V : Copy.ProcVertexBuffer)
+                    auto* Wheel=Wheels[W].Get();
+                    for(int32 J=0;J<4;++J)
                     {
-                        V.Position+=Wheel->GetRelativeLocation();
-                        Copy.SectionLocalBox+=V.Position;
+                        if(!Wheel->GetProcMeshSection(J))continue;
+                        FProcMeshSection Copy=*Wheel->GetProcMeshSection(J);
+                        Copy.SectionLocalBox=FBox(ForceInit);
+                        for(auto& V : Copy.ProcVertexBuffer)
+                        {
+                            V.Position+=Wheel->GetRelativeLocation();
+                            Copy.SectionLocalBox+=V.Position;
+                        }
+                        const int32 Slot=Body->GetNumSections()+W*4+J;
+                        Part->SetProcMeshSection(Slot,Copy);
+                        if(J==3)
+                        {
+                            auto* Sidewall=UMaterialInstanceDynamic::Create(Paint,Part);
+                            const FLinearColor Band[]={FLinearColor(.8f,.02f,.02f),FLinearColor(.91f,.52f,.01f),
+                                                       FLinearColor(.85f,.88f,.92f)};
+                            Sidewall->SetVectorParameterValue(TEXT("Color"),Band[Index%3]);
+                            Part->SetMaterial(Slot,Sidewall);
+                        }
+                        else Part->SetMaterial(Slot,Wheel->GetMaterial(J));
                     }
-                    const int32 Slot=8+W*4+J;
-                    Part->SetProcMeshSection(Slot,Copy);
-                    if(J==3)
-                    {
-                        auto* Sidewall=UMaterialInstanceDynamic::Create(Paint,Part);
-                        const FLinearColor Band[]={FLinearColor(.8f,.02f,.02f),FLinearColor(.91f,.52f,.01f),
-                                                   FLinearColor(.85f,.88f,.92f)};
-                        Sidewall->SetVectorParameterValue(TEXT("Color"),Band[Index%3]);
-                        Part->SetMaterial(Slot,Sidewall);
-                    }
-                    else Part->SetMaterial(Slot,Wheel->GetMaterial(J));
                 }
             }
         }

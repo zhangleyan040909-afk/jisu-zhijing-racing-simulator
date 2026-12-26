@@ -9,6 +9,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/Texture2D.h"
@@ -59,9 +60,20 @@ AShanghaiCircuit::AShanghaiCircuit()
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetRelativeRotation(FRotator(-39, -37, 0));
     Sun->SetAtmosphereSunLight(true);
+    Sun->SetLightSourceAngle(.84f);
     Sun->SetIntensity(8.0f);
     auto* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Sky"));
     Atmosphere->SetupAttachment(RootComponent);
+    auto* Clouds=CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("HighClouds"));
+    Clouds->SetupAttachment(RootComponent);
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Vapour(
+        TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"));
+    if (Vapour.Succeeded()) Clouds->SetMaterial(Vapour.Object);
+    Clouds->SetLayerBottomAltitude(1.7f);
+    Clouds->SetLayerHeight(3.1f);
+    Clouds->SetViewSampleCountScale(.46f);
+    Clouds->SetReflectionViewSampleCountScale(.24f);
+    Clouds->SetShadowViewSampleCountScale(.36f);
     auto* Fill = CreateDefaultSubobject<USkyLightComponent>(TEXT("Ambient"));
     Fill->SetupAttachment(RootComponent);
     Fill->SetMobility(EComponentMobility::Movable);
@@ -69,8 +81,8 @@ AShanghaiCircuit::AShanghaiCircuit()
     Mist=CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("CircuitHaze"));
     Mist->SetupAttachment(RootComponent);
     Mist->SetMobility(EComponentMobility::Movable);
-    Mist->SetStartDistance(2800.f);
-    Mist->SetFogDensity(.003f);
+    Mist->SetStartDistance(4600.f);
+    Mist->SetFogDensity(.007f);
 }
 
 void AShanghaiCircuit::SetMorning(bool bEnabled)
@@ -89,8 +101,8 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     if (Moisture==Level) return;
     Moisture=Level;
     const float Amount=Level*.01f;
-    KeyLight->SetIntensity((bDawn?9.8f:8.f)-6.3f*Amount);
-    Mist->SetFogDensity(.003f+.037f*Amount);
+    KeyLight->SetIntensity((bDawn?9.8f:7.25f)-5.95f*Amount);
+    Mist->SetFogDensity((bDawn?.010f:.007f)+.045f*Amount);
     for (int32 Index : {1,2,3,4,8,9,10,11,12})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
@@ -120,6 +132,20 @@ AShanghaiCar::AShanghaiCar()
         Wheel->SetupAttachment(RootComponent);
         Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Wheels.Add(Wheel);
+        if(Index<2)
+        {
+            auto* Guard=CreateDefaultSubobject<UProceduralMeshComponent>(
+                FName(*FString::Printf(TEXT("Deflector%d"), Index)));
+            Guard->SetupAttachment(RootComponent);
+            Guard->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Deflectors.Add(Guard);
+            auto* Sleeve=CreateDefaultSubobject<UProceduralMeshComponent>(
+                FName(*FString::Printf(TEXT("Forearm%d"), Index)));
+            Sleeve->SetupAttachment(RootComponent);
+            Sleeve->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Sleeve->SetVisibility(false);
+            Forearms.Add(Sleeve);
+        }
     }
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
         TEXT("/Game/Finishes/M_Surface.M_Surface"));
@@ -140,6 +166,7 @@ AShanghaiCar::AShanghaiCar()
     RearCamera->CaptureSource=ESceneCaptureSource::SCS_SceneColorHDR;
     RearCamera->ShowFlags.SetDynamicShadows(false);
     RearCamera->ShowFlags.SetMotionBlur(false);
+    RearCamera->ShowFlags.SetCloud(false);
     RearCamera->MaxViewDistanceOverride=26000.f;
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("DriverView"));
     Camera->SetupAttachment(RootComponent);
@@ -147,6 +174,10 @@ AShanghaiCar::AShanghaiCar()
     Camera->SetAutoActivate(true);
     Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
     Camera->PostProcessSettings.AutoExposureBias = .1f;
+    Camera->PostProcessSettings.bOverride_AmbientOcclusionIntensity=true;
+    Camera->PostProcessSettings.AmbientOcclusionIntensity=.88f;
+    Camera->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
+    Camera->PostProcessSettings.AmbientOcclusionRadius=68.f;
     RaceAudio = CreateDefaultSubobject<UShanghaiAudio>(TEXT("RaceAudio"));
 }
 
@@ -164,11 +195,14 @@ void AShanghaiCar::BeginPlay()
     BuildCar();
     BuildCockpit();
     BuildGloves();
+    bFixedView=FParse::Param(FCommandLine::Get(),TEXT("FixedCamera"));
     if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
     {
         int32 Gas=2, Brake=5;
         FParse::Value(FCommandLine::Get(),TEXT("GasAxis="),Gas);
         FParse::Value(FCommandLine::Get(),TEXT("BrakeAxis="),Brake);
+        FParse::Value(FCommandLine::Get(),TEXT("WheelRange="),WheelRange);
+        FParse::Value(FCommandLine::Get(),TEXT("WheelLock="),WheelLock);
         WheelController.Open(FParse::Param(FCommandLine::Get(),TEXT("WheelFFB")),Gas,Brake);
     }
     auto* Clay = UMaterialInstanceDynamic::Create(Paint, Body);
@@ -228,12 +262,15 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         RimMaterials.Reset();
         BodyMaterials.Reset();
     }
+    for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
     AdjustCamera();
 }
 
 void AShanghaiCar::AdjustCamera()
 {
     for(int32 I=69;I<=71;++I) SteeringWheel->SetMeshSectionVisible(I,InCockpit());
+    for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(InCockpit());
+    if(InCockpit()) PoseForearms();
     Body->SetMeshSectionVisible(8,InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
@@ -295,12 +332,14 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
 
 void AShanghaiCar::StartDrive(int32 Mode)
 {
+    WheelController.Suspend();
     ShowClay(false);
     bGarage = false;
     bOpeningStage=false;
     Screen=EDriveScreen::Racing;
     Practice = Mode;
-    Motion=WheelMenu=0.f;
+    DriverView={};
+    WheelMenu=0.f;
     Raceway->SetMorning(Mode==5);
     Camera->PostProcessSettings.AutoExposureBias=Mode==5?-.28f:.1f;
     bHolding=false;
@@ -347,14 +386,17 @@ void AShanghaiCar::ApplyPose()
             FMath::RadiansToDegrees(Contact.roll)));
     for (int32 Index = 0; Index < Wheels.Num(); ++Index)
     {
-        const double Yaw = Index < 2 ? FMath::RadiansToDegrees(Car.steering) : 0;
+        const double Yaw = FMath::RadiansToDegrees(Car.roadWheelAngle(Index));
         // Fit residual wheel travel after the support plane accounts for pitch and roll.
         const double X = Index<2 ? Car.setup.frontArm : -Car.setup.rearArm;
         const double Y = Car.setup.track*(Index%2==0 ? -.5 : .5);
         const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - Y*FMath::Tan(Contact.roll);
         const double Travel = Contact.wheelZ[Index] - GroundZ;
         Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
-            FRotator(-FMath::RadiansToDegrees(Drive.spin), Yaw, 0));
+            FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));
+        if(Index<2)
+            Deflectors[Index]->SetRelativeLocationAndRotation(
+                Wheels[Index]->GetRelativeLocation(),FRotator(0.,Yaw,0.));
     }
     UpdateCockpit();
     UpdatePitCrew();
@@ -430,10 +472,13 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     {
         bHolding=!bHolding;
         StopRumble();
+        WheelController.Suspend();
+        DriverView.trail=DriverView.buzz=0.;
         // Paused frames stop feeding the short PCM queue. Preserve the current radio exchange.
     }
     if (bHolding) return;
     if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
+    if (Press(EKeys::F)) { bFixedView=!bFixedView; AdjustCamera(); }
     const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
     if (Drive.prologue.waiting()) {
         if (Answer || Accept) Drive.confirmRadio();
@@ -451,7 +496,12 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         AdjustCamera();
     }
     if (Race.phase==shsim::RacePhase::Finished) { StopRumble(); return; }
-    if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid) Drive.recover();
+    if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid)
+    {
+        Drive.recover();
+        DriverView={};
+        AdjustCamera();
+    }
     if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
     if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(); WheelMenu=3.5f;}
     if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
@@ -471,14 +521,14 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     Pad.throttle=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
     Pad.brake=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
     Pad.steer=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
-    const auto WheelInput=WheelController.Poll(FMath::Clamp(Drive.car.speed*.024,0.,1.));
+    const bool bFree=Race.phase!=shsim::RacePhase::Grid && !Drive.run.servicing();
+    auto WheelInput=WheelController.Poll(bFree?DriverView.trail:0.);
+    WheelInput.steer=shsim::wheelTravel(WheelInput.steer,WheelRange,WheelLock);
     Demand=shsim::combineInput(Demand,Pad,WheelInput);
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
-    Motion+=DeltaSeconds;
     AnimateStage(DeltaSeconds,-1.f);
-    if(Practice==5 && bCockpit) DirectCamera();
 }
 
 #include "ShanghaiOpeningHUD.inl"
@@ -618,13 +668,32 @@ void AShanghaiHUD::DrawHUD()
     }
     else
     {
-        DrawRect(Panel, 18*Scale, Bottom, 720*Scale, 98*Scale);
+        DrawRect(Panel, 18*Scale, Bottom, 590*Scale, 98*Scale);
         Row(Bottom+6*Scale, FString::Printf(TEXT("%03.0f km/h    G%d    %05.0f rpm    %s    %.0f C   %.0f%% wear"),
             Sim.car.speed*3.6, Sim.car.gear, Sim.car.rpm, Tyres[Run.compound],
             Run.temperature, Run.wear*100), FLinearColor::White, 1.18f);
         Row(Bottom+37*Scale, Status, Run.speeding && Sim.lane() ? Caution : Accent);
-        Row(Bottom+66*Scale, TEXT("WASD    C camera    R recover    G garage    T radio    V mute    1 - 6 modes"),
-            FLinearColor::White);
+        const TCHAR* Model[]={TEXT("RB20"),TEXT("W15"),TEXT("SF-24")};
+        auto Caption=[&](float X,const TCHAR* Label) {
+            DrawText(Label,FLinearColor::White,X*Scale,Bottom+65*Scale,GEngine->GetMediumFont(),.94f*Scale);
+        };
+        Caption(32,Model[Sim.paint]);
+        Caption(95,TEXT("GAS"));
+        Caption(196,TEXT("BRK"));
+        Caption(296,TEXT("STEER"));
+        Caption(397,Car->bFixedView?TEXT("F  Fixed     C  Camera"):TEXT("F  Dynamic    C  Camera"));
+        // Use stable anchors for the gauges, independent of the font metrics.
+        const auto Gauge=[&](float Left,double Value,FLinearColor Ink,bool Centre=false){
+            const float Width=64*Scale;
+            const float X=Left*Scale,Y=Bottom+89*Scale;
+            DrawRect(FLinearColor(.09f,.115f,.14f),X,Y,Width,4*Scale);
+            const float Amount=static_cast<float>(FMath::Clamp(Value,-1.,1.))*Width*(Centre?.5f:1.f);
+            DrawRect(Ink,X+(Centre?.5f*Width:0.f)+FMath::Min(Amount,0.f),Y,FMath::Abs(Amount),4*Scale);
+            if(Centre)DrawRect(FLinearColor::White,X+Width*.5f,Y-2*Scale,Scale,8*Scale);
+        };
+        Gauge(95,Sim.input.throttle,{.05f,.92f,.42f});
+        Gauge(196,Sim.input.brake,{.96f,.054f,.012f});
+        Gauge(296,Sim.input.steer,Accent,true);
     }
     const int32 Cue = Car->GetRadioCue();
     if (Cue>=0 && Cue<18)

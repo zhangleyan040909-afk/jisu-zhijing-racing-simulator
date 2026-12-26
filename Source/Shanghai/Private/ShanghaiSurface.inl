@@ -39,6 +39,44 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
     Grass.Quad({-2600,-2600,-7},{2600,-2600,-7},{2600,2600,-7},
                {-2600,2600,-7},FVector::UpVector);
 
+    // Grade the two concourses up to the flat main straight. Keep the inner
+    // edge just under the barrier and the outboard strips on a common axis
+    // so the wide verges cannot fold back across T16.
+    const auto Axis=Circuit.at(-208.);
+    const FVector Along(FMath::Cos(Axis.yaw),FMath::Sin(Axis.yaw),0.);
+    const FVector Across(-Along.Y,Along.X,0.);
+    for(double Side : {-1.,1.})
+    {
+        const bool bPitSide=Side>0.;
+        auto Ground=[&](double S,double D,double H)
+        {
+            const auto P=Circuit.at(S);
+            const FVector Edge=At(P,Side*D,0.);
+            const FVector Outer=At(Axis,0.,0.)+Along*(S+208.)+Across*(Side*D);
+            FVector V=Edge+(Outer-Edge)*FMath::SmoothStep(19.,40.,D);
+            const double Blend=FMath::SmoothStep(-282.,-255.,S)*(1.-FMath::SmoothStep(207.,234.,S));
+            V.Z=-7.1+(7.1+H)*Blend;
+            return V;
+        };
+        for(int32 S=-282; S<234; S+=3)
+        {
+            auto Band=[&](FSurface& Skin,double A,double HA,double B,double HB)
+            {
+                Skin.Quad(Ground(S,A,HA),Ground(S,B,HB),Ground(S+3.,B,HB),
+                          Ground(S+3.,A,HA),FVector::UpVector);
+            };
+            const double Edge=bPitSide?18.42:12.94;
+            Band(Layers.Apron,Edge,-.018,21.,-.027);
+            Band(Layers.Apron,21.,-.027,34.,-.055);
+            Band(Grass,34.,-.055,40.,-.081);
+            Band(Layers.Apron,40.,-.081,66.,-.11);
+            Band(Grass,66.,-.11,74.,.13);
+            Band(Road,74.,.13,81.,.13);
+            Band(Layers.Turf,81.,.13,92.,.48);
+            Band(Grass,92.,.48,124.,-7.1);
+        }
+    }
+
     // Subdivide tight bends at one metre. Keep the ends of the runoffs on
     // the three-metre chords of the collision walls, even when subdividing.
     for (int32 Metre=0; Metre<shsim::Circuit::Length; )
@@ -276,8 +314,8 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
 
     for (int32 Slot=0; Slot<20; ++Slot)
     {
-        const double Start = 83.-Slot*8.;
-        const double Y = Slot%2 ? -3.85 : 3.85;
+        const double Start = shsim::RaceControl::gridStation(Slot+1)+2.45;
+        const double Y = shsim::RaceControl::gridLane(Slot+1);
         const auto A = Circuit.at(Start-3.5), B = Circuit.at(Start+.7+Slot%4);
         for (double Tyre : {-.8,.8})
         {
@@ -287,8 +325,7 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
     }
 }
 
-void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf,
-              FSurface& White, FSurface& Red, FSurface& Glass, FSurface& Rail)
+void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
 {
     // Outside bends only. Separate banks keep the crest clear of the adjacent
     // ribbons through T2/T3 and inside the tight T6 and T14 hairpins.
@@ -316,44 +353,6 @@ void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf,
             Hill(Turf,28.,.25,46.,5.);
             Hill(Grass,46.,5.,59.,6.);
             Hill(Turf,59.,6.,67.,0.);
-        }
-    }
-
-    // Petal canopies over freestanding spectator blocks outside the braking zones.
-    for (double S : {477.,501.,525.,1404.,1428.,1452.,1476.,1500.,1524.,
-                     3021.,3045.,3069.,4500.,4524.,4548.,4572.,4596.,4620.,
-                     4644.,4668.,4692.,4716.,4740.,4764.})
-    {
-        const auto Axis = Circuit.at(S);
-        const double Side = S>3000. && S<3100. ? 1. : -1.;
-        const FVector Along(FMath::Cos(Axis.yaw),FMath::Sin(Axis.yaw),0);
-        const FVector Out(-Along.Y*Side,Along.X*Side,0);
-        const FVector Anchor = At(Axis,Side*29.,0.);
-        for (int32 Row=0; Row<8; ++Row)
-        {
-            const double H = 2.55+Row*1.37;
-            const FVector Step = Anchor+Out*(Row*1.75);
-            White.Box(Step+FVector(0,0,(H-7.)*.5),{11.82,.88,(H+7.)*.5},Axis.yaw);
-            for (double X : {-5.9,5.9})
-                ((Row/2)%2 ? Glass : Red).Box(Step+Along*X+FVector(0,0,H+.25),
-                                                {5.50,.49,.26},Axis.yaw);
-        }
-        const FVector Core = Anchor+Out*8.6;
-        Rail.Box(Core+FVector(0,0,9.6),{.41,.41,10.8},Axis.yaw);
-        auto Petal = [&](int32 I, double Radius)
-        {
-            const double Arc = UE_DOUBLE_PI*I/9.;
-            return Core+(Along*(11.92*FMath::Cos(Arc))+Out*(12.6*FMath::Sin(Arc)))*Radius
-                 + FVector(0,0,18.1-1.5*Radius+1.2*FMath::Sin(Arc)*Radius);
-        };
-        for (int32 K=0; K<18; ++K)
-        {
-            const FVector A = Petal(K,.025), B = Petal(K+1,.025);
-            const FVector C = Petal(K+1,1.), D = Petal(K,1.);
-            const FVector Lip(0,0,.29);
-            White.Quad(A,B,C,D,FVector::UpVector);
-            White.Quad(A-Lip,B-Lip,C-Lip,D-Lip,-FVector::UpVector);
-            Rail.Quad(C,D,D-Lip,C-Lip,D-Core);
         }
     }
 }

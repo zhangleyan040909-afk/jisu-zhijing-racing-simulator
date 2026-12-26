@@ -7,8 +7,7 @@ directory = '/Game/Finishes'
 def create(name, model):
     global mat
     path = directory+'/'+name
-    mat = u.load_asset(path) if u.EditorAssetLibrary.does_asset_exist(path) else tools.create_asset(name,directory,u.Material,u.MaterialFactoryNew())
-    m.delete_all_material_expressions(mat)
+    mat = tools.create_asset(name,directory,u.Material,u.MaterialFactoryNew())
     mat.set_editor_property('shading_model',model)
 
 def node(kind, x, y, **settings):
@@ -28,68 +27,117 @@ def save():
 def scalar(key,value,y):
     return node('ScalarParameter',-1100,y,parameter_name=key,default_value=value)
 
-create('M_Surface',u.MaterialShadingModel.MSM_DEFAULT_LIT)
-inputs = {
-    'Tint':node('VectorParameter',-1100,-500,parameter_name='Color',default_value=u.LinearColor(.15,.15,.15,1)),
-    'Coords':node('TextureCoordinate',-1100,-180),
-    'Layer':scalar('Layer',0,0), 'RainAmount':scalar('RainAmount',0,190),
-    'BaseRough':scalar('Roughness',.55,370)
-}
-# UV units are centimetres. Grid noise and mottling are attenuated with pixel footprint.
 code = """
+// All three noise scales are world locked, in centimetres, including across
+// individual road quads. Suppress detail as it crosses a pixel's footprint.
+struct FShanghaiAggregate
+{
+    float Hash(float2 x)
+    {
+        float3 s = frac(float3(x.xyx)*float3(.1031,.1030,.0973));
+        s += dot(s,s.yzx+33.33);
+        return frac((s.x+s.y)*s.z);
+    }
+    float Grain(float2 x)
+    {
+        float2 i=floor(x), t=frac(x);
+        t=t*t*(3.-2.*t);
+        return lerp(lerp(Hash(i),Hash(i+float2(1,0)),t.x),
+                    lerp(Hash(i+float2(0,1)),Hash(i+1.),t.x),t.y)-.5;
+    }
+};
+FShanghaiAggregate n;
 float2 p = Coords;
-float sizePx = max(length(ddx(p)),length(ddy(p)));
-float2 q = floor(p*1.8);
-float3 seed = frac(float3(q.xyx)*float3(.1031,.1030,.0973));
-seed += dot(seed,seed.yzx+33.33);
-float dust = (frac((seed.x+seed.y)*seed.z)-.5)*saturate(1.35-sizePx*.17);
-float wave = sin(p.x*.17+p.y*.13)*sin(p.y*.027-p.x*.16);
+float px = max(length(ddx(p)),length(ddy(p)));
+float2 q = float2(.8*p.x-.6*p.y,.6*p.x+.8*p.y);
+float fine = (n.Hash(floor(q*1.4))-.5)*saturate(1.55-px*1.1);
 float3 c = Tint.rgb;
 float r = BaseRough;
-if(Layer>0.5 && Layer<1.5){
-    float pools = .7+.16*sin(.006*p.x+.004*p.y)+.11*sin(.017*p.y-.004*p.x)+.05*wave;
-    float wet = saturate(RainAmount*pools*1.23);
-    c *= (1+ .61*dust+.046*wave+.032*sin(.035*p.x+.008*p.y))*(1-.38*wet);
-    r = saturate(lerp(r,.12,wet)+dust*.19);
-} else if(Layer>1.5 && Layer<2.5){
-    float weave = sin(16.0*(p.x+p.y))*sin(16.0*(p.x-p.y))*saturate(1-sizePx*2.8);
-    c *= 1+.38*weave;
+if(Layer>.5 && Layer<1.5)
+{
+    float stone = n.Grain(p*.33)*saturate(1.4-px*.19);
+    float patch = n.Grain(q*.0064);
+    float seams = n.Grain(p*.025);
+    float coarse = n.Grain(q*.0018);
+    float polish = saturate((Layer-1.)*4.);
+    float puddles = smoothstep(-.34,.33,patch+.28*seams+.42*coarse);
+    float wet = saturate(RainAmount*(.56+.95*puddles+.21*polish));
+    float tint = 1.+.092*coarse+.13*patch+.072*seams+.46*stone+.57*fine;
+    // Paint aggregate wears away in occasional small chips; skid marks have
+    // a polished, less diffuse finish, instead of large solid black strips.
+    float paint = smoothstep(.15,.65,max(max(c.r,c.g),c.b));
+    float chips = smoothstep(.39,.56,stone+.28*fine+.33*seams);
+    float reflectance = lerp(tint,1.+.09*patch+.12*stone-.55*chips,paint);
+    c *= reflectance*(1.-.49*wet)*(1.+polish*.12*patch);
+    r = lerp(r+.10*stone+.09*fine+.10*patch-.09*polish,.09+.16*(1.-puddles),wet);
+} else if(Layer>1.5 && Layer<2.5) {
+    float weave = sin(16.*(p.x+p.y))*sin(16.*(p.x-p.y))*saturate(1.-px*2.8);
+    c *= 1.+.38*weave;
     r += .11*weave;
-} else if(Layer>2.5 && Layer<3.5){
-    c *= 1+.35*dust+.045*wave;
-    r += .1*dust;
-} else if(Layer>3.5){
-    float blades = sin(.45*p.x+.03*p.y)*sin(.033*p.y+.28*p.x);
-    c *= 1+.69*dust+.08*wave+.057*blades+.077*sin(.014*p.y-.004*p.x);
+} else if(Layer>2.5 && Layer<3.5) {
+    float scrub=n.Grain(p*1.65)*saturate(1.-px*.55);
+    c *= 1.+.30*fine+.14*scrub;
+    r += .08*fine+.07*scrub;
+} else if(Layer>3.5) {
+    float facets = n.Grain(p*.19)*saturate(1.28-px*.11);
+    float flecks = n.Grain(q*float2(.42,.062))*saturate(1.28-px*.10);
+    float tufts = n.Grain(p*.034);
+    float bank = n.Grain(q*.0037);
+    c *= 1.+.42*fine+.52*facets+.20*tufts+.24*bank;
+    if (Layer<4.5) {
+        c *= float3(1.+.30*bank,1.+.10*tufts,1.-.12*bank)*(1.+.31*flecks);
+    } else {
+        c *= 1.+.62*facets+.46*flecks;
+    }
 } else {
-    c *= 1+.024*dust;
+    c *= 1.+.024*fine;
 }
 return float4(c,saturate(r));
 """
-pins=[]
-for key in inputs:
-    pin=u.CustomInput()
-    pin.set_editor_property("input_name",key)
-    pins.append(pin)
-n=node('Custom',-600,0,inputs=pins,code=code,output_type=u.CustomMaterialOutputType.CMOT_FLOAT4)
-for key,expression in inputs.items():
-    assert m.connect_material_expressions(expression,'',n,key),key
-for selector, prop, y in [(False,'BASE_COLOR',-110),(True,'ROUGHNESS',210)]:
-    mask=node('ComponentMask',-300,y,r=not selector,g=not selector,b=not selector,a=selector)
-    assert m.connect_material_expressions(n,'',mask,'')
-    output(mask,prop)
-output(scalar('Metallic',0,560),'METALLIC')
-output(scalar('Specular',.42,740),'SPECULAR')
-save()
-create('M_RearView',u.MaterialShadingModel.MSM_UNLIT)
-sample=node('TextureSampleParameter2D',-400,0,parameter_name='ViewFeed',texture=u.load_asset('/Engine/EngineResources/DefaultTexture'))
-output(sample,'EMISSIVE_COLOR')
-save()
-create('M_Coachwork',u.MaterialShadingModel.MSM_CLEAR_COAT)
-output(node('VectorParameter',-640,-200,parameter_name='Color',default_value=u.LinearColor(.2,.2,.2,1)),'BASE_COLOR')
-output(scalar('Roughness',.24,0),'ROUGHNESS')
-output(scalar('Metallic',.36,180),'METALLIC')
-if hasattr(u.MaterialProperty,'MP_CUSTOM_DATA_0'):
-    output(scalar('Coat',.91,360),'CUSTOM_DATA_0')
-    output(scalar('Polish',.105,540),'CUSTOM_DATA_1')
-save()
+# Avoid deleting rooted expressions in a commandlet. Keep existing graph links.
+surface_path=directory+'/M_Surface'
+if u.EditorAssetLibrary.does_asset_exist(surface_path):
+    mat=u.load_asset(surface_path)
+    nodes=[e for e in m.get_material_expressions(mat) if isinstance(e,u.MaterialExpressionCustom)]
+    if len(nodes)!=1:
+        raise RuntimeError("Surface graph changed, expected one custom node")
+    nodes[0].set_editor_property("code",code)
+    save()
+else:
+    create('M_Surface',u.MaterialShadingModel.MSM_DEFAULT_LIT)
+    inputs = {
+        'Tint':node('VectorParameter',-1100,-500,parameter_name='Color',default_value=u.LinearColor(.15,.15,.15,1)),
+        'Coords':node('TextureCoordinate',-1100,-180),
+        'Layer':scalar('Layer',0,0), 'RainAmount':scalar('RainAmount',0,190),
+        'BaseRough':scalar('Roughness',.55,370)
+    }
+    # UV units are centimetres. Grid noise and mottling are attenuated with pixel footprint.
+    pins=[]
+    for key in inputs:
+        pin=u.CustomInput()
+        pin.set_editor_property("input_name",key)
+        pins.append(pin)
+    n=node('Custom',-600,0,inputs=pins,code=code,output_type=u.CustomMaterialOutputType.CMOT_FLOAT4)
+    for key,expression in inputs.items():
+        assert m.connect_material_expressions(expression,'',n,key),key
+    for selector, prop, y in [(False,'BASE_COLOR',-110),(True,'ROUGHNESS',210)]:
+        mask=node('ComponentMask',-300,y,r=not selector,g=not selector,b=not selector,a=selector)
+        assert m.connect_material_expressions(n,'',mask,'')
+        output(mask,prop)
+    output(scalar('Metallic',0,560),'METALLIC')
+    output(scalar('Specular',.42,740),'SPECULAR')
+    save()
+if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_RearView'):
+    create('M_RearView',u.MaterialShadingModel.MSM_UNLIT)
+    sample=node('TextureSampleParameter2D',-400,0,parameter_name='ViewFeed',texture=u.load_asset('/Engine/EngineResources/DefaultTexture'))
+    output(sample,'EMISSIVE_COLOR')
+    save()
+if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_Coachwork'):
+    create('M_Coachwork',u.MaterialShadingModel.MSM_CLEAR_COAT)
+    output(node('VectorParameter',-640,-200,parameter_name='Color',default_value=u.LinearColor(.2,.2,.2,1)),'BASE_COLOR')
+    output(scalar('Roughness',.24,0),'ROUGHNESS')
+    output(scalar('Metallic',.36,180),'METALLIC')
+    if hasattr(u.MaterialProperty,'MP_CUSTOM_DATA_0'):
+        output(scalar('Coat',.91,360),'CUSTOM_DATA_0')
+        output(scalar('Polish',.105,540),'CUSTOM_DATA_1')
+    save()

@@ -33,8 +33,21 @@ struct Drive {
         car.fitTyres(run.compound);
         drsAvailable=false;
         // Three example setups. No real-world team telemetry is implied.
-        if(paint==1) {car.setup.aeroDrag=.83; car.setup.aeroLift=2.32;}
-        if(paint==2) {car.setup.aeroLift=2.72; car.setup.aeroDrag=.93;}
+        auto& cfg=car.setup;
+        if(paint==0) { // Responsive turn-in
+            cfg.yawInertia=1070; cfg.frontAeroShare=.432;
+            cfg.frontRollShare=.50; cfg.rackResponse=.040;
+            cfg.steeringGain=1.035;
+        } else if(paint==1) { // Low drag and steady on centre
+            cfg.aeroDrag=.83; cfg.aeroLift=2.32;
+            cfg.yawInertia=1180; cfg.frontAeroShare=.410;
+            cfg.frontRollShare=.54; cfg.rackResponse=.052;
+            cfg.steeringGain=.955; cfg.frontBrakeShare=.586;
+        } else { // Larger aero load, less front brake bias
+            cfg.aeroLift=2.72; cfg.aeroDrag=.93;
+            cfg.yawInertia=1110; cfg.frontAeroShare=.425;
+            cfg.frontBrakeShare=.574;
+        }
         car.x=a.x-right*std::sin(a.yaw);
         car.y=a.y+right*std::cos(a.yaw);
         car.yaw=a.yaw;
@@ -152,16 +165,51 @@ private:
         return touched;
     }
 
-public:
-    void tick(DriverInput demand) {
-        if(prologue.waiting() || (!running && demand.throttle<=.01))return;
-        running=true;
+    void conditionInput(const DriverInput& demand) {
         auto slew=[](double current,double target,double rate){
             return current+std::clamp(target-current,-rate*Vehicle::dt,rate*Vehicle::dt);
         };
-        input.throttle=slew(input.throttle,demand.throttle,demand.throttle>input.throttle?3.1:11);
-        input.brake=slew(input.brake,demand.brake,6.8);
-        input.steer=slew(input.steer,demand.steer,demand.steer==0?6.0:3.5);
+        // Keep the active pedal source until fully released. A lifted
+        // analogue trigger must not inherit keyboard filtering at zero.
+        if (demand.throttle>0.) input.axisThrottle=demand.axisThrottle;
+        if (demand.brake>0.) input.axisBrake=demand.axisBrake;
+        const double rise=demand.throttle>input.throttle?3.1:11.;
+        input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
+        const double press=demand.brake>input.brake?6.8:10.;
+        input.brake=slew(input.brake,demand.brake,input.axisBrake?23.:press);
+        const auto source=demand.steeringSource;
+        if(source!=SteeringSource::Neutral && source!=input.steeringSource) {
+            // Do not reinterpret keyboard lock as full mechanical lock
+            // when the wheel starts reporting a nonzero axis.
+            input.steer=std::clamp(car.steering/car.steeringRange(source),-1.,1.);
+            input.steeringSource=source;
+        }
+        if(input.steeringSource==SteeringSource::Keys) {
+            const double fast=std::clamp((car.speed-12.)/58.,0.,1.);
+            const bool unwind=input.steer*demand.steer<0. || demand.steer==0.;
+            // Quick countersteer to centre, then progressive buildup.
+            // A short tap on the straight commands less than a held key.
+            const double rate=unwind ? 8.5 : 2.9-1.55*fast+4.5*std::abs(input.steer);
+            input.steer=slew(input.steer,unwind?0.:demand.steer,rate);
+        } else if(input.steeringSource==SteeringSource::Rim) {
+            input.steer=demand.steer;
+        } else {
+            const double rate=input.steeringSource==SteeringSource::Stick?12.:(demand.steer==0.?6.:3.5);
+            input.steer=slew(input.steer,demand.steer,rate);
+        }
+    }
+
+public:
+    void tick(DriverInput demand) {
+        if(prologue.waiting())return;
+        conditionInput(demand);
+        if(!running && demand.throttle<=.01) {
+            // Parked steering is visible before launch; lap clock and
+            // wheel temperatures remain untouched until the car moves.
+            car.advanceRack(input);
+            return;
+        }
+        running=true;
         input.limiter=limiter;
         input.boost=boost && !limiter && !lane() && demand.brake<.001;
         input.drs=drsRequest && wingAllowed(demand.brake);
@@ -199,11 +247,15 @@ public:
         // Last-resort reset for gaps between barriers and ambiguous projections.
         if(std::abs(road.offset)>24)recover();
     }
-    void advance(double frameSeconds, DriverInput demand) {
+    void advance(double frameSeconds, DriverInput demand, double wetTarget=-1.) {
         if(prologue.waiting())return;
         remainder+=std::clamp(frameSeconds,0.,.125);
         while(remainder+1e-12>=Vehicle::dt) {
             remainder-=Vehicle::dt;
+            if (wetTarget>=0.) {
+                constexpr double step=.09*Vehicle::dt;
+                wetness+=std::clamp(std::min(1.,wetTarget)-wetness,-step,step);
+            }
             tick(demand);
         }
     }

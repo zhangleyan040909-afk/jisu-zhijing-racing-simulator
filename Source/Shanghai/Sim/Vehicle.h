@@ -7,6 +7,10 @@
 
 namespace shsim {
 
+// Generic covers existing fixed-step replays. Neutral preserves the last
+// active device while the steering unwinds, including a wheel crossing zero.
+enum class SteeringSource { Generic, Keys, Stick, Rim, Neutral };
+
 // SI throughout. Body X is forward, Y is right, yaw increases clockwise.
 struct DriverInput {
     double throttle = 0;
@@ -14,6 +18,8 @@ struct DriverInput {
     double steer = 0;
     bool limiter = false;
     bool boost = false, drs = false;
+    SteeringSource steeringSource = SteeringSource::Generic;
+    bool axisThrottle = false, axisBrake = false;
 };
 
 // First-pass generic single-seater calibration, not team data.
@@ -39,6 +45,9 @@ struct VehicleSetup {
     double staticFloor = .044;     // m
     double battery = 4.e6;         // J
     double motorPower = 120000;    // W, maximum at the rear wheels
+    double rackResponse = .044;    // s, filtered keyboard and gamepad response
+    double steeringGain = 1.;      // speed-sensitive rack only
+    double ackermann = .58;        // fraction of ideal kinematic correction
 };
 
 struct GroundForces {
@@ -65,9 +74,38 @@ struct Vehicle {
     double floorHeight = .044;      // m
     bool drsOpen = false;
 
+    static constexpr double rackLock = .489; // radians at centre of axle
+    double steeringRange(SteeringSource source) const {
+        if (source==SteeringSource::Rim) return rackLock;
+        return (std::min)(rackLock,setup.steeringGain*(.010+.479/(1.+speed*speed/360.)));
+    }
+
+    // Inner front wheel steers farther than the outer one. Use the same
+    // geometry for visual steering and for both tyre-patch velocities.
+    double roadWheelAngle(int index) const {
+        if (index!=0 && index!=1) return 0.;
+        const double hubOffset=(index==0 ? -.5 : .5)*setup.track;
+        const double t=std::tan(steering);
+        return std::atan2(t,1.-hubOffset*setup.ackermann*t/(setup.frontArm+setup.rearArm));
+    }
+
+    // Estimated axle moment (N m), before any steering rack or hardware
+    // gain. Positive rightward cornering force tends to unwind to the left.
+    double frontTrailTorque() const {
+        return (wheels[0].aligningMoment+wheels[1].aligningMoment)*std::clamp(speed/4.,0.,1.);
+    }
+
     void fitTyres(int type) {
         compound = std::clamp(type, 0, 2);
         for (auto& wheel : wheels) wheel.fitTyre();
+    }
+
+    void advanceRack(const DriverInput& input) {
+        const bool wheelInput = input.steeringSource==SteeringSource::Rim;
+        const double target = std::clamp(input.steer, -1., 1.) * steeringRange(input.steeringSource);
+        const double response = wheelInput ? .016 : setup.rackResponse;
+        const double rate = wheelInput ? 4.8 : 3.2;
+        steering += std::clamp((target-steering)*(dt/response), -rate*dt, rate*dt);
     }
 
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
@@ -77,9 +115,7 @@ struct Vehicle {
         const double brake = std::clamp(input.brake, 0.0, 1.0);
         grip = std::clamp(grip, 0.05, 2.0);
         const double v2 = speed * speed;
-        const double maxSteer = 0.010 + 0.479 / (1.0 + v2 / 360.0);
-        const double target = std::clamp(input.steer, -1.0, 1.0) * maxSteer;
-        steering += std::clamp((target - steering) * (dt / 0.064), -2.4 * dt, 2.4 * dt);
+        advanceRack(input);
 
         // Rear drive. Limit torque at pit speed; entering too fast still requires braking.
         const double torqueScale = input.limiter
@@ -148,7 +184,7 @@ struct Vehicle {
                 continue;
             }
 
-            const double angle = front ? steering : 0.0;
+            const double angle = roadWheelAngle(i);
             const double c = std::cos(angle), s = std::sin(angle);
             const double vx = speed - offsetY * yawRate;
             const double vy = lateralSpeed + offsetX * yawRate;
@@ -164,16 +200,24 @@ struct Vehicle {
             const double demandX = (front ? 0.0 : (engine + assist) * 0.5) - brakeForce;
             const double demandY = -cfg.stiffness * wheel.load * wheel.slipAngle;
 
-            // Combined slip: allocate a single traction budget to both tyre forces.
+            // Combined slip: round the knee of the friction circle. A
+            // sliding tyre sheds lateral grip progressively beyond the peak.
             const double ratio = std::hypot(demandX, demandY) / budget;
             const double excess = std::clamp((ratio - 0.82) * 1.5, 0.0, 1.0);
             wheel.brakeLock = std::clamp((std::abs(brakeForce) / budget - 1.0) * 1.4, 0.0, 1.0)
                 * std::clamp(std::abs(forward) / 3.0, 0.0, 1.0);
             wheel.slip = excess * std::clamp((speed + std::abs(lateralSpeed)) / 3.0, 0.0, 1.0);
             peakSlip = (std::max)(peakSlip, wheel.slip);
-            const double scale = (1.0 - 0.12 * wheel.brakeLock) / (std::max)(1.0, ratio);
+            wheel.roll(forward,dt);
+            const double lateralDemand=std::abs(demandY)/budget;
+            const double scale=WheelState::forceScale(ratio,lateralDemand)*(1.-.12*wheel.brakeLock);
             wheel.longitudinalForce = demandX * scale;
-            wheel.lateralForce = demandY * scale;
+            wheel.lateralForce = demandY * scale * (1.-.24*wheel.brakeLock);
+            // Mechanical trail remains after the pneumatic trail falls
+            // away at saturation, before a locked tyre loses side force.
+            const double trailFalloff=std::clamp((ratio-.45)/1.05,0.,1.);
+            const double trail=.012+.041*(1.-trailFalloff*trailFalloff*(3.-2.*trailFalloff));
+            wheel.aligningMoment=-wheel.lateralForce*trail;
             // Blend regeneration into the requested rear braking. Only
             // delivered work is booked, never pedal demand or locked slip.
             const double scrub = .01 + .11*wheel.slip + .88*wheel.brakeLock;

@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/DriverFeedback.h"
 #include "Sim/RaceControl.h"
 #include "ShanghaiWheel.h"
 #include "ShanghaiRace.generated.h"
@@ -83,7 +84,11 @@ private:
     void AnimateStage(float DeltaSeconds,float BoardingSeconds);
     EDriveScreen Screen = EDriveScreen::Opening;
     bool bOpeningStage = true;
-    float Intro = 0.f, Motion = 0.f, WheelMenu = 0.f, Zoom = 1.f;
+    float Intro = 0.f, WheelMenu = 0.f, Zoom = 1.f;
+    shsim::DriverFeedback DriverView;
+    float WheelRange=360.f, WheelLock=360.f;
+    bool bFixedView=false;
+    void UpdateDriverView();
     void DirectCamera();
     void Garage(bool bReplay);
     void BeginBoarding();
@@ -102,10 +107,12 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> PitCrew;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
+    int32 RivalPaint = INDEX_NONE;
     FShanghaiWheel WheelController;
     int32 LastCrewFrame = INDEX_NONE;
     void UpdatePitCrew();
     void BuildGloves();
+    void PoseForearms();
     void UpdateField();
     void RunSession(double Delta,shsim::DriverInput Demand,bool Boost,bool Wing);
     void WriteTelemetry();
@@ -122,6 +129,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BodyMaterials;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> RimMaterials;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Deflectors;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Forearms;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
 
@@ -136,7 +145,7 @@ private:
     double BestTimes[3] = {};
     void SelectSetup(int32 NewSetup);
     void StartDrive(int32 Mode);
-    void BuildCar();
+    void BuildCar(bool bRival=false);
     void BuildCockpit();
     void UpdateCockpit();
     void ShowClay(bool bEnabled);

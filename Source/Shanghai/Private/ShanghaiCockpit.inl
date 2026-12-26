@@ -287,9 +287,12 @@ void AShanghaiCar::UpdateCockpit()
     using namespace ShanghaiCockpit;
     const auto& Sim=Drive.car;
     // Positive UE roll moves the top of the rim towards +Y: clockwise for
-    // the driver. 5.2:1 steering ratio, 290 degrees lock-to-lock.
-    const double RollDegrees=FMath::Clamp(FMath::RadiansToDegrees(Sim.steering)*5.2,-145.,145.);
+    // the driver. Use the selected virtual lock for a physical wheel.
+    const double RollDegrees=Drive.input.steeringSource==shsim::SteeringSource::Rim
+        ? .5*FMath::Clamp(WheelLock,180.f,900.f)*Sim.steering/shsim::Vehicle::rackLock
+        : FMath::Clamp(FMath::RadiansToDegrees(Sim.steering)*5.2,-145.,145.);
     SteeringWheel->SetRelativeRotation(FRotator(-15.,0.,RollDegrees));
+    if(InCockpit()) PoseForearms();
     auto Show=[this](int32 Section,bool bVisible)
     {
         if(SteeringWheel->IsMeshSectionVisible(Section)!=bVisible)
