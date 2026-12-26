@@ -189,65 +189,105 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
 
     // Low skyline clusters at the far end of both straights. Ground extends
     // down to the background plane so gaps cannot show beneath the towers.
-    for (int32 I=0; I<59; ++I)
+    for (int32 I=0; I<89; ++I)
     {
-        const FVector Base = I<33
+        FVector Base = I<33
             ? FVector(890.+(I*79)%421,-820.+I*49.,0.)
             : FVector(-1160.+(I-33)*54.,-720.-(I*103)%389,0.);
+        if(I>=59 && I<75) Base=FVector(-932.-(I*53)%270,-474.+(I-59)*87.,0.);
+        if(I>=75) Base=FVector(-278.+(I-75)*76.,1180.+(I*103)%260,0.);
         if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<69.) continue;
-        const double H = 9.+(I*17)%19;
-        (I%4 ? Glass : White).Box(Base+FVector(0,0,H-3.5),{18,17,H+3.5});
-        White.Box(Base+FVector(0,0,2.*H),{18.5,17.5,.9});
-        Graphite.Box(Base+FVector(0,0,2.*H+2.),{10.,8.,1.8});
-        if (I%3)
+        // Clustered mid-rise housing, office slabs and lower industrial halls.
+        // Only the two inward elevations get glazing, parapets and floor bands.
+        const int32 Floors=I%4 ? 6+(I*23)%13 : 3;
+        const double Height=Floors*3.35;
+        const double W=I%4 ? 9.+(I*7)%11 : 24.;
+        const double D=I%4 ? 8.+(I*11)%10 : 18.;
+        FSurface& Frame=I%3 ? White : Graphite;
+        Frame.Box(Base+FVector(0,0,Height*.5-3.9),{W,D,Height*.5+3.9});
+        White.Box(Base+FVector(0,0,Height),{W+.59,D+.59,.39});
+        Graphite.Box(Base+FVector(-W*.207,0.,Height+1.15),{W*.617,D*.37,1.42});
+        for(int32 Face=0;Face<2;++Face)
         {
-            for (double Z=5.; Z<2.*H-2.; Z+=7.)
-                Graphite.Box(Base+FVector(0,0,Z),{18.1,17.1,.48});
-            White.Box(Base+FVector(9.,0.,H),{1.7,17.35,H});
-            if (I%4==1)
+            const FVector ToTrack=Face==0 ? FVector(Base.X<0.?1.:-1.,0.,0.)
+                                          : FVector(0.,Base.Y<200.?1.:-1.,0.);
+            const FVector Tangent(-ToTrack.Y,ToTrack.X,0.);
+            const FVector Skin=Base+ToTrack*((Face==0 ? W : D)+.088);
+            const FVector Along=Tangent*((Face==0 ? D : W)-.61);
+            for(int32 Floor=1;Floor<Floors;++Floor)
             {
-                for(double Sign : {-1.,1.})
-                {
-                    const FVector Mast=Base+FVector(Sign*4.,0.,H*2.+3.);
-                    VenueBrace(Graphite,Mast,Mast+FVector(0.,0.,6.),.153);
-                    Red.Box(Mast+FVector(0.,0.,6.),{.24,.24,.24});
-                }
+                const FVector Low=Skin+FVector::UpVector*(Floor*3.35+.37);
+                const FVector High=Low+FVector::UpVector*(I%3 ? 2.31 : 2.68);
+                Glass.Quad(Low-Along,Low+Along,High+Along,High-Along,ToTrack);
+            }
+            for(int32 Bay=-2;Bay<=2;++Bay)
+            {
+                const FVector Mullion=Skin+ToTrack*.12+Along*(Bay*.336)+FVector::UpVector*3.;
+                const FVector Tip=Mullion+FVector::UpVector*(Height-3.);
+                const FVector Half=Tangent*(Bay==0 ? 1.12 : .267);
+                Frame.Quad(Mullion-Half,Mullion+Half,Tip+Half,Tip-Half,ToTrack);
+            }
+        }
+        if(I%4==1)
+        {
+            for(double Sign : {-1.,1.})
+            {
+                const FVector Mast=Base+FVector(Sign*4.,0.,Height+2.);
+                VenueBrace(Graphite,Mast,Mast+FVector(0.,0.,6.),.153);
+                Red.Box(Mast+FVector(0.,0.,6.),{.24,.24,.24});
             }
         }
     }
 }
 
-// Each clump has a slightly lobed silhouette and ellipsoid normals. Quad
-// may reverse its winding, so recover the actual vertex order after emission.
-void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase, bool bShrub=false)
+// Smooth shared rings with scalloped silhouettes. The foliage material is
+// world-mapped, so a common indexed seam works without duplicated UVs.
+void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase,
+                  bool bShrub=false,bool bCrown=false)
 {
-    constexpr double Heights[] = {-.97,-.44,.21,.73,.99};
-    constexpr double Widths[] = {.075,.88,1.,.75,.065};
-    auto Vertex = [&](int32 Spoke, int32 Ring)
+    constexpr double Heights[]={-.91,-.47,.058,.59,.897};
+    constexpr double Widths[]={.56,.92,1.,.85,.51};
+    const int32 Spokes=bCrown ? 14 : (bShrub ? 7 : 8);
+    const int32 Rows=bCrown ? 5 : 3;
+    const int32 Root=Leaves.Positions.Num();
+    auto Point=[&](FVector V,FVector N)
     {
-        const double A = Spoke*UE_DOUBLE_PI/3.+Phase+.13*Ring;
-        const double R = Widths[Ring]*(.93+.17*FMath::Sin(3.*A+Phase)+.088*FMath::Cos(7.*A-Phase*2.));
-        FVector Point = Origin+FVector(Radii.X*R*FMath::Cos(A),Radii.Y*R*FMath::Sin(A),
-                                      Radii.Z*(Heights[Ring]+.136*R*FMath::Sin(2.*A+Phase)));
-        if (bShrub && Ring==0) Point.Z = -7.1;
-        return Point;
+        Leaves.Positions.Add(V*100.);
+        Leaves.Normals.Add(N.GetSafeNormal());
     };
-    for (int32 K=0; K<6; ++K)
+    Point(Origin-FVector(0.,0.,bShrub?Origin.Z+7.24:Radii.Z),-FVector::UpVector);
+    for(int32 Ring=0;Ring<Rows;++Ring)
     {
-        FVector A = Vertex(K,0), B = Vertex(K+1,0);
-        for (int32 Ring=1; Ring<=4; ++Ring)
+        const int32 Level=bCrown ? Ring : Ring*2;
+        for(int32 K=0;K<Spokes;++K)
         {
-            const FVector C = Vertex(K+1,Ring), D = Vertex(K,Ring);
-            Leaves.Quad(A,B,C,D,(A+B+C+D)*.25-Origin);
-            const int32 End = Leaves.Normals.Num();
-            for (int32 J=End-4; J<End; ++J)
-            {
-                const FVector V = Leaves.Positions[J]*.01-Origin;
-                Leaves.Normals[J] = FVector(V.X/(Radii.X*Radii.X),V.Y/(Radii.Y*Radii.Y),
-                                            V.Z/(Radii.Z*Radii.Z)+.054).GetSafeNormal();
-            }
-            A = D;
-            B = C;
+            const double A=(K+.145*Ring)*2.*UE_DOUBLE_PI/Spokes+Phase;
+            const double Lobes=FMath::Sin(3.*A+Phase)+.73*FMath::Cos(7.*A-Phase*2.);
+            const double Noise=FMath::Sin(Phase*3.7+K*4.14+Ring*2.59);
+            const double Width=bShrub && Ring==0 ? .96 : Widths[Level];
+            const double R=Width*(1.+.126*Lobes+.129*Noise);
+            const double H=Heights[Level]+R*(.108*FMath::Sin(2.*A+Phase)+.13*Noise);
+            const double X=FMath::Cos(A), Y=FMath::Sin(A);
+            FVector V=Origin+FVector(Radii.X*R*X,Radii.Y*R*Y,Radii.Z*H);
+            if(bShrub && Ring==0) V.Z=-7.24;
+            // Vary normal tilt across neighbouring lobes. A broad upward
+            // bias catches the sun while retaining darker branch pockets.
+            Point(V,FVector((X*R+.14*Noise)/Radii.X,(Y*R-.106*Lobes)/Radii.Y,
+                (H+.13+.28*Noise)/Radii.Z));
+        }
+    }
+    const int32 Tip=Leaves.Positions.Num();
+    Point(Origin+FVector(0.,0.,Radii.Z*1.013),FVector::UpVector);
+    for(int32 K=0;K<Spokes;++K)
+    {
+        const int32 Start=Root+1+K, Next=Root+1+(K+1)%Spokes;
+        // UE front faces are clockwise. Poles use one triangle per spoke.
+        const int32 Last=(Rows-1)*Spokes;
+        Leaves.Indices.Append({Root,Start,Next,Tip,Next+Last,Start+Last});
+        for(int32 Ring=0;Ring<Rows-1;++Ring)
+        {
+            const int32 A=Start+Ring*Spokes, B=Next+Ring*Spokes;
+            Leaves.Indices.Append({A,A+Spokes,B+Spokes,A,B+Spokes,B});
         }
     }
 }
@@ -276,7 +316,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
         AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
-                     {Spread,.92*Spread,H*.305},P);
+                     {Spread,.92*Spread,H*.305},P,false,D<105.);
         AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.60),
                      {Spread*.8,Spread*.90,H*.24},P+.83);
         AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
@@ -288,7 +328,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                 Base+Branch*.46+FVector(0,0,H*.955),
                 {Spread*.64,Spread*.55,H*.178},P+.29);
         }
-        if(Planted%4==0)
+        if(Planted%4==0 || (D<72. && Planted%2))
         {
             // Uneven sunlit crown, broken outer contour and a shaded fork.
             const FVector Fork=Base+FVector(0,0,H*.39);
@@ -297,10 +337,36 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Tuft,
                 {Spread*.69,Spread*.68,H*.226},P+.35);
         }
-        if (Planted%2==0)
+        if (Planted%2==0 || D<72.)
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,1.4),
                          {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
     };
+
+    // Two uneven shelterbelts hide the horizon gap between the close trees
+    // and the Jiading skyline. Each strip has independent depth and height.
+    for(int32 Belt=0;Belt<2;++Belt)
+    {
+        constexpr int32 Count=830;
+        auto TreeLine=[&](int32 K,double Level)
+        {
+            const double T=(2.*UE_DOUBLE_PI/Count)*(K%Count)+.142*Belt;
+            const double Depth=1.+.033*FMath::Sin(23.*T)+.019*FMath::Cos(11.*T)+
+                .009*FMath::Sin(103.*T)+Belt*.158+Level*.01;
+            const double Height=12.+Belt*3.+2.7*FMath::Sin(57.*T)+2.38*FMath::Cos(137.*T)+
+                1.42*FMath::Cos(331.*T)+2.06*FMath::Sin(9.*T);
+            return FVector(810.*Depth*FMath::Cos(T),303.+828.*Depth*FMath::Sin(T),
+                           -7.72+(Height+7.72)*Level);
+        };
+        for(int32 K=0;K<Count;++K)
+        {
+            const FVector L=TreeLine(K,0.),R=TreeLine(K+1,0.);
+            const FVector A=TreeLine(K,.81),B=TreeLine(K+1,.81);
+            const FVector Towards=FVector(-L.X,303.-L.Y,0.);
+            (Belt ? Foliage : LeafShade).Quad(L,R,B,A,Towards);
+            (K%5 && !Belt ? Foliage : LeafLight).Quad(A,B,TreeLine(K+1,1.),
+                                                     TreeLine(K,1.),Towards);
+        }
+    }
 
     // Clipped patches of low planting between the service lane and the apron.
     for(double Side : {-1.,1.})

@@ -9,6 +9,9 @@
 #include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "HAL/PlatformMemory.h"
+#include "Misc/CommandLine.h"
+#include "ShanghaiEndurance.inl"
 
 // Opt-in offscreen integration run. Exercise the real pawn, camera, HUD,
 // materials, and service loop without injecting keyboard events on the desktop.
@@ -16,6 +19,8 @@ void AShanghaiCar::CaptureDrive()
 {
     if (FScreenshotRequest::IsScreenshotRequested()) return;
     ++CaptureFrame;
+    static const bool bLong=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiLongRun"));
+    if(bLong){CaptureEndurance();return;}
     auto Shot = [](const TCHAR* Name)
     {
 #if !UE_BUILD_SHIPPING
@@ -30,6 +35,7 @@ void AShanghaiCar::CaptureDrive()
         {
             bCockpit=false;
             SelectSetup(2); // Keep the same driver for comparisons across survey runs.
+            bTelemetry=false;
             StartDrive(4);
         }
         if(RaceFrame==184) Race.toggleWeather();
@@ -76,24 +82,47 @@ void AShanghaiCar::CaptureDrive()
             {4310.,1.,0.,TEXT("Lotus"),false},
             {5195.,.2,0.,TEXT("Galleries"),false},
             {5320.,-1.,0.,TEXT("MainStraight"),true},
-            {4720.,0.,.41,TEXT("Uprights"),true}
+            {4720.,0.,.41,TEXT("Uprights"),true},
+            {3850.,0.,0.,TEXT("WingClosed"),false},
+            {3850.,0.,0.,TEXT("WingOpen"),false},
+            {4270.,2.,0.,TEXT("WetTyres"),false},
+            {460.,0.,0.,TEXT("Preferences"),false},
+            {4270.,2.,0.,TEXT("Tread"),false},
+            {5320.,-1.,0.,TEXT("CockpitData"),true}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
         {
+            bSettings=false;
             RaceFrame=1;
             return;
         }
         const auto& View = Views[I];
         if (SurveyFrame%18==1)
         {
+            bSettings=I==13;
+            bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I%3);
+            SelectSetup(I==11?1:I==14?0:I%3);
             StartDrive(1);
-            Drive.place(View.S,View.Right,I==9 ? 12. : 31.);
+            if(I==12 || I==14)Drive.run.compound=4;
+            Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
+            if(I==12 || I==14)
+            {
+                Drive.wetness=.94;
+                Drive.run.selected=3;
+                WheelMenu=2.f;
+            }
+            if(I==15){Drive.run.selected=2;Drive.run.requestPit();}
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
+            if(I==14)
+            {
+                const FVector RearWheel(-338,158,96);
+                Camera->SetRelativeLocationAndRotation(RearWheel,(FVector(-157,82,42)-RearWheel).Rotation());
+                Camera->SetFieldOfView(40.f);
+            }
             if (I==7)
             {
                 Camera->SetRelativeLocationAndRotation(FVector(-5300,0,780),FRotator(3.,0.,0.));
@@ -120,6 +149,21 @@ void AShanghaiCar::CaptureDrive()
             {
                 UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
                     Drive.kerbSound,GetActorRotation().Roll);
+            }
+        }
+        if(I==10 || I==11)
+        {
+            Drive.drsRequest=I==11;
+            Drive.advance(1./60.,{.55,0.,0.});
+            ApplyPose();
+            const FVector Viewpoint(-484,218,176);
+            Camera->SetRelativeLocationAndRotation(Viewpoint,(FVector(-105.,0.,72.)-Viewpoint).Rotation());
+            Camera->SetFieldOfView(59.f);
+            if(SurveyFrame%18==0 && Drive.car.drsOpen!=(I==11))
+            {
+                UE_LOG(LogTemp,Error,TEXT("DRS comparison failed"));
+                FPlatformMisc::RequestExit(false);
+                return;
             }
         }
         RaceAudio->UpdateDrive(Drive);
@@ -170,8 +214,8 @@ void AShanghaiCar::CaptureDrive()
         bCockpit = false;
         SelectSetup(1);
         StartDrive(2);
-        Drive.run.cycleTyre();
-        Drive.run.cycleTyre();
+        Drive.run.cycleTyre(true);
+        Drive.run.cycleTyre(true);
     }
     if (CaptureFrame>=175)
     {

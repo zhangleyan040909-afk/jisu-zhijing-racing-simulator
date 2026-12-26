@@ -273,10 +273,10 @@ void AShanghaiCar::BuildCockpit()
     Stroke(Neutral,-20,-49,4,-49,36,3.3); Stroke(Neutral,-20,-49,36,-31,4,3.3);
     Stroke(Neutral,-20,-31,4,-31,36,3.3);
     Neutral.Upload(SteeringWheel,NeutralGlyph,Light,{.06f,1.8f,1.32f});
-    const FLinearColor Bands[]={{3.f,.04f,.005f},{2.7f,1.5f,.023f},{1.8f,1.8f,1.8f}};
-    for(int32 C=0;C<3;++C){
+    const FLinearColor Bands[]={{3.f,.04f,.005f},{2.7f,1.5f,.023f},{1.8f,1.8f,1.8f},{.05f,2.f,.36f},{.06f,.61f,3.f}};
+    for(int32 C=0;C<5;++C){
         FSurface Band;
-        Stroke(Band,-20.2,-17.+C*24.,-13.,1.+C*24.,-13.,4.);
+        Stroke(Band,-20.2,-18.+C*14.,-13.,-7.+C*14.,-13.,4.);
         Band.Upload(SteeringWheel,FirstBand+C,Light,Bands[C]);
     }
     UpdateCockpit();
@@ -307,7 +307,7 @@ void AShanghaiCar::UpdateCockpit()
     const int32 Kph=FMath::Clamp(FMath::RoundToInt(Sim.speed*3.6),0,999);
     const bool Neutral=Test || Drive.prologue.waiting() || Drive.run.servicing();
     Show(NeutralGlyph,Neutral && On);
-    for(int32 I=0;I<3;++I)Show(FirstBand+I,On && Drive.run.requested && I==Drive.run.selected);
+    for(int32 I=0;I<5;++I)Show(FirstBand+I,On && Drive.run.requested && I==Drive.run.selected);
     const int32 Digits[]={Neutral?-1:Sim.gear,Kph/100,Kph/10%10,Kph%10};
     for(int32 Column=0; Column<4; ++Column)for(int32 Value=0; Value<10; ++Value)
         Show(FirstDigit+Column*10+Value,On && Digits[Column]==Value);

@@ -7,7 +7,6 @@ namespace ShanghaiCoachwork
 {
     using ShanghaiMesh::FSurface;
     using shsim::coachwork::BodyProfile;
-    #include "ShanghaiLettering.inl"
 
     // A superellipse section. Taper narrows the bottom of an undercut duct.
     struct FRing
@@ -117,6 +116,55 @@ namespace ShanghaiCoachwork
         return {R.X, R.Y+S*Power(FMath::Sin(A))*(R.Width*(1+R.Taper*V)+Offset), R.Z+(R.Height+Offset)*V};
     }
 
+    using FPod=shsim::coachwork::PodLoft;
+    FVector PodNode(const FPod& Pod,int32 I,double Arc,double Side,double Offset=0.)
+    {
+        const auto P=Pod.sample(I,Arc,Offset);
+        return {P.x,Side*P.y,P.z};
+    }
+
+    FVector PodAt(const FPod& Pod,double Station,double Arc,double Side,double Offset)
+    {
+        const double Scaled=Station*FPod::divisions;
+        const int32 I=std::clamp(static_cast<int32>(Scaled),0,static_cast<int32>(Pod.rings.size())-2);
+        const double T=std::clamp(Scaled-I,0.,1.);
+        const double A=std::floor(Arc);
+        auto Interpolate=[&](int32 K) {
+            return PodNode(Pod,K,A,Side,Offset)*(1.-Arc+A)+PodNode(Pod,K,A+1.,Side,Offset)*(Arc-A);
+        };
+        return Interpolate(I)*(1.-T)+Interpolate(I+1)*T;
+    }
+
+    void SculptPod(FSurface& Skin,const FPod& Pod,double Side)
+    {
+        const int32 Last=static_cast<int32>(Pod.rings.size())-1;
+        using FLoop=std::array<FVector,40>;
+        std::vector<FLoop> Nodes(Pod.rings.size()),Normals(Pod.rings.size());
+        for(int32 K=0;K<=Last;++K)for(int32 I=0;I<40;++I)
+            Nodes[K][I]=PodNode(Pod,K,I,Side);
+        for(int32 K=0;K<=Last;++K)for(int32 I=0;I<40;++I)
+        {
+            const auto U=Nodes[K==Last?K:K+1][I]-Nodes[K?K-1:K][I];
+            const auto V=Nodes[K][(I+1)%40]-Nodes[K][(I+39)%40];
+            Normals[K][I]=FVector::CrossProduct(U,V).GetSafeNormal(1.e-18)*Side;
+        }
+        for(int32 K=0;K<Last;++K)for(int32 I=0;I<40;++I)
+        {
+            const int32 J=(I+1)%40;
+            const int32 A=Side>0.?I:J,B=Side>0.?J:I;
+            const FVector P=Nodes[K][A],Q=Nodes[K][B],R=Nodes[K+1][B],T=Nodes[K+1][A];
+            Skin.Quad(P,Q,R,T,FVector::CrossProduct(T-P,Q-P));
+            const int32 N=Skin.Normals.Num()-4;
+            Skin.Normals[N]=Normals[K][A]; Skin.Normals[N+1]=Normals[K][B];
+            Skin.Normals[N+2]=Normals[K+1][B]; Skin.Normals[N+3]=Normals[K+1][A];
+        }
+        const auto& R=Pod.rings.front();
+        for(int32 J=0;J<40;J+=2)
+            Skin.Quad({R.x,Side*R.y,R.z},Nodes[0][J],Nodes[0][J+1],Nodes[0][(J+2)%40],{-1,0,0});
+    }
+
+    #include "ShanghaiLettering.inl"
+
     // Place a drawn race number on arbitrary body panels in surface coordinates.
     // Direction is defined from outside the car, including the far side.
     template<typename Project>
@@ -199,9 +247,23 @@ namespace ShanghaiCoachwork
     void Blade(FSurface& Face, FSurface& Underside, FSurface& Trim,
                int32 Steps, Edges Edge, double Thickness, bool bTrim)
     {
-        constexpr int32 ChordSteps=6;
+        constexpr int32 ChordSteps=BodyProfile::RearWing::chordSteps;
         for(double S:{-1.,1.})
         {
+            // Continuous foil normals at the camber and between colour passes.
+            // Keep the hard, narrow cap at each edge.
+            auto Normal=[&](int32 I,int32 J)
+            {
+                const double T=J/double(ChordSteps);
+                const int32 L=I==0 ? I : I-1;
+                const int32 R=I==Steps ? I : I+1;
+                const FVector Span=(Edge(R,false)-Edge(L,false))*(1.-T)+
+                                   (Edge(R,true)-Edge(L,true))*T;
+                const double Slope=Thickness*(.85*S-1.1)*UE_DOUBLE_PI*FMath::Cos(UE_DOUBLE_PI*T);
+                const FVector Chord=Edge(I,true)-Edge(I,false)+FVector(0,0,Slope);
+                const auto N=FVector::CrossProduct(Span,Chord).GetSafeNormal();
+                return N.Z*S<0. ? -N : N;
+            };
             for(int32 K=0; K<Steps; ++K)
             {
                 const FVector A=Edge(K,false), B=Edge(K,true);
@@ -209,13 +271,19 @@ namespace ShanghaiCoachwork
                 auto Skin=[&](FVector Front,FVector Back,int32 J)
                 {
                     const double T=J/double(ChordSteps);
-                    const double Bulge=std::sin(UE_DOUBLE_PI*T);
-                    return Front+(Back-Front)*T+FVector(0,0,Thickness*(S*(.15+.85*Bulge)-1.1*Bulge));
+                    return Front+(Back-Front)*T+FVector(0,0,BodyProfile::RearWing::loft(T,S,Thickness));
                 };
                 for(int32 J=0; J<ChordSteps; ++J)
                 {
                     auto& PaintLayer=S<0?Underside:((J==0 && bTrim)?Trim:Face);
-                    PaintLayer.Quad(Skin(A,B,J),Skin(A,B,J+1),Skin(D,C,J+1),Skin(D,C,J),{0,0,S});
+                    const FVector P=Skin(A,B,J), Q=Skin(A,B,J+1), R=Skin(D,C,J+1), T=Skin(D,C,J);
+                    const bool bFlip=FVector::CrossProduct(T-P,Q-P).Z*S<0.;
+                    PaintLayer.Quad(P,Q,R,T,{0,0,S});
+                    const int32 N=PaintLayer.Normals.Num()-4;
+                    PaintLayer.Normals[N]=Normal(K,J);
+                    PaintLayer.Normals[N+1]=bFlip?Normal(K+1,J):Normal(K,J+1);
+                    PaintLayer.Normals[N+2]=Normal(K+1,J+1);
+                    PaintLayer.Normals[N+3]=bFlip?Normal(K,J+1):Normal(K+1,J);
                 }
                 const FVector First=Edge(K,S>0), Last=Edge(K+1,S>0);
                 const FVector Cap(0,0,Thickness*.15);
@@ -242,8 +310,10 @@ namespace ShanghaiCoachwork
         }
     }
 
+    #include "ShanghaiHardware.inl"
+
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
-                    const BodyProfile& Shape, int32 Variant)
+                    const BodyProfile& Shape, int32 Variant, double Side, bool bRival)
     {
         const double W=bFront ? .153 : .192;
         FSurface Tyre, Rim, Hub, Marking;
@@ -285,6 +355,13 @@ namespace ShanghaiCoachwork
                 }
                 Ring(Tyre,.321,W,.257,W,Axis);
                 Ring(Tyre,.257,W,.231,W-.011,Axis);
+                if(S!=Side && !bRival)
+                {
+                    // Open inboard barrel. The rotor stays on the car when the tyre is removed.
+                    Ring(Rim,.241,W-.003,.214,W-.008,Axis);
+                    Ring(Hub,.214,W-.008,.214,-W+.012,-A-B);
+                    continue;
+                }
                 Ring(Marking,.314,W+.001,.310,W+.001,Axis);
                 Ring(Marking,.262,W+.001,.259,W+.001,Axis);
                 // Compound dashes and paired timing witness marks.
@@ -308,7 +385,24 @@ namespace ShanghaiCoachwork
         // open-spoke road car rim. The centre nut sits proud of the disc.
         for(double S:{-1.,1.})
         {
+            if(S!=Side && !bRival)continue;
             const FVector Axis(0,S,0);
+            // Multi-tooth wheel lock, torque witness and captive balance weights.
+            const FVector Nut=Axis*(W+.007);
+            for(int32 J=0;J<24;++J)
+            {
+                const double A=J*UE_DOUBLE_PI/12., B=A+UE_DOUBLE_PI/12.;
+                const double EndRadius=J%2==0?.033:.028;
+                const double StartRadius=J%2==0?.028:.033;
+                const FVector P=Radial(A)*StartRadius, Q=Radial(B)*EndRadius;
+                Rim.Quad(Nut+P,Nut+Q,Nut+Radial(B)*.014,Nut+Radial(A)*.014,Axis);
+                Rim.Quad(Nut+P,Nut+Q,Nut+Q-Axis*.022,Nut+P-Axis*.022,P+Q);
+                if(J%4==0)
+                    RingBolt(Rim,Hub,Axis*(W-.007)+Radial(A)*.076,Axis,.004);
+            }
+            const FVector Witness=Nut+Axis*.0008;
+            Marking.Quad(Witness+Radial(.17)*.028,Witness+Radial(.29)*.028,
+                         Witness+Radial(.29)*.014,Witness+Radial(.17)*.014,Axis);
             for(int32 I=0;I<Shape.vents;++I)
             {
                 const double Angle=2.*UE_DOUBLE_PI*I/Shape.vents;
@@ -322,7 +416,7 @@ namespace ShanghaiCoachwork
         }
         Hub.Box({0,0,0},{.005,W+.002,.005});
         const FLinearColor Metal[]={{.125f,.138f,.165f},{.198f,.235f,.258f},{.165f,.157f,.149f}};
-        Tyre.Upload(Wheel,0,Paint,{.014f,.015f,.017f},3.f,.69f);
+        Tyre.Upload(Wheel,0,Paint,{.014f,.015f,.017f},3.f,.69f,0.f,true);
         Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.31f,.65f);
         Hub.Upload(Wheel,2,Paint,{.006f,.008f,.011f},0.f,.37f,.21f);
         Marking.Upload(Wheel,3,Paint,{.957f,.488f,.013f});
@@ -341,7 +435,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     const auto& Nose=Style.nose;
     const auto& Wing=Style.front;
     const auto& Tail=Style.tail;
-    const auto Pod=shsim::coachwork::pod(Style);
+    const FPod Pod(Style);
 
     // Two-level floor, rear diffuser throat, longitudinal skid plank and
     // chassis with a continuous upper nose taper into the centre of the wing.
@@ -432,31 +526,38 @@ void AShanghaiCar::BuildCar(bool bRival)
                      {.156,S*.221,.661,.044,.011,.57}});
         Tube(Accent,{-.701,S*.223,.714},{-.522,S*.241,.661},.006);
         Tube(Dark,{-.554,S*.234,.663},{-.096,S*.235,.646},.007);
-        // Small service hatch terminals and paired rivets on the nose seam.
-        for(double U:{.17,.51,.84})
+        // A dark split line on the front access panel and flush quarter-turn fasteners.
+        for(double U:{.13,.87})
         {
-            const auto P=Curve(Hood,2.,S,.0015)*(1.-U)+Curve(Bulkhead,2.,S,.0015)*U;
-            Tube(Alloy,P-FVector(0,0,.0015),P+FVector(0,0,.002),.005);
-            Alloy.Box(P+FVector(0,0,.001),{.004,.004,.002});
+            auto Panel=[&](double T,double Arc){
+                return Curve(Hood,Arc,S,.0012)*(1.-T)+Curve(Bulkhead,Arc,S,.0012)*T;
+            };
+            for(int32 K=0;K<5;++K)
+                Dark.Quad(Panel(U,K),Panel(U,K+1),Panel(U+.004,K+1),Panel(U+.004,K),{0,0,1});
+            RingBolt(Alloy,Carbon,Panel(U>.5?U-.032:U+.032,2.),{0,0,1},.006);
+            RingBolt(Alloy,Carbon,Panel(U>.5?U-.032:U+.032,4.),{0,0,1},.005);
         }
-        const auto SideStation=[&](int32 I)
-        {
-            const auto& P=Pod[I];
-            return FRing{P.x,S*P.y,P.z,P.width,P.height,P.roundness,P.taper};
-        };
-        const FRing Mouth=SideStation(8);
-        Loft(SideColour,{SideStation(0),SideStation(1),SideStation(2),SideStation(3),
-             SideStation(4),SideStation(5),SideStation(6),SideStation(7),Mouth},nullptr,0,true);
+        const auto& D=Pod.rings.back();
+        const FRing Mouth{D.x,S*D.y,D.z,D.width,D.height,D.roundness,D.taper};
+        SculptPod(SideColour,Pod,S);
         Duct(bBlue?Shell:Carbon,Carbon,Dark,Mouth,.092);
+        // A set of radiator return vanes inside the inlet, behind the rolled lip.
+        for(int32 J=-5;J<=5;++J)
+        {
+            const double U=J*.135;
+            const FVector Foot(Mouth.X-.051,Mouth.Y+S*U*Mouth.Width,Mouth.Z);
+            const double Height=Mouth.Height*(.64-.26*U*U);
+            Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
+                Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
+        }
         // Lay paint into the same ring tessellation. Clipping the longitudinal
         // bands at each facet keeps marks flush at very low viewing angles.
         auto Ribbon=[&](FSurface& Skin, double Arc0,double Arc1, int32 First,int32 Last)
         {
-            for (int32 I=First; I<Last; ++I)
+            for (int32 I=First*FPod::divisions; I<Last*FPod::divisions; ++I)
             {
-                const auto P=SideStation(I), Q=SideStation(I+1);
-                Skin.Quad(Curve(P,Arc0,S,.003),Curve(Q,Arc0,S,.003),
-                          Curve(Q,Arc1,S,.003),Curve(P,Arc1,S,.003),{0,S,.2});
+                auto P=[&](int32 Station,double A){return PodAt(Pod,double(Station)/FPod::divisions,A,S,.003);};
+                Skin.Quad(P(I,Arc0),P(I+1,Arc0),P(I+1,Arc1),P(I,Arc1),{0,S,.2});
             }
         };
         if (bBlue)
@@ -507,27 +608,26 @@ void AShanghaiCar::BuildCar(bool bRival)
         {
             for(int32 I=3;I<=6;++I)
             {
-                const auto P=SideStation(I), Q=SideStation(I+1);
                 auto OnPod=[&](double T, double Arc)
                 {
-                    return Curve(P,Arc,S,.004)*(1.-T)+Curve(Q,Arc,S,.004)*T;
+                    return PodAt(Pod,I+T,Arc,S,.004);
                 };
                 if (bBlue)
                 {
                     const double Start=I==3 ? .26 : .12;
                     const double W=I==3 ? .29 : .43;
-                    Fairings.Quad(OnPod(Start,10.9),OnPod(Start+W,10.9),
-                        OnPod(Start+W-.14,12.),OnPod(Start-.11,12.),{0,S,-.1});
+                    Fairings.Quad(OnPod(Start,12.47),OnPod(Start+W,12.47),
+                        OnPod(Start+W-.14,13.7),OnPod(Start-.11,13.7),{0,S,-.1});
                 }
                 else
                 {
                     for(int32 K=0;K<3;++K)
                     {
                         const double T=.07+.304*K;
-                        Alloy.Quad(OnPod(T,9),OnPod(T+.095,9),
-                            OnPod(T+.195,9.71),OnPod(T+.061,9.71),{0,S,0});
-                        Accent.Quad(OnPod(T+.077,9.93),OnPod(T+.195,9.93),
-                            OnPod(T+.239,10.33),OnPod(T+.134,10.33),{0,S,0});
+                        Alloy.Quad(OnPod(T,12.61),OnPod(T+.095,12.61),
+                            OnPod(T+.195,13.21),OnPod(T+.061,13.21),{0,S,0});
+                        Accent.Quad(OnPod(T+.077,13.35),OnPod(T+.195,13.35),
+                            OnPod(T+.239,13.78),OnPod(T+.134,13.78),{0,S,0});
                     }
                 }
             }
@@ -536,11 +636,10 @@ void AShanghaiCar::BuildCar(bool bRival)
         // stations as the body instead of hovering as individual cylinders.
         for(int32 K=3;K<=5;++K)
         {
-            const auto P=SideStation(K), Q=SideStation(K+1);
             const int32 Vanes=bBlue?3:(bSilver?4:2);
             auto Point=[&](double T,double Arc)
             {
-                return Curve(P,Arc,S,.004)*(1.-T)+Curve(Q,Arc,S,.004)*T;
+                return PodAt(Pod,K+T,Arc,S,.004);
             };
             for(int32 J=0;J<Vanes;++J)
             {
@@ -550,6 +649,11 @@ void AShanghaiCar::BuildCar(bool bRival)
                     const double Arc=N+.68;
                     Carbon.Quad(Point(T,Arc),Point(T+.27/Vanes,Arc),
                         Point(T+.208/Vanes,Arc+1),Point(T-.062/Vanes,Arc+1),{0,S*.51,1});
+                    const auto Lip=Point(T,Arc)+FVector(0,0,.009);
+                    const auto EndLip=Point(T-.062/Vanes,Arc+1)+FVector(0,0,.009);
+                    SideColour.Quad(Point(T-.16/Vanes,Arc),Lip,EndLip,Point(T-.222/Vanes,Arc+1),
+                                    {0,S*.4,1});
+                    Dark.Quad(Point(T,Arc),Lip,EndLip,Point(T-.062/Vanes,Arc+1),{1,0,0});
                 }
             }
         }
@@ -590,12 +694,15 @@ void AShanghaiCar::BuildCar(bool bRival)
             Fairing(Carbon,{X+.193,S*.065,bForward?.393:.413},{X,Edge,.451},.035,.011);
             Fairing(Carbon,{X-.352,S*.079,Pickup},{X,Edge,Pickup>.4?.242:.468},.024,.014);
             Fairing(Dark,{X+.075,S*.089,.357},{X+.082,Edge,.351},.025,.009);
-            Tube(Carbon,{X,Edge-S*.049,.36},{X,Hub,.36},.141);
+            Tube(Carbon,{X,Edge-S*.049,.36},{X,Hub,.36},bRival?.141:.052);
             Tube(Carbon,{X,Edge-S*.014,.231},{X,Edge-S*.014,.455},.029);
             if (!bForward) Tube(Carbon,{X,S*.183,.36},{X,Edge,.36},.037);
-            const FRing Brake{X+.144,Edge-S*.021,.383,.029,.074,.57,.017};
-            Loft(Carbon,{{X-.007,Edge-S*.024,.374,.037,.082},Brake},nullptr,0,true);
-            Duct(Carbon,Carbon,Dark,Brake,.048);
+            if(bRival)
+            {
+                const FRing Brake{X+.144,Edge-S*.021,.383,.029,.074,.57,.017};
+                Loft(Carbon,{{X-.007,Edge-S*.024,.374,.037,.082},Brake},nullptr,0,true);
+                Duct(Carbon,Carbon,Dark,Brake,.048);
+            }
             // The deflector turns with the upright, never with the spinning rim.
             // Simplified opponents retain the part in the static carbon mesh.
             if(bForward)
@@ -654,6 +761,16 @@ void AShanghaiCar::BuildCar(bool bRival)
         Loft(Carbon,{{End.x-.034,S*.96,.083,.031,.011,.38},{2.471,S*.964,.075,.03,.008,.39},
                      {Start.x,S*.951,.094,.034,.009,.36}});
         Tube(Carbon,{End.x+.061,S*.941,.243},{End.x+.179,S*.978,.23},.009);
+        for(int32 K=0;K<Wing.blades;++K)
+        {
+            const auto P=Wing.sample(1.,K,true);
+            RingBolt(Alloy,Carbon,{P.x+.024,S*.981,P.z-.004},{0,S,0},.006);
+        }
+        // Distinct transition at each outer flap, with a narrow upper adjuster.
+        const double U=bSilver?.414:(bBlue?.535:.462);
+        const auto A=Wing.sample(U,2,false), B=Wing.sample(U,3,true);
+        Tube(Carbon,{A.x,S*.972*U,A.z},{B.x,S*.972*U,B.z+.016},.0065);
+        Tube(Alloy,{B.x,S*.972*U-.012,B.z+.016},{B.x,S*.972*U+.012,B.z+.016},.005);
         // Nose attachment points on the second and third flap.
         const auto FrontPost=Wing.sample(.052,1,false);
         Tube(Carbon,{2.418,S*.044,Nose.height+.024},{FrontPost.x,S*.052,FrontPost.z},.018);
@@ -676,6 +793,8 @@ void AShanghaiCar::BuildCar(bool bRival)
         for(double X:{-2.476,-2.435,-2.394})
             Tube(Carbon,{X,S*(Tail.halfSpan+.014),Top-.295},
                         {X+.038,S*(Tail.halfSpan+.014),Top-.255},.005);
+        for(double Height:{.093,.124,.155})
+            RingBolt(Alloy,Carbon,{-2.565,S*(Tail.halfSpan+.014),Top-Height},{0,S,0},.005);
         if (bScarlet)
             Loft(Carbon,{{-2.401,S*.152,.736,.016,.067,.42},
                 {-2.304,S*.149,.539,.021,.205,.49},{-1.976,S*.116,.397,.014,.092,.41}});
@@ -696,17 +815,19 @@ void AShanghaiCar::BuildCar(bool bRival)
     if(!bScarlet)
         Loft(Carbon,{{-2.473,0,.658,.026,.097,.52},{-2.351,0,.564,.032,.211,.44},
                      {-2.184,0,.447,.034,.171,.49},{-1.856,0,.354,.052,.104}});
+    FSurface FlapFace, FlapCarbon, FlapTrim, FlapInk;
     for (int32 J=0; J<2; ++J)
     {
         auto RearEdge=[&](int32 K,bool bTrailing)
         {
             const double U=K/20.-1.;
-            const double Z=Tail.height-Tail.bowl*(1-U*U);
-            const double Chord=Tail.depth*(1.-.22*U*U);
-            const double X=-2.583+.026*U*U+J*Chord*.56;
-            return FVector(X+(bTrailing?0.:Chord*.716),U*Tail.halfSpan,Z-J*.112-(bTrailing?0.:.139));
+            const auto Point=Tail.edge(U,J==0,bTrailing);
+            return FVector(Point.x,U*Tail.halfSpan,Point.z);
         };
-        Blade(J==0?Shell:Carbon,Carbon,Accent,40,RearEdge,.008,J==0);
+        if(J==0 && !bRival)
+            Blade(FlapFace,FlapCarbon,FlapTrim,40,RearEdge,FTail::skin,true);
+        else
+            Blade(J==0?Shell:Carbon,Carbon,Accent,40,RearEdge,FTail::skin,J==0);
         auto BeamEdge=[&](int32 K,bool bTrailing)
         {
             const double U=K/12.-1.;
@@ -725,13 +846,20 @@ void AShanghaiCar::BuildCar(bool bRival)
                      {-2.242,Y-S*.026,Tail.height-.294,.028,.048,.59}});
         Tube(Accent,{-2.581,Y+S*.012,Tail.height-.049},{-2.382,Y+S*.012,Tail.height-.042},.006);
     }
-    // DRS linkage shroud, pivot and actuator. Flap is static in this mesh.
-    Loft(Carbon,{{-2.574,0,Tail.height-Tail.bowl-.035,.027,.021},
-         {-2.448,0,Tail.height-Tail.bowl-.093,.034,.048},
-         {-2.286,0,Tail.height-Tail.bowl-.197,.028,.054},
-         {-2.201,0,Tail.height-Tail.bowl-.282,.019,.021}});
-    Tube(Alloy,{-2.554,0,Tail.height-Tail.bowl-.019},{-2.404,0,Tail.height-Tail.bowl-.12},.009);
-    Tube(Alloy,{-2.526,-.041,Tail.height-Tail.bowl-.046},{-2.526,.041,Tail.height-Tail.bowl-.046},.011);
+    // Fixed actuator housing and hinge pins, with the clevis on the moving leaf.
+    const auto Base=RamRoot(Tail), Eye=RamEye(Tail,0.);
+    Loft(Carbon,{{Base.X-.053,0,Base.Z-.035,.019,.055},
+                 {Base.X,0,Base.Z-.051,.026,.068},
+                 {Base.X+.058,0,Base.Z-.084,.019,.042}});
+    for(double S:{-1.,1.})
+    {
+        Tube(Alloy,{FTail::pivotX,S*(Tail.halfSpan-.015),Tail.height},
+                   {FTail::pivotX,S*(Tail.halfSpan+.018),Tail.height},.009);
+        Carbon.Box({FTail::pivotX,S*Tail.halfSpan,Tail.height-.014},{.018,.012,.021});
+        (bRival?Carbon:FlapCarbon).Box(Eye+FVector(0,S*.012,-.012),{.011,.004,.019});
+    }
+    Tube(bRival?Accent:FlapTrim,Eye-FVector(0,.018,0),Eye+FVector(0,.018,0),.0065);
+    if(bRival) Tube(Alloy,Base,Eye,.006);
 
     Loft(Carbon,{{-2.269,0,.363,.511,.029,.37},{-2.163,0,.289,.514,.017,.35},
                  {-2.032,0,.206,.504,.039,.37}});
@@ -769,8 +897,29 @@ void AShanghaiCar::BuildCar(bool bRival)
     White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
     Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
     FSurface TeamInk;
-    RearLettering(TeamInk,Tail,Variant);
-    TeamInk.Upload(Body,12,Paint,bSilver?FLinearColor(.015f,.74f,.52f):FLinearColor(.97f,.97f,.96f),0.f,.37f,.06f);
+    RearLettering(bRival?TeamInk:FlapInk,Tail,Variant);
+    const auto InkColour=bSilver?FLinearColor(.015f,.74f,.52f):FLinearColor(.97f,.97f,.96f);
+    for(double S:{-1.,1.}) SideLettering(TeamInk,Pod,Variant,S);
+    TeamInk.Upload(Body,12,Paint,InkColour,0.f,.37f,.06f);
+    if(!bRival)
+    {
+        // Wing pivot in vehicle space. All paint passes, wear strip and lettering
+        // move as one rigid component with no per-frame mesh generation.
+        const FVector Pivot=FVector(FTail::pivotX,0.,Tail.height)*100.;
+        for(FSurface* Layer:{&FlapFace,&FlapCarbon,&FlapTrim,&FlapInk})
+            for(auto& Point:Layer->Positions) Point-=Pivot;
+        FlapFace.Upload(RearFlap,0,CoachPaint,Bodies[Variant],0.f,bBlue?.41f:.24f,bSilver?.62f:.15f);
+        FlapCarbon.Upload(RearFlap,1,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+        FlapTrim.Upload(RearFlap,2,CoachPaint,Stripes[Variant],0.f,.28f,.12f);
+        FlapInk.Upload(RearFlap,3,Paint,InkColour,0.f,.37f,.06f);
+        RearFlap->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
+        FSurface Ram;
+        Tube(Ram,{0,0,0},{.2,0,0},.006);
+        Tube(Ram,{0,0,0},{.09,0,0},.011);
+        Ram.Upload(FlapRam,0,Paint,{.32f,.331f,.39f},0.f,.22f,.80f);
+        FlapPosition=0.;
+        FlapClock=Drive.run.clock;
+    }
 
     // One wide rear feed, split with slight overlap. The right vector of the rear
     // camera points left, so reverse the texture horizontally on the mirror glass.
@@ -804,7 +953,60 @@ void AShanghaiCar::BuildCar(bool bRival)
         const bool bFront=Index<2;
         const double Lateral=Drive.car.setup.track*(Index%2==0 ? -.5 : .5);
         Wheel->SetRelativeLocation(FVector(bFront?Front:Rear,Lateral,.36)*100.);
-        BuildWheel(Wheel,Paint,bFront,Style,Variant);
+        const double Side=Lateral>0.?1.:-1.;
+        BuildWheel(Wheel,Paint,bFront,Style,Variant,Side,bRival);
+        if(!bRival)
+            BuildBrakes(Calipers[Index],Rotors[Index],Paint,bFront,Side,Variant);
     }
     ShownCompound=INDEX_NONE;
+}
+
+void AShanghaiCar::HardwareClay(bool bEnabled)
+{
+    if(bEnabled)HardwarePaint.Reset();
+    int32 Next=0;
+    auto Apply=[&](UProceduralMeshComponent* Part)
+    {
+        for(int32 J=0;J<Part->GetNumSections();++J)
+        {
+            if(bEnabled)
+            {
+                HardwarePaint.Add(Part->GetMaterial(J));
+                Part->SetMaterial(J,ClayPaint);
+            }
+            else Part->SetMaterial(J,HardwarePaint[Next++]);
+        }
+    };
+    Apply(RearFlap);
+    Apply(FlapRam);
+    for(int32 I=0;I<4;++I){Apply(Calipers[I]);Apply(Rotors[I]);}
+    if(!bEnabled)HardwarePaint.Reset();
+}
+
+void AShanghaiCar::UpdateAeroHardware()
+{
+    using namespace ShanghaiCoachwork;
+    const auto& Tail=shsim::coachwork::profiles[Drive.paint].tail;
+    const auto& Car=Drive.car;
+    const double Delta=Drive.run.clock-FlapClock;
+    FlapClock=Drive.run.clock;
+    FlapPosition=(bGarage || FlapClock<=0. || Drive.run.servicing()) ? 0. :
+        shsim::coachwork::flapTravel(FlapPosition,Delta,Car.drsOpen);
+    RearFlap->SetRelativeRotation(FRotator(Tail.angle*FlapPosition,0.,0.));
+    const auto Root=RamRoot(Tail), Stroke=RamEye(Tail,FlapPosition)-Root;
+    FlapRam->SetRelativeLocationAndRotation(Root*100.,Stroke.Rotation());
+    FlapRam->SetRelativeScale3D({Stroke.Size()/.2,1.,1.});
+    for(int32 I=0;I<4;++I)
+    {
+        Calipers[I]->SetRelativeLocationAndRotation(Wheels[I]->GetRelativeLocation(),
+            FRotator(0.,FMath::RadiansToDegrees(Car.roadWheelAngle(I)),0.));
+        Rotors[I]->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(Car.wheels[I].rollingAngle),0.,0.));
+        if(!bClay)
+        {
+            const float Heat=static_cast<float>(FMath::SmoothStep(530.,1050.,Car.wheels[I].brakeTemp));
+            if(auto* Disc=Cast<UMaterialInstanceDynamic>(Rotors[I]->GetMaterial(0)))
+                Disc->SetVectorParameterValue(TEXT("Color"),FLinearColor(.072f+2.4f*Heat,
+                    .069f+.242f*Heat*Heat,.066f-.046f*Heat,1.f));
+        }
+    }
 }

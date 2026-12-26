@@ -17,6 +17,8 @@ struct Mixer {
     // DSP state belongs to one car. Retain phase and envelopes across buffer fills.
     float engineRpm = 4100, throttle = 0, speed = 0, slide = 0;
     float crank = 0, whistle = 0, skid = 0, wind = 0, rumble = 0;
+    int profile=0;
+    float overrun=0, mesh=0, turbine=0, surge=0;
     float shift = 0, duck = 1, squelch = 0;
     float kerbTarget = 0, looseTarget = 0, kerb = 0, loose = 0, ribPhase = 0, stone = 0;
     int lastGear = 1, cue = -1, cursor = 0;
@@ -126,6 +128,7 @@ struct Mixer {
 
     void setGear(int gear) {
         if (gear != lastGear) shift = 1;
+        if(gear<lastGear && speed>6.f) overrun=1.f;
         lastGear = gear;
     }
 
@@ -163,7 +166,7 @@ struct Mixer {
         looseTarget = static_cast<float>(std::clamp(looseLevel,0.,1.));
     }
 
-    float sample(float targetRpm, float speedMS, float gas, float slip) {
+    float sample(float targetRpm, float speedMS, float gas, float slip, float* headset=nullptr) {
         engineRpm += (targetRpm - engineRpm) * 0.0012f;
         throttle += (gas - throttle) * 0.0009f;
         speed += (speedMS - speed) * 0.0006f;
@@ -177,7 +180,21 @@ struct Mixer {
         advance(crank, (engineRpm / 60.0f) * (1.0f + 0.015f * rumble));
         advance(whistle, 825.0f + 0.202f * engineRpm + 90.0f * throttle);
         advance(skid, 1130.0f + 2.5f * speed + 210.0f * wind);
-        const float motor = 0.36f * std::sin(crank) + 0.52f * std::sin(3 * crank)
+        // Original family of engine voices. Vary the harmonic balance and
+        // transients without detuning the firing order or physics tachometer.
+        const float response=profile==1?.00032f:(profile==2?.00011f:.00022f);
+        surge+=response*(throttle-surge);
+        advance(turbine,1550.f+surge*2200.f+.075f*engineRpm);
+        advance(mesh,engineRpm*(.115f+.006f*lastGear));
+        const float edge=profile==1?.31f:(profile==2?.86f:.61f);
+        const float combustion=(.18f-edge*.12f)*std::sin(crank)+
+            edge*(.19f*std::sin(12.f*crank+.7f)+.134f*std::sin(15.f*crank));
+        const float lift=overrun*(.19f*std::sin(3.f*crank)+.43f*rumble+
+            (white>.88f?.36f:0.f)*(profile==2?1.f:.65f));
+        overrun*=.99953f;
+        const float spool=(.017f+.017f*(1.f-edge))*surge*std::sin(turbine)
+            +.013f*std::clamp(speed*.028f,0.f,1.f)*std::sin(mesh);
+        const float motor = combustion + 0.36f * std::sin(crank) + 0.52f * std::sin(3 * crank)
                           + 0.27f * std::sin(6 * crank + 0.8f)
                           + 0.15f * std::sin(9 * crank + 0.4f) + 0.12f * white;
         const float exhaust = motor * (0.102f + 0.142f * throttle) * (1 - 0.88f * shift);
@@ -210,8 +227,10 @@ struct Mixer {
             }
             serviceTime += 1.f/rate;
         }
-        const float mixed = (exhaust + drivetrain + road + tyres + rattle) * duck + impact + comms(white);
-        return 0.85f * std::tanh(mixed);
+        const float mixed = (exhaust + drivetrain + road + tyres + rattle + lift + spool) * duck + impact;
+        const float call=comms(white);
+        if(headset){*headset=call;return mixed;}
+        return 0.85f * std::tanh(mixed+call);
     }
 };
 

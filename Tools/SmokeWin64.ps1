@@ -32,10 +32,14 @@ $csv=Get-ChildItem -LiteralPath (Join-Path (Split-Path (Split-Path $report)) 'Te
     Where-Object LastWriteTimeUtc -gt $start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
-if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 33){throw "Bad telemetry data"}
+if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 39){throw "Bad telemetry data"}
 $prev=-1.
 foreach ($row in $data) {
-    if ([double]$row.world_s -le $prev -or [int]$row.position -notin 1..6 -or
+    foreach ($field in 'fl_slip','fr_slip','rl_slip','rr_slip','floor_contact') {
+        if($row.$field -notmatch '^-?\d+\.\d{4}$'){throw "Missing or non-finite $field in telemetry"}
+    }
+    if ($row.compound -notmatch '^[0-4]$' -or [double]$row.floor_contact -lt 0 -or [double]$row.floor_contact -gt 1 -or
+        [double]$row.world_s -le $prev -or [int]$row.position -notin 1..6 -or
         [double]$row.wetness -le 0 -or [double]$row.ers_fraction -lt 0 -or
         [double]$row.ers_fraction -gt 1 -or [double]$row.fl_psi -le 0) {
         throw "Unusable sample in $($csv.FullName)"

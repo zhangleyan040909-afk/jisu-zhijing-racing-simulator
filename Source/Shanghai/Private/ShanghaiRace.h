@@ -88,6 +88,11 @@ private:
     shsim::DriverFeedback DriverView;
     float WheelRange=360.f, WheelLock=360.f;
     bool bFixedView=false;
+    bool bSettings=false;
+    int32 SettingRow=0,Quality=1,CockpitFov=94,Motion=1,Hands=1;
+    int32 EngineLevel=10,AmbientLevel=9,RadioLevel=10;
+    void Preferences(bool bSave);
+    bool SettingsInput(APlayerController* PC);
     void UpdateDriverView();
     void DirectCamera();
     void Garage(bool bReplay);
@@ -104,6 +109,14 @@ private:
     double MirrorLast = -1.;
     void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearFlap;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlapRam;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Calipers;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rotors;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> HardwarePaint;
+    double FlapPosition=0., FlapClock=0.;
+    void UpdateAeroHardware();
+    void HardwareClay(bool bEnabled);
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> PitCrew;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
@@ -157,6 +170,9 @@ private:
     double PerfStart = 0.;
     TArray<float> FrameTimes;
     void CaptureDrive();
+    void CaptureEndurance();
+    double MaxRain=0.;
+    uint64 PeakProcess=0;
 };
 
 UCLASS()

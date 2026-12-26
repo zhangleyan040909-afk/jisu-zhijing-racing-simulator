@@ -231,7 +231,7 @@ void AShanghaiCar::UpdatePitCrew()
 
     const FLinearColor Suits[] = {{.019f,.047f,.113f},{.055f,.077f,.093f},{.42f,.012f,.018f}};
     const FLinearColor Trims[] = {{.99f,.208f,.011f},{.012f,.70f,.56f},{1.f,.59f,.023f}};
-    const FLinearColor Tyres[] = {{.87f,.018f,.014f},{.957f,.488f,.013f},{.88f,.90f,.93f}};
+    const FLinearColor Tyres[] = {{.87f,.018f,.014f},{.957f,.488f,.013f},{.88f,.90f,.93f},{.017f,.77f,.21f},{.026f,.27f,1.f}};
     const FLinearColor Palette[NumParts] = {
         Suits[Drive.paint],Trims[Drive.paint],{.012f,.018f,.029f},{.86f,.91f,.95f},
         {.017f,.078f,.119f},{.33f,.40f,.47f},{.011f,.012f,.014f},Tyres[Drive.run.selected]
