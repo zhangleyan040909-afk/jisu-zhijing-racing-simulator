@@ -55,7 +55,7 @@ struct IndexList : std::vector<int> {
 };
 int quads=0;
 int sharedStandVertices=0,sharedStandTriangles=0;
-int uploaded[31]={};
+int uploaded[32]={};
 struct FSurface {
     VecList Positions,Normals;
     IndexList Indices;
@@ -85,9 +85,9 @@ struct FSurface {
     }
     void Upload(UProceduralMeshComponent*,int slot,UMaterialInterface*,FLinearColor,
                 float=0.f,float=.56f,float=0.f) const {
-        require(slot>=18 && slot<31 && !uploaded[slot],"venue material slot");
+        require(slot>=18 && slot<32 && !uploaded[slot],"venue material slot");
         const int extra=Positions.Num()-emittedQuads*4;
-        require(extra%6==0 && static_cast<int>(Indices.size())==2*extra,"crowd topology");
+        require(extra%6==0 && Indices.size()%3==0 && static_cast<int>(Indices.size())>=2*extra,"crowd topology");
         for(int index:Indices)require(index>=0 && index<Positions.Num(),"crowd index");
         for(size_t k=0;k<Indices.size();k+=3){
             auto a=Positions[Indices[k]],b=Positions[Indices[k+1]],c=Positions[Indices[k+2]];
@@ -109,6 +109,20 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
 
 int main(){
     const shsim::Circuit circuit;
+    // Gate all thirteen head turns and both stand orientations independently
+    // of the seat occupancy hash in AddVenue.
+    {
+        for (int style=0;style<13;++style) for(double sign:{-1.,1.}) {
+            FSurface person;
+            ShanghaiSpectators::Person(person,person,person,{0,0,0},{0,.05*sign,.41},
+                {0,.05*sign,.474},{0,.07*sign,.673},{.2*sign,0,0},{0,sign,0},style);
+            require(person.Indices.size()==156,"three spectator shells and crown cap");
+            require(person.Positions.Num()==42+4*(style%5!=0),"near head and cap");
+            for(auto n:person.Normals)require(std::abs(n.Size()-1.)<1.e-6,"spectator normals");
+            for(auto v:person.Positions)require(v.Z>=0. && v.Z<85. && std::abs(v.X)<26.,"spectator limits");
+            for(int index:person.Indices)require(index>=0 && index<42,"spectator index");
+        }
+    }
     // Inspect all gantry and marshal stand triangles, including interpolated
     // centres. Low structures stay behind barriers and cross-track beams clear cars.
     {
@@ -133,6 +147,34 @@ int main(){
         }
         require(mat.Positions.Num()>30000,"missing service buildings or camera platforms");
         std::printf("Checked %d venue points for clearance\n",mat.Positions.Num()*5/4);
+    }
+    {
+        FSurface water,garden,detail;
+        ShanghaiPavilions::Garden(water,garden,garden,garden,garden,garden,garden);
+        ShanghaiGalleries::Detail(circuit,detail,detail,detail,detail,detail,detail);
+        require(water.emittedQuads==24 && garden.emittedQuads>3100,"garden decks and lake");
+        require(detail.emittedQuads>3800,"missing bridge mullions and tower details");
+        int waterChecks=0,bridgeChecks=0;
+        for(const auto* group:{&water,&garden,&detail}) {
+            for(int i=0;i<group->Positions.Num();i+=4){
+                FVector avg;
+                for(int j=0;j<=4;++j){
+                    auto v=j==4?avg:group->Positions[i+j]*.01;
+                    if(j<4) avg=avg+v*.25;
+                    const auto probe=circuit.project(v.X,v.Y);
+                    const double dz=v.Z-shsim::surfaceAt(probe.s,probe.offset).z;
+                    if(group==&detail) {
+                        require(std::abs(probe.offset)>19. || dz>23.,"gallery clearance");
+                        ++bridgeChecks;
+                    } else {
+                        require(std::abs(probe.offset)>55.,"villa setback");
+                        if(group==&water)require(std::abs(v.Z-3.36)<1.e-5,"water level");
+                        ++waterChecks;
+                    }
+                }
+            }
+        }
+        std::printf("Checked %d garden and %d gallery samples for clearance\n",waterChecks,bridgeChecks);
     }
     quads=0;
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
@@ -178,7 +220,7 @@ int main(){
     AddLandmarks(circuit,white,red,teal,steel,glass);
     AddTrees(circuit,steel,foliage,shade,light);
     AddVenue(circuit,nullptr,nullptr);
-    for(int slot=18;slot<=30;++slot)require(uploaded[slot]>0,"missing material or start lamp");
+    for(int slot=18;slot<=31;++slot)require(uploaded[slot]>0,"missing material or start lamp");
     int foliageVertices=0, foliageTriangles=0;
     for(const auto* layer:{&foliage,&light,&shade}){
         require(layer->Positions.size()==layer->Normals.size(),"normal count");
@@ -199,7 +241,9 @@ int main(){
     const int triangles=quads*2+foliageTriangles+groundTriangles+sharedStandTriangles;
     std::printf("Venue geometry: %d vertices, %d triangles, %d shared vegetation vertices, %d ground vertices, %d rail quads\n",
         vertices,triangles,foliageVertices,groundVertices,layers.Rail.Positions.Num()/4);
-    require(vertices<1500000 && triangles<1000000,"venue geometry budget exceeded");
+    // 3.4/3.7 add the garden, gallery and near-field spectator shells.
+    // No added per-guest draw calls. The lake has its own material.
+    require(vertices<1670000 && triangles<1220000,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
