@@ -10,18 +10,46 @@ struct AcousticScene {
         float pitchTarget=260.f, gainTarget=0.f, panTarget=0.f;
     };
     std::array<PassingCar,5> field{};
-    std::array<float,4096> early{};
+    std::array<float,8192> early{};
+    // First return from each wall in PCM frames. Interpolate the fractional
+    // delay to avoid clicks or a pitch staircase while moving across the road.
+    struct ReturnPath {
+        float tap=0.f,target=0.f,level=.15f,levelTarget=.15f,low=0.f;
+        void aim(double metres,float reflectivity) {
+            const double d=std::clamp(metres,1.1,28.);
+            target=static_cast<float>(2.*d*rate/343.);
+            levelTarget=reflectivity*float(10./(d+5.));
+            if(tap==0.f){tap=target;level=levelTarget;}
+        }
+        float reflect(const std::array<float,8192>& line,unsigned pos) {
+            tap+=std::clamp((target-tap)*.0013f,-.11f,.11f);
+            level+=(levelTarget-level)*.0009f;
+            const unsigned whole=static_cast<unsigned>(tap);
+            const float a=line[(pos-whole)&8191u],b=line[(pos-whole-1u)&8191u];
+            const float sample=a+(b-a)*(tap-float(whole));
+            low+=(sample-low)*.31f;
+            return level*(sample*.31f+low*.69f);
+        }
+    };
+    ReturnPath toLeft,toRight;
+    float cabinBass=0.f,bodyRoll=0.f;
     unsigned cursor=0;
     float walls=0.f, wallsTarget=0.f, water=0.f, waterTarget=0.f;
     float cab=0.f, cabTarget=0.f, dull=0.f, grind=0.f, buzz=0.f, hiss=0.f;
     float effects=1.f, voice=1.f, ambience=1.f;
     std::uint32_t rng=0xa129caa3u;
 
-    void venue(double distance,double wet,double scrape,bool cockpit) {
+    void venue(double distance,double wet,double scrape,bool cockpit,double lateral=0.) {
         // Pit exit and hairpin spectator banks return strong early reflections.
         const double pit=(std::min)(distance,5451.-distance);
         const double stand=std::abs(distance-4520.);
         wallsTarget=static_cast<float>(std::clamp((std::max)((310.-pit)/95.,(208.-stand)/73.),0.,1.));
+        // Signed offset is positive towards the pits. Use the pit divider
+        // as the left reflector while driving in the lane behind it.
+        const bool lane=pit<275. && lateral>8.25;
+        const double wide=stand<220.?19.:13.;
+        toLeft.aim(lane?lateral-8.1:wide+lateral,lane?.142f:.209f);
+        toRight.aim(lane?19.-lateral:(stand<220.?19.:8.1)-lateral,.178f);
         waterTarget=static_cast<float>(std::clamp(wet,0.,1.));
         grind=static_cast<float>(std::clamp(scrape,0.,1.));
         cabTarget=cockpit ? 1.f:0.f;
@@ -58,13 +86,18 @@ struct AcousticScene {
             left+=voiceCar*(1.f-.87f*c.pan);
             right+=voiceCar*(1.f+.87f*c.pan);
         }
-        const float mono=input+(dull-input)*(.53f*cab);
-        const float l=early[(cursor+4096u-2149u)&4095u],r=early[(cursor+4096u-3397u)&4095u];
-        early[cursor]=mono+.12f*(l+r)*walls;
-        cursor=(cursor+1u)&4095u;
+        // The helmet attenuates treble. The band between the two low-pass
+        // poles preserves the engine's lower orders inside the monocoque.
+        cabinBass+=.056f*(input-cabinBass);
+        bodyRoll+=.017f*(cabinBass-bodyRoll);
+        const float mono=input+cab*((dull-input)*.68f+.29f*(cabinBass-bodyRoll));
+        const float l=toLeft.reflect(early,cursor),r=toRight.reflect(early,cursor);
+        early[cursor]=mono+.26f*(l+r)*walls;
+        cursor=(cursor+1u)&8191u;
+        const float returnMix=walls*(1.f-.47f*cab);
         const float other=ambience*duck*(1.f-.28f*cab);
-        pair[0]=effects*(mono+.19f*l*walls)+other*(left+spray+.013f*v*buzz);
-        pair[1]=effects*(mono+.17f*r*walls)+other*(right+spray-.013f*v*buzz);
+        pair[0]=effects*(mono+l*returnMix)+other*(left+spray+.013f*v*buzz);
+        pair[1]=effects*(mono+r*returnMix)+other*(right+spray-.013f*v*buzz);
     }
     void render(Mixer& mix,float* stereo,int frames,float rpm,float speed,float gas,float slip) {
         for(int k=0;k<frames;++k) {
