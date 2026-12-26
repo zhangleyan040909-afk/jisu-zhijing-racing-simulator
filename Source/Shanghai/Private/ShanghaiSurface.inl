@@ -63,7 +63,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             const double T0 = (S-Cell)/3., T1 = (S+Step-Cell)/3.;
             Skin.Quad(Vertex(A,A0,T0),Vertex(A,A1,T0),Vertex(B,B1,T1),Vertex(B,B0,T1),FVector::UpVector);
         };
-        const bool bPit = S>=5049. || S<231.;
+        const bool bPit = shsim::pitPavement(S);
         const bool bBraking = (S>=395. && S<500.) || (S>=1430. && S<1565.) ||
                               (S>=2999. && S<3124.) || (S>=4610. && S<4780.);
         Strip(Layers.Worn,LineA-.63,LineA+.63,LineB-.63,LineB+.63);
@@ -102,11 +102,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 const double D1 = Side*1.10*(Rib+1)/Divisions;
                 Strip(Shoulder,DA+D0,DA+D1,DB+D0,DB+D1);
             }
-            const bool bOutside = Side<0
-                ? ((S>=438. && S<751.) || (S>=1515. && S<1671.) ||
-                   (S>=3198. && S<3498.) || (S>=4710. && S<4905.))
-                : ((S>=846. && S<1110.) || (S>=3060. && S<3189.) ||
-                   (S>=2511. && S<2598.));
+            const bool bOutside = shsim::hasRunoff(S,Side);
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
             Strip((bKerb || bOutside) ? Layers.Runoff : Grass,
                   DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);

@@ -72,9 +72,13 @@ int main() {
     d.car.yaw+=3.141592653589793;
     const auto reverse=contactAt(d.track,d.car);
     check(reverse.forces.uphill<-.029 && reverse.forces.riseRight>0.,"yaw transformation");
+    // Move continuously to the narrow part so a jump can't invalidate the lap first.
+    for (int i=1; i<=10620; ++i)
+        d.run.step(.25*i,0.,60.,surfaceAt(.25*i).halfWidth);
+    check(d.run.valid,"lap valid before narrow section");
     d.place(2655,7.35,15);
     d.tick({1.,0.,0.});
-    check(!d.run.valid,"narrow section track limits");
+    check(!d.run.valid && d.road.offset<8.,"narrow section track limits");
     d.reset(2);
     const auto pit=contactAt(d.track,d.car);
     check(pit.z==0 && pit.roll==0 && pit.pitch==0 && pit.forces.resistance==0,"pit rolling surface");

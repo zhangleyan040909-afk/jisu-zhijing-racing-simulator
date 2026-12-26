@@ -78,12 +78,12 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 {
     using namespace ShanghaiMesh;
     FSurface Grass, Road, White, Red, Teal, Graphite, Glass;
-    FTrackLayers Layers;
-    AddTrackBed(Circuit,Grass,Road,White,Red,Teal,Layers);
-    AddTyreMarks(Circuit,Layers.Rubber,Layers.Scuff);
-    AddTrackWalls(Circuit,White,Red,Graphite,Layers.Rail);
+    FTrackLayers TrackLayers;
+    AddTrackBed(Circuit,Grass,Road,White,Red,Teal,TrackLayers);
+    AddTyreMarks(Circuit,TrackLayers.Rubber,TrackLayers.Scuff);
+    AddTrackWalls(Circuit,White,Red,Graphite,TrackLayers.Rail);
     AddDistanceBoards(Circuit,White,Red,Graphite);
-    AddBanks(Circuit,Grass,Layers.Turf,White,Red,Glass,Layers.Rail);
+    AddBanks(Circuit,Grass,TrackLayers.Turf,White,Red,Glass,TrackLayers.Rail);
 
     for (int32 Mark=0; Mark<5; ++Mark)
     {
@@ -149,14 +149,14 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f});
     Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f});
     Foliage.Upload(Pavement,7,Paint,{.038f,.125f,.044f});
-    Layers.Worn.Upload(Pavement,8,Paint,{.054f,.061f,.071f});
-    Layers.Rubber.Upload(Pavement,9,Paint,{.046f,.052f,.060f});
-    Layers.Scuff.Upload(Pavement,10,Paint,{.034f,.039f,.045f});
-    Layers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f});
-    Layers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f});
-    Layers.Gravel.Upload(Pavement,13,Paint,{.315f,.254f,.166f});
-    Layers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f});
-    Layers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f});
+    TrackLayers.Worn.Upload(Pavement,8,Paint,{.054f,.061f,.071f});
+    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.046f,.052f,.060f});
+    TrackLayers.Scuff.Upload(Pavement,10,Paint,{.034f,.039f,.045f});
+    TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f});
+    TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f});
+    TrackLayers.Gravel.Upload(Pavement,13,Paint,{.315f,.254f,.166f});
+    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f});
+    TrackLayers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f});
 }
 
 #include "ShanghaiCar.inl"
