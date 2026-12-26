@@ -35,6 +35,16 @@
 
 ![UE 5.9 停车换胎](Images/UE-Service.png)
 
+## 上赛道 v0.3
+
+弯道内外高低差会改变车身姿态和重力分量。观察 T2 上坡的方向盘与地平线，再从后直道练习模式开始，驶过 T13 内侧路肩，最后沿后直道接近 T14 的重刹区。各段地表单独计算每个轮胎的抓地和阻力。工程中使用的是[基于公开资料建立的估算路面](Circuit.md)。
+
+![T2 转向与挡位](Images/UE-T2.png)
+
+![T11 刹车区](Images/UE-T11.png)
+
+声音跟随四轮接触变化。路肩低频震动随车速变化，砂石和草地带来不同强度的颗粒噪声。用 C++17 编译 [SurfaceAudio.cpp](../Tools/SurfaceAudio.cpp) 并在项目根目录运行，会在 Builds 生成 Shanghai-Surfaces.wav。样例固定 36 m/s 和 7,800 rpm，每 3 秒依次切换沥青、单侧压路肩、砂石。样例取自程序合成器，未使用实车录音。
+
 ## 验证
 
 本机工具链为 Visual Studio Build Tools 2022、MSVC 14.44、Windows SDK 10.0.26100 和 .NET Framework 4.8 SDK 及其目标包。UE 自带的 .NET 10 用于运行 UnrealBuildTool，编辑器的 SwarmInterface 还需单独的 .NET Framework SDK。在 Visual Studio Installer 中勾选 `Microsoft.Net.Component.4.8.SDK` 和 `Microsoft.Net.Component.4.8.TargetingPack`。
@@ -54,13 +64,13 @@
 
 1. Radio 在 Builds/radio 中生成临时英语语音。缺少兼容语音时保留无线电提示音。
 2. VerifyUE 构建 ShanghaiEditor，随后使用 NullRHI 运行 Shanghai.Simulation.FixedStepAndPit，检查报告里指定测试的结果。输出在 .local/ue-checks。可指定 -BuildOnly 或 -SkipBuild 分开执行。
-3. CaptureUE 以独立游戏模式离屏渲染，使用同一套相机、HUD 和车辆控制。依次检查三车、白模、计时起步、驾驶舱、进站和停车服务，校验更换硬胎与限速状态。截图与日志在 Saved/ShanghaiCapture。该测试关闭声音，不能代替人耳试听。
+3. CaptureUE 以独立游戏模式离屏渲染，使用同一套相机、HUD 和车辆控制。依次检查三车、白模、计时起步、驾驶舱、进站和停车服务，校验更换硬胎与限速状态。换胎通过后再定点检查 T1、T2、T6、T11、T13 和 T14。T13 还会核验右倾与路肩接触。截图与日志在 Saved/ShanghaiCapture。默认关闭声音，加 -TestMixer 会要求引擎以静音输出启动混音器。两者都不能代替人耳试听。
 4. PlayUE 可启动编辑器或省略 -Editor 启动游戏。默认给引擎进程指定四核限制，为渲染和系统保留余量。构建时并发上限由 -Jobs 设置，均不更改 Windows 全局设置。
 
 ## 技术边界
 
 - 模拟层和渲染层共用一份以米为单位的中心线、护墙和车辆状态。UE 侧将坐标换算为厘米。驾驶模型自己逐步求解四轮受力和护墙碰撞，未启用额外的 Chaos 车辆刚体求解。
-- 赛道为平面近似，材质及建筑仍是原型。UE 端最佳成绩仅保留在本次游戏会话中。独立 Windows 预览程序保留 v0.1 车身和界面。
+- 赛道为估算曲面，材质、植被和建筑仍是原型。后视镜暂未生成实时后方画面。UE 端最佳成绩仅保留在本次游戏会话中。独立 Windows 预览程序保留 v0.1 车身和界面。
 - 当前验收目标为 Win64 编辑器和单人驾驶。发布版打包、实车数据验证、方向盘与力反馈、真实车型资产、联网和开放世界均另行安排。
 
 参考 Epic 的 [UE 安装说明](https://dev.epicgames.com/documentation/unreal-engine/install-unreal-engine) 和 [自动化测试命令](https://dev.epicgames.com/documentation/en-us/unreal-engine/run-automation-tests-in-unreal-engine)。

@@ -39,4 +39,6 @@
 
 ## 回归验证
 
+[Tests/SurfaceTests.cpp](../Tests/SurfaceTests.cpp) 每 0.1 米检查中心线高程及斜率，覆盖起终点连续性、弯道横坡、倒车朝向、单侧路肩、砂石和草地、窄段判罚、出站铺装边界及恒定坡度制动。整圈回归使用 [Tests/LapTests.cpp](../Tests/LapTests.cpp)，三套调校均只使用模拟油门、制动和方向输入。
+
 用 C++17 单独编译并运行 [Tests/CircuitTests.cpp](../Tests/CircuitTests.cpp)。逐 0.25 米检查全圈弧长和转向连续性，覆盖首尾闭合、顺时针方向、前后多圈、左右 7 米内的投影往返以及 T6、T11、T14 的转向方向和后直道长度。测试精度仅表示内部几何自洽程度。

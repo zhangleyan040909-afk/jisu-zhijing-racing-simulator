@@ -2,13 +2,19 @@
 
 上海国际赛车场单人计时原型，开发平台为 Windows x64 和 Unreal Engine 5。
 
-UE 工程入口为 [Shanghai.uproject](Shanghai.uproject)，本机游戏窗口入口为 [PlayUE.cmd](PlayUE.cmd)。[UE 专用操作和验收说明](Docs/Unreal.md) 包含编译、启动、键位和离屏检查步骤。下方图片和试车说明来自独立 Windows 预览版。
+**UE v0.3** 本机双击 [PlayUE.cmd](PlayUE.cmd) 打开游戏窗口，编辑器工程入口为 [Shanghai.uproject](Shanghai.uproject)。[UE 专用操作和验收说明](Docs/Unreal.md) 包含编译、启动、键位和离屏检查步骤。
+
+在车库用 A / D 换车，B 查看白模，Q / E 环绕，上下方向键升降。按 1、2 或 3 分别选择完整圈、后直道或进站练习，再按 Enter 发车。W 加速，S 制动，A / D 转向，C 切换座舱，G 返回车库。
+
+![UE 上赛道 T2 驾驶舱](Docs/Images/UE-T2.png)
 
 [进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
 
-![Windows 试车版车库](Docs/Images/Garage.png)
+## 独立 Windows 预览版 v0.1
 
-## 开始试车
+下方图片和试车说明适用于原有预览版。UE 的新车身、仪表和高程场景请从顶部的 PlayUE.cmd 进入。
+
+![Windows 试车版车库](Docs/Images/Garage.png)
 
 双击 `Builds/Shanghai.exe`。如果使用压缩包，请先完整解压，保留程序旁的 DLL、字形文件和 radio 目录。此版本使用 raylib 快速验证共享 C++ 驾驶模型，画面、声音和操作入口独立于 UE 编辑器。
 
