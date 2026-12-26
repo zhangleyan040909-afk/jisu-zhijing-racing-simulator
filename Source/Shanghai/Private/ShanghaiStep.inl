@@ -55,7 +55,7 @@ namespace ShanghaiStep
             {
                 const int32 Row=I+(V>=2?1:0),Col=J+(V==1||V==2?1:0);
                 const FVector Along=Surface(FMath::Min(Rings,Row+1),Col)-Surface(FMath::Max(0,Row-1),Col);
-                Mat.Normals[Base+V]=FVector::CrossProduct(Surface(Row,Col+1)-Surface(Row,Col-1),Along).GetSafeNormal();
+                Mat.Normals[Base+V]=FVector::CrossProduct(Along,Surface(Row,Col+1)-Surface(Row,Col-1)).GetSafeNormal();
             }
         }
         if(!bThigh) Round(Cloth,{.414,0,0},{.062,.059,.062},22);
