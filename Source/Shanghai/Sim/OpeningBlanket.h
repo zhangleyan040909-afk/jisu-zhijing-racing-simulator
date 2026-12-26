@@ -72,7 +72,11 @@ struct Removal {
         const double z=r*std::cos(spread);
         const double gathered=.202+.042*std::sin(phase)+.013*v;
         const double hang=.173+.036*std::sin(phase*.56)+.014*v;
-        const double y=h*v + mode.trail*freeEnd
+        // Scallop the inside hem below the front deflector. The guard ends
+        // 124 mm inboard of the contact centre and spans -.91 to .588 rad.
+        // A mirrored cut works on both uprights without changing topology.
+        const double notch=front&&v<0.? .089*(-v)*(1.-ramp(span,.40,.54)):0.;
+        const double y=h*v + notch+mode.trail*freeEnd
                        +weight*(.016*std::sin(phase+.5)-.08*v);
         return {x+(std::copysign(gathered,u)-x)*weight+(std::copysign(hang,u)-x)*sag,y,
                 z+weight*(.298-.501*span-.013*std::cos(phase)-z)
