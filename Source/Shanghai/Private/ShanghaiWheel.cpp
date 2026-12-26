@@ -53,7 +53,7 @@ void FShanghaiWheel::Open(bool bForce,int GasAxis,int BrakeAxis)
     }
     State=S;
 }
-shsim::DriverInput FShanghaiWheel::Poll(double CenterForce)
+shsim::DriverInput FShanghaiWheel::Poll(double Trail)
 {
     if(!State)return {};
     auto& S=*State;
@@ -74,7 +74,7 @@ shsim::DriverInput FShanghaiWheel::Poll(double CenterForce)
     const double Steer=Axis[0]/32767.5-1.;
     if(S.Motor){
         DICONSTANTFORCE Force{};
-        Force.lMagnitude=static_cast<LONG>(std::clamp(-Steer*CenterForce,-1.,1.)*10000.);
+        Force.lMagnitude=static_cast<LONG>(std::clamp(Trail,-1.,1.)*10000.);
         DIEFFECT Spec{};
         Spec.dwSize=sizeof(Spec); Spec.cbTypeSpecificParams=sizeof(Force);Spec.lpvTypeSpecificParams=&Force;
         if(std::abs(Force.lMagnitude)<90)S.Motor->Stop();

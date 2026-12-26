@@ -45,7 +45,9 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         DrawRect(Base,0,0,OX+Width*K,H);
         for(int32 I=0;I<80;++I) DrawRect(Fade(Base,1.f-I/80.f),OX+(Width+I*3.f)*K,0,3.2f*K,H);
     };
-    const TCHAR* Cars[]={TEXT("INDIGO"),TEXT("SILVER"),TEXT("SCARLET")};
+    const TCHAR* Cars[]={TEXT("红牛"),TEXT("梅赛德斯"),TEXT("法拉利")};
+    const TCHAR* Models[]={TEXT("RB20"),TEXT("W15"),TEXT("SF-24")};
+    const FLinearColor TeamColours[]={FLinearColor(1.f,.63f,.014f),Mint,Red};
     const TCHAR* Traits[]={TEXT("均衡调校"),TEXT("低阻调校"),TEXT("高下压力")};
     const TCHAR* Tyres[]={TEXT("软胎"),TEXT("中性胎"),TEXT("硬胎")};
     const FLinearColor Compounds[]={Red,Warm,White};
@@ -90,13 +92,16 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Tint(328.f);
         SymbolAt(38,29,86,1);
         Text(TEXT("上海 · 极速之境"),135,29,25,White);
-        Text(TEXT("PROJECT   SHANGHAI    /    1.0.1"),136,62,11,Soft,0,true);
+        Text(TEXT("PROJECT   SHANGHAI    /    1.1.0"),136,62,11,Soft,0,true);
         Box(40,101,309,1,Muted);
-        Text(TEXT("选择赛车     /     A  D"),43,117,16,Soft);
+        Text(TEXT("选择赛车   /   A  D"),43,117,16,Soft);
+        Text(TEXT("2024  SPEC"),338,119,13,Soft,1,true);
         for(int32 I=0;I<3;++I) {
             const float Y=151+39*I;
-            if(I==Sim.paint){Box(41,Y,308,36,Muted);Box(41,Y,4,36,Red);}
-            Text(Cars[I],56,Y+4,21,White,0,true);
+            if(I==Sim.paint) Box(41,Y,308,36,Muted);
+            Box(41,Y,4,36,TeamColours[I]);
+            Text(Cars[I],56,Y+5,18,White);
+            Text(Models[I],153,Y+6,18,White,0,true);
             Text(Traits[I],333,Y+8,15,Soft,1);
         }
         Text(TEXT("驾驶模式     /     1 – 6"),43,288,16,Soft);

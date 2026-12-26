@@ -10,7 +10,7 @@ public:
     FShanghaiWheel& operator=(const FShanghaiWheel&) = delete;
     ~FShanghaiWheel();
     void Open(bool bForce, int GasAxis, int BrakeAxis);
-    shsim::DriverInput Poll(double CenterForce);
+    shsim::DriverInput Poll(double Trail);
     void Close();
     bool Ready() const { return State!=nullptr; }
 private:
