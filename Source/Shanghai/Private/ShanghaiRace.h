@@ -167,6 +167,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Deflectors;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Forearms;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> GripHands;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
 
