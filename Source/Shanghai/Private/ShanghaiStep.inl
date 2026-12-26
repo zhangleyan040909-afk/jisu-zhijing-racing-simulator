@@ -46,7 +46,7 @@ namespace ShanghaiStep
         for(int32 I=0;I<Rings;++I)for(int32 J=0;J<Steps;++J)
         {
             const int32 K=J%14;
-            auto& Mat=K==4 || K==9 ? Welt : (K>=5 && K<9 ? Stripe : Cloth);
+            auto& Mat=K==5 ? Welt : (K>=6 && K<8 ? Stripe : Cloth);
             const FVector A=Surface(I,J), B=Surface(I,J+1);
             const FVector C=Surface(I+1,J+1), D=Surface(I+1,J);
             Mat.Quad(A,B,C,D,FVector(0.,A.Y+B.Y,A.Z+B.Z));
@@ -59,6 +59,7 @@ namespace ShanghaiStep
             }
         }
         if(!bThigh) Round(Cloth,{.414,0,0},{.062,.059,.062},22);
+        else Round(Cloth,{.013,0,0},{.051,.067,.071},20);
     }
     using FParts=TArray<TObjectPtr<UProceduralMeshComponent>>;
     void Build(AShanghaiCar* Car,FParts& Parts)
@@ -84,7 +85,7 @@ namespace ShanghaiStep
         auto Pos=[](shsim::ingress::Point P){return FVector(P.x,P.y,P.z);};
         for(int32 K=0;K<2;++K)
         {
-            const bool Show=Active && Clock>27.81+.48*K && Clock<30.43;
+            const bool Show=Active && Clock>27.69+.48*K && Clock<30.43;
             if(Parts[4+K]->IsVisible()!=Show) for(int32 I=4+K;I<10;I+=2)
             {
                 Parts[I]->SetVisibility(Show);

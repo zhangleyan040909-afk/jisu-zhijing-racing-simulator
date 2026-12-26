@@ -167,8 +167,8 @@ void AShanghaiCar::DirectCamera()
             const double Look=Blend(28.73f,30.35f),Rise=Blend(27.52f,28.42f);
             const double Settle=bFixedView?0.:Blend(29.28f,29.57f)*(1.-Blend(29.57f,30.02f));
             const double Weight=bFixedView?0.:FMath::Sin(Reach*UE_DOUBLE_PI);
-            Lens({-16.-35.*Reach,-85.+85.*Reach,156.+22.*Rise-76.8*Sit-1.65*Settle},
-                 {-20.-7.*Rise+71.*Look,-18.+22.*Reach-4.*Look,66.-15.*Rise+16.*Look},
+            Lens({-16.-35.*Reach,-85.+85.*Reach,156.+27.*Rise-81.8*Sit-1.65*Settle},
+                 {-20.+4.*Rise+60.*Look,-18.+16.*Reach+2.*Look,66.-15.*Rise+16.*Look},
                  float(70.+9.*Reach));
             // Roll follows the supported shoulder. The fixed view keeps a level horizon.
             FRotator Head=Camera->GetRelativeRotation();
@@ -229,11 +229,13 @@ void AShanghaiCar::OpeningReview()
         if(N==342) Shot(TEXT("Brace"));
         if(N==344) Shot(TEXT("Seat"));
         if(N==347) Shot(TEXT("Halo"));
-        if(N==349) Shot(TEXT("LeadBoot"));
+        if(N==345) Shot(TEXT("Sill"));
+        if(N==348) Shot(TEXT("LeadBoot"));
+        if(N==350) Shot(TEXT("Step"));
         if(N==352) Shot(TEXT("TrailBoot"));
         if(N==354) Shot(TEXT("Belt"));
         if(N==356) Shot(TEXT("Unhook"));
-        if(N==374) Shot(TEXT("RimLift"));
+        if(N==376) Shot(TEXT("RimLift"));
         if(N==377) Shot(TEXT("Hands"));
         if(N==381) Shot(TEXT("Couple"));
         if(N==398) Shot(TEXT("Power"));
