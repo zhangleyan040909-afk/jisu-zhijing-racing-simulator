@@ -33,20 +33,25 @@ Text(FString::Printf(TEXT("%d"),V.gear),1226,581,49,Team,1,true);
 Text(FString::Printf(TEXT("%05.0f   RPM"),V.rpm),1030,643,15,Soft,0,true);
 Box(1030,669,198,4,Muted);
 Box(1030,669,198*FMath::Clamp(V.rpm/13000.,0.,1.),4,V.rpm>11200.?Red:Team);
-Box(1012,501,235,65,Base);
-Text(V.drsOpen?TEXT("DRS  开启"):Sim.drsAvailable?TEXT("DRS  就绪"):TEXT("DRS  关闭"),1029,511,15,V.drsOpen?Mint:Soft);
-Text(FString::Printf(TEXT("ERS   %.0f%%"),V.ersCharge*100.),1228,512,15,White,1,true);
-Box(1029,543,199,5,Muted);Box(1029,543,199*FMath::Clamp(V.ersCharge,0.,1.),5,Mint);
+// The mirrors occupy the lower corners above the tyre and gear displays.
+const bool Seated=Car->InCockpit();
+const float EnergyY=Seated?(Car->HasTelemetry()?169.f:222.f):501.f;
+const float EnergyX=Seated && Car->HasTelemetry()?844.f:1012.f;
+Box(EnergyX,EnergyY,235,Seated && Car->HasTelemetry()?50.f:65.f,Base);
+Text(V.drsOpen?TEXT("DRS  开启"):Sim.drsAvailable?TEXT("DRS  就绪"):TEXT("DRS  关闭"),EnergyX+17,EnergyY+10,15,V.drsOpen?Mint:Soft);
+Text(FString::Printf(TEXT("ERS   %.0f%%"),V.ersCharge*100.),EnergyX+216,EnergyY+11,15,White,1,true);
+Box(EnergyX+17,EnergyY+38,199,5,Muted);Box(EnergyX+17,EnergyY+38,199*FMath::Clamp(V.ersCharge,0.,1.),5,Mint);
 if(!InPit && Car->WheelMenu<=0.f) {
-    Box(30,485,237,86,Base);
-    Text(Models[Sim.paint],46,495,17,Team,0,true);
-    Text(FString::Printf(TEXT("湿度   %.0f%%"),Sim.wetness*100.),250,495,15,Soft,1);
+    const float PedalsY=Seated?167.f:485.f;
+    Box(30,PedalsY,237,86,Base);
+    Text(Models[Sim.paint],46,PedalsY+10,17,Team,0,true);
+    Text(FString::Printf(TEXT("湿度   %.0f%%"),Sim.wetness*100.),250,PedalsY+10,15,Soft,1);
     auto Bar=[&](float Y,const TCHAR* Name,double Amount,FLinearColor Ink){
         Text(Name,46,Y-7,13,White);
         Box(93,Y,156,5,Muted);Box(93,Y,156*FMath::Clamp(Amount,0.,1.),5,Ink);
     };
-    Bar(531,TEXT("油门"),Sim.input.throttle,Mint);
-    Bar(552,TEXT("刹车"),Sim.input.brake,Red);
+    Bar(PedalsY+46,TEXT("油门"),Sim.input.throttle,Mint);
+    Bar(PedalsY+67,TEXT("刹车"),Sim.input.brake,Red);
 }
 if(Car->HasTelemetry()){
     Box(936,221,311,219,Base);Box(936,221,4,30,Red);
@@ -65,9 +70,10 @@ if(Car->HasTelemetry()){
     }
     Text(FString::Printf(TEXT("底板  %.0f mm      触底  %.0f%%"),V.floorHeight*1000.,V.floorContact*100.),951,401,16,Mint);
 }
-if(!Grid && !InPit && !Car->bHolding && Sim.wetness>.31 && Run.compound<3){
-    Box(30,236,245,36,Base);
-    Text(Sim.wetness>.68?TEXT("积水较深    M  选择全雨胎"):TEXT("赛道湿滑    M  选择半雨胎"),44,245,15,Warm);
+if(!Grid && !InPit && Car->WheelMenu<=0.f && !Car->bHolding && Sim.wetness>.31 && Run.compound<3){
+    const float WetY=Seated?263.f:236.f;
+    Box(30,WetY,245,36,Base);
+    Text(Sim.wetness>.68?TEXT("积水较深    M  选择全雨胎"):TEXT("赛道湿滑    M  选择半雨胎"),44,WetY+9,15,Warm);
 }
 if(R.phase==shsim::RacePhase::Finished || Car->bHolding){
     const bool Done=R.phase==shsim::RacePhase::Finished;

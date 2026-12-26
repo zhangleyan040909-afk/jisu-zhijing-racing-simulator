@@ -38,7 +38,7 @@ try {
     $frames = @{}
     foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service',
                       'T1','T2','T6','T11','T13','Hairpin','Lotus','Galleries','MainStraight','Uprights',
-                      'WingClosed','WingOpen','WetTyres','Preferences','Grid','Field','Rain') {
+                      'WingClosed','WingOpen','WetTyres','Preferences','Tread','CockpitData','Grid','Field','Rain') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)
@@ -54,6 +54,19 @@ try {
             )
             $levels = $frames[$name] | Measure-Object -Maximum -Minimum
             if (($levels.Maximum-$levels.Minimum) -lt 15) { throw "Empty viewport in $name" }
+            # Exclude sky, HUD and player car. An otherwise intact frame can
+            # conceal black terrain when a distant mesh has a non-finite UV.
+            if ($name -in 'T1','T6','T11','T13','Lotus','Hairpin') {
+                $lit=0
+                foreach ($y in 241,265,289,313,337) {
+                    for ($x=315;$x -le 965;$x+=10) {
+                        $c=$bmp.GetPixel($x,$y)
+                        if (($c.R+$c.G+$c.B) -ge 64){++$lit}
+                    }
+                }
+                Write-Host "$name road and verge samples $lit/330"
+                if ($lit -lt 285) { throw "Unlit road or terrain in $name ($lit/330)" }
+            }
         } finally { $bmp.Dispose() }
     }
     $delta = 0

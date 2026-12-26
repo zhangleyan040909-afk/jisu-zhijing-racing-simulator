@@ -54,7 +54,7 @@ namespace ShanghaiMesh
                     UMaterialInterface* Paint, const FLinearColor& Colour,
                     float Layer=0.f, float Rough=.56f, float Metal=0.f, bool bTyre=false) const
         {
-            TArray<FVector2D> UV;
+            TArray<FVector2D> UV, UvBlocks;
             UV.Reserve(Positions.Num());
             if(bTyre)
             {
@@ -70,10 +70,25 @@ namespace ShanghaiMesh
                     UV.Emplace(P.Y,T);
                 }
             }
-            else for (const FVector& P : Positions)
-                UV.Emplace(P.X+.57*P.Z,P.Y+.71*P.Z);
+            else
+            {
+                // UE's procedural vertex stream uses half-precision UVs. A single
+                // centimetre channel overflows beyond 655 m, including turns 11-13.
+                // Interpolate both terms, then add them in the material. Shared
+                // terrain vertices and road edges retain the same world phase.
+                UvBlocks.Reserve(Positions.Num());
+                for (const FVector& P : Positions)
+                {
+                    const FVector2D Position(P.X+.57*P.Z,P.Y+.71*P.Z);
+                    const FVector2D Block(FMath::RoundToDouble(Position.X/512.),
+                                          FMath::RoundToDouble(Position.Y/512.));
+                    UvBlocks.Add(Block);
+                    UV.Add(Position-Block*512.);
+                }
+            }
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
-                UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
+                UV, UvBlocks, TArray<FVector2D>(), TArray<FVector2D>(),
+                TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
             if (Paint)
             {
                 auto* Instance = UMaterialInstanceDynamic::Create(Paint, Component);

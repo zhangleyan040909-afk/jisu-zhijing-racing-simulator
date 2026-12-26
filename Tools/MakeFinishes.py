@@ -87,11 +87,14 @@ if(Layer>.5 && Layer<1.5)
         float repeat=p.y*36.-width*.092;
         float sweep=abs(frac(repeat)-.5);
         float heavy=step(3.26,Layer);
-        float edge=1.-smoothstep(10.8,11.6,width);
-        float slot=1.-smoothstep(.052,.095,sweep);
-        float drain=1.-smoothstep(.26,.48,abs(width-4.7));
-        float cuts=max(drain,max(slot*step(1.,width),heavy*(1.-smoothstep(.28,.47,abs(width-8.9)))));
-        float depth=edge*cuts*saturate(1.25-2.*px);
+        float edge=1.-smoothstep(12.,13.5,width);
+        float footprint=min(.25,.5*fwidth(repeat));
+        float slot=1.-smoothstep(.065-footprint,.105+footprint,sweep);
+        float blur=min(.65,.48*fwidth(p.x));
+        float drain=1.-smoothstep(.32-blur,.57+blur,abs(width-4.7));
+        float lateral=slot*step(1.,width)*saturate(1.3-3.*footprint);
+        float cuts=max(drain,max(lateral,heavy*(1.-smoothstep(.32-blur,.55+blur,abs(width-8.9)))));
+        float depth=edge*cuts*saturate(1.4-.68*px);
         c*=1.-.88*depth;
         r=lerp(r-.17,.85,depth);
     }
@@ -202,3 +205,32 @@ if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_Coachwork'):
     save()
 micro_normal('M_Surface','Shanghai material detail',0.)
 micro_normal('M_Coachwork','Shanghai paint detail',0.)
+
+# The procedural mesh stores a signed local residual and an integer 512 cm
+# tile index in UV0 and UV1. Recombine after interpolation in full precision.
+# Tyres supply the unwrapped UV0 and the default zero UV1.
+def world_uv(asset):
+    global mat
+    mat=u.load_asset(directory+'/'+asset)
+    exprs=m.get_material_expressions(mat)
+    mark='Shanghai split coordinates'
+    combine=next((e for e in exprs if isinstance(e,u.MaterialExpressionAdd)
+                  and e.get_editor_property('desc')==mark),None)
+    if not combine:
+        local=node('TextureCoordinate',-1850,510,coordinate_index=0)
+        blocks=node('TextureCoordinate',-1850,720,coordinate_index=1)
+        scale=node('Multiply',-1570,710,const_b=512.)
+        combine=node('Add',-1290,570)
+        combine.set_editor_property('desc',mark)
+        assert m.connect_material_expressions(blocks,'',scale,'A')
+        assert m.connect_material_expressions(local,'',combine,'A')
+        assert m.connect_material_expressions(scale,'',combine,'B')
+    targets=[e for e in exprs if isinstance(e,u.MaterialExpressionCustom)]
+    assert len(targets)==(2 if asset=='M_Surface' else 1)
+    for target in targets:
+        pin='P' if target.get_editor_property('desc') in ('Shanghai material detail','Shanghai paint detail') else 'Coords'
+        assert m.connect_material_expressions(combine,'',target,pin)
+    save()
+
+world_uv('M_Surface')
+world_uv('M_Coachwork')

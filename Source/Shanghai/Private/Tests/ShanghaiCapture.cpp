@@ -35,6 +35,7 @@ void AShanghaiCar::CaptureDrive()
         {
             bCockpit=false;
             SelectSetup(2); // Keep the same driver for comparisons across survey runs.
+            bTelemetry=false;
             StartDrive(4);
         }
         if(RaceFrame==184) Race.toggleWeather();
@@ -85,7 +86,9 @@ void AShanghaiCar::CaptureDrive()
             {3850.,0.,0.,TEXT("WingClosed"),false},
             {3850.,0.,0.,TEXT("WingOpen"),false},
             {4270.,2.,0.,TEXT("WetTyres"),false},
-            {460.,0.,0.,TEXT("Preferences"),false}
+            {460.,0.,0.,TEXT("Preferences"),false},
+            {4270.,2.,0.,TEXT("Tread"),false},
+            {5320.,-1.,0.,TEXT("CockpitData"),true}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -97,21 +100,29 @@ void AShanghaiCar::CaptureDrive()
         const auto& View = Views[I];
         if (SurveyFrame%18==1)
         {
+            bSettings=I==13;
+            bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I==11?1:I%3);
+            SelectSetup(I==11?1:I==14?0:I%3);
             StartDrive(1);
-            if(I==12)Drive.run.compound=4;
+            if(I==12 || I==14)Drive.run.compound=4;
             Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
-            if(I==12)
+            if(I==12 || I==14)
             {
                 Drive.wetness=.94;
                 Drive.run.selected=3;
                 WheelMenu=2.f;
             }
-            if(I==13)bSettings=true;
+            if(I==15){Drive.run.selected=2;Drive.run.requestPit();}
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
+            if(I==14)
+            {
+                const FVector RearWheel(-338,158,96);
+                Camera->SetRelativeLocationAndRotation(RearWheel,(FVector(-157,82,42)-RearWheel).Rotation());
+                Camera->SetFieldOfView(40.f);
+            }
             if (I==7)
             {
                 Camera->SetRelativeLocationAndRotation(FVector(-5300,0,780),FRotator(3.,0.,0.));

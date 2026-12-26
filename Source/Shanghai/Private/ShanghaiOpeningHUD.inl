@@ -181,7 +181,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     if(!Waiting) {
         Box(30,28,304,99,Base); Box(30,28,4,99,Red);
         Text(FString::Printf(TEXT("LAP  %02d"),SessionRace.showField()?SessionRace.lap:Run.lap),48,43,22,White,0,true);
-        Text(Clock(Waiting?0.:Run.lapTime),314,37,28,White,1,true);
+        Text(Clock(SessionRace.phase==shsim::RacePhase::Grid || Run.awaitingLine()?0.:Run.lapTime),314,37,28,White,1,true);
         const TCHAR* Session=SessionRace.phase==shsim::RacePhase::Grid?TEXT("等待发车"):
             SessionRace.phase==shsim::RacePhase::Finished?TEXT("已完赛"):
             Run.servicing()?TEXT("换胎中"):Sim.lane()?TEXT("维修区"):Run.outLap?TEXT("出站圈"):
@@ -279,12 +279,13 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(Goal,640,GoalY+11,18,Run.speeding&&Sim.lane()?Red:White,.5f);
     }
     if(!Run.servicing() && (Car->WheelMenu>0.f || Run.requested)){
-        Box(31,376,235,188,Base);
-        Text(Run.requested?TEXT("M   更改轮胎    /    P   取消"):Run.pitRequestEnabled?TEXT("M   换胎选择    /    P   确认"):TEXT("暖胎后可请求进站"),46,388,16,Soft);
+        const float ChoicesY=Car->InCockpit()?176.f:376.f;
+        Box(31,ChoicesY,235,188,Base);
+        Text(Run.requested?TEXT("M   更改轮胎    /    P   取消"):Run.pitRequestEnabled?TEXT("M   换胎选择    /    P   确认"):TEXT("暖胎后可请求进站"),46,ChoicesY+12,16,Soft);
         for(int32 I=0;I<5;++I) {
-            if(I==Run.selected)Box(46,419+I*27,200,24,Muted);
-            Text(Tyres[I],55,419+I*27,16,Compounds[I]);
-            if(I==Run.selected)Text(Run.requested?TEXT("已请求"):TEXT("待确认"),237,420+I*27,14,White,1.f);
+            if(I==Run.selected)Box(46,ChoicesY+43+I*27,200,24,Muted);
+            Text(Tyres[I],55,ChoicesY+43+I*27,16,Compounds[I]);
+            if(I==Run.selected)Text(Run.requested?TEXT("已请求"):TEXT("待确认"),237,ChoicesY+44+I*27,14,White,1.f);
         }
     }
     int32 Cue=Waiting?0:Car->GetRadioCue();

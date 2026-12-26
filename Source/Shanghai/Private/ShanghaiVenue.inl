@@ -27,7 +27,9 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const FVector Half = Along*(.183+.009*(Style%6));
             const FVector Waist=Root+Up*Rise;
             if(Rise>0.) Navy.Quad(Root-Half*.69,Root+Half*.69,Waist+Half*.77,Waist-Half*.77,Forward);
-            Shirt.Quad(Waist-Half*.77,Waist+Half*.77,Neck+Half,Neck-Half,Forward);
+            const FVector Shoulder=Neck-Up*.064;
+            Shirt.Quad(Waist-Half*.77,Waist+Half*.77,Shoulder+Half,Shoulder-Half,Forward);
+            Shirt.Quad(Shoulder-Half,Shoulder+Half,Neck+Half*.55,Neck-Half*.55,Forward);
             Ochre.Quad(Neck-Along*.099,Neck+Along*.099,Head+Along*.085,Head-Along*.085,Forward);
             (Style%2 ? Navy : Pearl).Quad(Head-Along*.115,Head+Along*.115,
                 Head+Along*.079+Up*.065,Head-Along*.079+Up*.065,Forward);
@@ -47,8 +49,17 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     const FVector Arm=Half*Sign;
                     const FVector Brow=Head+Along*(.085*Sign);
                     const FVector Jaw=Neck+Along*(.099*Sign);
-                    Shirt.Quad(Waist+Arm*.77,Neck+Arm,Neck+Arm*.78-Back,
+                    Shirt.Quad(Waist+Arm*.77,Shoulder+Arm,Shoulder+Arm*.78-Back,
                                Waist+Arm*.8-Back,Along*Sign);
+                    if(Sign<0. || Style%6!=2) {
+                        const FVector Elbow=Shoulder+Arm*1.13-Up*(.19+.012*(Style%5))+Forward*.046;
+                        const FVector Wrist=Root+Up*(Rise+.121)+Arm*.59+Forward*.18;
+                        Shirt.Quad(Shoulder+Arm*.73,Shoulder+Arm,Elbow+Arm*.18,Elbow-Arm*.39,Forward);
+                        Ochre.Quad(Elbow-Arm*.39,Elbow+Arm*.16,Wrist,Wrist-Arm*.32+Up*.051,Forward);
+                    }
+                    if(Style%5==1)
+                        Pearl.Quad(Shoulder+Arm*.13,Shoulder+Arm*.61,
+                            Shoulder+Arm*.61-Up*.052+Forward*.013,Shoulder+Arm*.13-Up*.052+Forward*.013,Forward);
                     Ochre.Quad(Jaw,Brow,Brow-Back*.82,Jaw-Back*.64,Along*Sign);
                     (Style%2 ? Navy : Pearl).Quad(Brow+Forward*.054,Brow-Back*.85,
                         Brow-Back*.68+Up*.063,Brow+Up*.065,Along*Sign);
