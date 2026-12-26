@@ -1,10 +1,12 @@
 // Included inside ShanghaiMesh. Extend the existing seating terraces and pits.
 // All dimensions are authored in metres, in the local road frame.
+#include "ShanghaiTrackside.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint)
 {
     FSurface Navy, Pearl, Cherry, Jade, Ochre, Signals[5];
     FSurface Aluminium, Amber, Crystal;
+    Trackside::Facilities(Circuit,Navy,Pearl,Cherry,Jade,Ochre,Aluminium,Amber,Crystal);
     AddSkyGalleries(Circuit,Aluminium,Cherry,Navy,Crystal,Amber);
     AddGrandstandRoof(Circuit,Aluminium,Navy,Cherry,Amber,Crystal);
     const FVector Up = FVector::UpVector;
@@ -17,12 +19,15 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const int32 Style = (Seed*197+K*97+K*K*41+K*Seed*3)%613;
             if (Style%7==0) continue;
             const FVector Root = Seat+Along*((K-(Count-1)*.5)*.601+.015*(Style%7-3));
-            const FVector Neck = Root+Up*(.41+.016*(Style%9))+Along*(.016*(Style%5-2));
-            const FVector Head = Neck+Up*.188;
+            const double Rise=(Style%13==3 || Style%11==5) ? .327 : 0.;
+            const FVector Neck = Root+Up*(.41+Rise+.016*(Style%9))+Along*(.019*(Style%5-2));
+            const FVector Head = Neck+Up*(.162+.009*(Style%5))+Forward*(.024*(Style%4));
             FSurface& Shirt = Style%4==0 ? Navy : (Style%7==1 ? Jade :
                 (Style%5==2 ? Crystal : (Style%9==2 ? Amber : (Style%3 ? Cherry : Pearl))));
             const FVector Half = Along*(.183+.009*(Style%6));
-            Shirt.Quad(Root-Half*.77,Root+Half*.77,Neck+Half,Neck-Half,Forward);
+            const FVector Waist=Root+Up*Rise;
+            if(Rise>0.) Navy.Quad(Root-Half*.69,Root+Half*.69,Waist+Half*.77,Waist-Half*.77,Forward);
+            Shirt.Quad(Waist-Half*.77,Waist+Half*.77,Neck+Half,Neck-Half,Forward);
             Ochre.Quad(Neck-Along*.099,Neck+Along*.099,Head+Along*.085,Head-Along*.085,Forward);
             (Style%2 ? Navy : Pearl).Quad(Head-Along*.115,Head+Along*.115,
                 Head+Along*.079+Up*.065,Head-Along*.079+Up*.065,Forward);
@@ -42,8 +47,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     const FVector Arm=Half*Sign;
                     const FVector Brow=Head+Along*(.085*Sign);
                     const FVector Jaw=Neck+Along*(.099*Sign);
-                    Shirt.Quad(Root+Arm*.77,Neck+Arm,Neck+Arm*.78-Back,
-                               Root+Arm*.8-Back,Along*Sign);
+                    Shirt.Quad(Waist+Arm*.77,Neck+Arm,Neck+Arm*.78-Back,
+                               Waist+Arm*.8-Back,Along*Sign);
                     Ochre.Quad(Jaw,Brow,Brow-Back*.82,Jaw-Back*.64,Along*Sign);
                     (Style%2 ? Navy : Pearl).Quad(Brow+Forward*.054,Brow-Back*.85,
                         Brow-Back*.68+Up*.063,Brow+Up*.065,Along*Sign);
@@ -82,6 +87,39 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Facing(-Along.Y,Along.X,0);
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
+        // Repeating fascia, recessed lettering and a thin steel return. Keep
+        // the original wall and its collision plane at exactly 13 metres.
+        if(Bay%4<2)
+        {
+            const FVector Wall=Point(0.,-12.977,.583);
+            const FVector H=Up*.455,L=Along*6.36;
+            (Bay%4 ? Cherry : Navy).Quad(Wall-L-H,Wall+L-H,Wall+L+H,Wall-L+H,Facing);
+            Trackside::Lettering(Pearl,Wall+Facing*.026,-Along,Facing,.104);
+            for(double Sign:{-1.,1.})
+            {
+                const FVector A=Wall+Facing*.019+Along*(4.53*Sign);
+                for(int32 T=0;T<4;++T)
+                {
+                    const FVector B=A+Along*(T*.32);
+                    const FVector R=Along*.16;
+                    Pearl.Quad(B-H*.59,B+R-H*.59,B+R*3.+H*.59,B+R*2.+H*.59,Facing);
+                }
+            }
+        }
+        if(Bay%3)
+        {
+            Crowd(Point(0.,19.38,8.513),Along,-Facing,12,1382+Bay*13);
+            if(Bay%3==1) Flag(Point(-4.71,19.41,8.58),Along,-Facing,146+Bay);
+        }
+        // Dark return behind the first rank of seats. Glass and balcony
+        // rails are offset from the window plane to retain shadow depth.
+        for(double D:{-5.65,-2.82,0.,2.82,5.65})
+        {
+            Aluminium.Box(Point(D,18.89,9.16),{.043,.081,.755},P.yaw);
+            Pearl.Box(Point(D,18.26,12.08),{.53,.25,.046},P.yaw);
+        }
+        Crystal.Box(Point(0.,18.91,8.72),{6.39,.035,.33},P.yaw);
+        Aluminium.Box(Point(0.,18.86,9.91),{6.47,.066,.041},P.yaw);
         for (int32 Row=0; Row<21; ++Row)
         {
             const double Y=Row<7 ? -15.83-Row*1.45 : -25.95-(Row-7)*1.48;
@@ -218,6 +256,24 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector FrontEdge=Anchor-Away*(Tread*.5+.027);
         const FVector U=FrontEdge-Along*Half, V=FrontEdge+Along*Half;
         (Seed%7<3 ? Cherry : Crystal).Quad(U+Up*.78,V+Up*.78,V+Up*2.31,U+Up*2.31,-Away);
+        Trackside::Lettering(Pearl,FrontEdge+Up*1.53-Away*.05,Along*Side,-Away,.172);
+        // Resolve each public access stair at the end of the bank. Add ribs
+        // on the visible ends so the grandstand has no flat end slab.
+        if(Seed==700 || Seed==901 || Seed==784 || Seed==1033)
+        {
+            const double Sign=(Seed==700 || Seed==901) ? -1. : 1.;
+            const FVector Edge=Anchor+Along*((Half+.031)*Sign);
+            for(int32 T=0;T<8;++T)
+            {
+                const double H=2.55+T*1.37;
+                const FVector Foot=Edge+Away*(T*Tread);
+                Navy.Box(Foot+Up*(H*.5),{.047,Tread*.465,H*.49},P.yaw);
+                Pearl.Box(Foot+Up*(H-.39),{.063,Tread*.47,.045},P.yaw);
+                Cherry.Box(Foot+Up*(H-.156),{.054,Tread*.47,.115},P.yaw);
+                if(T>2)
+                    Crystal.Box(Foot+Up*2.32,{.074,Tread*.386,.912},P.yaw);
+            }
+        }
         for(double X:{-1.,1.})
         {
             const FVector Base=Anchor+Along*(Half*X*.929);
