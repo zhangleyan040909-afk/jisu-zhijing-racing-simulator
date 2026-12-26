@@ -5,9 +5,15 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/RaceControl.h"
+#include "ShanghaiWheel.h"
 #include "ShanghaiRace.generated.h"
 
 class UCameraComponent;
+class USceneCaptureComponent2D;
+class UTextureRenderTarget2D;
+class UDirectionalLightComponent;
+class UExponentialHeightFogComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class UShanghaiAudio;
@@ -28,7 +34,13 @@ class SHANGHAI_API AShanghaiCircuit : public AActor
 public:
     AShanghaiCircuit();
     void BuildRoad(const shsim::Circuit& Circuit);
+    void SetWeather(double Wetness);
+    void SetLights(int32 Count);
 private:
+    UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
+    UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
+    int32 Moisture = INDEX_NONE;
+    int32 Lit = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
 };
@@ -43,6 +55,10 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     const shsim::Drive& GetDrive() const { return Drive; }
+    const shsim::RaceControl& GetRace() const { return Race; }
+    bool HasTelemetry() const { return bTelemetry; }
+    bool HasWheel() const { return WheelController.Ready(); }
+    bool IsPausedDrive() const { return bHolding; }
     bool IsInGarage() const { return bGarage; }
     bool InCockpit() const { return bCockpit && !bGarage; }
     bool IsClay() const { return bClay; }
@@ -52,8 +68,31 @@ public:
 private:
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+    UPROPERTY() TObjectPtr<USceneCaptureComponent2D> RearCamera;
+    UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RearFeed;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MirrorPaint;
+    UPROPERTY() TObjectPtr<UMaterialInterface> CoachPaint;
+    double MirrorLast = -1.;
+    void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> PitCrew;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
+    FShanghaiWheel WheelController;
+    int32 LastCrewFrame = INDEX_NONE;
+    void UpdatePitCrew();
+    void BuildGloves();
+    void UpdateField();
+    void RunSession(double Delta,shsim::DriverInput Demand,bool Boost,bool Wing);
+    void WriteTelemetry();
+    void StopRumble();
+    double TelemetryNext = 0.;
+    double WetTarget = 0.;
+    FString TelemetryFile;
+    bool bHolding = false;
+    bool bTelemetry = false;
+    uint64 FeedbackHandle = 0;
+    shsim::RaceControl Race;
     UPROPERTY() TObjectPtr<UMaterialInterface> DisplayPaint;
     UPROPERTY() TObjectPtr<UMaterialInterface> ClayPaint;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BodyMaterials;
@@ -79,11 +118,12 @@ private:
     void ShowClay(bool bEnabled);
     void AdjustCamera();
     void ApplyPose();
-#if WITH_EDITOR
     int32 CaptureFrame = 0;
     int32 SurveyFrame = 0;
+    int32 RaceFrame = 0;
+    double PerfStart = 0.;
+    TArray<float> FrameTimes;
     void CaptureDrive();
-#endif
 };
 
 UCLASS()

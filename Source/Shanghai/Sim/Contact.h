@@ -12,10 +12,11 @@ struct Contact {
 
 // The four contact heights define a support plane. Gravity uses the gradient
 // of the continuous road bed so a curb cannot inject a spurious steep ramp.
-inline Contact contactAt(const Circuit& track, const Vehicle& car) {
+inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetness = 0.) {
     Contact result;
     const auto& setup = car.setup;
-    std::array<double,4> bed{};
+    result.forces.wetness = std::clamp(wetness, 0., 1.);
+    std::array<double,4> bed{}, body{};
     const double forwardX = std::cos(car.yaw), forwardY = std::sin(car.yaw);
     for (int i=0; i<4; ++i) {
         const double x = i<2 ? setup.frontArm : -setup.rearArm;
@@ -23,7 +24,9 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car) {
         const auto p = track.project(car.x + forwardX*x - forwardY*y,car.y + forwardY*x + forwardX*y);
         const auto tyre = surfaceAt(p.s,p.offset);
         result.wheelZ[i] = tyre.z;
-        bed[i] = tyre.z - .04*tyre.kerb;
+        result.forces.bump[i] = .04*tyre.kerb;
+        bed[i] = tyre.z - result.forces.bump[i];
+        body[i] = tyre.z - car.wheels[i].compression;
         const double d = std::abs(p.offset);
         const bool pit = pitPavement(p.s) && p.offset>8. && p.offset<=18.5;
         if (pit || d<=tyre.halfWidth) continue;
@@ -31,7 +34,7 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car) {
         const bool outside = hasRunoff(p.s,side);
         if (d<=tyre.halfWidth+1.1) {
             // The flat paved shoulder continues where raised kerbs end.
-            result.forces.friction[i] = .96 - .17*tyre.kerb;
+            result.forces.friction[i] = .96 - (.17 + .21*result.forces.wetness)*tyre.kerb;
             result.onKerb += tyre.kerb*.5;
         } else if ((outside && d<14.) || (d<10. && kerbZone(p.s,side)>.06)) {
             result.forces.friction[i] = .78;
@@ -42,7 +45,9 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car) {
             result.loose += outside ? .25 : .11;
         }
     }
-    const auto& h = result.wheelZ;
+    // Wheel centres stay on the road while the cockpit and floor follow
+    // sprung height. These visual angles never feed back into road gravity.
+    const auto& h = body;
     const double front = .5*(h[0]+h[1]), rear = .5*(h[2]+h[3]);
     const double length = setup.frontArm + setup.rearArm;
     // Fit in the car's axes so the inside of a tight turn and off-axis travel

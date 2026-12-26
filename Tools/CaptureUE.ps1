@@ -30,9 +30,14 @@ try {
         throw "UE did not initialize the audio mixer. See $log"
     }
     Add-Type -AssemblyName System.Drawing
+    $report=Get-Item -LiteralPath "$folder\Acceptance.txt"
+    if($report.LastWriteTimeUtc -lt $start -or !(Select-String -Quiet -LiteralPath $report.FullName -Pattern '^PASS cars=6')) {
+        throw "Race acceptance failed. See $folder\Acceptance.txt"
+    }
+    Get-Content $report.FullName
     $frames = @{}
     foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service',
-                      'T1','T2','T6','T11','T13','Hairpin') {
+                      'T1','T2','T6','T11','T13','Hairpin','Grid','Field','Rain') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)
