@@ -2,12 +2,12 @@
 using FAeroLip=shsim::coachwork::AeroLip;
 using FCover=shsim::coachwork::WheelCover;
 
-// Sweep an upper blade across the full RB20 intake. The return is carbon
-// underneath, with a rolled edge rather than an abrupt planar cap.
+// Curved upper blade on the RB20 and projecting W15 / SF-24 lower lip.
+// Outer and return skins share the exact rolled edge.
 void Brow(FSurface& Shell,FSurface& Carbon,const BodyProfile& Style,double S)
 {
     auto At=[&](int32 K,int32 J){
-        const auto P=FAeroLip::rb20(Style.side,K*2./FAeroLip::span-1.,J);
+        const auto P=FAeroLip::sample(Style,K*2./FAeroLip::span-1.,J);
         return FVector(P.x,S*P.y,P.z);
     };
     auto Normal=[&](int32 K,int32 J){
@@ -31,7 +31,7 @@ void Brow(FSurface& Shell,FSurface& Carbon,const BodyProfile& Style,double S)
         const FVector Out(0,K==0?-S:S,0);
         for(int32 J=0;J<8;J+=2)
             Shell.Quad(Center,At(K,J),At(K,J+1),At(K,J+2),Out);
-        Shell.Quad(Center,At(K,8),At(K,0),(Center+At(K,0))*.5,Out);
+        Shell.Quad(Center,At(K,8),(At(K,8)+At(K,0))*.5,At(K,0),Out);
     }
 }
 
@@ -94,7 +94,9 @@ void WheelFace(FSurface& Alloy,FSurface& Carbon,FSurface& Marking,double Width,d
     {
         const double Origin=2.*UE_DOUBLE_PI*I/Style.vents;
         auto P=[&](double T,double V,double Height){
-            const double R=.146+.049*T,A=Origin+S*(.131*T+V*(.021+.028*T));
+            const double Start=Style.number==44?.121:Style.number==1?.146:.154;
+            const double Sweep=Style.number==44?.196:Style.number==1?.131:.069;
+            const double R=Start+(.195-Start)*T,A=Origin+S*(Sweep*T+V*(.021+.028*T));
             return At(A,R,FCover::face(R)+Height);
         };
         for(int32 K=0;K<3;++K)
@@ -117,7 +119,8 @@ void Extractors(FSurface& Shell,FSurface& Carbon,FSurface& Dark,const FPod& Pod,
         const double T=K/double(Count-1);
         auto P=[&](int32 N,double Offset,double Lift){
             const double U=N/double(Spans);
-            const double Station=3.15+2.50*T-.21*U+Offset;
+            const double Pitch=8./Count;
+            const double Station=3.20+2.40*T-(Count==8?.21:Count==10?.115:.254)*U+Pitch*Offset;
             const double Arc=.46+U*(3.29+.85*T);
             const double Edge=1.-.69*FMath::Square(2.*U-1.);
             return PodAt(Pod,Station,Arc,Side,.0024)+FVector(0,0,Lift*Edge);
