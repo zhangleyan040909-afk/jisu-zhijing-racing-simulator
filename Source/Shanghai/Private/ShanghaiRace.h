@@ -86,6 +86,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StageParts;
     double StageTime = 0.;
     int32 StageSeed = 0;
+    int32 LastBlanketFrame[4] = {};
     void BuildStage();
     void AnimateStage(float DeltaSeconds,float BoardingSeconds);
     EDriveScreen Screen = EDriveScreen::Opening;
