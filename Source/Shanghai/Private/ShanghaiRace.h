@@ -109,6 +109,14 @@ private:
     double MirrorLast = -1.;
     void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearFlap;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlapRam;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Calipers;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rotors;
+    UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> HardwarePaint;
+    double FlapPosition=0., FlapClock=0.;
+    void UpdateAeroHardware();
+    void HardwareClay(bool bEnabled);
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> PitCrew;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
