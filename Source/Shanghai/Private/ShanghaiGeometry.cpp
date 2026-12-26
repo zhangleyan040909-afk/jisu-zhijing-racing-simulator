@@ -57,7 +57,12 @@ namespace ShanghaiMesh
         {
             TArray<FVector2D> UV, UvBlocks;
             UV.Reserve(Positions.Num());
-            if(bTyre)
+            const bool bRotor=Layer>.39f && Layer<.49f;
+            if(bRotor)
+            {
+                for(const FVector& P:Positions)UV.Emplace(P.X,P.Z);
+            }
+            else if(bTyre)
             {
                 // Each quad carries its own unwrapped angle to avoid a seam at pi.
                 // The rear casing is dished inboard. Derive the tread's centre
@@ -96,12 +101,12 @@ namespace ShanghaiMesh
             // smoothed normal. The default +X tangent degenerates on end caps.
             TArray<FProcMeshTangent> Basis;
             Basis.Reserve(Normals.Num());
-            const FVector U=bTyre?FVector::RightVector:FVector(1.,0.,.57);
+            const FVector U=bTyre?FVector::RightVector:bRotor?FVector::ForwardVector:FVector(1.,0.,.57);
             for(int32 I=0; I<Normals.Num(); ++I)
             {
                 const FVector N=Normals[I];
                 FVector T=U-N*FVector::DotProduct(U,N);
-                const FVector V=bTyre?FVector(-Positions[I].Z,0.,Positions[I].X):FVector(0.,1.,.71);
+                const FVector V=bTyre?FVector(-Positions[I].Z,0.,Positions[I].X):bRotor?FVector::UpVector:FVector(0.,1.,.71);
                 if(T.SizeSquared()<.0001) T=FVector::CrossProduct(V,N);
                 if(T.SizeSquared()<.0001) T=FVector::ForwardVector;
                 Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);

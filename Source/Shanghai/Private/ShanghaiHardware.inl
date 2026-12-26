@@ -114,7 +114,7 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     Mount.Upload(Caliper,0,Paint,{.009f,.011f,.014f},2.f,.34f,.18f);
     Casting.Upload(Caliper,1,Paint,Finish[Variant],0.f,.27f,.69f);
     Hardware.Upload(Caliper,2,Paint,{.41f,.384f,.33f},0.f,.25f,.81f);
-    Disc.Upload(Rotor,0,Paint,{.072f,.069f,.066f},0.f,.57f,.18f);
+    Disc.Upload(Rotor,0,Paint,{.072f,.069f,.066f},.41f,.57f,.18f);
     Bell.Upload(Rotor,1,Paint,{.17f,.165f,.154f},0.f,.32f,.75f);
     Slots.Upload(Rotor,2,Paint,{.009f,.009f,.011f},0.f,.65f,.04f);
 }

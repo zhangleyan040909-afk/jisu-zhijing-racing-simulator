@@ -162,7 +162,20 @@ if(Layer>.5 && Layer<1.5)
 } else {
     c *= 1.+.024*fine;
     // Exterior facade materials share world-continuous coordinates.
-    if(Layer>.05 && Layer<.49) {
+    if (Layer>.39 && Layer<.49) {
+        // The disc uses its own XZ plane in centimetres. Carbon friction
+        // rings retain a radial finish as the upright steers and the bell spins.
+        float radius=length(p);
+        float wear=n.Grain(float2(radius*.85,13.));
+        float turn=n.Grain(float2(radius*6.21,21.))*saturate(1.43-px*5.6);
+        float score=n.Grain(float2(radius*18.6,37.))*saturate(1.45-px*19.);
+        float binder=n.Grain(p*6.5)*saturate(1.5-8.*px);
+        float track=smoothstep(8.75,9.66,radius);
+        float tone=1.+.16*wear+.18*binder+.22*turn+.28*score;
+        c*=tone*lerp(float3(.64,.65,.69),float3(.96,.94,.92),track);
+        r=clamp(r+.08*wear-.17*track+.16*score+.07*turn,.25,.78);
+    }
+    else if(Layer>.05 && Layer<.39) {
         float variation=n.Grain(q*.0032);
         float pitting=n.Grain(p*.56)*saturate(1.15-.38*px);
         float patina=n.Grain(p*.059)*saturate(1.21-.041*px);
@@ -255,7 +268,11 @@ float3 k=frac(float3(q.xyx)*float3(.1031,.1030,.0973));
 k+=dot(k,k.yzx+33.33);
 float2 grain=frac((k.xx+k.yz)*k.zy)-.5;
 float2 slope=grain*.017;
-if(Kind>.5 && Kind<1.5) {
+if(Kind>.39 && Kind<.49) {
+    float d=length(xy);
+    float arc=(.026*sin(d*51.62)+.012*sin(d*124.727))*saturate(1.3-span*16.);
+    slope=xy/max(.001,d)*arc+grain*.024;
+} else if(Kind>.5 && Kind<1.5) {
     // Stone microfacets disappear under a water film. A stochastic
     // travelling ring is confined to the interior of its 32 cm cell.
     slope=grain*.31*(1.-.68*Moisture)*saturate(1.2-span*.68);

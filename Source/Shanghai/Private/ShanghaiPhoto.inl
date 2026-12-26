@@ -24,7 +24,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
     if(Wheels.IsValidIndex(InspectWheel))
     {
         const FVector Hub=Calipers[InspectWheel]->GetRelativeLocation();
-        const double B=FMath::DegreesToRadians(FMath::Clamp(PhotoYaw,-59.,59.)+14.);
+        const double B=FMath::DegreesToRadians(FMath::Clamp(PhotoYaw,-76.,40.)+33.);
         const FVector Aim=Hub+FVector(0.,1.,0.);
         const FVector Eye=Aim+FVector(84.*FMath::Sin(B),-84.*FMath::Cos(B),12.+(PhotoLift-120.)*.115);
         Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
@@ -86,7 +86,7 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     const double Orbit=Rate*60.*(Down(EKeys::E)-Down(EKeys::Q));
     const double Rise=Rate*155.*(Down(EKeys::Up)-Down(EKeys::Down));
     const int Step=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
-    const double AimYaw=InspectWheel==INDEX_NONE?PhotoYaw+Orbit:FMath::Clamp(PhotoYaw+Orbit,-59.,59.);
+    const double AimYaw=InspectWheel==INDEX_NONE?PhotoYaw+Orbit:FMath::Clamp(PhotoYaw+Orbit,-76.,40.);
     SetPhotoView(AimYaw,PhotoLift+Rise,PhotoZoom+.065*Step);
     if(Press(EKeys::F9) && !FScreenshotRequest::IsScreenshotRequested()) {
         const FString Dir=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Photos"));
