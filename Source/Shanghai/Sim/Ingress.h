@@ -21,7 +21,7 @@ inline Leg step(double t,int foot) {
     // Keep the boot sole above the rail until the full boot is inboard.
     // Ankle height falls first, then the feet feed into the pedal tunnel.
     const Point ankle={-27.+4.*down+60.*pass,-82.+(82.+side*7.8)*over,
-        112.+7.*std::sin(over*3.141592653589793)-65.*down};
+        112.+7.*std::sin(over*3.141592653589793)-65.*down-34.*(1.-ease(time,27.69,28.02))};
     const double hipDown=ease(t,28.84,29.82);
     const double tilt=-.24+.18*down+1.32*tuck;
     const Point knee={ankle.x-42.*std::sin(tilt),
