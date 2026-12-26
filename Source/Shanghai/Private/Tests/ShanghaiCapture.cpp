@@ -44,10 +44,15 @@ void AShanghaiCar::CaptureDrive()
             StartDrive(1);
             Drive.place(View.S,View.Right,31.);
             Drive.car.steering=View.Steer;
-            Drive.car.step({});
-            Drive.road=Drive.track.project(Drive.car.x,Drive.car.y);
+            Drive.tick({});
             ApplyPose();
+            if (I==4)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
+                    Drive.kerbSound,GetActorRotation().Roll);
+            }
         }
+        RaceAudio->UpdateDrive(Drive);
         if (SurveyFrame%18==0) Shot(View.Name);
         ++SurveyFrame;
         return;

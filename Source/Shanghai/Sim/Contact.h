@@ -6,6 +6,7 @@ namespace shsim {
 struct Contact {
     GroundForces forces;
     std::array<double,4> wheelZ{};
+    double onKerb = 0., loose = 0.;
     double z = 0., pitch = 0., roll = 0.; // m and radians, UE pitch / roll signs
 };
 
@@ -31,12 +32,14 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car) {
         if (d<=tyre.halfWidth+1.1) {
             // The flat paved shoulder continues where raised kerbs end.
             result.forces.friction[i] = .96 - .17*tyre.kerb;
+            result.onKerb += tyre.kerb*.5;
         } else if ((outside && d<14.) || (d<10. && kerbZone(p.s,side)>.06)) {
             result.forces.friction[i] = .78;
             result.forces.resistance += .025*.25;
         } else {
             result.forces.friction[i] = outside ? .40 : .47;
             result.forces.resistance += (outside ? 1.08 : .78)*.25;
+            result.loose += outside ? .25 : .11;
         }
     }
     const auto& h = result.wheelZ;

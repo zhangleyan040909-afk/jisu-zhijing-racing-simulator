@@ -171,7 +171,8 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         for (double H : {.51,1.17,1.83,2.49})
         {
             const FVector Shift = Foot+FVector(0,0,H);
-            const FVector Width(0,0,.031);
+            // Bundle the tension wires so distant spans survive sub-pixel sampling.
+            const FVector Width(0,0,.048);
             Rail.Quad(A+Shift,B+Shift,B+Shift+Width,A+Shift+Width,Inward);
         }
         Rail.Quad(A+Lip,B+Lip,B+Lip+FVector(0,0,.056),A+Lip+FVector(0,0,.056),Inward);

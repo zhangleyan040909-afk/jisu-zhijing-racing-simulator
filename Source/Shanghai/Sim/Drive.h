@@ -13,6 +13,7 @@ struct Drive {
     Projection road{};
     DriverInput input{};
     double remainder=0, spin=0;
+    double kerbSound=0, looseSound=0;
     int paint=0;
     bool limiter=false, running=false;
 
@@ -29,6 +30,7 @@ struct Drive {
         road=track.project(car.x,car.y);
         input={};
         remainder=0;
+        kerbSound=looseSound=0;
     }
     // 0 standing time trial, 1 T13 approach, 2 practice stopping at the box.
     void reset(int start=0, int setup=0) {
@@ -124,7 +126,11 @@ public:
             input={};car.speed=car.lateralSpeed=car.yawRate=0;
             car.step(input,run.grip());
         }else{
-            car.step(input,run.grip(),contactAt(track,car).forces);
+            const auto patches=contactAt(track,car);
+            // Catch short contacts between audio blocks at low render rates.
+            kerbSound=(std::max)(patches.onKerb,kerbSound*.91);
+            looseSound=(std::max)(patches.loose,looseSound*.93);
+            car.step(input,run.grip(),patches.forces);
         }
         road=track.project(car.x,car.y);
         if(resolveWalls()){

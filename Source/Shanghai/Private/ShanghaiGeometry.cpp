@@ -138,9 +138,9 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         }
     }
 
-    FSurface Foliage;
+    FSurface Foliage, LeafShade, LeafLight;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
-    AddTrees(Circuit,Graphite,Foliage);
+    AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight);
     Grass.Upload(Pavement,0,Paint,{.069f,.165f,.048f});
     Road.Upload(Pavement,1,Paint,{.060f,.068f,.079f});
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f});
@@ -148,7 +148,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f});
     Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f});
     Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f});
-    Foliage.Upload(Pavement,7,Paint,{.038f,.125f,.044f});
+    Foliage.Upload(Pavement,7,Paint,{.042f,.119f,.036f});
     TrackLayers.Worn.Upload(Pavement,8,Paint,{.054f,.061f,.071f});
     TrackLayers.Rubber.Upload(Pavement,9,Paint,{.046f,.052f,.060f});
     TrackLayers.Scuff.Upload(Pavement,10,Paint,{.034f,.039f,.045f});
@@ -157,6 +157,8 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     TrackLayers.Gravel.Upload(Pavement,13,Paint,{.315f,.254f,.166f});
     TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f});
     TrackLayers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f});
+    LeafShade.Upload(Pavement,16,Paint,{.022f,.066f,.028f});
+    LeafLight.Upload(Pavement,17,Paint,{.101f,.195f,.057f});
 }
 
 #include "ShanghaiCar.inl"

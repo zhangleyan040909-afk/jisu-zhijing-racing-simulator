@@ -50,6 +50,7 @@ int main() {
     check(std::abs(kerb.z-apex.z-apex.bank*(apex.halfWidth+.55)-.04)<1.e-9,"kerb height");
     d.place(560,apex.halfWidth-.25,20);
     const auto patch=contactAt(d.track,d.car);
+    check(patch.onKerb>.8 && patch.loose==0.,"kerb sound signal");
     check(patch.forces.friction[0]==1. && patch.forces.friction[2]==1. &&
           patch.forces.friction[1]<.85 && patch.forces.friction[3]<.85,"kerb-side wheels only");
     d.place(4200,7.3);
@@ -63,7 +64,7 @@ int main() {
     check(runoff.forces.friction[0]==.78 && runoff.forces.resistance<.1,"painted runoff");
     d.place(4730,-16.);
     const auto gravel = contactAt(d.track,d.car);
-    check(gravel.forces.resistance>1. && gravel.forces.friction[2]<.45,"gravel");
+    check(gravel.forces.resistance>1. && gravel.forces.friction[2]<.45 && gravel.loose==1.,"gravel");
     d.place(228.6,11.);
     check(contactAt(d.track,d.car).forces.resistance==0.,"pit exit pavement");
     d.place(690);

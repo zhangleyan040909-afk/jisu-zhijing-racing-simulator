@@ -18,6 +18,7 @@ struct Mixer {
     float engineRpm = 4100, throttle = 0, speed = 0, slide = 0;
     float crank = 0, whistle = 0, skid = 0, wind = 0, rumble = 0;
     float shift = 0, duck = 1, squelch = 0;
+    float kerbTarget = 0, looseTarget = 0, kerb = 0, loose = 0, ribPhase = 0, stone = 0;
     int lastGear = 1, cue = -1, cursor = 0;
     std::uint32_t random = 0xf412fa67u;
     std::array<std::vector<float>, 9> voice{};
@@ -116,6 +117,11 @@ struct Mixer {
         return out;
     }
 
+    void roadContact(double kerbLevel, double looseLevel) {
+        kerbTarget = static_cast<float>(std::clamp(kerbLevel,0.,1.));
+        looseTarget = static_cast<float>(std::clamp(looseLevel,0.,1.));
+    }
+
     float sample(float targetRpm, float speedMS, float gas, float slip) {
         engineRpm += (targetRpm - engineRpm) * 0.0012f;
         throttle += (gas - throttle) * 0.0009f;
@@ -138,10 +144,19 @@ struct Mixer {
                                + shift * (0.105f * white + 0.45f * rumble);
         shift *= 0.9992f;
         const float road = speed * (0.0019f * wind + 0.0034f * rumble);
+        // Authoring value: 36 cm between ribs. A short filtered transient
+        // adds grit to the loose surface, without restarting engine phase.
+        kerb += (kerbTarget-kerb)*.003f;
+        loose += (looseTarget-loose)*.002f;
+        advance(ribPhase,speed/.36f);
+        stone = white > .989f ? white : stone*.974f;
+        const float rattle = std::clamp(speed/15.f,0.f,1.f) * (
+            kerb*(.113f*std::sin(ribPhase)+.043f*std::sin(2*ribPhase)+.18f*rumble)
+            + loose*(.42f*wind + .14f*stone*(white-wind)));
         const float tyres = slide * std::clamp(speed / 7.0f, 0.0f, 1.0f)
                           * (0.094f * std::sin(skid) + 0.083f * white + 0.19f * wind);
         duck += ((cue >= 0 ? 0.31f : 1.0f) - duck) * (cue >= 0 ? 0.0022f : 0.00015f);
-        const float mixed = (exhaust + drivetrain + road + tyres) * duck + comms(white);
+        const float mixed = (exhaust + drivetrain + road + tyres + rattle) * duck + comms(white);
         return 0.85f * std::tanh(mixed);
     }
 };
