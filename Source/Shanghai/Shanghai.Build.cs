@@ -13,5 +13,12 @@ public class Shanghai : ModuleRules
             "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
         });
         RuntimeDependencies.Add("$(ProjectDir)/ThirdParty/f1-circuits/LICENSE.md", StagedFileType.NonUFS);
+        if (Target.Platform == UnrealTargetPlatform.Win64)
+            PublicSystemLibraries.AddRange(new string[] { "dinput8.lib", "dxguid.lib" });
+        for (int i=0; i<9; ++i)
+        {
+            if (System.IO.File.Exists(System.IO.Path.Combine(ModuleDirectory,"..","..","Builds","radio",i+".wav")))
+                RuntimeDependencies.Add("$(ProjectDir)/Builds/radio/"+i+".wav",StagedFileType.NonUFS);
+        }
     }
 }
