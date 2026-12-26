@@ -1,6 +1,9 @@
 #include "ShanghaiRace.h"
 #include "ShanghaiAudio.h"
 #include "Camera/CameraComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -39,10 +42,11 @@ AShanghaiCircuit::AShanghaiCircuit()
     Pavement->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-        TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+        TEXT("/Game/Finishes/M_Surface.M_Surface"));
     Paint = Material.Object;
 
     auto* Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
+    KeyLight = Sun;
     Sun->SetupAttachment(RootComponent);
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetRelativeRotation(FRotator(-39, -37, 0));
@@ -53,7 +57,25 @@ AShanghaiCircuit::AShanghaiCircuit()
     auto* Fill = CreateDefaultSubobject<USkyLightComponent>(TEXT("Ambient"));
     Fill->SetupAttachment(RootComponent);
     Fill->SetMobility(EComponentMobility::Movable);
-    Fill->SetIntensity(0.8f);
+    Fill->SetIntensity(1.03f);
+    Mist=CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("CircuitHaze"));
+    Mist->SetupAttachment(RootComponent);
+    Mist->SetMobility(EComponentMobility::Movable);
+    Mist->SetStartDistance(2800.f);
+    Mist->SetFogDensity(.003f);
+}
+
+void AShanghaiCircuit::SetWeather(double Wetness)
+{
+    const int32 Level=FMath::RoundToInt(Wetness*100.);
+    if (Moisture==Level) return;
+    Moisture=Level;
+    const float Amount=Level*.01f;
+    KeyLight->SetIntensity(8.f-6.3f*Amount);
+    Mist->SetFogDensity(.003f+.037f*Amount);
+    for (int32 Index : {1,2,3,4,8,9,10,11,12})
+        if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
+            Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
 }
 
 AShanghaiCar::AShanghaiCar()
@@ -78,8 +100,23 @@ AShanghaiCar::AShanghaiCar()
         Wheels.Add(Wheel);
     }
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
-        TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+        TEXT("/Game/Finishes/M_Surface.M_Surface"));
     Paint = Material.Object;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Lacquer(TEXT("/Game/Finishes/M_Coachwork.M_Coachwork"));
+    CoachPaint=Lacquer.Object;
+    static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mirror(TEXT("/Game/Finishes/M_RearView.M_RearView"));
+    MirrorPaint=Mirror.Object;
+    RearCamera=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("RearCamera"));
+    RearCamera->SetupAttachment(RootComponent);
+    RearCamera->SetRelativeLocationAndRotation(FVector(-90.,0.,102.),FRotator(-5.,180.,0.));
+    RearCamera->FOVAngle=100.f;
+    RearCamera->bCaptureEveryFrame=false;
+    RearCamera->bCaptureOnMovement=false;
+    RearCamera->bAlwaysPersistRenderingState=true;
+    RearCamera->CaptureSource=ESceneCaptureSource::SCS_SceneColorHDR;
+    RearCamera->ShowFlags.SetDynamicShadows(false);
+    RearCamera->ShowFlags.SetMotionBlur(false);
+    RearCamera->MaxViewDistanceOverride=26000.f;
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("DriverView"));
     Camera->SetupAttachment(RootComponent);
     Camera->bUsePawnControlRotation = false;
@@ -95,6 +132,11 @@ void AShanghaiCar::BeginPlay()
     Drive.reset();
     Raceway = GetWorld()->SpawnActor<AShanghaiCircuit>();
     if (ensure(Raceway)) Raceway->BuildRoad(Drive.track);
+    RearFeed=NewObject<UTextureRenderTarget2D>(this);
+    RearFeed->RenderTargetFormat=ETextureRenderTargetFormat::RTF_RGBA16f;
+    RearFeed->InitAutoFormat(640,192);
+    RearCamera->TextureTarget=RearFeed;
+    RearCamera->HideActorComponents(this);
     BuildCar();
     BuildCockpit();
     auto* Clay = UMaterialInstanceDynamic::Create(Paint, Body);
@@ -216,6 +258,15 @@ void AShanghaiCar::StartDrive(int32 Mode)
     RaceAudio->ResetDrive();
 }
 
+void AShanghaiCar::UpdateMirrors()
+{
+    if (!InCockpit() || !RearFeed) return;
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now-MirrorLast<1./30.) return;
+    RearCamera->CaptureScene();
+    MirrorLast=Now;
+}
+
 void AShanghaiCar::ApplyPose()
 {
     const auto& Car = Drive.car;
@@ -243,6 +294,7 @@ void AShanghaiCar::ApplyPose()
             FRotator(-FMath::RadiansToDegrees(Drive.spin), Yaw, 0));
     }
     UpdateCockpit();
+    UpdateMirrors();
 }
 
 void AShanghaiCar::Tick(float DeltaSeconds)

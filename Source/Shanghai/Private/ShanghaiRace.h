@@ -8,6 +8,10 @@
 #include "ShanghaiRace.generated.h"
 
 class UCameraComponent;
+class USceneCaptureComponent2D;
+class UTextureRenderTarget2D;
+class UDirectionalLightComponent;
+class UExponentialHeightFogComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class UShanghaiAudio;
@@ -28,7 +32,11 @@ class SHANGHAI_API AShanghaiCircuit : public AActor
 public:
     AShanghaiCircuit();
     void BuildRoad(const shsim::Circuit& Circuit);
+    void SetWeather(double Wetness);
 private:
+    UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
+    UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
+    int32 Moisture = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
 };
@@ -52,6 +60,12 @@ public:
 private:
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+    UPROPERTY() TObjectPtr<USceneCaptureComponent2D> RearCamera;
+    UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RearFeed;
+    UPROPERTY() TObjectPtr<UMaterialInterface> MirrorPaint;
+    UPROPERTY() TObjectPtr<UMaterialInterface> CoachPaint;
+    double MirrorLast = -1.;
+    void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<UMaterialInterface> DisplayPaint;
