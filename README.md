@@ -1,12 +1,12 @@
 # Project Shanghai
 
-上海国际赛车场单人计时原型，开发平台为 Windows x64 和 Unreal Engine 5。
+上海国际赛车场单人方程式模拟器，开发平台为 Windows x64 和 Unreal Engine 5.9。
 
-**UE v0.3** 本机双击 [PlayUE.cmd](PlayUE.cmd) 打开游戏窗口，编辑器工程入口为 [Shanghai.uproject](Shanghai.uproject)。[UE 专用操作和验收说明](Docs/Unreal.md) 包含编译、启动、键位和离屏检查步骤。
+**UE v1.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆仓库后需先按 [UE 构建说明](Docs/Unreal.md) 生成程序，构建产物没有随源码上传。
 
-在车库用 A / D 换车，B 查看白模，Q / E 环绕，上下方向键升降。按 1、2 或 3 分别选择完整圈、后直道或进站练习，再按 Enter 发车。W 加速，S 制动，A / D 转向，C 切换座舱，G 返回车库。
+在车库用 A / D 换车，B 查看白模，Q / E 环绕。按 **4** 参加排位和三圈正赛，按 **5** 直接从末位发车，Enter 确认。1、2、3 分别为计时圈、后直道和换胎练习。W 加速，S 制动，A / D 转向，C 切换座舱，H 开关遥测，G 返回车库。更多操作见 [中文驾驶手册](Docs/FirstDrive.md)。
 
-![UE 上赛道 T2 驾驶舱](Docs/Images/UE-T2.png)
+![上海站六车起跑](Docs/Images/UE-Grid.png)
 
 [进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
 

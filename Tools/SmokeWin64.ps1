@@ -1,14 +1,20 @@
-param([string]$Archive,[int]$Width=1920,[int]$Height=1080)
+param([string]$Archive,[int]$Width=1920,[int]$Height=1080,[switch]$Launcher,[int]$CoreLimit=4)
 $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if (!$Archive) { $Archive=Join-Path $root 'Builds\UE-Shipping\Windows' }
 $binary=Join-Path $Archive 'Shanghai\Binaries\Win64\Shanghai-Win64-Shipping.exe'
+if ($Launcher) { $binary=Join-Path $Archive 'Shanghai.exe' }
 if (!(Test-Path -LiteralPath $binary)) {throw "Missing $binary"}
+foreach ($i in 0..8) {
+    $cue=Get-Item -LiteralPath "$Archive\Shanghai\Builds\radio\$i.wav"
+    if ($cue.Length -lt 1024) {throw "Empty radio cue $i in archive"}
+}
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $check=Join-Path $root ".local\ship-checks\$stamp"
 New-Item -ItemType Directory -Path $check -Force | Out-Null
 $params=@('-ShanghaiCapture','-RenderOffscreen','-Windowed',"-ResX=$Width","-ResY=$Height",
-          '-muteaudio','-unattended','-nosplash','-corelimit=4','-NoScreenMessages',('-UserDir="'+$check+'"'))
+          '-muteaudio','-unattended','-nosplash','-NoScreenMessages',('-UserDir="'+$check+'"'))
+if ($CoreLimit -gt 0) { $params+="-corelimit=$CoreLimit" }
 $start=[DateTime]::UtcNow
 $p=Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $params -PassThru -WindowStyle Hidden
 if(!$p.WaitForExit(240000)) {
@@ -27,6 +33,15 @@ $csv=Get-ChildItem -LiteralPath (Join-Path (Split-Path (Split-Path $report)) 'Te
 if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
 if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 33){throw "Bad telemetry data"}
-Write-Host "$Width x $Height. Win64 Shipping, exit 0, telemetry rows $($data.Count)"
+$prev=-1.
+foreach ($row in $data) {
+    if ([double]$row.world_s -le $prev -or [int]$row.position -notin 1..6 -or
+        [double]$row.wetness -le 0 -or [double]$row.ers_fraction -lt 0 -or
+        [double]$row.ers_fraction -gt 1 -or [double]$row.fl_psi -le 0) {
+        throw "Unusable sample in $($csv.FullName)"
+    }
+    $prev=[double]$row.world_s
+}
+Write-Host "$Width x $Height. Win64 Shipping, $([IO.Path]::GetFileName($binary)), exit 0, telemetry rows $($data.Count)"
 Write-Host "Report $report"
 Get-Content -LiteralPath $report

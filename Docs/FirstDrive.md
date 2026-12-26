@@ -2,6 +2,8 @@
 
 本机双击 `E:\游戏\Builds\UE-Shipping\Windows\Shanghai.exe`，压缩包用户先解压整个 Windows 目录再启动。请保留 Engine 和 Shanghai 子目录。独立版面向支持 DirectX 12 和 Shader Model 6 的 Windows x64 电脑，使用已有显卡驱动及 VC++ 运行库。第一次进入请等待资源初始化。此版本车库、HUD 及工程师语音使用英语。
 
+若换机后系统提示缺少 VC++ 运行库，压缩包的 Windows/Engine/Extras/Redist/en-us 文件夹内附有 vc_redist.x64.exe。同目录下的 GameInputRedist.msi 是可选的 Windows 游戏输入组件。两者均不会由打包脚本自动安装。
+
 ## 第一场比赛
 
 用 A / D 选择赛车。1 是计时，2 是后直道练习，3 是停车换胎，4 是排位加正赛，5 是直接从第六起跑。回车确认。新手可先用 3 练习停车，再按 5 进入三圈短赛。

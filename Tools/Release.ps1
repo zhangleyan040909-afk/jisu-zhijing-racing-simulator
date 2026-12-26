@@ -14,7 +14,16 @@ try {
     [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',"$root\.local\DDC")
     $bin="$EngineRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
     $batch="$EngineRoot\Engine\Build\BatchFiles"
-    if (!(Test-Path -LiteralPath "$root\Builds\radio\8.wav")) { & "$PSScriptRoot\Radio.ps1" }
+    $missing=@(0..8 | Where-Object {
+        !(Test-Path -LiteralPath "$root\Builds\radio\$_.wav") -or
+            (Get-Item -LiteralPath "$root\Builds\radio\$_.wav").Length -lt 1024
+    })
+    if ($missing.Count) { & "$PSScriptRoot\Radio.ps1" }
+    foreach ($i in 0..8) {
+        if ((Get-Item -LiteralPath "$root\Builds\radio\$i.wav").Length -lt 1024) {
+            throw "Regenerate the radio pack. Invalid cue $i"
+        }
+    }
     if (!$SkipEditor) { & "$PSScriptRoot\VerifyUE.ps1" -EngineRoot $EngineRoot -Jobs 1 -BuildOnly }
     if (!$SkipValidation) {
         & $bin $project -run=DataValidation -nullrhi -nop4 -unattended -NoLiveCoding -nosound -corelimit=4 "-abslog=$out\validate.log" *> "$out\validation-console.log"
@@ -29,13 +38,18 @@ try {
     if ($SkipCook) { $uat+='-skipcook' }
     else { $uat+=@('-cook','-AdditionalCookerOptions=-corelimit=4 -nosound -unattended -NoLiveCoding') }
     if ($CookOnly) { $uat+=@('-skipstage','-noarchive') }
-    else { $uat+=@('-stage','-pak','-iostore','-archive',"-archivedirectory=$out") }
+    else { $uat+=@('-stage','-pak','-iostore','-archive','-nodebuginfo',"-archivedirectory=$out") }
     & "$batch\RunUAT.bat" @uat *> "$out\uat.log"
     if ($LASTEXITCODE) {Get-Content "$out\uat.log" -Tail 15;throw "RunUAT failed. See $out\uat.log"}
     if (!$CookOnly) {
         $archive=Join-Path $out 'Windows'
         foreach ($file in 'Shanghai.exe','Shanghai\Content\Paks\*.pak','Shanghai\Content\Paks\*.utoc','Shanghai\Content\Paks\*.ucas','Shanghai\Builds\radio\8.wav','Shanghai\ThirdParty\f1-circuits\LICENSE.md') {
             if (!(Test-Path "$archive\$file")) { throw "Missing packaged file $file" }
+        }
+        foreach ($i in 0..8) {
+            if ((Get-Item -LiteralPath "$archive\Shanghai\Builds\radio\$i.wav").Length -lt 1024) {
+                throw "Incomplete packaged cue $i"
+            }
         }
         Write-Host "Win64 package ready at $archive"
     }
