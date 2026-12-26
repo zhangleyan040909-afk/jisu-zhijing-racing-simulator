@@ -60,6 +60,23 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         }
         Block(White,0.,19.78,13.38,6.47,.056,.046);
         Block(Graphite,0.,18.72,8.92,6.47,.05,.049);
+        // Set the pit-deck diaphragm in front of the dark return. Recessed
+        // double louvres and metal corner posts read at grazing incidence.
+        if(!bTeam)
+        {
+            for(double X:{-6.,0.,6.})
+            {
+                Block(Graphite,X,19.556,2.27,.189,.062,2.18);
+                Block(White,X,19.467,2.34,.074,.039,2.14);
+                Block(Teal,X,19.408,.585,.124,.03,.339);
+            }
+            for(double X:{-3.,3.})
+            {
+                Block(Graphite,X,19.62,3.911,2.61,.087,.072);
+                Block(White,X,19.46,3.924,2.5,.069,.034);
+                Block(Graphite,X,19.42,.17,2.57,.112,.082);
+            }
+        }
         for(double X:{-6.,6.})
         {
             const FVector Foot=At(Point,20.16,8.4)+Along*X;
@@ -179,6 +196,30 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Booth(Graphite,K*1.25,8.65,1.77,.59,.172,.402);
             Booth(Glass,K*1.25,8.83,1.77,.52,.034,.325);
             Booth(Glass,K*1.25,8.47,1.77,.52,.034,.325);
+            // Physical monitor banks are visible in either direction. Small
+            // tracers, column dividers, tilting rain shields and status lamps.
+            for(double Side:{-1.,1.})
+            {
+                const FVector Out(-X.Y*Side,X.X*Side,0.);
+                const FVector U=At(P,8.65+Side*.214,1.77)+X*(K*1.25);
+                auto Strip=[&](FSurface& Ink,double Left,double Right,double Low,double Hi)
+                {
+                    const FVector A=U+X*Left,B=U+X*Right;
+                    const FVector Z=FVector::UpVector;
+                    Ink.Quad(A+Z*Low,B+Z*Low,B+Z*Hi,A+Z*Hi,Out);
+                };
+                Strip(White,-.47,.47,.234,.252);
+                Strip(Graphite,-.086,-.067,-.261,.223);
+                for(int32 Row=0;Row<4;++Row)
+                {
+                    const double H=.09-.098*Row;
+                    Strip(Row==1?Teal:White,-.439,-.196+.021*((K+Row+7)%4),H,H+.026);
+                    Strip((K+Row)%3 ? Teal : Red,.018,.165+.055*((K+I+Row+9)%6),H,H+.032);
+                }
+                const FVector Front=U+FVector::UpVector*.43;
+                const FVector Stem=Front+Out*.29-FVector::UpVector*.063;
+                Graphite.Quad(Front-X*.61,Front+X*.61,Stem+X*.61,Stem-X*.61,FVector::UpVector);
+            }
         }
     }
 
