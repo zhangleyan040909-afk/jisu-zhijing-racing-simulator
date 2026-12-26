@@ -8,7 +8,7 @@ if not exist "%UERoot%\Engine\Binaries\Win64\UnrealEditor.exe" (
     exit /b 1
 )
 if not exist "%~dp0Binaries\Win64\UnrealEditor-Shanghai.dll" (
-    call "%UERoot%\Engine\Build\BatchFiles\Build.bat" ShanghaiEditor Win64 Development "-Project=%~dp0Shanghai.uproject" -WaitMutex -MaxParallelActions=1
+    pwsh.exe -NoProfile -File "%~dp0Tools\VerifyUE.ps1" -Jobs 1 -BuildOnly
     if errorlevel 1 (
         pause
         exit /b 1

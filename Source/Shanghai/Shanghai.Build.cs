@@ -4,7 +4,9 @@ public class Shanghai : ModuleRules
 {
     public Shanghai(ReadOnlyTargetRules Target) : base(Target)
     {
-        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        // This small module compiles on a 16 GB development laptop without the
+        // multi-gigabyte UnrealEd shared precompiled header.
+        PCHUsage = PCHUsageMode.NoPCHs;
         PrivateIncludePaths.Add(ModuleDirectory);
         PrivateDependencyModuleNames.AddRange(new string[]
         {

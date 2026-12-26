@@ -1,12 +1,12 @@
 param(
     [string]$EngineRoot = 'E:\EpicGames\UE_5.9',
-    [ValidateRange(1,32)][int]$Jobs = 2,
+    [ValidateRange(1,32)][int]$Jobs = 1,
     [switch]$SkipBuild,
     [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 if ($SkipBuild -and $BuildOnly) { throw 'Choose one of -SkipBuild and -BuildOnly.' }
-$root = Split-Path -Parent $PSScriptRoot
+$root = & "$PSScriptRoot\ProjectRoot.ps1"
 $project = Join-Path $root 'Shanghai.uproject'
 $build = Join-Path $EngineRoot 'Engine\Build\BatchFiles\Build.bat'
 $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
@@ -21,7 +21,7 @@ Push-Location $root
 try {
     [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath', "$root\.local\DDC")
     if (!$SkipBuild) {
-        & $build ShanghaiEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE "-MaxParallelActions=$Jobs" 2>&1 | Tee-Object "$report\build.log"
+        & $build ShanghaiEditor Win64 Development "-Project=$project" -WaitMutex -NoUBA -NoHotReloadFromIDE "-MaxParallelActions=$Jobs" 2>&1 | Tee-Object "$report\build.log"
         if ($LASTEXITCODE) { throw "ShanghaiEditor build failed. See $report\build.log" }
     }
     if (!$BuildOnly) {

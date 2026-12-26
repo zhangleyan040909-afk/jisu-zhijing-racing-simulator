@@ -1,6 +1,6 @@
 param([string]$EngineRoot = 'E:\EpicGames\UE_5.9',[switch]$Editor)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = & "$PSScriptRoot\ProjectRoot.ps1"
 $engine = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
 if (!(Test-Path -LiteralPath $engine)) { throw "Missing Unreal Editor at $engine" }
 if (!(Test-Path -LiteralPath "$root\Builds\radio\8.wav")) {

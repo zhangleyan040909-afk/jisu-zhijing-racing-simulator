@@ -1,6 +1,6 @@
 param([string]$EngineRoot = 'E:\EpicGames\UE_5.9')
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = & "$PSScriptRoot\ProjectRoot.ps1"
 $editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
 $folder = Join-Path $root 'Saved\ShanghaiCapture'
 New-Item -ItemType Directory -Force -Path $folder | Out-Null

@@ -16,7 +16,13 @@
 
 ## 验证
 
-本机工具链为 Visual Studio Build Tools 2022、MSVC 14.44、Windows SDK 10.0.26100。使用 PowerShell 7 在仓库根目录执行。安装在其他位置时，使用 `-EngineRoot` 指向包含 Engine 子目录的文件夹。
+本机工具链为 Visual Studio Build Tools 2022、MSVC 14.44、Windows SDK 10.0.26100 和 .NET Framework 4.8 SDK 及其目标包。UE 自带的 .NET 10 用于运行 UnrealBuildTool，编辑器的 SwarmInterface 还需单独的 .NET Framework SDK。在 Visual Studio Installer 中勾选 `Microsoft.Net.Component.4.8.SDK` 和 `Microsoft.Net.Component.4.8.TargetingPack`。
+
+使用 PowerShell 7 在仓库根目录执行。引擎安装在其他位置时，使用 `-EngineRoot` 指向包含 Engine 子目录的文件夹。
+
+项目位于 `E:\游戏`。本机 MSVC 创建预编译头时无法解析该中文路径，因此建立了目录联接 `E:\DevTools\Shanghai` 指向同一目录。`Tools/ProjectRoot.ps1` 只在联接目标与当前仓库完全匹配时才使用它。其他机器可使用纯英文路径，或通过环境变量 `SHANGHAI_PROJECT_LINK` 指向等效的目录联接。切换编译路径时先关闭编辑器，重新生成项目 Intermediate，防止复用旧的绝对路径。
+
+为控制编译时的内存峰值，项目模块关闭共享预编译头，脚本指定单路编译并加上 `-NoUBA`。开发机的系统虚拟内存未作修改。
 
 ```powershell
 .\Tools\Radio.ps1
