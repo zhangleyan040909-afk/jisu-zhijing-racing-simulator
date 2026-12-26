@@ -375,7 +375,7 @@ void AShanghaiCar::ApplyPose()
         const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - Y*FMath::Tan(Contact.roll);
         const double Travel = Contact.wheelZ[Index] - GroundZ;
         Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
-            FRotator(-FMath::RadiansToDegrees(Drive.spin), Yaw, 0));
+            FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));
     }
     UpdateCockpit();
     UpdatePitCrew();

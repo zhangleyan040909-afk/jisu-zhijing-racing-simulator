@@ -69,7 +69,10 @@ void AShanghaiCar::CaptureDrive()
             {1485.,-4.,.0,TEXT("T6"),false},
             {3050.,3.,-.04,TEXT("T11"),false},
             {3410.,6.9,.06,TEXT("T13"),false},
-            {4675.,-3.,0.,TEXT("Hairpin"),false}
+            {4675.,-3.,0.,TEXT("Hairpin"),false},
+            {4310.,1.,0.,TEXT("Lotus"),false},
+            {5124.,.6,.02,TEXT("Galleries"),false},
+            {5320.,-1.,0.,TEXT("MainStraight"),true}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))

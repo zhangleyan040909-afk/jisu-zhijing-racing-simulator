@@ -84,9 +84,9 @@ struct Vehicle {
     // geometry for visual steering and for both tyre-patch velocities.
     double roadWheelAngle(int index) const {
         if (index!=0 && index!=1) return 0.;
-        const double y=(index==0 ? -.5 : .5)*setup.track;
+        const double hubOffset=(index==0 ? -.5 : .5)*setup.track;
         const double t=std::tan(steering);
-        return std::atan2(t,1.-y*setup.ackermann*t/(setup.frontArm+setup.rearArm));
+        return std::atan2(t,1.-hubOffset*setup.ackermann*t/(setup.frontArm+setup.rearArm));
     }
 
     // Estimated axle moment (N m), before any steering rack or hardware
@@ -208,6 +208,7 @@ struct Vehicle {
                 * std::clamp(std::abs(forward) / 3.0, 0.0, 1.0);
             wheel.slip = excess * std::clamp((speed + std::abs(lateralSpeed)) / 3.0, 0.0, 1.0);
             peakSlip = (std::max)(peakSlip, wheel.slip);
+            wheel.roll(forward,dt);
             const double lateralDemand=std::abs(demandY)/budget;
             const double scale=WheelState::forceScale(ratio,lateralDemand)*(1.-.12*wheel.brakeLock);
             wheel.longitudinalForce = demandX * scale;

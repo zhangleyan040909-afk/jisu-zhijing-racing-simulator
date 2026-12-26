@@ -14,6 +14,7 @@ struct WheelState {
     double longitudinalForce = 0;  // N, in wheel axes
     double lateralForce = 0;
     double aligningMoment = 0;     // N m at contact, positive clockwise
+    double rollingAngle = 0.;      // rad, visual phase from the local contact velocity
     double compression = 0;        // m from static ride height, positive in bump
     double bodyRate = 0;           // m/s relative to the road bed, positive down
     double lastBump = 0;           // m above the road bed
@@ -23,9 +24,15 @@ struct WheelState {
     double wear = 0;               // 0..1
 
     void fitTyre() {
+        rollingAngle = 0.;
         tyreTemp = gasTemp = 72;
         pressure = 22;
         wear = 0;
+    }
+
+    void roll(double forward, double dt) {
+        // Visual kinematics only. Lock is estimated by the friction solver.
+        rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/.355,6.283185307179586);
     }
 
     // Quarter-car spring and damper. The chassis is excited by load transfer

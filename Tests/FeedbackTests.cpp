@@ -1,8 +1,21 @@
 #include "DriverFeedback.h"
+#include "Vehicle.h"
 #include <cassert>
 #include <cstdio>
 using namespace shsim;
 int main() {
+    Vehicle corner;
+    corner.speed=32.;
+    corner.yawRate=.34;
+    corner.step({});
+    assert(corner.wheels[0].rollingAngle>corner.wheels[1].rollingAngle);
+    auto& wheel=corner.wheels[0];
+    const double original=wheel.rollingAngle;
+    wheel.brakeLock=1.;
+    wheel.roll(32.,Vehicle::dt);
+    assert(wheel.rollingAngle==original);
+    wheel.fitTyre();
+    assert(wheel.rollingAngle==0.);
     DriverFeedback slow, fast;
     auto frame=[](DriverFeedback& f,double dt){f.advance(dt,60.,-32.,30.,.7,.5,0.,0.,0.,-185.);};
     for(int i=0;i<30;++i)frame(slow,1./30.);

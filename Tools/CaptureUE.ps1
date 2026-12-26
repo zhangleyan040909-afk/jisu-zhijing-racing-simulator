@@ -37,7 +37,7 @@ try {
     Get-Content $report.FullName
     $frames = @{}
     foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service',
-                      'T1','T2','T6','T11','T13','Hairpin','Grid','Field','Rain') {
+                      'T1','T2','T6','T11','T13','Hairpin','Lotus','Galleries','MainStraight','Grid','Field','Rain') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)

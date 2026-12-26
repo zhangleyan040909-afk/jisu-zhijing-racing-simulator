@@ -122,6 +122,11 @@ void AShanghaiCar::OpeningReview()
         if(N==121)Shot(TEXT("Grandstand"));
         if(N==184)Shot(TEXT("Garage"));
         if(N==251)Shot(TEXT("Select"));
+        if(N==252)SelectSetup(1);
+        if(N==264)Shot(TEXT("W15"));
+        if(N==265)SelectSetup(2);
+        if(N==278)Shot(TEXT("SF24"));
+        if(N==279)SelectSetup(0);
     }
     else if(N<456) {
         if(N==285) BeginBoarding();
