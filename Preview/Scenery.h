@@ -1,8 +1,10 @@
 #pragma once
 
 #include "Circuit.h"
+#include "Walls.h"
 #include "raylib.h"
 #include "rlgl.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -111,6 +113,59 @@ inline void letters(Batch& b,const Frame& f,const char* text,double a,
     }
 }
 
+inline void barriers(Batch& batch,const Circuit& course) {
+    using shsim::WallKind;
+    for (const auto& wall:shsim::wallsFor(course)) {
+        const double dx=wall.b.x-wall.a.x,dy=wall.b.y-wall.a.y;
+        const double length=std::hypot(dx,dy);
+        const Frame f({wall.a.x,wall.a.y,std::atan2(dy,dx)});
+        if(wall.kind==WallKind::PitDivider) {
+            const double half=wall.radius-1.;
+            batch.box(f,0,length,-.12,1.05,-half,half,concrete);
+            batch.box(f,0,length,.64,.96,-half-.006,half+.006,
+                      wall.station%40<10?red:dark);
+            batch.box(f,length*.5-.055,length*.5+.055,1,3,.16,.34,steel);
+            batch.box(f,0,length,2.88,3,.09,.28,steel);
+            if(wall.station==5211) {
+                for(int i=0;i<5;++i) {
+                    const double bottom=i*.21;
+                    batch.quad(f(-.011,bottom,-half),f(-.011,bottom,half),
+                               f(-.011,bottom+.21,half),f(-.011,bottom+.21,-half),i%2?dark:gold);
+                }
+            }
+            continue;
+        }
+        if(wall.kind==WallKind::EndCap) {
+            const double direction=wall.station==282?-1.:1.;
+            const double back=-wall.side*direction*.35;
+            batch.box(f,0,length,-.12,1.12,(std::min)(0.,back),(std::max)(0.,back),dark);
+            // The closure faces traffic at a narrowing. Chevrons point inboard.
+            const double face=back>0?-.026:.026;
+            for(double x=.15;x+1.<length;x+=1.25) {
+                batch.quad(f(x,.56,face),f(x+.52,.56,face),f(x+1.02,1.06,face),f(x+.50,1.06,face),gold);
+                batch.quad(f(x,.56,face),f(x+.52,.56,face),f(x+1.02,.06,face),f(x+.50,.06,face),gold);
+            }
+            continue;
+        }
+        const bool pit=wall.kind==WallKind::PitOuter;
+        const double h=pit?.74:1.12,side=wall.side;
+        const int block=wall.station/30;
+        const Color board=pit?concrete:block%5==1?red:block%5==3?teal:concrete;
+        batch.quad(f(0,-.12,0),f(length,-.12,0),f(length,h,0),f(0,h,0),board);
+        batch.quad(f(0,h,0),f(length,h,0),f(length,h,.42*side),f(0,h,.42*side),roof);
+        if (pit) {
+            batch.quad(f(0,.27,-.012),f(length,.27,-.012),f(length,.55,-.012),f(0,.55,-.012),
+                       wall.station%6==0?dark:gold);
+            continue;
+        }
+        batch.quad(f(0,-.105,0),f(length,-.105,0),f(length,-.105,-side*1.6),f(0,-.105,-side*1.6),
+                   {72,91,64,255});
+        if(wall.station%6==0) batch.box(f,-.055,.055,1.1,3.8,-.07,.07,steel);
+        for(double level:{1.14,2.45,3.7})
+            batch.quad(f(0,level,0),f(length,level,0),f(length,level+.055,0),f(0,level+.055,0),steel);
+    }
+}
+
 inline void landscape(Batch& batch,const Circuit& course) {
     const Frame home(course.at(0));
     batch.quad(home(-3000,-.12,-3000),home(3000,-.12,-3000),
@@ -137,18 +192,6 @@ inline void landscape(Batch& batch,const Circuit& course) {
             // Lower runoff ribbons stay below the actual track at inner hairpins.
             batch.quad(f(0,-.06,10.7*sign),g(0,-.06,10.7*sign),
                        g(0,-.07,15*sign),f(0,-.07,15*sign),bend?Color{188,172,142,255}:Color{124,145,78,255});
-            const double wall=sign*((s>5180||s<281)?13.0:19.0);
-            if (!clear(f(0,0,wall),11.9)||!clear(g(0,0,wall),11.9)) continue;
-            const Color board=(i/10)%5==1?red:(i/10)%5==3?teal:concrete;
-            batch.quad(f(0,-.12,wall),g(0,-.12,wall),g(0,1.12,wall),f(0,1.12,wall),board);
-            batch.quad(f(0,1.12,wall),g(0,1.12,wall),g(0,1.12,wall+sign*.42),f(0,1.12,wall+sign*.42),roof);
-            batch.quad(f(0,-.105,wall),g(0,-.105,wall),g(0,-.105,wall-sign*1.6),f(0,-.105,wall-sign*1.6),
-                       {72,91,64,255});
-            if (i%2==0) {
-                batch.box(f,-.055,.055,1.1,3.8,wall-.07,wall+.07,steel);
-            }
-            for (double h:{1.14,2.45,3.7})
-                batch.quad(f(0,h,wall),g(0,h,wall),g(0,h+.055,wall),f(0,h+.055,wall),steel);
         }
     }
     // Trees with fixed seed, faceted crowns and contact shadows.
@@ -291,13 +334,6 @@ inline void buildings(Batch& b,const Circuit& course) {
         }
         b.quad(f(-7.51,0,18),f(7.51,0,18),f(7.51,0,21),f(-7.51,0,21),tint(concrete,.54));
     }
-    for(int i=-24;i<=12;++i){
-        const Frame f(course.at(i*10));
-        b.box(f,-5.04,5.04,-.12,1.05,8.35,8.93,concrete);
-        b.box(f,-5.04,5.04,.64,.96,8.31,8.95,i%4?dark:red);
-        b.box(f,-.055,.055,1,3,8.81,8.99,steel);
-        b.box(f,-5.04,5.04,2.88,3,8.74,8.93,steel);
-    }
     // Canopy and pit-stop gantry.
     const Frame box(course.at(5350));
     b.box(box,4.3,4.7,0,4.25,17.4,17.85,dark);
@@ -335,6 +371,15 @@ inline void buildings(Batch& b,const Circuit& course) {
         b.box(f,-.20,.20,2.,4.,9.8,14.0,dark);
         letters(b,f,"PIT",-.26,3.03,11.34,.123,gold);
         b.tri(f(-.27,2.6,12.95),f(-.27,3.4,12.95),f(-.27,3.,13.75),gold);
+    }
+    // Reassure drivers leaving the box before the lane tapers away.
+    for(double s:{166.,199.}) {
+        const Frame f(course.at(s));
+        b.box(f,-.09,.09,.1,2.7,18.7,18.9,steel);
+        b.box(f,-.22,.22,1.3,2.85,17.45,20.15,dark);
+        b.tri(f(-.25,2.075,17.58),f(-.25,2.72,18.65),f(-.25,1.43,18.65),gold);
+        b.quad(f(-.25,1.88,18.55),f(-.25,1.88,19.98),
+               f(-.25,2.27,19.98),f(-.25,2.27,18.55),gold);
     }
     // Braking references on the outside of the approach.
     for(int turn:{0,5,8,10,13,15}) {
@@ -406,7 +451,8 @@ void main(){
             float path=v+3.4*sin(s*.014);
             c*=1.-(.15+.17*braking)*exp(-.18*path*path);
             c*=1.-.24*braking*line(abs(path)-.91,.18,.1);
-            c=mix(c,paint,line(across-7.76,.13,aa));
+            if(v<0. || u<126. || u>230. || mod(u,6.)<3.)
+                c=mix(c,paint,line(across-7.76,.13,aa));
             if (u>-164. && u<89.) {
                 float side=mod(u+164.,24.)<12.?-1.:1.;
                 float along=mod(u+164.,12.);
@@ -420,14 +466,21 @@ void main(){
             if(abs(s-1430.)<.14 || abs(s-2999.)<.14) c=paint;
         } else {
             c=mix(c,paint,line(v-17.64,.105,aa));
-            c=mix(c,vec3(.13,.68,.79),line(v-9.5,.29,aa));
+            if(u<126.)c=mix(c,vec3(.13,.68,.79),line(v-9.5,.29,aa));
             if(abs(u+291.)<.35 || abs(u-150.)<.35) c=paint;
             if(abs(u+101.)<4.3 && v>10. && v<17.5) {
                 c=mix(c,vec3(.16,.19,.205),.82);
                 if(abs(abs(v-14.)-1.8)<.105||abs(abs(u+101.)-3.5)<.11)c=vec3(1.,.73,.12);
                 if(abs(v-14.)<.1||abs(u+101.)<.07)c=paint;
             }
-            if(u>126.&&u<230.&&abs(v-9.)<.11&&mod(u,6.)<3.)c=paint;
+        }
+        // After the divider ends at s=125, progressively lead cars left.
+        if(u>126. && u<220.) {
+            float along=mod(u-126.,16.)-8.;
+            float left=14.0-(u-126.)*.085-along*.12-v;
+            bool stem=along>-4. && along<1.4 && abs(left)<.21;
+            bool head=along>=1.4 && along<4. && abs(left)<(4.-along)*.48;
+            if(stem || head)c=vec3(1.,.75,.14);
         }
         float shadow=line(u+135.-v*.22,7.8,1.)+line(u-137.-v*.22,7.8,1.)+
                      line(u-2.3-v*.2,.72,.25);
@@ -459,6 +512,7 @@ struct World {
         batch.uv.reserve(1300000);
         batch.rgba.reserve(2500000);
         landscape(batch,course);
+        barriers(batch,course);
         buildings(batch,course);
         mesh=batch.upload();
         material=LoadMaterialDefault();
