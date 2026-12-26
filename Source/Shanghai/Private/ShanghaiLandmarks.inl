@@ -100,8 +100,22 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             const double H = 11.56+Row*1.14;
             const double Y = -26.15-Row*1.48;
-            Block(White,0.,Y,H*.5,6.49,.742,H*.5);
-            Block((Bay/3+Row/4)%3 ? Red : Glass,0.,Y+.2,H+.24,5.8,.38,.24);
+            const FVector Up=FVector::UpVector;
+            const FVector Facing(-Along.Y,Along.X,0.);
+            auto Rake=[&](FSurface& Skin, double D, double Top, double Rise, double Width, double Run)
+            {
+                const FVector Edge=At(Point,D,Top), L=Edge-Along*Width, R=Edge+Along*Width;
+                Skin.Quad(L-Up*Rise,R-Up*Rise,R,L,Facing);
+                Skin.Quad(L,R,R-Facing*Run,L-Facing*Run,Up);
+                if(Run<1.)
+                    for(double Sign:{-1.,1.})
+                    {
+                        const FVector Cap=Edge+Along*(Sign*Width);
+                        Skin.Quad(Cap,Cap-Up*Rise,Cap-Up*Rise-Facing*Run,Cap-Facing*Run,Along*Sign);
+                    }
+            };
+            Rake(White,Y+.742,H,Row ? 1.148 : H,6.5,1.484);
+            Rake((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+.48,.48,5.8,.76);
         }
         Block(Glass,0,-25.38,10.23,6.45,.15,1.15);
         Block(Graphite,0,-25.09,11.36,6.5,.25,.13);
@@ -247,7 +261,7 @@ void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase,
 {
     constexpr double Heights[]={-.91,-.47,.058,.59,.897};
     constexpr double Widths[]={.56,.92,1.,.85,.51};
-    const int32 Spokes=bCrown ? 14 : (bShrub ? 7 : 8);
+    const int32 Spokes=bCrown ? 11 : (bShrub ? 7 : 8);
     const int32 Rows=bCrown ? 5 : 3;
     const int32 Root=Leaves.Positions.Num();
     auto Point=[&](FVector V,FVector N)
@@ -265,8 +279,8 @@ void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase,
             const double Lobes=FMath::Sin(3.*A+Phase)+.73*FMath::Cos(7.*A-Phase*2.);
             const double Noise=FMath::Sin(Phase*3.7+K*4.14+Ring*2.59);
             const double Width=bShrub && Ring==0 ? .96 : Widths[Level];
-            const double R=Width*(1.+.126*Lobes+.129*Noise);
-            const double H=Heights[Level]+R*(.108*FMath::Sin(2.*A+Phase)+.13*Noise);
+            const double R=Width*(1.+.121*Lobes+.159*Noise);
+            const double H=Heights[Level]+R*(.131*FMath::Sin(2.*A+Phase)+.143*Noise);
             const double X=FMath::Cos(A), Y=FMath::Sin(A);
             FVector V=Origin+FVector(Radii.X*R*X,Radii.Y*R*Y,Radii.Z*H);
             if(bShrub && Ring==0) V.Z=-7.24;
@@ -292,6 +306,32 @@ void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase,
     }
 }
 
+// Eight vertices make a folded spray, its lobed edge projecting out of the
+// solid canopy. Staggered azimuths and a low skirt break the rounded silhouette.
+// Thin leaf clusters are visible from both sides and share a sunlit normal.
+void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double Lift,double Seed)
+{
+    const FVector Out(FMath::Cos(Azimuth),FMath::Sin(Azimuth),0.);
+    const FVector Side(-Out.Y,Out.X,0.);
+    const FVector Up=FVector::UpVector;
+    const int32 Root=Skin.Positions.Num();
+    auto Vertex=[&](double X,double Reach,double Z,FVector N)
+    {
+        Skin.Positions.Add((Origin+(Side*X+Out*Reach+Up*Z)*Width)*100.);
+        Skin.Normals.Add(N.GetSafeNormal());
+    };
+    Vertex(0.,-.94,-.47,Out+Up*.68);
+    for(int32 J=0;J<7;++J)
+    {
+        const double X=(J-3.)/3.;
+        const double Noise=FMath::Cos(Seed+J*4.3);
+        const double Tip=J%2 ? 1. : .39;
+        Vertex(X,.82+.34*Tip-.55*X*X+.29*Noise,
+            Lift+.61*Tip-.56*X*X+.39*Noise,Out*.83+Up*(.48+.41*Tip)+Side*(.74*X+.21*Noise));
+        if(J>0)Skin.Indices.Append({Root,Root+J+1,Root+J,Root,Root+J,Root+J+1});
+    }
+}
+
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
               FSurface& LeafShade, FSurface& LeafLight)
 {
@@ -310,8 +350,9 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         if (Planted>=650) return;
         ++Planted;
         const double P = Seed*2.39996;
-        const double H = 10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053);
-        const double Spread = H*(.30+.055*FMath::Cos(P*1.71));
+        const bool Narrow=Seed%6==1 || Seed%11==4;
+        const double H = 10.8+3.3*FMath::Sin(P)+1.92*FMath::Cos(S*.053)+(Narrow ? 2.6 : 0.);
+        const double Spread = H*((Narrow?.175:.31)+.047*FMath::Cos(P*1.71));
         const double Top = Base.Z+H*.67;
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
@@ -328,6 +369,17 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                 Base+Branch*.46+FVector(0,0,H*.955),
                 {Spread*.64,Spread*.55,H*.178},P+.29);
         }
+        const int32 Boughs=D<77. ? 10 : D<98. ? 6 : 0;
+        for(int32 J=0;J<Boughs;++J)
+        {
+            const double A=P+J*2.399963;
+            const double Band=J%3==0 ? .565 : J%3==1 ? .79 : 1.005;
+            const double Radius=Spread*(J%3==2?.54:.89);
+            const FVector Outer=Base+FVector(FMath::Cos(A)*Radius,FMath::Sin(A)*Radius,H*Band);
+            FSurface& Leaves=J%3==0 ? LeafShade : (J+Seed)%3==1 ? Foliage : LeafLight;
+            AddBough(Leaves,Outer,A,Spread*(.295+.071*FMath::Cos(P+J*1.6)),
+                     J%3==0?-.46:(Narrow?.83:.38),P+J*1.73);
+        }
         if(Planted%4==0 || (D<72. && Planted%2))
         {
             // Uneven sunlit crown, broken outer contour and a shaded fork.
@@ -338,8 +390,19 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                 {Spread*.69,Spread*.68,H*.226},P+.35);
         }
         if (Planted%2==0 || D<72.)
-            AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,1.4),
+        {
+            const FVector Hedge=Base+Branch+FVector(0,0,1.4);
+            AddLeafClump(Seed%3 ? LeafShade : Foliage,Hedge,
                          {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
+            if(D<70.)
+                for(int32 J=0;J<3;++J)
+                {
+                    const double A=P+2.09*J;
+                    AddBough(J%2?Foliage:LeafLight,
+                        Hedge+FVector(Spread*FMath::Cos(A),Spread*.9*FMath::Sin(A),1.18),
+                        A,1.16,.65,A*3.4);
+                }
+        }
     };
 
     // Two uneven shelterbelts hide the horizon gap between the close trees
