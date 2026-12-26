@@ -102,6 +102,79 @@ namespace TrackDetail
             Stripe(Circuit,Gap,S+X-.011,S+X+.011,D+Side*.128,D+Side*.154,.011);
     }
 
+    // Ordinary shoulder drains alternate sides. Skip both ends of a raised
+    // kerb, the pit route and the pit limiter stripes. Use one iterator for
+    // the separate steel surrounds and the slots in the scuff batch.
+    template<typename Emit>
+    void ForGrates(Emit Draw)
+    {
+        for(int32 Side:{-1,1})for(int32 Index=0;Index<146;++Index)
+        {
+            const double S=Index*37.+(Side<0?11.:28.);
+            if(Side>0 && (shsim::pitPavement(S) || shsim::pitPavement(S+1.)))continue;
+            if(shsim::kerbZone(S-2.,Side)>.0 || shsim::kerbZone(S+3.,Side)>.0)continue;
+            const double D=Side*(shsim::surfaceAt(S,0.).halfWidth+.68);
+            Draw(S,D);
+        }
+    }
+
+    void Surrounds(const shsim::Circuit& Circuit,FSurface& Rail)
+    {
+        ForGrates([&](double S,double D)
+        {
+            for(double Side:{-1.,1.})
+                Stripe(Circuit,Rail,S,S+1.,D+Side*.18,D+Side*.221,.006);
+            for(double End:{S-.035,S+1.})
+                Stripe(Circuit,Rail,End,End+.035,D-.221,D+.221,.006);
+        });
+    }
+
+    // These advance markers are tied to Drive::drsZone in the regression
+    // suite. A line at each board ties the sign to an exact track station.
+    constexpr double WingStarts[2]={3710.,5280.};
+    void WingBoards(const shsim::Circuit& Circuit,FSurface& White,FSurface& Graphite)
+    {
+        const FVector Up=FVector::UpVector;
+        for(double S:WingStarts)
+        {
+            const auto P=Circuit.at(S);
+            const double Boundary=S>5180.?13.:19.;
+            const double Half=shsim::surfaceAt(S).halfWidth-.175;
+            Stripe(Circuit,White,S-.073,S+.073,-Half,Half,.011);
+            const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            const FVector Y(-X.Y,X.X,0.);
+            const FVector Centre=At(P,-Boundary-.51,5.63);
+            Graphite.Box(Centre-Up*2.78,{.088,.09,2.89},P.yaw);
+            Graphite.Box(Centre+Up*.63,{.095,1.59,.043},P.yaw);
+            Graphite.Box(Centre-Up*.63,{.095,1.59,.043},P.yaw);
+            White.Box(Centre-X*.147,{.046,1.53,.614},P.yaw);
+            const FVector Face=Centre-X*.203;
+            auto Stroke=[&](double A,double B,double C,double D)
+            {
+                const FVector L=Face+Y*A+Up*B,R=Face+Y*C+Up*D;
+                const FVector W=FVector::CrossProduct(X,R-L).GetSafeNormal()*.071;
+                Graphite.Quad(L-W,R-W,R+W,L+W,-X);
+            };
+            // Block lettering with separated joints. Read from a car heading +X.
+            Stroke(-1.19,-.47,-1.19,.47);
+            Stroke(-1.118,.399,-.713,.399);
+            Stroke(-.653,.381,-.52,.225);
+            Stroke(-.513,.172,-.513,-.172);
+            Stroke(-.52,-.225,-.653,-.381);
+            Stroke(-.713,-.399,-1.118,-.399);
+            Stroke(-.32,-.47,-.32,.47);
+            Stroke(-.248,.399,.325,.399);
+            Stroke(.254,.327,.254,.031);
+            Stroke(.325,-.043,-.248,-.043);
+            Stroke(.054,-.17,.316,-.463);
+            Stroke(.55,.399,1.225,.399);
+            Stroke(.621,.327,.621,.073);
+            Stroke(.55,0.,1.225,0.);
+            Stroke(1.154,-.073,1.154,-.327);
+            Stroke(1.225,-.399,.55,-.399);
+        }
+    }
+
     // The clamp is behind the impact face. Folded feet and a boxed diagonal
     // attach the angled cantilever to the post and the two live cable runs.
     void Bracket(FSurface& Rail,FSurface& Graphite,const FVector& Foot,const FVector& Tip,
