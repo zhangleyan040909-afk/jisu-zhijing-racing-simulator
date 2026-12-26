@@ -97,14 +97,14 @@ struct WheelState {
     // and by kerb height relative to the smooth road. Limit the rate seen by
     // the damper to represent tyre compliance on abrupt edges.
     void suspend(double staticLoad, double targetLoad, double bump, double mass,
-                 double spring, double damper, double dt) {
+                 double spring, double damper, double dt, double antiRoll=0.) {
         const double rise = bump - lastBump;
         lastBump = bump;
         compression += rise;
         const double rate = bodyRate + std::clamp(rise / dt, -0.85, 0.85);
         // A short progressive bump rubber starts before the hard travel stop.
         const double stop=(std::max)(0.,compression-.032);
-        const double reaction = staticLoad + spring * (compression+66.*stop*stop) + damper * rate;
+        const double reaction = staticLoad + spring * (compression+66.*stop*stop) + damper * rate + antiRoll;
         bodyRate += (targetLoad - reaction) * dt / mass;
         compression += bodyRate * dt;
         // Mechanical bump and droop stops.
@@ -130,6 +130,10 @@ struct WheelState {
         }
         const double slide=std::clamp((lateralDemand-1.28)/1.7,0.,1.);
         return (peak/ratio)*(1.-.13*slide*slide*(3.-2.*slide));
+    }
+
+    double loadSensitivity() const {
+        return std::pow((std::max)(load,250.)/2000.,-.075);
     }
 
     double tyreGrip(int compound) const {

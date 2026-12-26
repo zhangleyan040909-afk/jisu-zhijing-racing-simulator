@@ -199,6 +199,29 @@ private:
         return touched;
     }
 
+    // A binary pedal cannot ease off as aero load falls. Estimate one
+    // common straight-line pressure from the preceding axle reactions and
+    // the fitted tyres. Do not inspect wheel slip or sample grip ahead.
+    // A wet kerb or an unloaded inside tyre can still lock independently.
+    double keyBrakeCeiling() const {
+        const auto& setup=car.setup;
+        const double water=TyreSpec::get(car.compound).waterScale(wetness,car.speed);
+        double pressure=1.;
+        for(int axle=0;axle<2;++axle) {
+            const double bias=axle ? 1.-setup.frontBrakeShare : setup.frontBrakeShare;
+            double capacity=0.;
+            for(int i=2*axle;i<2*axle+2;++i) {
+                const auto& w=car.wheels[i];
+                capacity+=w.load*w.loadSensitivity()*w.tyreGrip(car.compound);
+            }
+            const double peak=capacity*setup.peakMu*water;
+            pressure=(std::min)(pressure,.975*peak/(setup.maxBrakeForce*bias));
+        }
+        // Keep positive holding pressure at walking pace. Release the
+        // estimator below the slip solver's regularisation speed.
+        return 1.-(1.-pressure)*std::clamp((car.speed-1.)/2.5,0.,1.);
+    }
+
     void conditionInput(const DriverInput& demand) {
         auto slew=[](double current,double target,double rate){
             return current+std::clamp(target-current,-rate*Vehicle::dt,rate*Vehicle::dt);
@@ -206,7 +229,10 @@ private:
         // Keep the active pedal source until fully released. A lifted
         // analogue trigger must not inherit keyboard filtering at zero.
         if (demand.throttle>0.) input.axisThrottle=demand.axisThrottle;
-        if (demand.brake>0.) input.axisBrake=demand.axisBrake;
+        if (demand.brake>0.) {
+            input.axisBrake=demand.axisBrake;
+            input.digitalBrake=demand.digitalBrake;
+        }
         const double corner=std::clamp(std::abs(input.steer)/.15,0.,1.);
         const bool keyboard=input.steeringSource==SteeringSource::Keys ||
                             demand.steeringSource==SteeringSource::Keys;
@@ -215,14 +241,25 @@ private:
         // Analogue pedals keep full travel even when used with keyboard steering.
         const double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.):11.;
         input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
-        double targetBrake=demand.brake;
+        double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed
+            ? (std::min)(demand.brake,keyBrakeCeiling()) : demand.brake;
         if(keyboard && !input.axisBrake && car.speed>1. && corner>0.) {
             const double air=std::clamp(car.speed*car.speed/4900.,0.,1.);
             const double traction=TyreSpec::get(car.compound).waterScale(wetness,car.speed);
             const double ramp=corner*corner*(3.-2.*corner);
             targetBrake=(std::min)(targetBrake,1.-ramp*(1.-(.145+.20*air)*traction));
         }
-        const double press=targetBrake>input.brake?6.8:10.;
+        // A simultaneous analogue command must not lose authority because
+        // S is held. Keep the physical release rate until that axis lets go.
+        if(demand.pedalFloor>0. && demand.pedalFloor>=targetBrake) {
+            targetBrake=demand.pedalFloor;
+            input.axisBrake=true;
+            input.digitalBrake=false;
+        }
+        // Binary release bleeds pressure at the same pace as application.
+        // Keep the faster unload when a held pedal must follow lost grip.
+        const bool release=input.digitalBrake && demand.brake==0.;
+        const double press=targetBrake>input.brake || release ? 6.8 : 10.;
         input.brake=slew(input.brake,targetBrake,input.axisBrake?23.:press);
         const auto source=demand.steeringSource;
         if(source!=SteeringSource::Keys)clearHold();
