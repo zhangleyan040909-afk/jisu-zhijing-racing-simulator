@@ -1,5 +1,6 @@
 // Included after ShanghaiMesh::FSurface in ShanghaiGeometry.cpp.
 #include "Sim/UpperBody.h"
+#include "Sim/BrakeStudy.h"
 #include "Sim/CockpitFit.h"
 #include <initializer_list>
 #include <vector>
@@ -361,6 +362,7 @@ namespace ShanghaiCoachwork
         }
     }
 
+    #include "ShanghaiWheelStudy.inl"
     #include "ShanghaiHardware.inl"
     #include "ShanghaiSeat.inl"
     #include "ShanghaiBodywork.inl"
@@ -412,8 +414,13 @@ namespace ShanghaiCoachwork
                         Tyre.Normals[I]=(Ray.GetSafeNormal()*RadialSlope+Axis*Axial).GetSafeNormal();
                     }
                 }
-                Ring(Tyre,.321,W,.257,W,Axis);
-                Ring(Tyre,.257,W,.231,W-.011,Axis);
+                if(!bRival && S==Side && Variant==0)
+                    WheelStudy::Bead(Tyre,A,B,Axis,W,J);
+                else
+                {
+                    Ring(Tyre,.321,W,.257,W,Axis);
+                    Ring(Tyre,.257,W,.231,W-.011,Axis);
+                }
                 if(S!=Side && !bRival)
                 {
                     // Open inboard barrel. The rotor stays on the car when the tyre is removed.
@@ -434,7 +441,7 @@ namespace ShanghaiCoachwork
                     Ring(Rim,.098,W-.017,.095,W-.016,Axis);
                     Ring(Hub,.188,W-.012,.186,W-.011,Axis);
                     if(J%12==2)Ring(Marking,.226,W-.001,.220,W-.002,Axis);
-                    if(J%3==0)Ring(Tyre,.253,W+.0005,.242,W-.0004,Axis);
+                    if(Variant!=0 && J%3==0)Ring(Tyre,.253,W+.0005,.242,W-.0004,Axis);
                 }
                 Ring(Rim,.242,W-.001,.229,W-.001,Axis);
                 Ring(Hub,.229,W-.001,.214,W-.012,-A-B);
