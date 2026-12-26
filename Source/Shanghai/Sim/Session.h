@@ -1,4 +1,5 @@
 #pragma once
+#include "TyreSpec.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -19,7 +20,7 @@ struct Session {
     double clock = 0, lapTime = 0, lastLap = 0, bestLap = 0;
     double sector[3] = {};  // Latest completed split at each gate, in seconds.
     int lap = 1, completedSectors = 0;
-    int compound = 1, selected = 1, stops = 0; // soft, medium, hard
+    int compound = 1, selected = 1, stops = 0; // soft, medium, hard, intermediate, wet
     bool valid = true, lastValid = false, outLap = false;
     bool requested = false, speeding = false, missedBox = false;
     bool pitRequestEnabled = true;
@@ -43,14 +44,13 @@ struct Session {
         missedBox = false;
     }
 
-    void cycleTyre() {
-        if (!servicing()) selected = (selected + 1) % 3;
+    void cycleTyre(bool allWeather=false) {
+        // The original standalone preview only has three tyre slots.
+        if (!servicing()) selected = (selected + 1) % (allWeather ? TyreSpec::count : 3);
     }
 
     double grip() const {
-        constexpr double peak[3] = {1.035, 1.0, 0.975};
-        const double cold = std::clamp((92.0 - temperature) / 65.0, 0.0, 1.0);
-        return peak[compound] * (1.0 - 0.18 * cold - 0.24 * wear * wear);
+        return TyreSpec::get(compound).grip(temperature,wear);
     }
 
     // Call once every fixed step, starting from a stationary car at s=0.
@@ -135,10 +135,9 @@ private:
     }
 
     void advanceTyres(double velocity) {
-        constexpr double nominalLaps[3] = {14, 21, 31};
         const double target = 28 + 70 * std::clamp(velocity / 55.0, 0.0, 1.0);
         temperature += (target - temperature) / (18 * hz);
-        wear = std::clamp(wear + velocity / (hz * length * nominalLaps[compound]), 0.0, 1.0);
+        wear = std::clamp(wear + velocity / (hz * length * TyreSpec::get(compound).nominalLaps), 0.0, 1.0);
     }
 
     void resetHold() {

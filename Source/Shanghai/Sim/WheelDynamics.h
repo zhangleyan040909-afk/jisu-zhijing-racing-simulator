@@ -1,4 +1,5 @@
 #pragma once
+#include "TyreSpec.h"
 #include <algorithm>
 #include <cmath>
 
@@ -10,11 +11,16 @@ struct WheelState {
     double load = 0;               // N
     double slipAngle = 0;          // rad, velocity relative to wheel heading
     double slip = 0;               // normalized feedback signal, not slip ratio
-    double brakeLock = 0;          // 0..1 force-demand estimate, not measured wheel RPM
+    double brakeLock = 0;          // 0..1 incipient through fully locked
+    double angularSpeed = 0.;      // rad/s, positive when rolling forwards
+    double slipRatio = 0.;         // signed longitudinal slip, regularized near rest
+    double relaxedAngle = 0.;      // carcass deflection in equivalent radians
+    bool spinPrimed = false;       // first tick after placement matches local road speed
+    static constexpr double radius = .355;
     double longitudinalForce = 0;  // N, in wheel axes
     double lateralForce = 0;
     double aligningMoment = 0;     // N m at contact, positive clockwise
-    double rollingAngle = 0.;      // rad, visual phase from the local contact velocity
+    double rollingAngle = 0.;      // rad, integrated wheel phase
     double compression = 0;        // m from static ride height, positive in bump
     double bodyRate = 0;           // m/s relative to the road bed, positive down
     double lastBump = 0;           // m above the road bed
@@ -25,14 +31,66 @@ struct WheelState {
 
     void fitTyre() {
         rollingAngle = 0.;
+        angularSpeed = slipRatio = relaxedAngle = brakeLock = 0.;
+        spinPrimed = false;
         tyreTemp = gasTemp = 72;
         pressure = 22;
         wear = 0;
     }
 
     void roll(double forward, double dt) {
-        // Visual kinematics only. Lock is estimated by the friction solver.
-        rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/.355,6.283185307179586);
+        // Kinematic helper for a presentation-only pose.
+        rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/radius,6.283185307179586);
+    }
+
+    // Solve the longitudinal spring implicitly, then project the combined
+    // contact demands onto the friction circle. Effective mass is I/r^2.
+    // Drive, brake and contact are forces at the tread, not hub torques.
+    double resolveSpin(double forward,double across,double drive,double brake,
+                       double budget,double stiffness,double inertia,double dt) {
+        const double speed=std::abs(forward);
+        const double reference=(std::max)(speed,3.5);
+        const double h=dt*radius*radius/inertia;
+        const double old=spinPrimed ? angularSpeed*radius : forward;
+        spinPrimed=true;
+        const double direction=std::clamp(forward/.5,-1.,1.);
+        const double braking=brake*direction;
+        slipAngle=std::atan2(across,(std::max)(speed,4.5));
+        const double length=(std::max)(speed,5.)*dt;
+        relaxedAngle+=(slipAngle-relaxedAngle)*length/(.22+length);
+        const double y=-stiffness*load*relaxedAngle;
+        const double limit=(std::max)(1.e-6,budget);
+        // Launch/exit torque aid preserves a lateral reserve when the driver
+        // applies power before the steering has unwound. Wheel inertia still
+        // carries spin through sudden changes in surface grip or normal load.
+        const double turn=std::clamp(std::abs(y)/limit,0.,.96);
+        const double margin=std::sqrt(1.-turn*turn);
+        const double requested=0.11*reference*margin;
+        const double available=budget*margin+std::clamp((requested-(old-forward))*.24/h,-budget,.3*budget);
+        const double driveScale=drive>0. ? std::clamp(available/drive,0.,1.) : 1.;
+        const double free=old+drive*driveScale*h;
+        const double x=(free-forward-h*braking)/(h+reference/(19.*(std::max)(load,1.)));
+        const double ratio=std::hypot(x,y)/limit;
+        const double oldSlip=(old-forward)/reference;
+        const double slide=std::clamp((std::abs(oldSlip)-.12)/.70,0.,1.);
+        const double scale=budget>0. ? forceScale(ratio,std::abs(y)/limit)*
+            (1.-.12*slide*slide*(3.-2.*slide)) : 0.;
+        longitudinalForce=x*scale;
+        lateralForce=y*scale;
+        // A clamped brake can hold the wheel at zero but cannot drive it backwards.
+        const double unbraked=free-h*longitudinalForce;
+        const double next=unbraked-std::clamp(unbraked,-h*brake,h*brake);
+        angularSpeed=next/radius;
+        slipRatio=(next-forward)/reference;
+        rollingAngle=std::fmod(rollingAngle+.5*(old+next)*dt/radius,6.283185307179586);
+        brakeLock=brake>0. ? std::clamp((-slipRatio*direction-.025)/.89,0.,1.) : 0.;
+        lateralForce*=1.-.24*brakeLock;
+        const double motion=std::clamp((speed+std::abs(across))/3.,0.,1.);
+        slip=std::clamp((std::max)((ratio-.82)*1.5,(std::abs(slipRatio)-.08)*5.),0.,1.)*motion;
+        const double falloff=std::clamp((ratio-.45)/1.05,0.,1.);
+        const double trail=.012+.041*(1.-falloff*falloff*(3.-2.*falloff));
+        aligningMoment=-lateralForce*trail;
+        return driveScale;
     }
 
     // Quarter-car spring and damper. The chassis is excited by load transfer
@@ -44,7 +102,9 @@ struct WheelState {
         lastBump = bump;
         compression += rise;
         const double rate = bodyRate + std::clamp(rise / dt, -0.85, 0.85);
-        const double reaction = staticLoad + spring * compression + damper * rate;
+        // A short progressive bump rubber starts before the hard travel stop.
+        const double stop=(std::max)(0.,compression-.032);
+        const double reaction = staticLoad + spring * (compression+66.*stop*stop) + damper * rate;
         bodyRate += (targetLoad - reaction) * dt / mass;
         compression += bodyRate * dt;
         // Mechanical bump and droop stops.
@@ -73,11 +133,8 @@ struct WheelState {
     }
 
     double tyreGrip(int compound) const {
-        constexpr double peak[] = {1.035, 1., .975};
-        const double cold = std::clamp((92. - tyreTemp) / 65., 0., 1.);
-        const double hot = std::clamp((tyreTemp - 108.) / 50., 0., 1.);
         const double inflation = std::clamp((std::abs(pressure - 24.) - 1.) / 7., 0., 1.);
-        return peak[compound] * (1. - .18*cold - .26*hot - .24*wear*wear)
+        return TyreSpec::get(compound).grip(tyreTemp,wear)
                               * (1. - .13*inflation*inflation);
     }
 
@@ -88,17 +145,18 @@ struct WheelState {
     }
 
     // Wheel work is split between friction brakes, the motor-generator
-    // and contact heating. Slip velocity is estimated, not a wheel RPM model.
+    // and contact heating using the independently integrated surface speeds.
     void heat(double rollingPower, double slipPower, double speed, double water,
               int compound, double dt) {
-        constexpr double nominalLaps[] = {14., 21., 31.};
+        const auto& spec=TyreSpec::get(compound);
         const double air = 28. - water*6.;
         const double cooling = (1. + .021*speed + water*.45) / 31.;
         const double conduction = (brakeTemp - tyreTemp) * 3.5;
         brakeTemp += dt*((rollingPower - conduction) / 1150. - (brakeTemp - air)*cooling);
         brakeTemp = std::clamp(brakeTemp, air, 1300.);
         const double motion = std::clamp(speed / 55., 0., 1.);
-        const double target = air + (70. - 18.*water) * motion;
+        const double dryPenalty=spec.dryScrub*std::clamp(1.-water*2.,0.,1.);
+        const double target = air + (70. - 18.*water + 6.*dryPenalty - 3.8*water*spec.dryScrub) * motion;
         tyreTemp += dt*((target - tyreTemp) / 21. + (slipPower + conduction) / 13000.);
         tyreTemp = std::clamp(tyreTemp, air, 185.);
         // At fixed volume absolute pressure follows absolute gas temperature.
@@ -106,11 +164,11 @@ struct WheelState {
         gasTemp += (tyreTemp - gasTemp) * dt / 9.;
         pressure = (22. + 14.7) * (gasTemp + 273.15) / (72. + 273.15) - 14.7;
         if (load > 0.) {
-            const double hot = std::clamp((tyreTemp - 108.) / 40., 0., 1.);
+            const double hot = std::clamp((tyreTemp - spec.upperTemp) / 40., 0., 1.);
             const double stress = std::clamp(load / 3500., 0., 2.);
             const double scrub = std::clamp(slipPower / 18000., 0., 8.);
             const double abrasion = (.65 + .28*stress + .65*scrub) * (1. + 1.5*hot);
-            wear = (std::min)(1., wear + speed*dt*abrasion / (5451.*nominalLaps[compound]));
+            wear = (std::min)(1., wear + speed*dt*abrasion*(1.+dryPenalty) / (5451.*spec.nominalLaps));
         }
     }
 };

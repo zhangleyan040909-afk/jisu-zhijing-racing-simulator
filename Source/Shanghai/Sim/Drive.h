@@ -173,10 +173,23 @@ private:
         // analogue trigger must not inherit keyboard filtering at zero.
         if (demand.throttle>0.) input.axisThrottle=demand.axisThrottle;
         if (demand.brake>0.) input.axisBrake=demand.axisBrake;
-        const double rise=demand.throttle>input.throttle?3.1:11.;
+        const double corner=std::clamp(std::abs(input.steer)/.15,0.,1.);
+        const bool keyboard=input.steeringSource==SteeringSource::Keys ||
+                            demand.steeringSource==SteeringSource::Keys;
+        // With binary keys the player cannot feather the pedals. Meter the
+        // throttle on corner exit and ease pressure as steering winds on.
+        // Analogue pedals keep full travel even when used with keyboard steering.
+        const double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.):11.;
         input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
-        const double press=demand.brake>input.brake?6.8:10.;
-        input.brake=slew(input.brake,demand.brake,input.axisBrake?23.:press);
+        double targetBrake=demand.brake;
+        if(keyboard && !input.axisBrake && car.speed>1. && corner>0.) {
+            const double air=std::clamp(car.speed*car.speed/4900.,0.,1.);
+            const double traction=TyreSpec::get(car.compound).waterScale(wetness,car.speed);
+            const double ramp=corner*corner*(3.-2.*corner);
+            targetBrake=(std::min)(targetBrake,1.-ramp*(1.-(.145+.20*air)*traction));
+        }
+        const double press=targetBrake>input.brake?6.8:10.;
+        input.brake=slew(input.brake,targetBrake,input.axisBrake?23.:press);
         const auto source=demand.steeringSource;
         if(source!=SteeringSource::Neutral && source!=input.steeringSource) {
             // Do not reinterpret keyboard lock as full mechanical lock
@@ -190,7 +203,11 @@ private:
             // Quick countersteer to centre, then progressive buildup.
             // A short tap on the straight commands less than a held key.
             const double rate=unwind ? 8.5 : 2.9-1.55*fast+4.5*std::abs(input.steer);
-            input.steer=slew(input.steer,unwind?0.:demand.steer,rate);
+            const double braking=std::clamp(demand.brake*car.speed/14.,0.,1.);
+            const double lean=std::clamp((car.speed-18.)/27.,0.,1.);
+            const double reserve=(.42-.17*lean)*TyreSpec::get(car.compound).waterScale(wetness,car.speed);
+            const double limit=input.axisBrake ? 1. : 1.-braking*(1.-reserve);
+            input.steer=slew(input.steer,unwind?0.:demand.steer*limit,rate);
         } else if(input.steeringSource==SteeringSource::Rim) {
             input.steer=demand.steer;
         } else {

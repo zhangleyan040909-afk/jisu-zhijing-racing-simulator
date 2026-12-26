@@ -42,6 +42,7 @@ struct VehicleSetup {
     double maxBrakeForce = 42200;
     double spring = 235000;        // N/m per corner
     double damper = 8300;          // N s/m
+    double frontInertia = 1.06, rearInertia = 1.29; // kg m^2 rotating mass
     double staticFloor = .044;     // m
     double battery = 4.e6;         // J
     double motorPower = 120000;    // W, maximum at the rear wheels
@@ -72,6 +73,7 @@ struct Vehicle {
     double ersCharge = .70;         // 0..1
     double ersPower = 0;            // kW at the axle, negative on regeneration
     double floorHeight = .044;      // m
+    double floorContact = 0., floorDrag = 0.; // 0..1 skid block compression, N
     bool drsOpen = false;
 
     static constexpr double rackLock = .489; // radians at centre of axle
@@ -96,7 +98,7 @@ struct Vehicle {
     }
 
     void fitTyres(int type) {
-        compound = std::clamp(type, 0, 2);
+        compound = std::clamp(type, 0, TyreSpec::count-1);
         for (auto& wheel : wheels) wheel.fitTyre();
     }
 
@@ -130,13 +132,21 @@ struct Vehicle {
         const double recoveryLimit = (std::min)(cfg.motorPower, (1.-ersCharge)*cfg.battery/(chargeEfficiency*dt));
         double motorWatts = 0.;
         const double water = std::clamp(ground.wetness, 0., 1.);
-        const double wetGrip = 1. - water*(.33 + .18*std::clamp((speed-32.)/48., 0., 1.));
+        const double wetGrip = TyreSpec::get(compound).waterScale(water,speed);
 
         // The floor gains suction as the car settles. Choking the inlet
         // below the operating window costs downforce rather than adding it.
         double drop = 0.;
         for (const auto& wheel : wheels) drop += .25*wheel.compression;
         floorHeight = (std::max)(0., cfg.staticFloor - drop);
+        // The central skid strip follows chassis heave and pitch. Kerbs
+        // close to one tyre affect the floor less than a full-width crest.
+        const double nose=.5*(wheels[0].compression+wheels[1].compression);
+        const double tail=.5*(wheels[2].compression+wheels[3].compression);
+        const double crest=.25*(ground.bump[0]+ground.bump[1]+ground.bump[2]+ground.bump[3]);
+        const double gap=cfg.staticFloor-(std::max)(nose,tail)-.50*crest;
+        floorContact=std::clamp((.011-gap)/.009,0.,1.);
+        floorDrag=550.*floorContact*floorContact*std::clamp(speed/5.,0.,1.);
         const double floorFactor = 1. + .075*std::clamp((.035-floorHeight)/.018, -1., 1.)
             - .34*std::clamp((.015-floorHeight)/.012, 0., 1.);
         drsOpen = input.drs && !input.limiter && brake < .001 && water <= .10;
@@ -168,7 +178,7 @@ struct Vehicle {
         const double drag = cfg.aeroDrag * v2 * (drsOpen ? .83 : 1.);
         const double wetDrag = water * v2 * .027;
         const double coast = (140.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
-        double forceX = -drag - wetDrag - coast - cfg.mass*speed*ground.resistance;
+        double forceX = -drag - floorDrag - wetDrag - coast - cfg.mass*speed*ground.resistance;
         // Side force acts behind the CG and damps high-speed yaw.
         double forceY = -1.5 * lateralSpeed * std::hypot(speed, lateralSpeed);
         double yawMoment = -0.82 * forceY, peakSlip = 0;
@@ -179,10 +189,6 @@ struct Vehicle {
             const double offsetY = side * cfg.track * 0.5;
             WheelState& wheel = wheels[i];
             wheel.load = totalReaction > 1. ? wheel.load * totalLoad / totalReaction : .25*totalLoad;
-            if (wheel.load < 1.) {
-                wheel.heat(0., 0., speed, water, compound, dt);
-                continue;
-            }
 
             const double angle = roadWheelAngle(i);
             const double c = std::cos(angle), s = std::sin(angle);
@@ -190,42 +196,23 @@ struct Vehicle {
             const double vy = lateralSpeed + offsetX * yawRate;
             const double forward = vx * c + vy * s;
             const double across = vy * c - vx * s;
-            // The velocity floor regularizes slip and damping when leaving a standstill.
-            wheel.slipAngle = std::atan2(across, (std::max)(std::abs(forward), 4.5));
+            if (speed==0. && lateralSpeed==0. && yawRate==0. && throttle==0.)
+                wheel.angularSpeed=0.;
             const double loadFactor = std::pow((std::max)(wheel.load, 250.0) / 2000.0, -0.075);
             const double mu = cfg.peakMu * grip * wheel.tyreGrip(compound) * wetGrip;
             const double budget = mu * (std::max)(.01,ground.friction[i]) * loadFactor * wheel.load;
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
-            const double brakeForce = decelRequest * wheel.brakeEfficiency() * bias * 0.5 * std::clamp(forward / 0.5, -1.0, 1.0);
-            const double demandX = (front ? 0.0 : (engine + assist) * 0.5) - brakeForce;
-            const double demandY = -cfg.stiffness * wheel.load * wheel.slipAngle;
-
-            // Combined slip: round the knee of the friction circle. A
-            // sliding tyre sheds lateral grip progressively beyond the peak.
-            const double ratio = std::hypot(demandX, demandY) / budget;
-            const double excess = std::clamp((ratio - 0.82) * 1.5, 0.0, 1.0);
-            wheel.brakeLock = std::clamp((std::abs(brakeForce) / budget - 1.0) * 1.4, 0.0, 1.0)
-                * std::clamp(std::abs(forward) / 3.0, 0.0, 1.0);
-            wheel.slip = excess * std::clamp((speed + std::abs(lateralSpeed)) / 3.0, 0.0, 1.0);
-            peakSlip = (std::max)(peakSlip, wheel.slip);
-            wheel.roll(forward,dt);
-            const double lateralDemand=std::abs(demandY)/budget;
-            const double scale=WheelState::forceScale(ratio,lateralDemand)*(1.-.12*wheel.brakeLock);
-            wheel.longitudinalForce = demandX * scale;
-            wheel.lateralForce = demandY * scale * (1.-.24*wheel.brakeLock);
-            // Mechanical trail remains after the pneumatic trail falls
-            // away at saturation, before a locked tyre loses side force.
-            const double trailFalloff=std::clamp((ratio-.45)/1.05,0.,1.);
-            const double trail=.012+.041*(1.-trailFalloff*trailFalloff*(3.-2.*trailFalloff));
-            wheel.aligningMoment=-wheel.lateralForce*trail;
+            const double brakeForce=decelRequest*wheel.brakeEfficiency()*bias*.5;
+            const double driveScale=wheel.resolveSpin(forward,across,front?0.:(engine+assist)*.5,
+                brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt);
+            peakSlip=(std::max)(peakSlip,wheel.slip);
+            const double tread=wheel.angularSpeed*WheelState::radius;
             // Blend regeneration into the requested rear braking. Only
             // delivered work is booked, never pedal demand or locked slip.
-            const double scrub = .01 + .11*wheel.slip + .88*wheel.brakeLock;
-            double frictionWatts = std::abs(brakeForce * scale * forward) * (1.-scrub);
+            double frictionWatts=brakeForce*std::abs(tread);
             if (!front && forward > 0.) {
                 if (assist > 0.) {
-                    const double delivered = std::clamp(wheel.longitudinalForce - engine*.5, 0., assist*.5);
-                    motorWatts += delivered * speed;
+                    motorWatts += assist*.5*speed*driveScale;
                 } else if (brake > 0.) {
                     const double recovered = (std::min)(frictionWatts, recoveryLimit*.5);
                     motorWatts -= recovered;
@@ -233,7 +220,7 @@ struct Vehicle {
                 }
             }
             const double slipWatts = std::abs(wheel.lateralForce * across)
-                                   + std::abs(wheel.longitudinalForce * forward) * scrub;
+                                   + std::abs(wheel.longitudinalForce * (tread-forward));
             wheel.heat(frictionWatts, slipWatts, speed, water, compound, dt);
             const double fx = wheel.longitudinalForce * c - wheel.lateralForce * s;
             const double fy = wheel.longitudinalForce * s + wheel.lateralForce * c;
@@ -274,7 +261,9 @@ struct Vehicle {
         const double kph = speed * 3.6;
         while (gear < 8 && kph >= upshift[gear - 1]) ++gear;
         while (gear > 1 && kph < upshift[gear - 2] * 0.90) --gear;
-        rpm = std::clamp(kph / upshift[gear - 1] * 12100.0, 4100.0 + throttle * 1500.0, 14500.0);
+        const double drivenKph=1.8*(wheels[2].angularSpeed+wheels[3].angularSpeed)*WheelState::radius;
+        const double indicated=kph+.60*throttle*(drivenKph-kph);
+        rpm = std::clamp(indicated / upshift[gear - 1] * 12100.0, 4100.0 + throttle * 1500.0, 14500.0);
     }
 };
 
