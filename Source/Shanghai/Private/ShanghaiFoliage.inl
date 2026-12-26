@@ -54,13 +54,22 @@ struct FCanopyMesh {
             };
             const bool Transition=(shsim::kerbZone(A.station,Side)>.0)!=(shsim::kerbZone(B.station,Side)>.0);
             if(Transition)continue;
-            for(int32 Row=0;Row<2;Row++){
+            // Mown strip, uneven second row and intermittent groups set
+            // back from the track. Keep root wind at zero and vary heights
+            // over several metres so they never read as a second white line.
+            const double Patch=FMath::Sin(I*.323+Side*4.)+.47*FMath::Sin(I*.147-1.3*Side);
+            const int32 Rows=Patch>.36 ? 3 : Patch<-.97 ? 1 : 2;
+            for(int32 Row=0;Row<Rows;Row++){
                 const double T=I*2.39996+Row*3.59+Side*1.89;
-                const double D=.29*Row+.043*FMath::Cos(T);
-                const FVector L=Edge(A,D),R=Edge(B,D+.073*FMath::Sin(T));
+                const double D=.063+(.286+.104*Row)*Row+.097*FMath::Cos(T);
+                const FVector L=Edge(A,D),R=Edge(B,D+.14*FMath::Sin(T));
                 const FVector Right(-FMath::Sin(A.yaw),FMath::Cos(A.yaw),0.);
-                Card((L+R)*.5,(R-L)*(.69*Side),FVector::UpVector*(.078+.018*FMath::Cos(T))+Right*(.029*Side),
-                    FVector::UpVector-Right*(Side*.19),3,.006*FMath::Cos(T),.71+.09*FMath::Sin(T),FMath::Sin(T)*3.1,.44);
+                const double Height=.048+.021*Row+.012*Patch+.014*FMath::Cos(T);
+                const double Tone=.48+.071*Row+.092*FMath::Sin(T)+.036*Patch;
+                const double Reach=.48+.087*FMath::Sin(3.41*T);
+                const FVector Mid=L+(R-L)*(.5+.19*FMath::Sin(T));
+                Card(Mid,(R-L)*(Reach*Side),FVector::UpVector*Height+Right*(.022*Side),
+                    FVector::UpVector-Right*(Side*.19),3,.008*FMath::Cos(T),Tone,FMath::Sin(T)*3.1,.35+.12*Row);
             }
         }
     }

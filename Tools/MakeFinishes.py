@@ -48,6 +48,9 @@ struct FShanghaiAggregate
 };
 FShanghaiAggregate n;
 float2 p = Coords;
+// Tyre UVs use a centred lateral distance in cm and one revolution in V.
+// Use arc length for isotropic grain, retaining the exact turn for grooves.
+if (Layer>2.5 && Layer<3.5) p.y*=226.19467;
 float px = max(length(ddx(p)),length(ddy(p)));
 float2 q = float2(.8*p.x-.6*p.y,.6*p.x+.8*p.y);
 float fine = (n.Hash(floor(q*1.4))-.5)*saturate(1.55-px*1.1);
@@ -91,12 +94,17 @@ if(Layer>.5 && Layer<1.5)
     r += .17*weave;
 } else if(Layer>2.5 && Layer<3.5) {
     float scrub=n.Grain(p*1.65)*saturate(1.-px*.55);
-    c *= 1.+.30*fine+.14*scrub;
-    r += .08*fine+.07*scrub;
+    float roll=n.Grain(p*float2(1.38,.024))*saturate(1.16-px*.8);
+    float granule=n.Grain(p*float2(.61,.33))*saturate(1.26-px*.42);
+    float pickup=smoothstep(.23,.49,granule+.41*roll);
+    c *= 1.+.32*fine+.14*scrub+.39*roll+.22*granule+.34*pickup;
+    r += .08*fine+.07*scrub+.09*roll+.13*pickup;
+    c *= 1.-.19*RainAmount;
+    r = lerp(r,.29+.18*pickup,.76*RainAmount);
     if (Layer>3.1) {
         // Circumference wraps exactly at 36 rows. Y is 0..1 revolution.
         float width=abs(p.x);
-        float repeat=p.y*36.-width*.092;
+        float repeat=Coords.y*36.-width*.092;
         float sweep=abs(frac(repeat)-.5);
         float heavy=step(3.26,Layer);
         float edge=1.-smoothstep(12.,13.5,width);
@@ -126,6 +134,17 @@ if(Layer>.5 && Layer<1.5)
         float blades=n.Grain(float2(q.x*.19,q.y*.052))*saturate(1.32-px*.095);
         c *= float3(1.+.48*bank+.17*tufts,1.+.12*tufts,1.-.18*bank)*(1.+.32*flecks+.28*blades+.21*crown);
         c += float3(.012,.010,.002)*smoothstep(.17,.45,tufts+.42*blades);
+        if (Layer<4.15) {
+            // Alternating mower passes. Windrows should merge with the sward
+            // away from the eye, not resemble a sharp painted grid.
+            float cut=dot(q,float2(.68,.7332))*.0087+.036*bank+.017*crown;
+            float swath=sin(cut)*saturate(1.2-.014*px);
+            float regrowth=n.Grain(p*.0013+.36*bank);
+            float patches=smoothstep(.14,.46,.8*bank+regrowth+.39*tufts);
+            c*=float3(.86,.95,.94)*(1.+.101*swath+.29*regrowth+.23*crown);
+            c=lerp(c,float3(.132,.112,.049)*(1.+.41*tufts+.19*blades),patches*.59);
+            r+=.036*swath-.07*patches;
+        }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.
             float leaves=n.Grain(float2(q.x*.075,q.y*.143)) * saturate(1.34-px*.05);
@@ -142,6 +161,20 @@ if(Layer>.5 && Layer<1.5)
     }
 } else {
     c *= 1.+.024*fine;
+    // Exterior facade materials share world-continuous coordinates.
+    if(Layer>.05 && Layer<.49) {
+        float variation=n.Grain(q*.0032);
+        float pitting=n.Grain(p*.56)*saturate(1.15-.38*px);
+        float patina=n.Grain(p*.059)*saturate(1.21-.041*px);
+        float anodised=step(.15,Layer)*(1.-step(.25,Layer));
+        float glazing=step(.25,Layer);
+        float alloy=n.Grain(q*float2(.072,1.51))*saturate(1.12-px*.86);
+        c*=1.+.086*variation+.059*patina+.077*pitting+.106*alloy*anodised;
+        r+=.091*pitting+.054*variation+.12*anodised*alloy;
+        r=lerp(r,.156+.065*variation+.056*patina,glazing);
+        c*=1.-.23*RainAmount;
+        r=lerp(r,max(.08,r*.64),RainAmount);
+    }
 }
 return float4(c,saturate(r));
 """
@@ -206,8 +239,16 @@ def micro_normal(asset, mark, kind):
         pin.set_editor_property('input_name','WaveTime')
         expr.set_editor_property('inputs',list(props)+[pin])
         assert m.connect_material_expressions(node('Time',-1100,1500),'',expr,'WaveTime')
+    props=expr.get_editor_property('inputs')
+    if not any(str(x.get_editor_property('input_name'))=='Moisture' for x in props):
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name','Moisture')
+        expr.set_editor_property('inputs',list(props)+[pin])
+        rain=scalar('RainFilm' if asset=='M_Coachwork' else 'RainAmount',0.,1660)
+        assert m.connect_material_expressions(rain,'',expr,'Moisture')
     expr.set_editor_property('code',"""
 float2 xy=P;
+if(Kind>2.5 && Kind<3.5) xy.y*=226.19467;
 float span=max(length(ddx(xy)),length(ddy(xy)));
 float2 q=floor(xy*1.4);
 float3 k=frac(float3(q.xyx)*float3(.1031,.1030,.0973));
@@ -215,7 +256,21 @@ k+=dot(k,k.yzx+33.33);
 float2 grain=frac((k.xx+k.yz)*k.zy)-.5;
 float2 slope=grain*.017;
 if(Kind>.5 && Kind<1.5) {
-    slope=grain*.32;
+    // Stone microfacets disappear under a water film. A stochastic
+    // travelling ring is confined to the interior of its 32 cm cell.
+    slope=grain*.31*(1.-.68*Moisture)*saturate(1.2-span*.68);
+    float2 cell=xy/32.;
+    float2 tile=floor(cell);
+    float3 h=frac(tile.xyx*float3(.11369,.13787,.129));
+    h+=dot(h,h.yzx+19.19);
+    float3 seed=frac((h.xxy+h.yzz)*h.zyx);
+    float2 delta=frac(cell)-.5+(seed.xy-.5)*.27;
+    float radius=length(delta);
+    float age=frac(WaveTime*1.46+seed.z);
+    float offset=radius-age*.289;
+    float front=sin(offset*109.)*saturate(1.-abs(offset)*18.)*(1.-age);
+    slope+=delta/max(.028,radius)*(.095*front*smoothstep(.28,.8,Moisture)*saturate(1.15-.42*span));
+    return normalize(float3(slope,1.));
 } else if(Kind>1.5 && Kind<2.5) {
     float2 tow=float2(xy.x+xy.y,xy.x-xy.y)*2.2;
     float flip=step(.5,frac((floor(tow.x)+floor(tow.y))*.5));
@@ -232,6 +287,14 @@ if(Kind>.5 && Kind<1.5) {
     slope=wind*(.057*windWave+.047*capillary)+crossWind*(.023*sin(5.71*b+.2*a+WaveTime*.95));
     return normalize(float3(slope*saturate(1.31-.013*span),1.));
 } else if (Kind>3.5) {slope=grain*.22;}
+else {
+    // Beads on the clear coat bend the reflected environment. Scale fades
+    // before aliasing at racing distance. Dry orange peel is independent.
+    float2 dome=frac(xy*1.26)-.5+grain*.37;
+    float r2=dot(dome,dome);
+    slope+=dome*.91*(1.-smoothstep(.018,.073,r2))*Moisture;
+    slope+=.005*float2(sin(xy.x*4.12),sin(xy.y*4.55));
+}
 return normalize(float3(slope*saturate(1.22-span*1.5),1.));
 """)
     save()
@@ -328,7 +391,11 @@ float3 pigment=Pigment.rgb*(1.+.055*peel+(.075+.23*MetalLevel)*speckle);
 pigment+=float3(.135,.148,.158)*flake*(.31+MetalLevel);
 // Smooth the flake lobe at the point where it becomes subpixel.
 float rough=Finish+.017*peel+.065*speckle-.073*flake+.035*smoothstep(.1,.52,footprint);
-float waterSpot = (1.-smoothstep(.026,.092,dot(d,d)))*step(.57,seed.y)*saturate(1.-3.*footprint)*film;
+float2 kid=floor(xy*1.4);
+float3 key=frac(float3(kid.xyx)*float3(.1031,.1030,.0973));
+key+=dot(key,key.yzx+33.33);
+float2 bead=frac(xy*1.26)-.5+(frac((key.xx+key.yz)*key.zy)-.5)*.37;
+float waterSpot=(1.-smoothstep(.018,.073,dot(bead,bead)))*saturate(1.22-1.5*footprint)*film;
 rough -= waterSpot*.08;
 pigment *= 1.-waterSpot*.17;
 return float4(pigment*(1.-.096*film),clamp(rough*(1.-.35*film),.095,.58));

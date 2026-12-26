@@ -567,12 +567,12 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         Signals[K].Upload(Pavement,23+K,Paint,{.042f,.003f,.003f});
     }
     Navy.Upload(Pavement,18,Paint,{.013f,.022f,.046f});
-    Pearl.Upload(Pavement,19,Paint,{.808f,.824f,.842f});
+    Pearl.Upload(Pavement,19,Paint,{.808f,.824f,.842f},.1f,.61f);
     Cherry.Upload(Pavement,20,Paint,{.67f,.021f,.019f});
     Jade.Upload(Pavement,21,Paint,{.013f,.46f,.37f});
     Ochre.Upload(Pavement,22,Paint,{.45f,.252f,.147f});
-    Aluminium.Upload(Pavement,28,Paint,{.508f,.558f,.617f},0.f,.38f,.31f);
+    Aluminium.Upload(Pavement,28,Paint,{.508f,.558f,.617f},.2f,.38f,.31f);
     Amber.Upload(Pavement,29,Paint,{.977f,.292f,.031f},0.f,.43f,.18f);
     Water.Upload(Pavement,31,Paint,{.032f,.103f,.121f},6.f,.128f,.24f);
-    Crystal.Upload(Pavement,30,Paint,{.053f,.119f,.157f},0.f,.21f,.47f);
+    Crystal.Upload(Pavement,30,Paint,{.053f,.119f,.157f},.3f,.21f,.47f);
 }
