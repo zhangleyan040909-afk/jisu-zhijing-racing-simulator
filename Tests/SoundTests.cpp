@@ -28,6 +28,28 @@ double energy(Mixer& m, float rpm, float speed, float throttle, float slip) {
 }
 
 int main() {
+    Mixer opening;
+    double levels[4]={};
+    const float marks[]={22.f,31.f,34.f,36.f};
+    for (int m=0;m<4;++m) {
+        std::array<float,4800> audio{};
+        opening.renderIntro(audio.data(),static_cast<int>(audio.size()),marks[m]);
+        for (float sample:audio) {
+            check(std::isfinite(sample) && std::abs(sample)<=.93f,"intro range");
+            levels[m]+=sample*sample;
+        }
+    }
+    check(levels[0]>0. && levels[1]>levels[0] && levels[2]>levels[0] &&
+          levels[3]>levels[0],"ambience, self-test, starter and idle");
+    // Dwelling in the car selector must never start the ignition early.
+    std::array<float, 512> held{};
+    for (int i=0; i<1200; ++i)
+        opening.renderIntro(held.data(),static_cast<int>(held.size()),22.f);
+    check(opening.introTime>=22. && opening.introTime<22.02, "hold garage audio at selection");
+    Mixer service, parked;
+    service.serviceTime=0;
+    check(energy(service,4100,0,0,0) > energy(parked,4100,0,0,0),"wheel guns");
+    std::puts("PASS: introduction sound and tyre service");
     Mixer idle, power, fast, slide;
     const double a = energy(idle, 4100, 0, 0, 0);
     const double b = energy(power, 11700, 0, 1, 0);
@@ -80,6 +102,12 @@ int main() {
     check(!radio.setPcmVoice(2, bytes.data(), 2, 0), "invalid clock");
     check(radio.setPcmVoice(2, bytes.data()+1, bytes.size()-1, 22050), "PCM conversion");
     check(radio.voice[2].size() > 47990 && radio.voice[2].size() <= 48000, "resampled duration");
+    check(radio.setPcmVoice(9, bytes.data()+1, bytes.size()-1, 22050), "driver reply");
+    radio.radio(9);
+    energy(radio, 4100, 0, 0, 0);
+    check(radio.cue == 9 && radio.duck < .33f, "driver reply ducks idling engine");
+    energy(radio, 4100, 0, 0, 0);
+    check(radio.cue == -1 && radio.duck > .98f, "driver reply releases");
     radio.radio(2);
     energy(radio, 10000, 60, .8f, .4f);
     check(radio.cue == 2 && radio.duck < .33f, "voice ducks engine");

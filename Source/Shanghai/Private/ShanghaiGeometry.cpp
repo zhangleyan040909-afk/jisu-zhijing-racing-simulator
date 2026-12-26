@@ -139,7 +139,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     for (int32 Bay=0; Bay<22; ++Bay)
     {
         const auto Point = Circuit.at(5230+Bay*13.);
-        Graphite.Box(At(Point,26,3.3),{6.45,6,3.3},Point.yaw);
+        if (Bay < 8 || Bay > 10) Graphite.Box(At(Point,26,3.3),{6.45,6,3.3},Point.yaw);
         White.Box(At(Point,25,7.3),{6.45,6.8,1.1},Point.yaw);
         Glass.Box(At(Point,18.15,7.3),{6.3,.08,.71},Point.yaw);
         Red.Box(At(Point,19.9,4.8),{6.35,.18,.105},Point.yaw);
@@ -189,3 +189,4 @@ void AShanghaiCircuit::SetLights(int32 Count)
 #include "ShanghaiCockpit.inl"
 #include "ShanghaiGloves.inl"
 #include "ShanghaiPitCrew.inl"
+#include "ShanghaiStage.inl"

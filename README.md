@@ -1,12 +1,17 @@
-# Project Shanghai
+# 上海 · 极速之境
 
 上海国际赛车场单人方程式模拟器，开发平台为 Windows x64 和 Unreal Engine 5.9。
 
-**UE v1.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆仓库后需先按 [UE 构建说明](Docs/Unreal.md) 生成程序，构建产物没有随源码上传。
+**UE v1.0.1** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [私有发行版](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v1.0.1) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+
+[开场与发行提案](Docs/Opening/README.md) · [版本、空间管理与恢复](Docs/Releases.md) · [驾驶手册](Docs/FirstDrive.md)
+
+片头播放至车库后，默认选择 **6 序章 · 第一圈**。按 Enter 上车，等工程师呼叫后按 **T** 回答，W 起步。空格跳过当前片段，G 回车库，车库按 0 重播片头。也可以直接选 1 到 5 进入原有驾驶模式。
 
 在车库用 A / D 换车，B 查看白模，Q / E 环绕。按 **4** 参加排位和三圈正赛，按 **5** 直接从末位发车，Enter 确认。1、2、3 分别为计时圈、后直道和换胎练习。W 加速，S 制动，A / D 转向，C 切换座舱，H 开关遥测，G 返回车库。更多操作见 [中文驾驶手册](Docs/FirstDrive.md)。
 
-![上海站六车起跑](Docs/Images/UE-Grid.png)
+![1.0.1 中文车库和序章](Docs/Opening/Select.png)
+![上海站六车起跑](Docs/Opening/Grid.png)
 
 [进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
 

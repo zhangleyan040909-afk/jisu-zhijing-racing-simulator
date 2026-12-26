@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0b0e">
+<meta name="description" content="下载《上海 · 极速之境》Windows 单人方程式赛车游戏。从车库选择赛车，完成暖胎、计时与进站换胎。">
+<title>上海 · 极速之境  |  Windows 版下载</title>
+<link rel="icon" href="media/Icon.png" type="image/png">
+<style>
+:root{
+ color-scheme:dark;--ground:#0a0b0e;--surface:#12151b;--ink:#f8f8fa;--sub:#bec3ca;--red:#dc1826;--ember:#ff595a;--rule:#363940;
+ --gut:clamp(22px,6.8vw,116px);--ease:cubic-bezier(.16,1,.3,1);
+ font:16px/1.75 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;
+ color:var(--ink);background:var(--ground);
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,dl,dt,dd{margin:0}
+h1,h2,h3{line-height:1.3;text-wrap:balance}
+h2{font-size:clamp(26px,2.4vw,42px);letter-spacing:-.03em;font-weight:720}
+h3{font-size:clamp(17px,1.55vw,23px)}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.28em}
+a:hover,summary:hover{color:var(--ember)}
+:focus-visible{outline:3px solid #f7a456;outline-offset:5px}
+button{border:0;padding:0;font:inherit;background:none;color:inherit;cursor:pointer}
+p{color:var(--sub);text-wrap:pretty}
+img,video,svg{display:block;width:100%;height:auto}
+svg{width:1.25em;height:1.25em;flex-shrink:0}
+html{scroll-behavior:smooth}
+.wrap{width:min(100% - 2 * var(--gut),1480px);margin-inline:auto}
+header{background:#090a0d}
+nav,.mark,.navs,.flex,.play,footer .wrap,.chapter,.introline{display:flex;align-items:center}
+nav,footer .wrap,.introline,.chapter{justify-content:space-between;gap:22px}
+nav{min-height:70px}
+nav a,.mark,.play,.shot,.action,.foot{text-decoration:none}
+.mark{font:bold italic 15px/1.05 "Segoe UI",Arial,sans-serif;letter-spacing:.035em;gap:13px;white-space:nowrap}
+.mark img{width:51px}
+.navs{gap:clamp(18px,2.8vw,48px);font-size:14px;color:#d9dade}
+.navs a{padding-block:10px}
+.navs .navdl{display:flex;align-items:center;gap:7px;font-weight:700;color:white}
+.navdl svg{color:var(--ember)}
+.navdl:hover{color:var(--ember)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hero{position:relative;max-width:1920px;margin-inline:auto;background:#08080a}
+.hero>img{width:100%;aspect-ratio:2/1;object-fit:cover}
+.hero figcaption{position:absolute;bottom:3.8%;right:3.4%;font-size:12px;color:#ecebed;background:rgb(9 11 15 / 85%);padding:5px 11px}
+.hero figcaption a{text-decoration:none}
+.hero .launch{position:absolute;top:56%;left:4.1%;width:36.5%;text-align:center}
+.tagline{font-weight:500;font-size:clamp(15px,1.24vw,24px);color:#f6f6f6;letter-spacing:.05em}
+.flex{gap:12px}
+.launch .flex{margin-top:clamp(15px,1.7vw,34px);justify-content:center}
+.action{display:inline-flex;align-items:center;justify-content:center;gap:.67em;min-height:clamp(50px,4.2vw,70px);padding:.65em 1.4em;line-height:1.4;font-weight:700;font-size:clamp(15px,1.12vw,20px);color:white;white-space:nowrap}
+.primary{background:var(--red);clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);padding-inline:1.8em}
+.primary:hover{background:#c11120;color:white}
+.secondary{color:#e2e3e8;text-decoration:underline;text-underline-offset:6px;text-decoration-color:#86878c;padding-inline:.65em}
+.action small{font:500 .815em/1.5 "Segoe UI",Arial,sans-serif;color:#f8eeee}
+.launch .version{margin-top:clamp(12px,1.25vw,25px);font:500 clamp(12px,.93vw,16px)/1.4 "Segoe UI",Arial,sans-serif;color:#b5bac3;letter-spacing:.025em}
+section{padding-block:clamp(50px,6vw,98px);scroll-margin-top:8px}
+#shots{padding-top:clamp(38px,4.3vw,84px)}
+.introline{margin-bottom:clamp(22px,2.5vw,38px);flex-wrap:wrap}
+.play{font-size:15px;gap:10px}
+.play svg{color:var(--ember);width:1em}
+.gallery{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(280px,1fr);gap:clamp(20px,3vw,56px)}
+.bigshot{display:block;position:relative;align-self:center;background:#111317}
+.bigshot img{max-height:70vh;object-fit:contain}
+.zoom{position:absolute;bottom:12px;right:12px;background:#080a0ece;padding:10px}
+.filmstrip{display:flex;flex-direction:column;justify-content:space-between}
+.shot{display:flex;gap:clamp(10px,1.4vw,24px);align-items:center;padding:clamp(10px,1.1vw,22px) 0;border-top:1px solid var(--rule)}
+.shot:first-child{border-top:0;padding-top:0}
+.shot:last-child{padding-bottom:0}
+.shot img{width:39%;aspect-ratio:16/9;object-fit:contain;opacity:.64}
+.shot span{display:grid;gap:2px}
+.shot b{font-size:clamp(16px,1.3vw,22px)}
+.shot small{font-size:clamp(12px,1vw,15px);color:var(--sub)}
+.shot:hover img,.shot[aria-current=true] img{opacity:1}
+.shot[aria-current=true] img{outline:2px solid var(--ember);outline-offset:2px}
+.shot[aria-current=true] b{color:var(--ember)}
+.inset{background:var(--surface)}
+.story{display:grid;grid-template-columns:1fr 1.08fr;gap:clamp(30px,7vw,120px);align-items:center}
+.story p,.install p,.sys p{font-size:clamp(15px,1.1vw,18px);line-height:1.92}
+.story p{max-width:38em;margin-top:1em}
+.story h2{margin-bottom:26px}
+.radio{font:italic 600 clamp(16px,1.36vw,24px)/1.4 "Segoe UI",Arial,sans-serif;color:var(--ember);margin:0 0 12px}
+.modes div{border-bottom:1px solid var(--rule);padding:17px 0;display:grid;grid-template-columns:5em 1fr;gap:clamp(12px,1.5vw,34px);align-items:baseline}
+.modes dt{font-size:clamp(16px,1.3vw,21px);font-weight:700}
+.modes dd{color:var(--sub);font-size:clamp(14px,1.1vw,17px)}
+.keys{display:grid;grid-template-columns:1fr 1fr;column-gap:8%}
+.keys div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);gap:14px;padding:15px 0}
+.keys dt{color:#d1d5db;font-size:15px}
+.keys dd{white-space:nowrap;display:flex;gap:7px}
+kbd{font:600 15px/1.85 "Segoe UI",Arial,sans-serif;color:#f5f6f8;display:inline-block;min-width:33px;text-align:center;padding:0 8px;border:1px solid #676e78;border-radius:4px;background:#1b1e24;border-bottom-width:2px}
+.release{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(36px,7vw,120px)}
+.install .flex{margin:26px 0 20px;flex-wrap:wrap}
+.install p+p{margin-top:8px}
+.sys{align-self:center}
+.sys h3{margin:0 0 13px}
+.sys p+p{margin-top:.75em}
+.hashes{padding-top:26px;color:var(--sub)}
+summary{cursor:pointer;color:var(--ink);width:fit-content}
+.digests{padding-top:13px;font-size:14px}
+.digests code{display:block;overflow-wrap:anywhere;margin:6px 0 16px;color:#eeeef0;user-select:all}
+.digests a{display:inline-block;margin-top:12px;color:#e6e8ed}
+footer .wrap{padding-block:30px;font-size:13px;color:var(--sub)}
+.foot{display:flex;gap:12px;align-items:center;color:white;font-weight:700}
+.foot img{width:37px}
+dialog{background:#08090b;border:0;padding:0;max-width:min(94vw,1600px);max-height:96vh;overflow:visible;color:white}
+dialog::backdrop{background:rgb(2 4 8 / .93)}
+dialog video,dialog img{width:auto;max-width:94vw;max-height:90vh}
+.close{position:absolute;right:7px;top:7px;width:44px;height:44px;background:#0b0c10d9;font:400 32px/1 Arial;z-index:1}
+@media (prefers-reduced-motion:no-preference){
+ .hero>img{animation:dawn .75s ease-out both}
+ .launch{animation:arrival .62s var(--ease) both}
+ a,.shot img,button{transition:opacity .22s,color .22s,background-color .22s}
+ @keyframes dawn{from{filter:brightness(.82)}to{filter:brightness(1)}}
+ @keyframes arrival{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:1120px){
+ .hero .launch{width:41.6%;left:1.2%}
+ .launch .action{font-size:14px;padding-inline:.6em;gap:.5em}
+ .launch .primary{padding-inline:1.5em}
+ .launch .flex{gap:6px}
+ .story,.release{gap:36px}
+ .gallery{grid-template-columns:1fr}
+ .filmstrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+ .shot{display:grid;align-content:start;padding:0;border:0;gap:8px}
+ .shot img{width:100%}.shot small{display:none}
+ .bigshot img{max-height:none}
+}
+@media(min-width:881px) and (max-width:1130px){.launch .secondary small{display:none}}
+@media(max-width:880px){
+ .navs a:nth-child(2){display:none}
+ .hero .launch{position:static;width:auto;display:flex;flex-direction:column;align-items:center;padding:26px var(--gut) 32px}
+ .launch .flex{gap:16px}
+ .launch .action{font-size:16px}
+ .launch .primary{padding-inline:1.8em}
+ .hero figcaption{bottom:auto;top:0;right:0;font-size:11px;padding:4px 8px}
+ .tagline{font-size:18px}
+ .story,.release{grid-template-columns:1fr}
+ .modes div:first-child{padding-top:0}
+ .keys{column-gap:5%}
+}
+@media(max-width:650px){
+ .mark{font-size:12px;gap:8px}
+ .mark img{width:36px}
+ nav{min-height:58px;gap:8px}
+ .navs{font-size:13px;gap:15px}
+ .navs a:nth-child(3){display:none}
+ .hero>img{aspect-ratio:1.72/1;object-position:35% center}
+ .hero .launch{padding-inline:10px}
+ .tagline{font-size:15px;letter-spacing:.02em}
+ .launch .action,.install .action{font-size:14px;gap:.45em}
+ .launch .flex,.install .flex{gap:5px}
+ .launch .primary,.install .primary{padding-inline:1.3em}
+ .launch .secondary,.install .secondary{padding-inline:.65em}
+ .introline{gap:10px}
+ .play{font-size:14px}
+ .filmstrip{gap:10px}
+ .shot b{font-size:13px;text-align:center}
+ .shot img{aspect-ratio:16/10;object-fit:cover}
+ .gallery{gap:15px}
+ .keys{grid-template-columns:1fr}
+ .keys dt{font-size:14px}
+ .keys div{padding:12px 0}
+ footer .wrap{flex-wrap:wrap;gap:14px}
+}
+@media(max-width:390px){
+ .navs a:first-child{display:none}
+ .launch .action small{display:none} .install .action{width:100%} .install .flex{gap:10px}
+ .shot b{font-size:12px}
+ .mark{font-size:13px}
+}
+</style>
+</head>
+<body id="top">
+<header>
+<nav class="wrap" aria-label="页面导航">
+<a class="mark" href="#top" aria-label="上海 · 极速之境首页"><img src="media/Logo.png" alt="">PROJECT SHANGHAI</a>
+<div class="navs">
+<a href="#shots">实机画面</a><a href="#modes">驾驶模式</a><a href="#controls">键位说明</a>
+<a class="navdl" href="#download">下载游戏<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v15m-6-6 6 6 6-6M4 21h16"/></svg></a>
+</div>
+</nav>
+</header>
+<main>
+<h1 class="sr">上海 · 极速之境</h1>
+<figure class="hero">
+<img src="media/Concept.png" width="1774" height="887" fetchpriority="high" alt="上海 · 极速之境。清晨阳光照进车库，深蓝色方程式赛车停在维修区。">
+<figcaption><a href="#shots">美术概念图　查看实机画面 ↓</a></figcaption>
+<div class="launch">
+<p class="tagline">从维修区出发，跑完你在上海的第一圈。</p>
+<div class="flex">
+<a class="action primary" href="Shanghai-1.0.0-RC1-Win64-Setup.exe" download><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 3.8 10 2.5v8.7H1zM11.6 2.3 23 1v10.2H11.6zM1 12.8h9v8.7L1 20.2zM11.6 12.8H23V23l-11.4-1.4z"/></svg>下载安装版 <small>252.0 MiB</small></a>
+<a class="action secondary" href="Shanghai-1.0.0-RC1-Win64.zip" download>免安装 ZIP <small>287.8 MiB</small></a>
+</div>
+<p class="version">Windows 10 / 11　·　64 位　·　1.0.0 RC1</p>
+</div>
+</figure>
+<section class="wrap" id="shots">
+<div class="introline"><h2>实机画面</h2><a class="play" data-open-video href="media/Trailer.mp4"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l16-9z"/></svg>观看短片</a></div>
+<div class="gallery">
+<a class="bigshot" href="media/Track.png" aria-label="放大实机截图"><img id="current" src="media/Track.png" alt="赛道驾驶实机画面"><span class="zoom"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg></span></a>
+<div class="filmstrip" role="group" aria-label="选择实机截图">
+<a class="shot" href="media/Select.png"><img src="media/Select.png" alt="车库选车实机画面"><span><b>车库选车</b><small>选择赛车与驾驶模式</small></span></a>
+<a class="shot" href="media/Cockpit.png"><img src="media/Cockpit.png" alt="驾驶舱实机画面"><span><b>驾驶舱</b><small>观察方向盘和仪表</small></span></a>
+<a class="shot" href="media/Track.png" aria-current="true"><img src="media/Track.png" alt="赛道驾驶实机画面"><span><b>赛道驾驶</b><small>寻找入弯的刹车点</small></span></a>
+<a class="shot" href="media/Service.png"><img src="media/Service.png" alt="进站换胎实机画面"><span><b>进站换胎</b><small>在车位内停稳，等待放行</small></span></a>
+</div>
+</div>
+</section>
+<section class="inset" id="modes">
+<div class="wrap story">
+<div>
+<div class="radio" lang="en">“Radio check. Can you hear me clearly?”</div>
+<h2>序章 · 第一圈</h2>
+<p>在车库选好赛车，坐进驾驶舱。听到工程师呼叫后，按 T 回答，用一圈让软胎升温。</p>
+<p>冲过计时线，在一号弯感受左前轮的负荷。后直道尽头，收油、制动，给十四号弯留出空间。软胎磨损后，呼叫车组，自己把车停进车位，换上中性胎再出发。</p>
+</div>
+<div>
+<h3>也可以直接开始练习</h3>
+<dl class="modes">
+<div><dt>单圈计时</dt><dd>连贯跑完一圈，挑战自己的最佳成绩。</dd></div>
+<div><dt>自由练习</dt><dd>熟悉各个弯角，找到适合自己的走线。</dd></div>
+<div><dt>后直道</dt><dd>反复练习十四号弯前的重刹和转向。</dd></div>
+<div><dt>进站演练</dt><dd>练习限速、停车换胎和驶回赛道。</dd></div>
+</dl>
+</div>
+</div>
+</section>
+<section class="wrap" id="controls">
+<div class="introline"><h2>键位说明</h2></div>
+<dl class="keys">
+<div><dt>导航与确认</dt><dd><kbd>方向键</kbd><kbd>Enter</kbd></dd></div>
+<div><dt>跳过片头</dt><dd><kbd>空格</kbd></dd></div>
+<div><dt>油门与制动</dt><dd><kbd>W</kbd><kbd>S</kbd></dd></div>
+<div><dt>左右转向</dt><dd><kbd>A</kbd><kbd>D</kbd></dd></div>
+<div><dt>回答工程师</dt><dd><kbd>T</kbd></dd></div>
+<div><dt>选择下一套轮胎</dt><dd><kbd>M</kbd></dd></div>
+<div><dt>请求或取消进站</dt><dd><kbd>P</kbd></dd></div>
+<div><dt>开关维修区限速器</dt><dd><kbd>L</kbd></dd></div>
+<div><dt>切换视角</dt><dd><kbd>C</kbd></dd></div>
+<div><dt>回正赛车</dt><dd><kbd>R</kbd></dd></div>
+<div><dt>暂停或返回</dt><dd><kbd>Esc</kbd></dd></div>
+<div><dt>返回车库</dt><dd><kbd>G</kbd></dd></div>
+<div><dt>静音</dt><dd><kbd>V</kbd></dd></div>
+<div><dt>开关全屏</dt><dd><kbd>F11</kbd></dd></div>
+</dl>
+</section>
+<section class="inset" id="download">
+<div class="wrap">
+<div class="release">
+<div class="install">
+<h2>下载 Windows 版</h2>
+<div class="flex">
+<a class="action primary" href="Shanghai-1.0.0-RC1-Win64-Setup.exe" download>安装版 EXE <small>252.0 MiB</small></a>
+<a class="action secondary" href="Shanghai-1.0.0-RC1-Win64.zip" download>免安装 ZIP <small>287.8 MiB</small></a>
+</div>
+<p>首次游玩建议选安装版。安装向导会检查运行库，并可为你创建桌面快捷方式。</p>
+<p>选择 ZIP 下载后，请完整解压，双击 Shanghai.exe 启动。两种版本的游戏内容相同。</p>
+</div>
+<div class="sys">
+<h3>运行环境与版本</h3>
+<p>1.0.0 RC1　·　单人离线　·　解压后约 401.5 MiB</p>
+<p>面向 Windows 10 / 11 64 位系统，使用 DirectX 11。建议配备独立显卡和 16 GB 内存，具体表现还需在更多机型上验证。</p>
+<p>安装程序与游戏尚未签名，Windows 可能显示未知发布者。下载后可以用下方的 SHA-256 校验文件。</p>
+<p>两个版本均含 Microsoft Visual C++ x64 运行库。如解压版提示缺少运行库，请打开 Prerequisites 文件夹并运行 vc_redist.x64.exe。</p>
+</div>
+</div>
+<details class="hashes">
+<summary>核对下载文件的 SHA-256</summary>
+<div class="digests">
+Shanghai-1.0.0-RC1-Win64-Setup.exe<code>e939774f5656de87d48d1ad1580a6ab1708a0318f879c53ea9b81faf6a44cd0d</code>
+Shanghai-1.0.0-RC1-Win64.zip<code>f397ee57450fc63ea502121ad3c6f7c840a0ef002a5ef24533f0b375835256c5</code>
+<p>在下载目录中打开 PowerShell，运行 <samp>Get-FileHash .\文件名 -Algorithm SHA256</samp>，将“文件名”替换为上面的实际文件名，核对输出值。</p>
+<a href="SHA256SUMS.txt" download>下载校验清单</a>
+</div>
+</details>
+</div>
+</section>
+</main>
+<footer><div class="wrap"><a class="foot" href="#top"><img src="media/Logo.png" alt="">上海 · 极速之境</a><span>赛道采用公开资料模拟，车辆为原创设计。</span><a href="#top">返回顶部 ↑</a></div></footer>
+<dialog id="viewer" aria-label="放大实机截图"><form method="dialog"><button class="close" aria-label="关闭截图">×</button></form><img alt=""></dialog>
+<dialog id="trailer" aria-label="游戏短片"><form method="dialog"><button class="close" aria-label="关闭短片">×</button></form><video controls playsinline preload="none" poster="media/Track.png" src="media/Trailer.mp4"></video></dialog>
+<script>
+(function(){
+  const current=document.querySelector('#current'), main=document.querySelector('.bigshot');
+  const choices=Array.from(document.querySelectorAll('.shot'));
+  function select(choice){
+    for(const a of choices)a.removeAttribute('aria-current');
+    choice.setAttribute('aria-current','true');
+    current.alt=choice.querySelector('img').alt;
+    current.src=main.href=choice.href;
+  }
+  choices.forEach((choice,i)=>{
+    choice.addEventListener('click',e=>{if(!e.ctrlKey&&!e.metaKey){e.preventDefault();select(choice)}});
+    choice.addEventListener('keydown',e=>{
+      const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+      if(!d)return;
+      e.preventDefault();
+      const next=choices[(i+choices.length+d)%choices.length];
+      next.focus();select(next);
+    });
+  });
+  const viewer=document.querySelector('#viewer');
+  if(typeof viewer.showModal!=='function')return;
+  main.addEventListener('click',e=>{
+    if(e.ctrlKey||e.metaKey)return;
+    e.preventDefault();
+    const photo=viewer.querySelector('img');
+    photo.alt=current.alt;photo.src=current.src;
+    viewer.showModal();
+  });
+  const trailer=document.querySelector('#trailer');
+  if(trailer){
+    const video=trailer.querySelector('video');
+    document.querySelector('[data-open-video]').addEventListener('click',e=>{
+      e.preventDefault();trailer.showModal();video.play().catch(()=>{});
+    });
+    trailer.addEventListener('close',()=>video.pause());
+  }
+  for(const d of document.querySelectorAll('dialog')){
+    d.addEventListener('click',e=>{if(e.target===d)d.close()});
+  }
+})();
+</script>
+</body>
+</html>

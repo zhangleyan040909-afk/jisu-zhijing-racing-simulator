@@ -11,6 +11,10 @@ namespace ShanghaiCockpit
         Weave, Marking, Lcd, PitLamp, LimitLamp, FirstLamp, FirstDigit = FirstLamp + LampCount
     };
 
+    // Sections 69 to 71 belong to the v1 cockpit gloves.
+    constexpr int32 NeutralGlyph=FirstDigit+40+3;
+    constexpr int32 FirstBand=NeutralGlyph+1;
+
     static FVector MM(double X, double Y, double Z)
     {
         return FVector(X,Y,Z)*.001;
@@ -265,6 +269,16 @@ void AShanghaiCar::BuildCockpit()
         Numeral.Upload(SteeringWheel,FirstDigit+Column*10+Value,Light,
                        Column==0 ? FLinearColor(.05f,1.85f,1.55f) : FLinearColor(1.68f,1.8f,1.92f));
     }
+    FSurface Neutral;
+    Stroke(Neutral,-20,-49,4,-49,36,3.3); Stroke(Neutral,-20,-49,36,-31,4,3.3);
+    Stroke(Neutral,-20,-31,4,-31,36,3.3);
+    Neutral.Upload(SteeringWheel,NeutralGlyph,Light,{.06f,1.8f,1.32f});
+    const FLinearColor Bands[]={{3.f,.04f,.005f},{2.7f,1.5f,.023f},{1.8f,1.8f,1.8f}};
+    for(int32 C=0;C<3;++C){
+        FSurface Band;
+        Stroke(Band,-20.2,-17.+C*24.,-13.,1.+C*24.,-13.,4.);
+        Band.Upload(SteeringWheel,FirstBand+C,Light,Bands[C]);
+    }
     UpdateCockpit();
 }
 
@@ -281,11 +295,17 @@ void AShanghaiCar::UpdateCockpit()
         if(SteeringWheel->IsMeshSectionVisible(Section)!=bVisible)
             SteeringWheel->SetMeshSectionVisible(Section,bVisible);
     };
-    Show(PitLamp,Drive.run.requested);
-    Show(LimitLamp,Drive.limiter);
-    for(int32 I=0; I<LampCount; ++I)Show(FirstLamp+I,Sim.rpm>=6100.+405.*I);
+    const bool Test=bOpeningStage && !bGarage;
+    const bool On=!bGarage && (!Test || Intro>31.8f);
+    Show(Lcd,On);
+    Show(PitLamp,On && (Drive.run.requested || (Test && Intro>31.9f && Intro<34.f)));
+    Show(LimitLamp,On && Drive.limiter);
+    for(int32 I=0; I<LampCount; ++I)Show(FirstLamp+I,!bGarage && (Test ? Intro>=31.5f+I*.13f && Intro<34.1f+I*.045f : Sim.rpm>=6100.+405.*I));
     const int32 Kph=FMath::Clamp(FMath::RoundToInt(Sim.speed*3.6),0,999);
-    const int32 Digits[]={Sim.gear,Kph/100,Kph/10%10,Kph%10};
+    const bool Neutral=Test || Drive.prologue.waiting() || Drive.run.servicing();
+    Show(NeutralGlyph,Neutral && On);
+    for(int32 I=0;I<3;++I)Show(FirstBand+I,On && Drive.run.requested && I==Drive.run.selected);
+    const int32 Digits[]={Neutral?-1:Sim.gear,Kph/100,Kph/10%10,Kph%10};
     for(int32 Column=0; Column<4; ++Column)for(int32 Value=0; Value<10; ++Value)
-        Show(FirstDigit+Column*10+Value,Digits[Column]==Value);
+        Show(FirstDigit+Column*10+Value,On && Digits[Column]==Value);
 }

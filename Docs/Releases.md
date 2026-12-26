@@ -1,0 +1,36 @@
+# 开发与版本管理
+
+[项目看板](https://github.com/zhangleyan040909-afk/project-shanghai/issues/1) · [分支审查](https://github.com/zhangleyan040909-afk/project-shanghai/pulls) · [共享模拟测试](https://github.com/zhangleyan040909-afk/project-shanghai/actions/workflows/simulation.yml) · [发行版](https://github.com/zhangleyan040909-afk/project-shanghai/releases)
+
+## 从哪里恢复
+
+| 目标 | 源码 | 安装与运行 |
+|---|---|---|
+| 当前开发 | 私有仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
+| 1.0.1 第一圈 | [构建提交 b73393c](https://github.com/zhangleyan040909-afk/project-shanghai/tree/b73393cda4cc57b86f23072375fc54deb6297caa) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v1.0.1)。解压入口为 `Shanghai/Shanghai.exe` |
+| 1.0.0 比赛周末 | [v1.0.0](https://github.com/zhangleyan040909-afk/project-shanghai/tree/v1.0.0) | [ZIP 和校验文件](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v1.0.0)。解压入口为 `Windows/Shanghai.exe` |
+| 开场独立试驾版 RC1 | [私有归档分支](https://github.com/zhangleyan040909-afk/project-shanghai/tree/archive/first-drive-rc1) | [公开试驾下载页](https://zhangleyan040909-afk.github.io/shanghai-first-drive/) 和 [RC1 附件](https://github.com/zhangleyan040909-afk/shanghai-first-drive/releases/tag/v1.0.0-rc1) |
+
+只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 1.0.1 时，可用已登录的 GitHub CLI 和 PowerShell 7。
+
+```powershell
+gh release download v1.0.1 -R zhangleyan040909-afk/project-shanghai -p "Shanghai-1.0.1-Win64.zip" -p "SHA256SUMS.txt"
+$zip = "Shanghai-1.0.1-Win64.zip"
+$expected = (Get-Content SHA256SUMS.txt | Where-Object { $_.EndsWith("  $zip") }) -split "\s+"
+if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[0]) { throw "Checksum mismatch" }
+Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
+```
+
+## 目录与保留范围
+
+- `Source`、`Content`、`Config`、`Build`、`ThirdParty`、`Tools`、`Tests`、`Docs` 和工程入口由 Git 管理。UE 的材质、品牌图和声音资产仍放在 `Content`，维持游戏内引用。
+- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
+- 编辑器、编译工具、NSIS、预览用的 Zig 和 raylib 留在本机。保留项目的 `.git`、`.local/tools`、`.local/distribution`、`Saved/Config`、遥测、存档、测试证据及原始创作文件。
+- 停止游戏、编辑器和构建后，可按实际需要清理 `Intermediate`、`DerivedDataCache`、`.local/DDC`、`Saved/Cooked`、`Saved/StagedBuilds` 和着色器缓存。下次编译和烘焙会重建。不要整目录删除 `.local`、`Saved` 或 `Builds`。
+
+## 每次出版本
+
+1. 在看板登记目标，从 `main` 建立功能分支。通过 PR 审查差异、来源、截图和测试结果。
+2. 按 [构建与检查流程](Unreal.md) 完成共享测试、UE 验证和独立运行。GitHub Actions 负责共享 C++ 测试。
+3. 将版本标签指向相应的构建提交，用私有 Releases 保存成品和 SHA256。核对远端附件的文件名、大小和摘要，确认可以从干净目录恢复。
+4. 复测本地启动入口，确认上一版已备份，再清理对应的生成物。公开试驾站独立维护，私有仓库的版本更新不会自动发布到公开站。

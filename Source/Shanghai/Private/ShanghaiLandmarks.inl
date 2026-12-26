@@ -120,15 +120,21 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         Block(White,0,25.1,12.2,6.5,7.4,.19);
         Block(Graphite,0,18.05,8.34,6.5,.3,.09);
         Block(White,0,19.68,5.83,6.5,.48,.16);
+        const bool bTeam = Bay >= 8 && Bay <= 10;
         for (double X : {-6.,0.,6.})
         {
-            Block(White,X,19.87,2.8,.22,.25,2.85);
+            if (!bTeam) Block(White,X,19.87,2.8,.22,.25,2.85);
             Block(White,X,20.,10.21,.095,.18,1.87);
         }
         for (double X : {-3.,3.})
         {
-            Block(Glass,X,19.94,2.1,2.66,.09,1.86);
-            Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
+            if (!bTeam)
+            {
+                Block(Glass,X,19.94,2.1,2.66,.09,1.86);
+                Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
+                for (int32 Door=0; Door<4; ++Door)
+                    Block(Graphite,X,19.81,.72+Door*.87,2.67,.05,.031);
+            }
             Block(White,X,19.17,5.5,1.56,.14,.085);
         }
 

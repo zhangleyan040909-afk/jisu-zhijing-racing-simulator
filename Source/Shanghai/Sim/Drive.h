@@ -1,6 +1,7 @@
 #pragma once
 #include "Circuit.h"
 #include "Session.h"
+#include "Prologue.h"
 #include "Vehicle.h"
 #include "Contact.h"
 #include "Walls.h"
@@ -10,6 +11,7 @@ struct Drive {
     Circuit track;
     Vehicle car;
     Session run;
+    Prologue prologue;
     Projection road{};
     DriverInput input{};
     double remainder=0, spin=0;
@@ -42,12 +44,20 @@ struct Drive {
         remainder=0;
         kerbSound=looseSound=0;
     }
-    // 0 standing time trial, 1 T13 approach, 2 practice stopping at the box.
+    bool confirmRadio() { return prologue.confirm(run); }
+    // 0 time trial, 1 T13 approach, 2 box practice, 5 interactive opening.
+    // RaceControl owns modes 3 and 4 and uses a fresh time-trial drive.
     void reset(int start=0, int setup=0) {
         run=Session{};
+        prologue=Prologue{};
         boost=drsRequest=false;
         paint=std::clamp(setup,0,2);
-        spin=0; running=(start==1); limiter=start==2;
+        spin=0; running=(start==1); limiter=start==2 || start==5;
+        if(start==5){
+            prologue.begin(run);
+            place(Session::boxS,Session::boxOffset);
+            return;
+        }
         if(start==2){place(5240,Session::boxOffset);aimAtBox();
             run.requestPit();run.selected=0;}
         else if(start==1)place(3390,0,22);
@@ -144,7 +154,7 @@ private:
 
 public:
     void tick(DriverInput demand) {
-        if(!running && demand.throttle<=.01)return;
+        if(prologue.waiting() || (!running && demand.throttle<=.01))return;
         running=true;
         auto slew=[](double current,double target,double rate){
             return current+std::clamp(target-current,-rate*Vehicle::dt,rate*Vehicle::dt);
@@ -182,6 +192,7 @@ public:
             run.temperature+=.25*wheel.tyreTemp;
             run.wear+=.25*wheel.wear;
         }
+        prologue.update(run,road.s);
         drsAvailable=wingAllowed(demand.brake);
         if(!drsAvailable)car.drsOpen=false;
         spin=std::fmod(spin+car.speed*Vehicle::dt/.355,6.283185307);
@@ -189,6 +200,7 @@ public:
         if(std::abs(road.offset)>24)recover();
     }
     void advance(double frameSeconds, DriverInput demand) {
+        if(prologue.waiting())return;
         remainder+=std::clamp(frameSeconds,0.,.125);
         while(remainder+1e-12>=Vehicle::dt) {
             remainder-=Vehicle::dt;

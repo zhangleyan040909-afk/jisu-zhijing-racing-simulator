@@ -21,7 +21,48 @@ struct Mixer {
     float kerbTarget = 0, looseTarget = 0, kerb = 0, loose = 0, ribPhase = 0, stone = 0;
     int lastGear = 1, cue = -1, cursor = 0;
     std::uint32_t random = 0xf412fa67u;
-    std::array<std::vector<float>, 9> voice{};
+    std::array<std::vector<float>, 18> voice{};
+    float fan = 0, air = 0, tools = 0, room = 0, electronics = 0;
+    double introTime = 0;
+    float serviceTime = -1;
+
+    // Local ambience, electrical test, starter motor and engine catch.
+    // The picture supplies the absolute time, so a menu hold never retriggers
+    // a one-shot sound. Keep oscillator phases running while the picture waits.
+    void renderIntro(float* pcm, int count, float seconds) {
+        const float t0 = std::clamp(seconds,0.f,38.f);
+        if (std::abs(introTime-t0) > .12f || t0 == 22.f) introTime = t0;
+        for (int n=0; n<count; ++n) {
+            const float t = static_cast<float>(introTime);
+            introTime += 1./rate;
+            const float white = noise();
+            air += .14f*(white-air);
+            room += .012f*(white-room);
+            const float bay = std::clamp((t-8.f)/10.f,0.f,1.f);
+            const float level = std::clamp(t*.45f,0.f,1.f);
+            advance(fan, 48.f+2.f*air);
+            float ambience = (.092f-.045f*bay)*air + .143f*room
+                + bay*(.011f*std::sin(fan) + .008f*std::sin(fan*4.f));
+            const float relay = t - 31.f;
+            if (relay >= 0.f && relay < .44f) {
+                advance(electronics, relay < .2f ? 1260.f : 1580.f);
+                const float edge = std::fmod(relay,.22f);
+                const float chirp = std::clamp((.14f-edge)*36.f,0.f,1.f);
+                ambience += .045f*chirp*std::sin(electronics)
+                          + .17f*white*std::exp(-edge*145.f);
+            }
+            const float start = t - 34.f;
+            if (start >= 0.f) {
+                const float starter = std::clamp(1.f-(start-.37f)*6.f,0.f,1.f);
+                advance(tools, 382.f+210.f*std::clamp(start,0.f,1.f)+38.f*air);
+                ambience += starter*(.06f*std::sin(tools)+.048f*white+.12f*room);
+                const float ignition = std::clamp((start-.32f)*10.f,0.f,1.f);
+                const float blip = ignition * std::exp(-4.f*(start-.32f));
+                ambience += ignition*sample(4100.f+5400.f*blip,0.f,.75f*blip,0.f);
+            }
+            pcm[n] = std::clamp(ambience*level,-.93f,.93f);
+        }
+    }
 
     float noise() {
         random ^= random << 13;
@@ -156,7 +197,20 @@ struct Mixer {
         const float tyres = slide * std::clamp(speed / 7.0f, 0.0f, 1.0f)
                           * (0.094f * std::sin(skid) + 0.083f * white + 0.19f * wind);
         duck += ((cue >= 0 ? 0.31f : 1.0f) - duck) * (cue >= 0 ? 0.0022f : 0.00015f);
-        const float mixed = (exhaust + drivetrain + road + tyres + rattle) * duck + comms(white);
+        float impact = 0;
+        if (serviceTime >= 0.f && serviceTime < 2.5f) {
+            // Four pneumatic wheel guns loosen, then tighten in a second burst.
+            for (float at : {.12f,.19f,.30f,.36f,1.50f,1.62f,1.70f,1.79f}) {
+                const float elapsed = serviceTime-at;
+                if (elapsed>=0.f && elapsed<.23f) {
+                    const float pulse = std::fmod(elapsed,.026f);
+                    impact += (.118f*white+.09f*std::sin(elapsed*4900.f))*
+                              (.28f+.72f*std::exp(-pulse*220.f));
+                }
+            }
+            serviceTime += 1.f/rate;
+        }
+        const float mixed = (exhaust + drivetrain + road + tyres + rattle) * duck + impact + comms(white);
         return 0.85f * std::tanh(mixed);
     }
 };

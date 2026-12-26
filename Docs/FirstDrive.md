@@ -1,8 +1,14 @@
-# Project Shanghai 1.0 · 驾驶手册
+# 上海 · 极速之境 1.0.1 · 驾驶手册
 
-本机双击 `E:\游戏\Builds\UE-Shipping\Windows\Shanghai.exe`，压缩包用户先解压整个 Windows 目录再启动。请保留 Engine 和 Shanghai 子目录。独立版面向支持 DirectX 12 和 Shader Model 6 的 Windows x64 电脑，使用已有显卡驱动及 VC++ 运行库。第一次进入请等待资源初始化。此版本车库、HUD 及工程师语音使用英语。
+本机双击 `E:\游戏\Builds\UE-Shipping\Windows\Shanghai.exe`，压缩包用户请完整解压后打开 Shanghai.exe。请保留 Engine 和 Shanghai 子目录。独立版面向支持 DirectX 12 和 Shader Model 6 的 Windows x64 电脑，使用已有显卡驱动及 VC++ 运行库。第一次进入请等待资源初始化。车库与序章使用中文，电台提供英文语音和序章双语字幕。比赛仪表保留英文。
 
-若换机后系统提示缺少 VC++ 运行库，压缩包的 Windows/Engine/Extras/Redist/en-us 文件夹内附有 vc_redist.x64.exe。同目录下的 GameInputRedist.msi 是可选的 Windows 游戏输入组件。两者均不会由打包脚本自动安装。
+## 开场和序章
+
+播放片头后默认进入 6 号序章的选车界面。按 Enter，跟随车手走进车库，看技师移除轮胎保温毯，等待座舱通电。空格可以跳过当前片段。听到工程师呼叫后按 T 或手柄 A 回应，按 W 驶出车位。通过维修区限速终点后按 L 解除限速。暖胎后越过计时线，完成计时圈，用 M 选中性胎和 P 预约进站。减速后按 L 开启限速，驶入车位停稳，等放行后再起步。
+
+G 返回车库，按 0 从片名重播。直接进入车库可传入启动参数 `-SkipIntro`。在车库可直接选 1 到 5，无需先完成序章。
+
+若换机后系统提示缺少 VC++ 运行库，发行包的 Prerequisites 文件夹内附有 vc_redist.x64.exe。同目录下的 GameInputRedist.msi 是可选的 Windows 游戏输入组件。两者均不会由打包脚本自动安装。
 
 ## 第一场比赛
 
@@ -20,7 +26,7 @@
 
 | 动作 | 键盘 | 手柄 |
 |---|---|---|
-| 车库换车、模式、确认 | A / D，1–5，回车 | 十字键左右、上下，A |
+| 车库换车、模式、确认 | A / D，1–6，回车 | 十字键左右、上下，A |
 | 白模、环绕、升降 | B，Q / E，方向键上下 | X 切白模 |
 | 油门、制动、转向 | W，S，A / D | RT，LT，左摇杆 |
 | 座舱或跟车、回正 | C，R | Y，B |

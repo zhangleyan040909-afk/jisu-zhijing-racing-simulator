@@ -24,5 +24,16 @@ int main() {
     std::printf("pit s=%.2f offset=%.2f stops=%d\n",a.road.s,a.road.offset,a.run.stops);
     check(a.run.stops==1 && a.run.compound==0,"drive directly to service");
     a.reset(1);check(!a.run.valid && a.car.speed>0,"practice");
+    a.reset(5,2);
+    check(a.paint==2 && a.limiter && a.run.inPit() && a.run.inLimitZone()
+          && a.run.outLap && !a.run.valid && a.run.clock==0.,"first drive starts on the marks");
+    a.advance(.111,{1,1,1});
+    a.recover();
+    check(a.prologue.waiting() && !a.running && !a.remainder && !a.run.clock && !a.car.speed
+          && !a.car.compound && !a.run.compound && !a.run.selected,"radio prevents vehicle and clock advance");
+    a.reset();
+    a.run.requestPit();
+    check(!a.prologue.active() && !a.confirmRadio() && a.run.requested && !a.run.inPit()
+          && a.run.compound==1 && a.car.compound==1,"leaving the opening restores normal session");
     std::puts("PASS: drive integration");
 }
