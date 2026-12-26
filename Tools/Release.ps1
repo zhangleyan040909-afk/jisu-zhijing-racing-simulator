@@ -1,7 +1,8 @@
 param(
     [string]$EngineRoot='E:\EpicGames\UE_5.9',
     [ValidateSet('Shipping','Development')][string]$Config='Shipping',
-    [switch]$SkipEditor,[switch]$SkipValidation,[switch]$CookOnly,[switch]$SkipCook
+    [switch]$SkipEditor,[switch]$SkipValidation,[switch]$CookOnly,[switch]$SkipCook,
+    [switch]$Candidate
 )
 $env:DOTNET_gcServer='0'
 $env:DOTNET_PROCESSOR_COUNT='3'
@@ -9,6 +10,7 @@ $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 $project=Join-Path $root 'Shanghai.uproject'
 $out=Join-Path $root "Builds\UE-$Config"
+if ($Candidate) { $out=Join-Path $root "Builds\UE-$Config-Candidate" }
 $oldCache=[Environment]::GetEnvironmentVariable('UE-LocalDataCachePath')
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 Push-Location $root

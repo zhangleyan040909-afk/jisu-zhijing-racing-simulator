@@ -7,6 +7,7 @@ namespace ShanghaiCoachwork
 {
     using ShanghaiMesh::FSurface;
     using shsim::coachwork::BodyProfile;
+    #include "ShanghaiLettering.inl"
 
     // A superellipse section. Taper narrows the bottom of an undercut duct.
     struct FRing
@@ -756,6 +757,9 @@ void AShanghaiCar::BuildCar()
     Fairings.Upload(Body,9,CoachPaint,Highlights[Variant],0.f,.31f,.08f);
     White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
     Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
+    FSurface TeamInk;
+    RearLettering(TeamInk,Tail,Variant);
+    TeamInk.Upload(Body,12,Paint,bSilver?FLinearColor(.015f,.74f,.52f):FLinearColor(.97f,.97f,.96f),0.f,.37f,.06f);
 
     // One wide rear feed, split with slight overlap. The right vector of the rear
     // camera points left, so reverse the texture horizontally on the mirror glass.

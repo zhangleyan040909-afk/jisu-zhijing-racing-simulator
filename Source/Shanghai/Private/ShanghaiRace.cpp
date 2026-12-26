@@ -455,6 +455,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     }
     if (bHolding) return;
     if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
+    if (Press(EKeys::F)) { bFixedView=!bFixedView; AdjustCamera(); }
     const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
     if (Drive.prologue.waiting()) {
         if (Answer || Accept) Drive.confirmRadio();
@@ -644,13 +645,32 @@ void AShanghaiHUD::DrawHUD()
     }
     else
     {
-        DrawRect(Panel, 18*Scale, Bottom, 720*Scale, 98*Scale);
+        DrawRect(Panel, 18*Scale, Bottom, 590*Scale, 98*Scale);
         Row(Bottom+6*Scale, FString::Printf(TEXT("%03.0f km/h    G%d    %05.0f rpm    %s    %.0f C   %.0f%% wear"),
             Sim.car.speed*3.6, Sim.car.gear, Sim.car.rpm, Tyres[Run.compound],
             Run.temperature, Run.wear*100), FLinearColor::White, 1.18f);
         Row(Bottom+37*Scale, Status, Run.speeding && Sim.lane() ? Caution : Accent);
-        Row(Bottom+66*Scale, TEXT("WASD    C camera    R recover    G garage    T radio    V mute    1 - 6 modes"),
-            FLinearColor::White);
+        const TCHAR* Model[]={TEXT("RB20"),TEXT("W15"),TEXT("SF-24")};
+        auto Caption=[&](float X,const TCHAR* Label) {
+            DrawText(Label,FLinearColor::White,X*Scale,Bottom+65*Scale,GEngine->GetMediumFont(),.94f*Scale);
+        };
+        Caption(32,Model[Sim.paint]);
+        Caption(95,TEXT("GAS"));
+        Caption(196,TEXT("BRK"));
+        Caption(296,TEXT("STEER"));
+        Caption(397,Car->bFixedView?TEXT("F  Fixed     C  Camera"):TEXT("F  Dynamic    C  Camera"));
+        // Use stable anchors for the gauges, independent of the font metrics.
+        const auto Gauge=[&](float Left,double Value,FLinearColor Ink,bool Centre=false){
+            const float Width=64*Scale;
+            const float X=Left*Scale,Y=Bottom+89*Scale;
+            DrawRect(FLinearColor(.09f,.115f,.14f),X,Y,Width,4*Scale);
+            const float Amount=static_cast<float>(FMath::Clamp(Value,-1.,1.))*Width*(Centre?.5f:1.f);
+            DrawRect(Ink,X+(Centre?.5f*Width:0.f)+FMath::Min(Amount,0.f),Y,FMath::Abs(Amount),4*Scale);
+            if(Centre)DrawRect(FLinearColor::White,X+Width*.5f,Y-2*Scale,Scale,8*Scale);
+        };
+        Gauge(95,Sim.input.throttle,{.05f,.92f,.42f});
+        Gauge(196,Sim.input.brake,{.96f,.054f,.012f});
+        Gauge(296,Sim.input.steer,Accent,true);
     }
     const int32 Cue = Car->GetRadioCue();
     if (Cue>=0 && Cue<18)
