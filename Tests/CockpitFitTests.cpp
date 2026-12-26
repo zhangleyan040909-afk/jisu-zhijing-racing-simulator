@@ -48,7 +48,7 @@ int main() {
             check(v.forward>=p.forward && v.rise>=-10.61 && v.rise<=1.61,"approach bounds");
             check((hand==0?v.across<=0.:v.across>=0.) && std::abs(v.across)<8.,"lateral bounds");
             peak=std::max(peak,std::hypot(p.forward-v.forward,p.across-v.across,p.rise-v.rise)*rate);
-            if(t>=31.68)
+            if(t>=(hand==0 ? 31.50 : 31.67))
                 check(v.forward==0. && v.across==0. && v.rise==0. && v.roll==0.,"grip registration");
             p=v;
         }

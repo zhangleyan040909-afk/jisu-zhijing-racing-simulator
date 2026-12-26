@@ -34,9 +34,11 @@ inline double surface(const Rib& r,double y) {
 // offsets converge to exactly zero so the racing pose stays registered.
 struct Approach { double forward,across,rise,roll; };
 inline Approach reach(double seconds, int hand) {
+    // Avoid a residual rotation from (1 - .42) / .58 rounding above one.
+    if(seconds >= (hand==0 ? 31.50 : 31.67)) return {};
     const double u=std::clamp((seconds-30.55-hand*.17)/.95,0.,1.);
     auto ease=[](double v){return v*v*(3.-2.*v);};
-    const double lift=ease(std::min(1.,u/.76)), close=ease(std::max(0.,(u-.42)/.58));
+    const double lift=ease(std::min(1.,u/.76)), close=ease(std::clamp((u-.42)/.58,0.,1.));
     const double side=hand==0?-1.:1.;
     return {-7.5*(1.-close),side*(7.3*(1.-close)+2.*lift*(1.-lift)),
             -10.6*(1.-lift)+1.6*lift*(1.-close),side*15.*(1.-close)};

@@ -18,5 +18,6 @@ foreach($n in 'Title','Grandstand','Garage','Select','W15','SF24','Walk','Power'
     $img=Get-Item -LiteralPath "$gallery\$n.png"
     if($img.Length -lt 5000 -or $img.LastWriteTimeUtc -lt $start){throw "Missing or stale $n"}
 }
+& "$PSScriptRoot\TestOpeningArt.ps1" -Gallery $gallery
 Get-Content -LiteralPath $result.FullName
 Write-Host "Verified $gallery"
