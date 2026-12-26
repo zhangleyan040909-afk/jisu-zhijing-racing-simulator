@@ -2,6 +2,8 @@
 
 上海国际赛车场单人计时原型，开发平台为 Windows x64 和 Unreal Engine 5。
 
+UE 工程入口为 [Shanghai.uproject](Shanghai.uproject)，本机游戏窗口入口为 [PlayUE.cmd](PlayUE.cmd)。[UE 专用操作和验收说明](Docs/Unreal.md) 包含编译、启动、键位和离屏检查步骤。下方图片和试车说明来自独立 Windows 预览版。
+
 [进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
 
 ![Windows 试车版车库](Docs/Images/Garage.png)

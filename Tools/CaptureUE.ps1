@@ -1,0 +1,52 @@
+param([string]$EngineRoot = 'E:\EpicGames\UE_5.9')
+$ErrorActionPreference = 'Stop'
+$root = & "$PSScriptRoot\ProjectRoot.ps1"
+$editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
+$folder = Join-Path $root 'Saved\ShanghaiCapture'
+New-Item -ItemType Directory -Force -Path $folder | Out-Null
+$start = [datetime]::UtcNow
+$log = Join-Path $folder 'Capture.log'
+$oldCache = [Environment]::GetEnvironmentVariable('UE-LocalDataCachePath')
+try {
+    [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath', "$root\.local\DDC")
+    $params = @(('"' + $root + '\Shanghai.uproject"'),'-game','-ShanghaiCapture','-unattended',
+        '-RenderOffscreen','-Windowed','-ResX=1280','-ResY=720','-nosplash','-nosound','-nop4',
+        '-NoLiveCoding','-NoScreenMessages','-corelimit=4',('-abslog="' + $log + '"'))
+    $p = Start-Process -FilePath $editor -ArgumentList $params -WorkingDirectory $root -WindowStyle Hidden -PassThru
+    if (!$p.WaitForExit(1800000)) {
+        # This is the offscreen test instance started here, never a user's editor session.
+        $p.Kill()
+        throw "Capture timed out after 30 minutes. Inspect $log"
+    }
+    if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -LiteralPath $log -Pattern 'Shanghai capture result PASS')) {
+        throw "UE capture failed. See $log"
+    }
+    Add-Type -AssemblyName System.Drawing
+    $frames = @{}
+    foreach ($name in 'Garage','Track','Cockpit','PitEntry','Service') {
+        $image = Get-Item -LiteralPath "$folder\$name.png"
+        if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
+        $bmp = [Drawing.Bitmap]::new($image.FullName)
+        try {
+            if ($bmp.Width -ne 1280 -or $bmp.Height -ne 720) { throw "Wrong resolution for $name" }
+            $frames[$name] = @(
+                for ($y=190; $y -lt 570; $y+=12) {
+                    for ($x=410; $x -lt 1170; $x+=12) {
+                        $c=$bmp.GetPixel($x,$y)
+                        ($c.R*3+$c.G*6+$c.B)/10
+                    }
+                }
+            )
+            $levels = $frames[$name] | Measure-Object -Maximum -Minimum
+            if (($levels.Maximum-$levels.Minimum) -lt 15) { throw "Empty viewport in $name" }
+        } finally { $bmp.Dispose() }
+    }
+    $delta = 0
+    for ($i=0; $i -lt $frames.Track.Count; ++$i) {
+        $delta += [Math]::Abs($frames.Track[$i] - $frames.Cockpit[$i])
+    }
+    if (($delta/$frames.Track.Count) -lt 2) { throw 'Track and cockpit images look identical.' }
+    Write-Host "UE capture passed. Inspect the five images in $folder"
+} finally {
+    [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',$oldCache)
+}

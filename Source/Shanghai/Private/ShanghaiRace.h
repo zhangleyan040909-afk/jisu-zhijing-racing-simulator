@@ -1,0 +1,80 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/Pawn.h"
+#include "Sim/Drive.h"
+#include "ShanghaiRace.generated.h"
+
+class UCameraComponent;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class UShanghaiAudio;
+
+UCLASS()
+class SHANGHAI_API AShanghaiGameMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    AShanghaiGameMode();
+    virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
+};
+
+UCLASS()
+class SHANGHAI_API AShanghaiCircuit : public AActor
+{
+    GENERATED_BODY()
+public:
+    AShanghaiCircuit();
+    void BuildRoad(const shsim::Circuit& Circuit);
+private:
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
+};
+
+UCLASS()
+class SHANGHAI_API AShanghaiCar : public APawn
+{
+    GENERATED_BODY()
+public:
+    AShanghaiCar();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    const shsim::Drive& GetDrive() const { return Drive; }
+    bool IsInGarage() const { return bGarage; }
+    int32 GetPractice() const { return Practice; }
+    int32 GetRadioCue() const;
+    bool IsRadioMuted() const;
+private:
+    UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
+    UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
+    UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
+
+    shsim::Drive Drive;
+    bool bCockpit = false;
+    bool bGarage = true;
+    int32 Practice = 0;
+    double BestTimes[3] = {};
+    void SelectSetup(int32 NewSetup);
+    void StartDrive(int32 Mode);
+    void BuildCar();
+    void AdjustCamera();
+    void ApplyPose();
+#if WITH_EDITOR
+    int32 CaptureFrame = 0;
+    void CaptureDrive();
+#endif
+};
+
+UCLASS()
+class SHANGHAI_API AShanghaiHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
