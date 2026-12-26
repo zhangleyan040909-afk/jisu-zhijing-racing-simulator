@@ -20,6 +20,8 @@ foreach($pass in 1,2) {
     if($result -notmatch '^PASS'){throw "Keyboard check failed in $test"}
     if($pass -eq 1){
         if((Get-Item -LiteralPath "$test\Saved\Steering.png").Length -lt 15000){throw 'Missing steering frame'}
+        $photos=@(Get-ChildItem -LiteralPath "$test\Saved\Photos" -Filter 'Shanghai-*.png' -File)
+        if($photos.Count -ne 1 -or $photos[0].Length -lt 15000){throw 'Photo mode did not produce a single still'}
         Copy-Item -LiteralPath $report -Destination "$test\Saved\Response.txt"
     }elseif($result -notmatch '^PASS saved soft'){throw 'Preference not restored'}
 }

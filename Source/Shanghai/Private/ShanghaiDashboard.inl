@@ -108,7 +108,7 @@ if(R.phase==shsim::RacePhase::Finished || Car->bHolding){
         Text(TEXT("左 SHIFT   能量释放      空格   DRS"),411,294,18,White);
         Text(TEXT("M   选胎       P   请求进站       L   限速"),411,335,18,Soft);
         Text(TEXT("N   天气       K   虚拟安全车    H   遥测"),411,376,18,Soft);
-        Text(TEXT("F2   驾驶设置       F   镜头惯性"),411,417,18,Soft);
+        Text(TEXT("F2   设置      F3   摄影      F   镜头惯性"),411,417,18,Soft);
     }
     Box(411,461,458,1,Muted);
     Text(Done?TEXT("5    再赛一场"):TEXT("ESC    继续"),411,487,18,White);

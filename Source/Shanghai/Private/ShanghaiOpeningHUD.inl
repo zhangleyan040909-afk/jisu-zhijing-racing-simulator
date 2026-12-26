@@ -1,5 +1,6 @@
 void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
 {
+    if(Car->bPhoto)return;
     using S=EDriveScreen;
     const auto Screen=Car->Screen;
     const auto& Sim=Car->Drive;
@@ -174,7 +175,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(Car->Practice==5?TEXT("进入座舱"):TEXT("开始驾驶"),60,566,22,White);
         Text(TEXT("ENTER  >"),329,573,15,White,1,true);
         Text(Car->IsClay()?TEXT("B   恢复涂装     Q / E  环绕     滚轮  缩放"):TEXT("B   白模     Q / E  环绕     滚轮  缩放"),43,631,14,White);
-        Text(Car->HasWheel()?TEXT("F2  设置     方向盘在线    ESC  退出"):TEXT("F2   驾驶设置     0   重播    ESC   退出"),43,660,14,Soft);
+        Text(Car->HasWheel()?TEXT("F2  设置     方向盘在线    ESC  退出"):TEXT("F2 设置    F3 摄影    0 重播    ESC 退出"),43,660,14,Soft);
         return;
     }
     using Phase=shsim::Phase;

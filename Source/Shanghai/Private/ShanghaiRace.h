@@ -72,7 +72,7 @@ public:
     bool HasWheel() const { return WheelController.Ready(); }
     bool IsPausedDrive() const { return bHolding; }
     bool IsInGarage() const { return bGarage; }
-    bool InCockpit() const { return bCockpit && !bGarage; }
+    bool InCockpit() const { return bCockpit && !bGarage && !bPhoto; }
     bool IsClay() const { return bClay; }
     int32 GetPractice() const { return Practice; }
     int32 GetRadioCue() const;
@@ -93,6 +93,10 @@ private:
     float WheelRange=360.f, WheelLock=360.f;
     bool bFixedView=false;
     bool bSettings=false;
+    bool bPhoto=false;
+    double PhotoYaw=36., PhotoLift=124., PhotoZoom=1.;
+    bool PhotoInput(APlayerController* PC,float Dt);
+    void SetPhotoView(double Yaw,double Lift,double Magnification);
     int32 SettingRow=0,Quality=1,CockpitFov=94,Motion=1,Hands=1;
     int32 SessionLight=0, FinishWetness=INDEX_NONE;
     void ReleaseControls();

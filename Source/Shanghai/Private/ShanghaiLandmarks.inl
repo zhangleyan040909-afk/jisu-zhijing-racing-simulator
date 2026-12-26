@@ -187,10 +187,14 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
     {
         const double S = shsim::RaceControl::gridStation(Slot+1)+2.45;
         const double Y = shsim::RaceControl::gridLane(Slot+1);
-        const auto Nose = Circuit.at(S+.55), Side = Circuit.at(S-.4);
-        White.Box(At(Nose,Y,.019),{.07,1.21,.006},Nose.yaw);
+        // Thin painted lines follow local camber at all four corners.
+        auto Stroke=[&](double From,double To,double L,double R) {
+            const auto A=Circuit.at(S+From), B=Circuit.at(S+To);
+            White.Quad(At(A,Y+L,.003),At(A,Y+R,.003),At(B,Y+R,.003),At(B,Y+L,.003),FVector::UpVector);
+        };
+        Stroke(.48,.62,-1.21,1.21);
         for (double Sign : {-1.,1.})
-            White.Box(At(Side,Y+1.15*Sign,.019),{.88,.06,.006},Side.yaw);
+            Stroke(-1.28,.48,1.15*Sign-.06,1.15*Sign+.06);
     }
     const auto Line = Circuit.at(0.);
     const FVector Front(-FMath::Cos(Line.yaw),-FMath::Sin(Line.yaw),0);
@@ -325,9 +329,9 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
     {
         const double X=(J-3.)/3.;
         const double Noise=FMath::Cos(Seed+J*4.3);
-        const double Tip=J%2 ? 1. : .39;
-        Vertex(X,.82+.34*Tip-.55*X*X+.29*Noise,
-            Lift+.61*Tip-.56*X*X+.39*Noise,Out*.83+Up*(.48+.41*Tip)+Side*(.74*X+.21*Noise));
+        const double Tip=J%2 ? 1. : .82;
+        Vertex(X,.82+.34*Tip-.55*X*X+.16*Noise,
+            Lift+.61*Tip-.56*X*X+.19*Noise,Out*.83+Up*(.48+.41*Tip)+Side*(.74*X+.21*Noise));
         if(J>0)Skin.Indices.Append({Root,Root+J+1,Root+J,Root,Root+J,Root+J+1});
     }
 }

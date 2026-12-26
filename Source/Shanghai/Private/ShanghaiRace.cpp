@@ -346,9 +346,10 @@ void AShanghaiCar::ShowClay(bool bEnabled)
 
 void AShanghaiCar::AdjustCamera()
 {
-    for(int32 I=69;I<=71;++I) SteeringWheel->SetMeshSectionVisible(I,InCockpit() && Hands);
-    for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(InCockpit() && Hands);
-    if(InCockpit()) PoseForearms();
+    const bool bDriver=!bGarage && Hands && !bClay;
+    for(int32 I=69;I<=71;++I) SteeringWheel->SetMeshSectionVisible(I,bDriver);
+    for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(bDriver);
+    if(bDriver) PoseForearms();
     Body->SetMeshSectionVisible(8,InCockpit());
     Body->SetMeshSectionVisible(32,InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
@@ -412,6 +413,7 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
 
 void AShanghaiCar::StartDrive(int32 Mode)
 {
+    bPhoto=false;
     WheelController.Suspend();
     ShowClay(false);
     bGarage = false;
@@ -507,6 +509,7 @@ void AShanghaiCar::ApplyPose()
 #include "ShanghaiOpening.inl"
 #include "ShanghaiPreferences.inl"
 #include "Tests/ShanghaiKeyboard.inl"
+#include "ShanghaiPhoto.inl"
 
 void AShanghaiCar::ReleaseControls()
 {
@@ -535,6 +538,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         DeltaSeconds=1.f/60.f;
         KeyboardReview(PC);
     }
+    if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
     if(bGarage)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};

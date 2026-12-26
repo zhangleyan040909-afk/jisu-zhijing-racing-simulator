@@ -38,10 +38,13 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     if(Frame==96 || Frame==99) Key(EKeys::F2,Frame==96);
     if(Frame==103 || Frame==105) Key(EKeys::Left,Frame==103);
     if(Frame==111 || Frame==113) Key(EKeys::Enter,Frame==111);
-    if(Frame==126) {
+    if(Frame==119 || Frame==121 || Frame==140 || Frame==142) Key(EKeys::F3,Frame==119 || Frame==140);
+    if(Frame==127 || Frame==129) Key(EKeys::F9,Frame==127);
+    if(Frame==134 && !bPhoto) { Write(TEXT("FAIL photo mode")); return; }
+    if(Frame==152) {
         const bool Ok=FMath::Abs(TapTime-.1)<.005 && TapPeak>.45 && TapPeak<2. &&
             HoldPeak>12. && FMath::Abs(Deg)<.12 && Drive.keyHoldSeconds()==0. &&
-            !bSettings && Drive.keyResponse==0;
+            !bSettings && !bPhoto && Drive.keyResponse==0;
         Write(FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d"),
             Ok?TEXT("PASS"):TEXT("FAIL"),TapTime*1000.,TapPeak,HoldPeak,Deg,Drive.keyResponse));
     }

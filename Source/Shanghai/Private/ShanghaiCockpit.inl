@@ -292,7 +292,7 @@ void AShanghaiCar::UpdateCockpit()
         ? .5*FMath::Clamp(WheelLock,180.f,900.f)*Sim.steering/shsim::Vehicle::rackLock
         : FMath::Clamp(FMath::RadiansToDegrees(Sim.steering)*5.2,-145.,145.);
     SteeringWheel->SetRelativeRotation(FRotator(-15.,0.,RollDegrees));
-    if(InCockpit()) PoseForearms();
+    if(!bGarage && Hands && !bClay) PoseForearms();
     auto Show=[this](int32 Section,bool bVisible)
     {
         if(SteeringWheel->IsMeshSectionVisible(Section)!=bVisible)

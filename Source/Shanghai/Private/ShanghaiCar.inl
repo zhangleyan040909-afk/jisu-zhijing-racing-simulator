@@ -1020,30 +1020,30 @@ void AShanghaiCar::BuildCar(bool bRival)
         FlapClock=Drive.run.clock;
     }
 
-    // One wide rear feed, split with slight overlap. The right vector of the rear
-    // camera points left, so reverse the texture horizontally on the mirror glass.
-    TArray<FVector> GlassPoints, GlassNormals;
-    TArray<FVector2D> GlassUV;
-    TArray<int32> GlassTriangles;
-    for (double Side : {-1.,1.})
+    // Separate viewpoints are offset by the distance between mirror housings.
+    // Each lens looks slightly outboard. Flip the feed once on the glass.
+    if(!bRival) for (double Side : {-1.,1.})
     {
-        const int32 First=GlassPoints.Num();
+        TArray<FVector> GlassPoints, GlassNormals;
+        TArray<FVector2D> GlassUV;
+        TArray<int32> GlassTriangles;
         for (int32 I=0; I<24; ++I)
         {
             const double T=I*UE_DOUBLE_PI/12.;
             const double Y=FMath::Sin(T), Z=FMath::Cos(T);
             GlassPoints.Emplace(18.22,Side*56.9+9.15*Y,72.7+3.22*Z);
             GlassNormals.Emplace(-1,0,0);
-            GlassUV.Emplace(.5-Side*.205-Y*.273,.50-Z*.39);
+            GlassUV.Emplace(.5-Y*.49,.50-Z*.49);
         }
         for(int32 K=1; K<23; ++K)
-            GlassTriangles.Append({First,First+K+1,First+K});
+            GlassTriangles.Append({0,K+1,K});
+        const int32 GlassSlot=Side<0.?8:32;
+        Body->CreateMeshSection_LinearColor(GlassSlot,GlassPoints,GlassTriangles,GlassNormals,GlassUV,
+            TArray<FLinearColor>(),TArray<FProcMeshTangent>(),false,false);
+        auto* Reflector=UMaterialInstanceDynamic::Create(MirrorPaint,Body);
+        Reflector->SetTextureParameterValue(TEXT("ViewFeed"),Side<0.?RearFeed.Get():RightMirrorFeed.Get());
+        Body->SetMaterial(GlassSlot,Reflector);
     }
-    Body->CreateMeshSection_LinearColor(8,GlassPoints,GlassTriangles,GlassNormals,GlassUV,
-        TArray<FLinearColor>(),TArray<FProcMeshTangent>(),false,false);
-    auto* Reflector=UMaterialInstanceDynamic::Create(MirrorPaint,Body);
-    Reflector->SetTextureParameterValue(TEXT("ViewFeed"),RearFeed);
-    Body->SetMaterial(8,Reflector);
 
     // Section 3 remains the dynamically recoloured tyre mark.
     for (int32 Index=0; Index<Wheels.Num(); ++Index)
