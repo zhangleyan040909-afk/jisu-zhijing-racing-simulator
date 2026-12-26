@@ -289,6 +289,39 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
     }
 
+    // The three open team bays form a deeper room than the adjacent shallow
+    // garages. Wrap the service yard behind the workshop, not across its
+    // entrance. The live room reaches D=37.31 and X=-22.65..16.65 relative to
+    // the box, so the permanent walls stay clear even during the walk-in shot.
+    {
+        const auto BoxAxis=Circuit.at(shsim::Session::boxS);
+        const FVector LongAxis(FMath::Cos(BoxAxis.yaw),FMath::Sin(BoxAxis.yaw),0.);
+        const FVector BackAxis(-LongAxis.Y,LongAxis.X,0.);
+        const FVector Base=At(BoxAxis,24.,0.)-LongAxis*3.;
+        auto ReturnPanel=[&](FSurface& Mat,double X,double D,double H,double Width,double Depth,double Height)
+        {
+            Mat.Box(Base+LongAxis*X+BackAxis*(D-24.)+Up*H,{Width,Depth,Height},BoxAxis.yaw);
+        };
+        ReturnPanel(Navy,0.,38.31,3.15,21.83,.21,3.48);
+        ReturnPanel(Navy,0.,35.26,6.39,21.84,3.26,.134);
+        for(double Sign:{-1.,1.})
+        {
+            ReturnPanel(Navy,Sign*20.84,28.94,3.11,.87,9.42,3.39);
+            ReturnPanel(Aluminium,Sign*20.84,19.49,3.06,.88,.084,3.12);
+            ReturnPanel(Cherry,Sign*20.84,19.39,4.76,.89,.034,.11);
+        }
+        for(int32 J=-3;J<=3;++J)
+        {
+            const double X=J*5.69;
+            ReturnPanel(Crystal,X,38.,3.04,2.68,.046,1.36);
+            ReturnPanel(Pearl,X,37.93,4.46,2.69,.057,.062);
+            ReturnPanel(Aluminium,X,37.93,1.67,2.69,.057,.052);
+            ReturnPanel(Cherry,X,37.93,.42,2.8,.06,.083);
+            for(double Sign:{-1.,1.})
+                ReturnPanel(Navy,X+Sign*.91,37.879,3.05,.051,.05,1.31);
+        }
+    }
+
     // The opposite ribbon after T15 leaves little room for the pit-side
     // bank at T14. End it ahead of the bend and use a shallower cross-section.
     // Each longitudinal row has 13 independent masts within a 288 m run.
