@@ -7,6 +7,7 @@
 | 目标 | 源码 | 安装与运行 |
 |---|---|---|
 | 当前开发 | 私有仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
+| 4.0.0 上赛与四轮动力学 | [构建提交 d9256b4](https://github.com/zhangleyan040909-afk/project-shanghai/tree/d9256b44b959015b94201a5e07b384dfc40ef4a3) · [验收记录](v4.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v4.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 3.0.0 驾驶与光影 | [交付提交 8c278a1](https://github.com/zhangleyan040909-afk/project-shanghai/tree/8c278a19d25974d0d7a81a7f5ed8492fa3d99f31) · [验收记录](v3.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v3.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 2.0.0 上海比赛周末 | [构建提交 38722a5](https://github.com/zhangleyan040909-afk/project-shanghai/tree/38722a570b69a99403b208398c99bb728a9f0c6e) · [验收记录](v2.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v2.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 1.1.0 三车与上赛道 | [构建提交 008dc3d](https://github.com/zhangleyan040909-afk/project-shanghai/tree/008dc3d77b955c8823765050ebf9ecfa1128ad3c) · [验收记录](v1.1.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v1.1.0)。解压入口为 `Shanghai/Shanghai.exe` |
@@ -14,11 +15,11 @@
 | 1.0.0 比赛周末 | [v1.0.0](https://github.com/zhangleyan040909-afk/project-shanghai/tree/v1.0.0) | [ZIP 和校验文件](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v1.0.0)。解压入口为 `Windows/Shanghai.exe` |
 | 开场独立试驾版 RC1 | [私有归档分支](https://github.com/zhangleyan040909-afk/project-shanghai/tree/archive/first-drive-rc1) | [公开试驾下载页](https://zhangleyan040909-afk.github.io/shanghai-first-drive/) 和 [RC1 附件](https://github.com/zhangleyan040909-afk/shanghai-first-drive/releases/tag/v1.0.0-rc1) |
 
-只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 3.0.0 时，可用已登录的 GitHub CLI 和 PowerShell 7。
+只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 4.0.0 时，可用已登录的 GitHub CLI 和 PowerShell 7。
 
 ```powershell
-gh release download v3.0.0 -R zhangleyan040909-afk/project-shanghai -p "Shanghai-3.0.0-Win64.zip" -p "SHA256SUMS.txt"
-$zip = "Shanghai-3.0.0-Win64.zip"
+gh release download v4.0.0 -R zhangleyan040909-afk/project-shanghai -p "Shanghai-4.0.0-Win64.zip" -p "SHA256SUMS.txt"
+$zip = "Shanghai-4.0.0-Win64.zip"
 $expected = (Get-Content SHA256SUMS.txt | Where-Object { $_.EndsWith("  $zip") }) -split "\s+"
 if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[0]) { throw "Checksum mismatch" }
 Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
@@ -27,7 +28,7 @@ Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
 ## 目录与保留范围
 
 - `Source`、`Content`、`Config`、`Build`、`ThirdParty`、`Tools`、`Tests`、`Docs` 和工程入口由 Git 管理。UE 的材质、品牌图和声音资产仍放在 `Content`，维持游戏内引用。
-- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版/3.0.0`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
+- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版/4.0.0`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
 - 编辑器、编译工具、NSIS、预览用的 Zig 和 raylib 留在本机。保留项目的 `.git`、`.local/tools`、`.local/distribution`、`Saved/Config`、遥测、存档、测试证据及原始创作文件。
 - 停止游戏、编辑器和构建后，可按实际需要清理 `Intermediate`、`DerivedDataCache`、`.local/DDC`、`Saved/Cooked`、`Saved/StagedBuilds` 和着色器缓存。下次编译和烘焙会重建。不要整目录删除 `.local`、`Saved` 或 `Builds`。
 

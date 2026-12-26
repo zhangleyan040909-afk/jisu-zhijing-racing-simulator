@@ -2,18 +2,18 @@
 
 上海国际赛车场单人方程式模拟器，开发平台为 Windows x64 和 Unreal Engine 5.9。
 
-**UE v3.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [私有发行版](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v3.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v4.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [私有发行版](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v4.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
 
-**键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。F3 进入摄影模式，F9 保存，F3 或 Esc 返回。
+**键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。S 制动会随轴荷和抓地逐步调压。F3 进入摄影模式，F4 切换围场、水上会所、主直道和本车，F9 保存，F3 或 Esc 返回。
 
-[3.0 三车实机画面和短按前后对比](Docs/v3.0.md) · [2.0 验收](Docs/v2.0.md) · [开场与发行提案](Docs/Opening/README.md) · [版本、空间管理与恢复](Docs/Releases.md) · [驾驶手册](Docs/FirstDrive.md)
+[4.0 赛道实拍和驾驶验收](Docs/v4.0.md) · [三车对照页，下载仓库后离线打开](Docs/Scale.html) · [3.0 三车实机画面和短按前后对比](Docs/v3.0.md) · [2.0 验收](Docs/v2.0.md) · [开场与发行提案](Docs/Opening/README.md) · [版本、空间管理与恢复](Docs/Releases.md) · [驾驶手册](Docs/FirstDrive.md)
 
 片头播放至车库后，默认选择 **6 序章 · 第一圈**。按 Enter 上车，等工程师呼叫后按 **T** 回答，W 起步。空格跳过当前片段，G 回车库，车库按 0 重播片头。也可以直接选 1 到 5 进入原有驾驶模式。
 
 在车库用 A / D 在红牛 RB20、梅赛德斯 W15 和法拉利 SF-24 之间切换，B 查看白模，Q / E 环绕。外形参考 2024 年发布车，调校为游戏模拟值。按 **4** 参加排位和三圈正赛，按 **5** 直接从末位发车，Enter 确认。1、2、3 分别为计时圈、后直道和换胎练习。W 加速，S 制动，A / D 转向，C 切换座舱，F 开关镜头惯性，H 开关遥测，G 返回车库。F2 打开设置。按 M 在软、中、硬、半雨和全雨胎间选择，P 请求或取消进站，L 开关限速。更多操作见 [中文驾驶手册](Docs/FirstDrive.md)。
 
-![红牛 RB20 主直道实机画面](Docs/Images/V30-RB20Day.png)
-![上海站主看台与维修区](Docs/Images/V30-Overpass.png)
+![红牛 RB20 主直道实机画面](Docs/Images/V40-RB20Day.png)
+![上海站主看台与维修区](Docs/Images/V40-TowerView.png)
 
 [进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
 
