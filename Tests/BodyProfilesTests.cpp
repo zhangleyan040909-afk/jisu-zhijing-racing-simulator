@@ -18,6 +18,22 @@ int main() {
         require(duct.y+duct.halfWidth*(1+std::abs(duct.taper))<.90, "sidepod envelope");
         require(style.tail.halfSpan+.016 < chassis.track*.5-.192, "rear wing vs rear tyre");
         require(style.nose.height-style.nose.halfDepth>.075, "nose clearance");
+        const NoseLoft nose(style);
+        require(nose.rings.front().x==1.702 && nose.rings.front().width==style.nose.waist+.022,
+                "bulkhead registration");
+        for(std::size_t j=0;j<nose.rings.size();++j){
+            const auto& ring=nose.rings[j];
+            require(ring.z>ring.height+.065 && ring.z+ring.height<.56 &&
+                    ring.width>.009 && ring.width<.21 && ring.round>.3 && ring.round<1.,
+                    "nose skin bounds");
+            if(j){
+                const auto& prev=nose.rings[j-1];
+                require(ring.x>prev.x && ring.width<prev.width && ring.height<prev.height &&
+                        ring.z<prev.z && ring.width+std::hypot(.36,.153)<chassis.track*.5,
+                        "nose taper, orientation and wheel envelope");
+            }
+        }
+        require(nose.rings.back().x<wing.sample(0.,0,false).x,"nose stays behind mainplane");
         require(wing.blades==4,"four-element front wing");
         for (int blade=0;blade<wing.blades;++blade) {
             for (int n=0;n<=100;++n) {
@@ -95,6 +111,16 @@ int main() {
             }
         }
     }
+    for(int j=0;j<=40;++j){
+        const auto p=HaloPoint::at(j/40.);
+        require(p.z>=.68 && p.z<=1.001 && p.y>=0. && p.y<=.31,"halo section bounds");
+        if(j) {
+            const auto a=HaloPoint::at((j-1)/40.);
+            require(p.x>a.x && std::hypot(p.x-a.x,p.y-a.y,p.z-a.z)>.008,"regular halo rail");
+        }
+        if(j==40)require(p.y==0. && p.x==.163 && p.z==.922, "halo front post alignment");
+    }
+    std::printf("PASS: 99 sculpted nose rings, 41 halo stations\n");
     for(bool front:{true,false}){
         const auto pack=brakes(front);
         require(pack.discRadius+pack.caliperExtra<pack.barrel,"radial caliper clearance");
