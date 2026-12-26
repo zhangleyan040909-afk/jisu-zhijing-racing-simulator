@@ -23,7 +23,7 @@ try {
     }
     Add-Type -AssemblyName System.Drawing
     $frames = @{}
-    foreach ($name in 'Garage','Track','Cockpit','PitEntry','Service') {
+    foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)
@@ -46,7 +46,7 @@ try {
         $delta += [Math]::Abs($frames.Track[$i] - $frames.Cockpit[$i])
     }
     if (($delta/$frames.Track.Count) -lt 2) { throw 'Track and cockpit images look identical.' }
-    Write-Host "UE capture passed. Inspect the five images in $folder"
+    Write-Host "UE capture passed. Inspect $($frames.Count) images in $folder"
 } finally {
     [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',$oldCache)
 }

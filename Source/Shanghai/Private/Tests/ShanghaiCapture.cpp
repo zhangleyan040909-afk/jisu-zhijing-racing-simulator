@@ -17,10 +17,29 @@ void AShanghaiCar::CaptureDrive()
             FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ShanghaiCapture"),FString(Name)+TEXT(".png")));
         FScreenshotRequest::RequestScreenshot(File, false, false);
     };
-    if (CaptureFrame==90) Shot(TEXT("Garage"));
+    if (CaptureFrame==48) Shot(TEXT("Garage"));
+    if (CaptureFrame==50)
+    {
+        OrbitAngle = 132.;
+        SelectSetup(1);
+    }
+    if (CaptureFrame==64) Shot(TEXT("Silver"));
+    if (CaptureFrame==66)
+    {
+        OrbitAngle = 83.;
+        OrbitHeight = 135.;
+        SelectSetup(2);
+    }
+    if (CaptureFrame==80) Shot(TEXT("Scarlet"));
+    if (CaptureFrame==82)
+    {
+        OrbitAngle = -46.;
+        OrbitHeight = 340.;
+        ShowClay(true);
+    }
+    if (CaptureFrame==98) Shot(TEXT("Clay"));
     if (CaptureFrame==100)
     {
-        SelectSetup(2);
         StartDrive(0);
     }
     if (CaptureFrame>=100 && CaptureFrame<175)
