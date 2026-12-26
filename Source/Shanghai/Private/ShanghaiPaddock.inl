@@ -134,26 +134,10 @@ void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Re
                 }
         }
 
-        // Keep the inscription on a narrow fascia below the ribbon windows.
-        constexpr int32 Glyphs[][7] = {
-            {15,16,16,14,1,1,30}, {17,17,17,31,17,17,17}, {14,17,17,31,17,17,17},
-            {17,25,25,21,19,19,17}, {15,16,16,23,17,17,14}, {17,17,17,31,17,17,17},
-            {14,17,17,31,17,17,17}, {31,4,4,4,4,4,31}
-        };
+        // Solid backing for the continuous letterforms in Galleries::Detail.
+        // Omit the old pixel text hidden behind the raised enamel face.
         const FVector Band=Origin+Along*(3.6*Sign-17.9)+Up*29.37;
         Red.Box(Band,{.63,13.83,1.94},Point.yaw);
-        for(int32 I=0;I<8;++I)
-            for(int32 J=0;J<7;++J)
-                for(int32 K=0;K<5;++K)
-                {
-                    const int32 Bits=Glyphs[I][J];
-                    if (!(Bits & (16>>K))) continue;
-                    const int32 First=K;
-                    while(K<4 && (Bits&(8>>K))) ++K;
-                    const FVector A=Band-Along*.645+Across*((I*6.+First-23.5)*.493)+Up*((3.5-J)*.451);
-                    const FVector B=A+Across*((K+1-First)*.493);
-                    Skin.Quad(A,B,B-Up*.451,A-Up*.451,-Along);
-                }
     }
 }
 
@@ -215,6 +199,25 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
         {
             Mat.Quad(Roof(-6.5,0.,H0),Roof(6.5,0.,H0),Roof(6.5,0.,H1),Roof(-6.5,0.,H1),Out);
         };
+        // Aligned joints and folded returns give the 40.6 m roof an
+        // exposed edge in the aerial view, including the two open ends.
+        for (int32 I=0;I<4;++I) {
+            const double A=I*10.15,B=A+10.15;
+            const FVector Lift=Up*.032;
+            const FVector Root=Roof(-6.5,A,1.)+Lift, Tip=Roof(-6.5,B,1.)+Lift;
+            Steel.Quad(Root,Tip,Tip+Forward*.081,Root+Forward*.081,Up);
+            if(Bay==2 || Bay==28) {
+                const double Sign=Bay==2?-1.:1.;
+                const double X=Sign*6.5;
+                Skin.Quad(Roof(X,A,0.),Roof(X,B,0.),Roof(X,B,1.),Roof(X,A,1.),Forward*Sign);
+            }
+        }
+        Skin.Quad(Roof(-6.5,40.6,0.),Roof(6.5,40.6,0.),Roof(6.5,40.6,1.),Roof(-6.5,40.6,1.),-Out);
+        for(int32 I=0;I<3;++I) {
+            const double X=-6.5+I*13./3.;
+            const FVector A=Roof(X,0.,.24)+Out*.023, B=Roof(X,0.,1.)+Out*.023;
+            Steel.Quad(A,B,B+Forward*.064,A+Forward*.064,Out);
+        }
         BandFace(Skin,.24,1.);
         BandFace(Steel,.11,.24);
         BandFace(Red,0.,.11);

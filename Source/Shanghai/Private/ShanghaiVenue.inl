@@ -4,6 +4,7 @@
 #include "ShanghaiSpectators.inl"
 #include "ShanghaiPavilions.inl"
 #include "ShanghaiGalleries.inl"
+#include "ShanghaiStraight.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint)
 {
@@ -123,6 +124,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Facing(-Along.Y,Along.X,0);
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
+        ShanghaiStraight::Facades(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         // Repeating fascia, recessed lettering and a thin steel return. Keep
         // the original wall and its collision plane at exactly 13 metres.
         if(Bay%4<2)
@@ -152,7 +154,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         for(double D:{-5.65,-2.82,0.,2.82,5.65})
         {
             Aluminium.Box(Point(D,18.89,9.16),{.043,.081,.755},P.yaw);
-            Pearl.Box(Point(D,18.26,12.08),{.53,.25,.046},P.yaw);
+            Pearl.Quad(Point(D-.53,18.01,11.986),Point(D+.53,18.01,11.986),
+                       Point(D+.53,18.51,11.986),Point(D-.53,18.51,11.986),-Up);
         }
         Crystal.Box(Point(0.,18.91,8.72),{6.39,.035,.33},P.yaw);
         Aluminium.Box(Point(0.,18.86,9.91),{6.47,.066,.041},P.yaw);
@@ -185,13 +188,15 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 Seat.Quad(Foot-Along*.264,Foot+Along*.264,Top+Along*.242,Top-Along*.242,Facing);
             }
             if(Row==6)continue;
-            for(int32 Step=0;Step<4;++Step)
+            // Each 1.32 m terrace rises in seven shorter steps. Start
+            // at the front edge so the next terrace cannot bury the run.
+            constexpr double Rise=1.32/7., Run=1.45/7.;
+            for(int32 Step=0;Step<7;++Step)
             {
-                const double R=Step*.3625;
-                const FVector L=Point(5.78,D+.21-R,H+(Step+1)*.33);
+                const FVector L=Point(5.78,D+.725-Step*Run,H+(Step+1)*Rise);
                 const FVector B=L+Along*.69;
-                Aluminium.Quad(L-Up*.33,B-Up*.33,B,L,Facing);
-                Pearl.Quad(L,B,B-Facing*.366,L-Facing*.366,Up);
+                (Step==0?Amber:Aluminium).Quad(L-Up*Rise,B-Up*Rise,B,L,Facing);
+                Pearl.Quad(L,B,B-Facing*Run,L-Facing*Run,Up);
             }
         }
         if (Bay%2==0) Flag(Point(-5.7,-23.26,8.63),Along,Facing,Bay);
@@ -212,8 +217,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 Mark(Navy,X,19.797,.39+K*.62,2.6,.014);
             for (double Edge : {-1.,1.})
             {
-                Pearl.Box(Point(X+Edge*2.54,19.78,2.07),{.053,.07,1.88},P.yaw);
-                Jade.Box(Point(X+Edge*2.36,19.76,2.07),{.039,.072,1.88},P.yaw);
+                ShanghaiStraight::Cap(Pearl,Point(X+Edge*2.54,19.71,2.07),Along*.053,Up*1.88,Facing*.14);
+                ShanghaiStraight::Cap(Jade,Point(X+Edge*2.36,19.688,2.07),Along*.039,Up*1.88,Facing*.17);
             }
             Pearl.Box(Point(X,19.03,5.48),{1.49,.026,.042},P.yaw);
             // Two-digit garage number, read left-to-right from the pit apron.
@@ -235,8 +240,10 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
         for (int32 K=-4; K<=4; ++K)
         {
-            Pearl.Box(Point(K*1.44,18.041,7.3),{.024,.046,.71},P.yaw);
-            Navy.Box(Point(K*1.44,19.97,10.29),{.023,.19,1.86},P.yaw);
+            // Three visible faces of the pressure cap. The glass occupies
+            // the back and the slab hides both ends of each mullion.
+            ShanghaiStraight::Cap(Pearl,Point(K*1.44,17.995,7.3),Along*.024,Up*.71,Facing*.09);
+            ShanghaiStraight::Cap(Navy,Point(K*1.44,19.78,10.29),Along*.023,Up*1.86,Facing*.38);
         }
         Pearl.Box(Point(0.,18.018,7.14),{6.44,.047,.032},P.yaw);
         Navy.Box(Point(0.,17.854,12.22),{6.44,.17,.089},P.yaw);
@@ -253,7 +260,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         for(int32 J=-4;J<=4;++J)
         {
             const double X=J*1.398;
-            Pearl.Box(Point(X,18.79,6.321),{.093,.68,.038},P.yaw);
+            ShanghaiStraight::Cap(Pearl,Point(X,18.79,6.283),Along*.093,Facing*.68,Up*.076);
             if(J%2==0)
                 VenueBrace(Navy,Point(X,19.79,5.34),Point(X,18.06,6.32),.061);
         }
