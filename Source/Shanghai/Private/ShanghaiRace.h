@@ -114,7 +114,7 @@ private:
     void AdvanceSelect(float Dt,bool bFinish);
     void ClearCineLens();
     void DirectCamera();
-    void Garage(bool bReplay);
+    void Garage(bool bReplay,bool bContinueSound=false);
     void BeginBoarding();
     void AdvanceOpening(float Dt, bool bSkip);
     void OpeningReview();

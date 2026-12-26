@@ -1,5 +1,5 @@
 // The opening and the race share the same vehicle, circuit and camera.
-void AShanghaiCar::Garage(bool bReplay)
+void AShanghaiCar::Garage(bool bReplay,bool bContinueSound)
 {
     ClearCineLens();
     bShortIntro=bModeList=false;
@@ -10,7 +10,7 @@ void AShanghaiCar::Garage(bool bReplay)
     WheelController.Suspend();
     DriverView={};
     StopRumble();
-    RaceAudio->ResetDrive();
+    if(!bContinueSound) RaceAudio->ResetDrive();
     Race={};
     Drive.wetness=WetTarget=0.;
     bHolding=false;
@@ -50,7 +50,8 @@ void AShanghaiCar::AdvanceOpening(float Dt,bool bSkip)
             GConfig->SetBool(TEXT("Shanghai.Driver"),TEXT("FirstLightSeen"),true,GGameUserSettingsIni);
             GConfig->Flush(false,GGameUserSettingsIni);
         }
-        Garage(false);
+        Garage(false,!bSkip);
+        RaceAudio->Intro(22.f);
         return;
     }
     if(Screen!=S::Opening && (bSkip || Intro>=38.f))

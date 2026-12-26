@@ -575,11 +575,12 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         DeltaSeconds=1.f/60.f;
         KeyboardReview(PC);
     }
-    if(Screen==EDriveScreen::Select && (PC->WasInputKeyJustPressed(EKeys::F2)||PC->WasInputKeyJustPressed(EKeys::F3)))
+    if(Screen==EDriveScreen::Select && (PC->WasInputKeyJustPressed(EKeys::F2)||PC->WasInputKeyJustPressed(EKeys::F3) ||
+        PC->WasInputKeyJustPressed(EKeys::Gamepad_RightThumbstick)))
         AdvanceSelect(0.f,true);
     if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
-    if(bGarage)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
+    if(Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
     const bool Accept=Press(EKeys::Enter)||Press(EKeys::Gamepad_FaceButton_Bottom);
     if (Press(EKeys::V)) RaceAudio->ToggleMute();
@@ -622,6 +623,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             RequestCar(1);
         if (ChosenMode != INDEX_NONE) {Practice=ChosenMode; bModeList=false;}
         AdvanceSelect(DeltaSeconds,Accept || Press(EKeys::LeftMouseButton));
+        RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
         RaceAudio->Intro(22.f);
         AnimateStage(DeltaSeconds,-1.f);
         if (Accept || Press(EKeys::LeftMouseButton))
