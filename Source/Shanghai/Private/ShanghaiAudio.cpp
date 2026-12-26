@@ -15,7 +15,7 @@ void UShanghaiAudio::BeginPlay()
     if (GetWorld()->GetNetMode() == NM_DedicatedServer) return;
 
     Stream = NewObject<USoundWaveProcedural>(this);
-    Stream->NumChannels = 1;
+    Stream->NumChannels = 2;
     Stream->SetSampleRate(shsim::sound::rate, false);
     Stream->Duration = INDEFINITELY_LOOPING_DURATION;
     Stream->bLooping = false; // The FIFO supplies continuous PCM.
@@ -63,6 +63,7 @@ void UShanghaiAudio::ResetDrive()
     shsim::sound::Mixer Clean;
     Clean.voice.swap(Mixer.voice);
     Mixer = MoveTemp(Clean);
+    Scene=shsim::sound::AcousticScene{};
     Previous = shsim::Session{};
     ActiveCue = -1;
     bCheckRequested = true;
@@ -163,11 +164,27 @@ void UShanghaiAudio::DetectCall(const shsim::Drive& Drive)
     }
 }
 
+void UShanghaiAudio::SetScene(bool bCab,int32 CarID,float EngineGain,float CrowdGain,float RadioGain)
+{
+    bSeated=bCab;
+    Mixer.profile=CarID;
+    Scene.effects=EngineGain*EngineGain;
+    Scene.ambience=CrowdGain*CrowdGain;
+    Scene.voice=RadioGain*RadioGain;
+    Scene.quietField();
+}
+void UShanghaiAudio::SetRival(int32 Id,double Ahead,double Right,double RelativeSpeed,double Speed)
+{
+    Scene.rival(Id,Ahead,Right,RelativeSpeed,Speed);
+}
+
 void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
 {
     bIntro = false;
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
+    Mixer.profile=Drive.paint;
+    Scene.venue(Drive.road.s,Drive.wetness,Drive.car.floorContact,bSeated);
     Mixer.setGear(Drive.car.gear);
     Mixer.roadContact(Drive.kerbSound, Drive.looseSound);
     const double Duration = shsim::Session::serviceTicks / shsim::Session::hz;
@@ -190,21 +207,29 @@ void UShanghaiAudio::QueueSound(const shsim::Drive* Snapshot, float IntroSeconds
     // One producer on the game thread. QueueAudio copies the PCM16 bytes.
     // Fill at most 64 ms per tick, even if the audio device is unavailable.
     constexpr int32 Frames = 512;
-    constexpr int32 BytesPerBlock = Frames * static_cast<int32>(sizeof(int16));
+    constexpr int32 BytesPerBlock = Frames * 2 * static_cast<int32>(sizeof(int16));
     constexpr int32 TargetBytes = BytesPerBlock * 6;
     const int32 Queued = FMath::Max(0, Stream->GetAvailableAudioByteCount());
-    float Signal[Frames];
-    int16 Pcm[Frames];
+    float Signal[2*Frames];
+    int16 Pcm[2*Frames];
     for (int32 Buffered=Queued; Buffered<TargetBytes; Buffered+=BytesPerBlock)
     {
         if (Snapshot)
         {
-            Mixer.render(Signal, Frames, static_cast<float>(Snapshot->car.rpm),
+            Scene.render(Mixer,Signal, Frames, static_cast<float>(Snapshot->car.rpm),
                          static_cast<float>(Snapshot->car.speed), static_cast<float>(Snapshot->input.throttle),
                          static_cast<float>(Snapshot->car.slip));
         }
-        else Mixer.renderIntro(Signal, Frames, IntroSeconds);
-        for (int32 I=0; I<Frames; ++I) Pcm[I] = static_cast<int16>(Signal[I]*32767.f);
+        else
+        {
+            Mixer.renderIntro(Signal, Frames, IntroSeconds);
+            for(int32 I=Frames-1;I>=0;--I)
+            {
+                const float Value=Signal[I]*Scene.ambience;
+                Signal[2*I]=Signal[2*I+1]=Value;
+            }
+        }
+        for (int32 I=0; I<2*Frames; ++I) Pcm[I] = static_cast<int16>(Signal[I]*32767.f);
         Stream->QueueAudio(reinterpret_cast<const uint8*>(Pcm), BytesPerBlock);
     }
     if (!bMuted && !Output->IsPlaying()) Output->Play();

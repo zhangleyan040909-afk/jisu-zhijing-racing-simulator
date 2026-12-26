@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "Sim/RaceSound.h"
+#include "Sim/AcousticScene.h"
 #include "Sim/Prologue.h"
 #include "ShanghaiAudio.generated.h"
 
@@ -19,6 +19,8 @@ class SHANGHAI_API UShanghaiAudio : public UActorComponent
 public:
     void UpdateDrive(const shsim::Drive& Drive);
     void Intro(float Seconds);
+    void SetScene(bool bCab,int32 CarID,float EngineGain,float CrowdGain,float RadioGain);
+    void SetRival(int32 Id,double Ahead,double Right,double RelativeSpeed,double Speed);
     static const TCHAR* Caption(int32 Cue, bool bChinese = false);
     void Reply() { bReplyRequested = true; }
     void ResetDrive();
@@ -35,6 +37,8 @@ private:
     UPROPERTY(Transient) TObjectPtr<USoundWaveProcedural> Stream;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Output;
     shsim::sound::Mixer Mixer;
+    shsim::sound::AcousticScene Scene;
+    bool bSeated=false;
     shsim::Session Previous;
     bool bCheckRequested = true;
     bool bMuted = false;
