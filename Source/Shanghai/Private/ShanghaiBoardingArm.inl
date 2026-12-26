@@ -1,3 +1,5 @@
+#include "ShanghaiStep.inl"
+
 // Separate left hand for the climb over the rail. The driver's two racing
 // gloves keep their steering-wheel attachment throughout the transition.
 void AShanghaiCar::BuildBoardingArm()
@@ -80,16 +82,22 @@ void AShanghaiCar::BuildBoardingArm()
     ShanghaiCoachwork::Loft(Upper,{{-.041,0,0,.027,.028},{-.013,0,0,.055,.057},
         {.051,0,0,.058,.057},{.145,0,0,.064,.066},{.287,0,0,.075,.073},{.403,0,0,.066,.068}});
     Upper.Upload(BoardingArm[3],0,nullptr,FLinearColor::White);
+    ShanghaiStep::Build(this,BoardingArm);
 }
 
 void AShanghaiCar::PoseBoardingHand()
 {
-    if(BoardingArm.Num()!=4)return;
+    if(BoardingArm.Num()!=10)return;
+    const bool Boarding=Screen==EDriveScreen::Walk && bGarage;
+    ShanghaiStep::Pose(BoardingArm,Forearms,Intro,Boarding && Hands && !bClay);
+    // A removable rim clears the opening before the driver's boots enter.
+    const bool Rim=!(Boarding && Intro>=24.55f);
+    if(SteeringWheel->IsVisible()!=Rim)SteeringWheel->SetVisibility(Rim);
     const bool Visible=Screen==EDriveScreen::Walk && bGarage && Hands && !bClay &&
         Intro>26.90f && Intro<29.77f;
     if(BoardingArm[0]->IsVisible()!=Visible)
     {
-        for(auto& Part:BoardingArm) Part->SetVisibility(Visible);
+        for(int32 I=0;I<4;++I)BoardingArm[I]->SetVisibility(Visible);
         if(Visible)for(int32 K=0;K<4;++K)
         {
             auto* Palette=K<2 ? GripHands[0].Get() : Forearms[0].Get();
@@ -110,7 +118,9 @@ void AShanghaiCar::PoseBoardingHand()
     const FVector Rest=Eye.TransformPosition(FVector(28.,-53.,-33.));
     const FVector Position=FMath::Lerp(Contact,Rest,Out)+FVector(0,0,29.*Out*(1.-Out));
     FRotator Rotation=(Rail(T+.002)-Rail(T-.002)).Rotation();
-    Rotation.Roll=Out*24.;
+    // Compress the wrist against the rail as the right leg takes weight.
+    const double Load=shsim::ingress::ease(Intro,27.68,28.18)*(1.-shsim::ingress::ease(Intro,28.42,28.85));
+    Rotation.Roll=Out*24.-4.8*Load;
     const FTransform Glove(Rotation,Position);
     BoardingArm[0]->SetRelativeLocationAndRotation(Position,Rotation);
     BoardingArm[1]->SetRelativeLocationAndRotation(Glove.TransformPosition(FVector(0,0,4.1)),

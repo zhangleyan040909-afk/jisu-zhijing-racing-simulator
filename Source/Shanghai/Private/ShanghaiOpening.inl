@@ -163,16 +163,25 @@ void AShanghaiCar::DirectCamera()
                  {111.-131.*A,-17.-A,51.+15.*A},70.f);
         } else {
             // Follow the head over the near halo rail before lowering into the seat.
-            const double Reach=Blend(27.5f,29.24f), Sit=Blend(28.55f,30.4f);
-            const double A=Blend(27.5f,30.3f);
-            Lens({-16.-30.*Reach,-85.+82.*Reach,156.+20.*FMath::Sin(Reach*UE_DOUBLE_PI)-47.*Sit},
-                 {-20.+61.*A,-18.+18.*A,66.-16.*Reach+16.*Sit},float(70.+10.*A));
+            const double Reach=Blend(27.5f,29.10f),Sit=Blend(28.64f,30.38f);
+            const double Look=Blend(28.73f,30.35f),Rise=Blend(27.52f,28.42f);
+            const double Settle=bFixedView?0.:Blend(29.28f,29.57f)*(1.-Blend(29.57f,30.02f));
+            const double Weight=bFixedView?0.:FMath::Sin(Reach*UE_DOUBLE_PI);
+            Lens({-16.-35.*Reach,-85.+85.*Reach,156.+22.*Rise-76.8*Sit-1.65*Settle},
+                 {-20.-7.*Rise+71.*Look,-18.+22.*Reach-4.*Look,66.-15.*Rise+16.*Look},
+                 float(70.+9.*Reach));
+            // Roll follows the supported shoulder. The fixed view keeps a level horizon.
+            FRotator Head=Camera->GetRelativeRotation();
+            Head.Roll+=3.4*Weight-1.1*Settle;
+            Camera->SetRelativeRotation(Head);
         }
     } else if(Screen==S::Power) {
         const double A=Blend(31.45f,37.85f);
+        const double Align=1.-Blend(30.62f,31.92f);
+        const double Latch=bFixedView?0.:Blend(31.64f,31.73f)*(1.-Blend(31.73f,31.9f));
         const double Shock=bFixedView?0.:Blend(34.17f,34.35f)*(1.-Blend(34.4f,35.18f));
-        Camera->SetRelativeLocationAndRotation(FVector(-51,0,98.5+2.7*(1.-A)+.19*Shock*FMath::Sin(42.*Intro)),
-            FRotator(-18.+11.*A+.085*Shock*FMath::Sin(29.*Intro),0.,0.));
+        Camera->SetRelativeLocationAndRotation(FVector(-51.+2.3*Align-.26*Latch,0,98.5+2.7*(1.-A)+.19*Shock*FMath::Sin(42.*Intro)),
+            FRotator(-18.-13.*Align+11.*A+.085*Shock*FMath::Sin(29.*Intro),0.,0.));
         Camera->SetFieldOfView(float(79.+(CockpitFov-79.)*A));
     }
 }
@@ -220,9 +229,13 @@ void AShanghaiCar::OpeningReview()
         if(N==342) Shot(TEXT("Brace"));
         if(N==344) Shot(TEXT("Seat"));
         if(N==347) Shot(TEXT("Halo"));
+        if(N==349) Shot(TEXT("LeadBoot"));
+        if(N==352) Shot(TEXT("TrailBoot"));
         if(N==354) Shot(TEXT("Belt"));
         if(N==356) Shot(TEXT("Unhook"));
+        if(N==374) Shot(TEXT("RimLift"));
         if(N==377) Shot(TEXT("Hands"));
+        if(N==381) Shot(TEXT("Couple"));
         if(N==398) Shot(TEXT("Power"));
     }
     else if(N<504) {
