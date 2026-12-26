@@ -15,6 +15,7 @@ struct WheelState {
     double angularSpeed = 0.;      // rad/s, positive when rolling forwards
     double slipRatio = 0.;         // signed longitudinal slip, regularized near rest
     double relaxedAngle = 0.;      // carcass deflection in equivalent radians
+    double relaxedRatio = 0.;      // longitudinal carcass deflection, in slip units
     bool spinPrimed = false;       // first tick after placement matches local road speed
     static constexpr double radius = .355;
     double longitudinalForce = 0;  // N, in wheel axes
@@ -31,7 +32,8 @@ struct WheelState {
 
     void fitTyre() {
         rollingAngle = 0.;
-        angularSpeed = slipRatio = relaxedAngle = brakeLock = 0.;
+        angularSpeed = slipRatio = relaxedAngle = relaxedRatio = brakeLock = 0.;
+        slipAngle = slip = longitudinalForce = lateralForce = aligningMoment = 0.;
         spinPrimed = false;
         tyreTemp = gasTemp = 72;
         pressure = 22;
@@ -43,11 +45,18 @@ struct WheelState {
         rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/radius,6.283185307179586);
     }
 
+    // Area ~= normal force / inflation pressure. Geometry and force
+    // relaxation use the same bounded contact length at their own loads.
+    double patchHalfLength(double halfTread) const {
+        const double pa=(std::max)(pressure,1.)*6894.757;
+        return std::clamp(load/(4.*halfTread*pa),.025,.115);
+    }
+
     // Solve the longitudinal spring implicitly, then project the combined
     // contact demands onto the friction circle. Effective mass is I/r^2.
     // Drive, brake and contact are forces at the tread, not hub torques.
     double resolveSpin(double forward,double across,double drive,double brake,
-                       double budget,double stiffness,double inertia,double dt) {
+                       double budget,double stiffness,double inertia,double dt,double halfTread) {
         const double speed=std::abs(forward);
         const double reference=(std::max)(speed,3.5);
         const double h=dt*radius*radius/inertia;
@@ -56,8 +65,16 @@ struct WheelState {
         const double direction=std::clamp(forward/.5,-1.,1.);
         const double braking=brake*direction;
         slipAngle=std::atan2(across,(std::max)(speed,4.5));
+        // The shell flexes over a base travel plus an amount proportional
+        // to the footprint. An unloaded contact has no stored ground shear.
+        const double patch=patchHalfLength(halfTread);
+        const double lateralLength=.156+2.20*patch;
+        const double longitudinalLength=.047+1.25*patch;
         const double length=(std::max)(speed,5.)*dt;
-        relaxedAngle+=(slipAngle-relaxedAngle)*length/(.22+length);
+        const bool touching=load>1. && budget>0.;
+        if(!touching || (speed<.04 && std::abs(across)<.04 && std::abs(old)<.04))
+            relaxedRatio=relaxedAngle=0.;
+        if(touching)relaxedAngle+=(slipAngle-relaxedAngle)*length/(lateralLength+length);
         const double y=-stiffness*load*relaxedAngle;
         const double limit=(std::max)(1.e-6,budget);
         // Launch/exit torque aid preserves a lateral reserve when the driver
@@ -69,7 +86,14 @@ struct WheelState {
         const double available=budget*margin+std::clamp((requested-(old-forward))*.24/h,-budget,.3*budget);
         const double driveScale=drive>0. ? std::clamp(available/drive,0.,1.) : 1.;
         const double free=old+drive*driveScale*h;
-        const double x=(free-forward-h*braking)/(h+reference/(19.*(std::max)(load,1.)));
+        // Backward Euler on both wheel speed and contact shear. If
+        // k'=(m*k + (free-forward-h*(braking+Fx))/reference)/(1+m)
+        // and Fx=C*k', eliminate k' before applying the combined-slip cap.
+        // Fade stored shear at walking speed to avoid judder near a stop.
+        const double memory=longitudinalLength/length*std::clamp((speed-1.)/3.,0.,1.);
+        const double stiffnessX=19.*(std::max)(load,1.);
+        const double x=(free-forward-h*braking+reference*memory*relaxedRatio)
+                      /(h+reference*(1.+memory)/stiffnessX);
         const double ratio=std::hypot(x,y)/limit;
         const double oldSlip=(old-forward)/reference;
         const double slide=std::clamp((std::abs(oldSlip)-.12)/.70,0.,1.);
@@ -82,13 +106,20 @@ struct WheelState {
         const double next=unbraked-std::clamp(unbraked,-h*brake,h*brake);
         angularSpeed=next/radius;
         slipRatio=(next-forward)/reference;
+        // Preserve only elastic deflection. Sliding rubber cannot store a
+        // full locked-wheel slip that would hold the brake after release.
+        const double yieldRatio=limit/stiffnessX;
+        relaxedRatio=touching ? std::clamp((memory*relaxedRatio+slipRatio)/(1.+memory),
+                                          -yieldRatio,yieldRatio) : 0.;
         rollingAngle=std::fmod(rollingAngle+.5*(old+next)*dt/radius,6.283185307179586);
         brakeLock=brake>0. ? std::clamp((-slipRatio*direction-.025)/.89,0.,1.) : 0.;
         lateralForce*=1.-.24*brakeLock;
         const double motion=std::clamp((speed+std::abs(across))/3.,0.,1.);
         slip=std::clamp((std::max)((ratio-.82)*1.5,(std::abs(slipRatio)-.08)*5.),0.,1.)*motion;
         const double falloff=std::clamp((ratio-.45)/1.05,0.,1.);
-        const double trail=.012+.041*(1.-falloff*falloff*(3.-2.*falloff));
+        // Mechanical trail stays fixed. The pneumatic part lengthens
+        // with contact and recedes when the tyre starts to slide.
+        const double trail=.012+(.031+.32*patch)*(1.-falloff*falloff*(3.-2.*falloff));
         aligningMoment=-lateralForce*trail;
         return driveScale;
     }

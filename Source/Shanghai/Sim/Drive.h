@@ -27,6 +27,7 @@ struct Drive {
         clearHold();
         // Remove the command, never teleport the steering rack.
         if(input.steeringSource==SteeringSource::Keys)input.steer=0.;
+        input.counterKey=false;
     }
 
     // Authored time-trial zones for the back straight and main straight.
@@ -262,6 +263,7 @@ private:
         const double press=targetBrake>input.brake || release ? 6.8 : 10.;
         input.brake=slew(input.brake,targetBrake,input.axisBrake?23.:press);
         const auto source=demand.steeringSource;
+        input.counterKey=source==SteeringSource::Keys && demand.steer*car.steering<0.;
         if(source!=SteeringSource::Keys)clearHold();
         if(source!=SteeringSource::Neutral && source!=input.steeringSource) {
             // Do not reinterpret keyboard lock as full mechanical lock
@@ -280,7 +282,10 @@ private:
             // the other direction; a brake release cannot dump full lock.
             const bool reversing=input.steer*target<0.;
             const bool unload=reversing || std::abs(target)<std::abs(input.steer);
-            input.steer=slew(input.steer,reversing?0.:target,unload?10.5:5.8);
+            // Drop the pending old-side command as well as the hold clock.
+            // Otherwise a short countersteer followed by release can add
+            // the old lock back while the rack is still returning.
+            input.steer=reversing ? 0. : slew(input.steer,target,unload?10.5:5.8);
         } else if(input.steeringSource==SteeringSource::Rim) {
             input.steer=demand.steer;
         } else {

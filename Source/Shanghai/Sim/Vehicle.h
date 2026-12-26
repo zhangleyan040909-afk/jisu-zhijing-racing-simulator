@@ -23,6 +23,7 @@ struct DriverInput {
     bool axisThrottle = false, axisBrake = false;
     bool digitalBrake = false; // True only when a held key supplies brake pressure.
     double pedalFloor = 0.;     // Keep simultaneous analogue pressure available.
+    bool counterKey = false;   // An opposing key is physically down while winding off.
 };
 
 // First-pass generic single-seater calibration, not team data.
@@ -116,7 +117,10 @@ struct Vehicle {
     void advanceRack(const DriverInput& input) {
         const bool wheelInput = input.steeringSource==SteeringSource::Rim;
         const double target = std::clamp(input.steer, -1., 1.) * steeringRange(input.steeringSource);
-        const double response = wheelInput ? .016 : setup.rackResponse;
+        const bool returning = input.steeringSource==SteeringSource::Keys && input.counterKey;
+        // A key change cancels the old direction immediately. Keep both
+        // the rack rate limit and the normal progressive wind-on after centre.
+        const double response = wheelInput ? .016 : setup.rackResponse*(returning?.62:1.);
         const double rate = wheelInput ? 4.8 : 3.2;
         steering += std::clamp((target-steering)*(dt/response), -rate*dt, rate*dt);
     }
@@ -227,7 +231,8 @@ struct Vehicle {
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
             const double brakeForce=decelRequest*wheel.brakeEfficiency()*bias*.5;
             const double driveScale=wheel.resolveSpin(forward,across,front?0.:(engine+assist)*.5,
-                brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt);
+                brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt,
+                coachwork::TyreProfile::fitted(front).halfTread);
             peakSlip=(std::max)(peakSlip,wheel.slip);
             const double tread=wheel.angularSpeed*WheelState::radius;
             // Blend regeneration into the requested rear braking. Only
@@ -242,8 +247,10 @@ struct Vehicle {
                     frictionWatts -= recovered;
                 }
             }
-            const double slipWatts = std::abs(wheel.lateralForce * across)
-                                   + std::abs(wheel.longitudinalForce * (tread-forward));
+            // During a fast release or reversal the elastic part of the
+            // patch can do positive work. Count only power lost to slip.
+            const double slipWatts = (std::max)(0.,-wheel.lateralForce * across)
+                                   + (std::max)(0.,wheel.longitudinalForce * (tread-forward));
             wheel.heat(frictionWatts, slipWatts, speed, water, compound, dt);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
