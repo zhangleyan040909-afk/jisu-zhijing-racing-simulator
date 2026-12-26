@@ -45,7 +45,7 @@ struct Session {
     }
 
     // Call once every fixed step, starting from a stationary car at s=0.
-    void step(double s, double offset, double speed) {
+    void step(double s, double offset, double speed, double halfWidth = 8.) {
         clock = static_cast<double>(++ticks_) / hz;
         lapTime = clock - lapStart_;
         if (!std::isfinite(s) || !std::isfinite(offset) || !std::isfinite(speed)
@@ -74,7 +74,7 @@ struct Session {
         if (pit_ && !wasInPit) speeding = false;
         if (inLimitZone() && velocity > pitLimit + 0.01) speeding = true;
         if (pit_ && s >= 5050) pitBeforeLine_ = true;
-        if (std::fabs(offset) > 8) valid = false;
+        if (std::fabs(offset) > halfWidth) valid = false;
 
         advanceTyres(velocity);
         if (jump) {
@@ -99,7 +99,7 @@ struct Session {
             lapTime = clock - lineTime;
             completedSectors = 0;
             outLap = pitBeforeLine_ || pit_;
-            valid = !outLap && std::fabs(offset) <= 8;
+            valid = !outLap && std::fabs(offset) <= halfWidth;
             pitBeforeLine_ = syncAtLine_ = false;
             return;
         }

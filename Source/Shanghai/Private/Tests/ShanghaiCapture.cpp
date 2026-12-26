@@ -17,6 +17,46 @@ void AShanghaiCar::CaptureDrive()
             FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ShanghaiCapture"),FString(Name)+TEXT(".png")));
         FScreenshotRequest::RequestScreenshot(File, false, false);
     };
+    // Preserve the driven pit test result. Only the following scenic inspection
+    // points are staged and do not count towards lap or service validation.
+    if (SurveyFrame>0)
+    {
+        struct FView { double S, Right, Steer; const TCHAR* Name; bool Cockpit; };
+        static constexpr FView Views[] = {
+            {400.,-3.,.0,TEXT("T1"),false},
+            {722.,3.,.10,TEXT("T2"),true},
+            {1485.,-4.,.0,TEXT("T6"),false},
+            {3050.,3.,-.04,TEXT("T11"),false},
+            {3410.,6.9,.06,TEXT("T13"),false},
+            {4675.,-3.,0.,TEXT("Hairpin"),false}
+        };
+        const int32 I = (SurveyFrame-1)/18;
+        if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
+        {
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const auto& View = Views[I];
+        if (SurveyFrame%18==1)
+        {
+            bCockpit=View.Cockpit;
+            SelectSetup(I%3);
+            StartDrive(1);
+            Drive.place(View.S,View.Right,31.);
+            Drive.car.steering=View.Steer;
+            Drive.tick({});
+            ApplyPose();
+            if (I==4)
+            {
+                UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
+                    Drive.kerbSound,GetActorRotation().Roll);
+            }
+        }
+        RaceAudio->UpdateDrive(Drive);
+        if (SurveyFrame%18==0) Shot(View.Name);
+        ++SurveyFrame;
+        return;
+    }
     if (CaptureFrame==48) Shot(TEXT("Garage"));
     if (CaptureFrame==50)
     {
@@ -78,7 +118,8 @@ void AShanghaiCar::CaptureDrive()
         const bool bPassed = Drive.run.stops==1 && !Drive.run.speeding && Drive.run.compound==2 && Drive.paint==1;
         UE_LOG(LogTemp,Display,TEXT("Shanghai capture result %s | stops=%d tyre=%d station=%.2f"),
             bPassed ? TEXT("PASS") : TEXT("FAIL"),Drive.run.stops,Drive.run.compound,Drive.road.s);
-        FPlatformMisc::RequestExit(false);
+        if (bPassed) SurveyFrame=1;
+        else FPlatformMisc::RequestExit(false);
     }
 }
 #endif

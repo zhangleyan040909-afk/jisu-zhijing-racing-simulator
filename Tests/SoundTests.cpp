@@ -36,6 +36,18 @@ int main() {
     check(a > .01 && b > 1.5*a, "idle and load");
     check(c > b && d > c, "wind and tyre energy");
 
+    Mixer smooth, curb, stones, parking;
+    parking.roadContact(1.,1.);
+    check(energy(parking,4100,0,0,0)==a,"no terrain sound when stationary");
+    curb.roadContact(1.,0.);
+    stones.roadContact(0.,1.);
+    const double asphalt = energy(smooth,7800,36,.3f,0);
+    const double ribs = energy(curb,7800,36,.3f,0);
+    const double gravel = energy(stones,7800,36,.3f,0);
+    check(ribs>asphalt*1.1 && gravel>asphalt*1.1 && std::abs(ribs-gravel)>.0001,
+          "audible kerbs and gravel at speed");
+    std::printf("PASS: surface sound RMS asphalt %.4f, kerb %.4f, gravel %.4f\n",asphalt,ribs,gravel);
+
     Mixer continuous, split;
     std::array<float, 2048> full{}, parts{};
     continuous.setGear(3);

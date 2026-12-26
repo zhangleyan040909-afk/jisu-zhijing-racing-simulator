@@ -123,6 +123,7 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.setGear(Drive.car.gear);
+    Mixer.roadContact(Drive.kerbSound, Drive.looseSound);
 
     // One producer on the game thread. QueueAudio copies the PCM16 bytes.
     // Fill at most 64 ms per tick, even if the audio device is unavailable.

@@ -43,6 +43,11 @@ struct VehicleSetup {
     double maxBrakeForce = 42200;
 };
 
+struct GroundForces {
+    std::array<double,4> friction{{1.,1.,1.,1.}};
+    double uphill = 0., riseRight = 0., resistance = 0.;
+};
+
 struct Vehicle {
     static constexpr double dt = 1.0 / 240.0;
     static constexpr double pitSpeed = 80.0 / 3.6;
@@ -56,7 +61,7 @@ struct Vehicle {
     VehicleSetup setup{};
 
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
-    void step(const DriverInput& input, double grip = 1.0) {
+    void step(const DriverInput& input, double grip = 1.0, const GroundForces& ground = {}) {
         const auto& cfg = setup;
         const double throttle = std::clamp(input.throttle, 0.0, 1.0);
         const double brake = std::clamp(input.brake, 0.0, 1.0);
@@ -75,7 +80,8 @@ struct Vehicle {
         downforce = cfg.aeroLift * v2;
 
         // Quasi-static pitch and roll with filtered acceleration to avoid a force loop.
-        const double weight = cfg.mass * 9.81;
+        const double weight = cfg.mass * 9.81 / std::sqrt(1. + ground.uphill*ground.uphill
+            + ground.riseRight*ground.riseRight);
         const double wheelbase = cfg.frontArm + cfg.rearArm;
         const double totalLoad = weight + downforce;
         const double frontLoad = std::clamp(weight * cfg.rearArm / wheelbase
@@ -84,7 +90,7 @@ struct Vehicle {
         const double transfer = cfg.mass * lateralAccel * cfg.cgHeight / cfg.track;
         const double drag = cfg.aeroDrag * v2;
         const double coast = (140.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
-        double forceX = -drag - coast;
+        double forceX = -drag - coast - cfg.mass*speed*ground.resistance;
         // Side force acts behind the CG and damps high-speed yaw.
         double forceY = -1.5 * lateralSpeed * std::hypot(speed, lateralSpeed);
         double yawMoment = -0.82 * forceY, peakSlip = 0;
@@ -109,7 +115,7 @@ struct Vehicle {
             // The velocity floor regularizes slip and damping when leaving a standstill.
             wheel.slipAngle = std::atan2(across, (std::max)(std::abs(forward), 4.5));
             const double loadFactor = std::pow((std::max)(wheel.load, 250.0) / 2000.0, -0.075);
-            const double budget = cfg.peakMu * grip * loadFactor * wheel.load;
+            const double budget = cfg.peakMu * grip * ground.friction[i] * loadFactor * wheel.load;
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
             const double brakeForce = decelRequest * bias * 0.5 * std::clamp(forward / 0.5, -1.0, 1.0);
             const double demandX = (front ? 0.0 : drive * 0.5) - brakeForce;
@@ -132,13 +138,16 @@ struct Vehicle {
             yawMoment += offsetX * fy - offsetY * fx;
         }
 
+        // Gravity acts through the mass centre. Only the non-gravitational
+        // acceleration contributes to the quasi-static load transfer.
         const double ax = forceX / cfg.mass, ay = forceY / cfg.mass;
         longitudinalAccel += (ax - longitudinalAccel) * (dt / 0.055);
         lateralAccel += (ay - lateralAccel) * (dt / 0.055);
         slip += (peakSlip - slip) * (dt / 0.035);
 
         // Integrate in the old body frame, then rotate velocity into the new one.
-        const double vx = speed + ax * dt, vy = lateralSpeed + ay * dt;
+        const double vx = speed + (ax - weight*ground.uphill/cfg.mass) * dt;
+        const double vy = lateralSpeed + (ay - weight*ground.riseRight/cfg.mass) * dt;
         const double c = std::cos(yaw), s = std::sin(yaw);
         yawRate += yawMoment / cfg.yawInertia * dt;
         const double delta = yawRate * dt;

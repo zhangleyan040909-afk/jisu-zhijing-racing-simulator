@@ -189,45 +189,108 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Red.Box(At(Line,Lamp*.95,Height)+Front*.34,{.045,.21,.215},Line.yaw);
     }
 
-    // Distant office blocks beyond the first corner.
-    for (int32 I=0; I<33; ++I)
+    // Low skyline clusters at the far end of both straights. Ground extends
+    // down to the background plane so gaps cannot show beneath the towers.
+    for (int32 I=0; I<59; ++I)
     {
-        const FVector Base(890.+(I*79)%421,-820.+I*49.,0.);
+        const FVector Base = I<33
+            ? FVector(890.+(I*79)%421,-820.+I*49.,0.)
+            : FVector(-1160.+(I-33)*54.,-720.-(I*103)%389,0.);
         if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<69.) continue;
         const double H = 12.+(I*17)%30;
-        (I%4 ? Glass : White).Box(Base+FVector(0,0,H),{18,17,H});
+        (I%4 ? Glass : White).Box(Base+FVector(0,0,H-3.5),{18,17,H+3.5});
         White.Box(Base+FVector(0,0,2.*H),{18.5,17.5,.9});
         Graphite.Box(Base+FVector(0,0,2.*H+2.),{10.,8.,1.8});
+        if (I%3)
+        {
+            for (double Z=5.; Z<2.*H-2.; Z+=7.)
+                Graphite.Box(Base+FVector(0,0,Z),{18.1,17.1,.48});
+            White.Box(Base+FVector(9.,0.,H),{1.7,17.35,H});
+        }
     }
 }
 
-void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage)
+// Each clump has a slightly lobed silhouette and ellipsoid normals. Quad
+// may reverse its winding, so recover the actual vertex order after emission.
+void AddLeafClump(FSurface& Leaves, FVector Origin, FVector Radii, double Phase, bool bShrub=false)
 {
-    // Deterministic spacing keeps trees stable across restarts. Check the
-    // nearest section too, so no trunk appears in a neighbouring hairpin.
-    for (int32 I=0; I<310; ++I)
+    constexpr double Heights[] = {-.97,-.44,.21,.73,.99};
+    constexpr double Widths[] = {.075,.88,1.,.75,.065};
+    auto Vertex = [&](int32 Spoke, int32 Ring)
     {
-        const double S = 17.55*I+(I*5)%7;
-        const double Side = I%2 ? -1. : 1.;
-        const double Distance = 43.+(I*37)%45;
-        if ((S<225. || S>5180.) && Distance<70.) continue;
-        const FVector Base = At(Circuit.at(S),Side*Distance,0);
-        if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<32.) continue;
-        const double H = 6.5+((I*31)%23)*.28;
-        Graphite.Box(Base+FVector(0,0,H*.22),{.18,.18,H*.24});
-        auto Crown = [&](int32 K, double Radius, double Level)
+        const double A = Spoke*UE_DOUBLE_PI/3.+Phase+.13*Ring;
+        const double R = Widths[Ring]*(1.+.13*FMath::Sin(3.*A+Phase));
+        FVector Point = Origin+FVector(Radii.X*R*FMath::Cos(A),Radii.Y*R*FMath::Sin(A),
+                                      Radii.Z*(Heights[Ring]+.095*R*FMath::Sin(2.*A)));
+        if (bShrub && Ring==0) Point.Z = -7.1;
+        return Point;
+    };
+    for (int32 K=0; K<6; ++K)
+    {
+        FVector A = Vertex(K,0), B = Vertex(K+1,0);
+        for (int32 Ring=1; Ring<=4; ++Ring)
         {
-            const double Angle = K*UE_DOUBLE_PI/3.+I*.31;
-            return Base+FVector(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius,Level)*H;
-        };
-        for (int32 K=0; K<6; ++K)
-        {
-            const FVector Out = Crown(K,1.,0.)-Base;
-            const FVector A = Crown(K,.365,.61), B = Crown(K+1,.365,.61);
-            Foliage.Quad(Crown(K,.19,.31),Crown(K+1,.19,.31),B,A,Out);
-            Foliage.Quad(A,B,Crown(K+1,.24,.87),Crown(K,.24,.87),Out);
-            Foliage.Quad(Crown(K,.24,.87),Crown(K+1,.24,.87),
-                         Crown(K+1,.005,1.),Crown(K,.005,1.),FVector::UpVector);
+            const FVector C = Vertex(K+1,Ring), D = Vertex(K,Ring);
+            Leaves.Quad(A,B,C,D,(A+B+C+D)*.25-Origin);
+            const int32 End = Leaves.Normals.Num();
+            for (int32 J=End-4; J<End; ++J)
+            {
+                const FVector V = Leaves.Positions[J]*.01-Origin;
+                Leaves.Normals[J] = FVector(V.X/(Radii.X*Radii.X),V.Y/(Radii.Y*Radii.Y),
+                                            V.Z/(Radii.Z*Radii.Z)+.054).GetSafeNormal();
+            }
+            A = D;
+            B = C;
         }
+    }
+}
+
+void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
+              FSurface& LeafShade, FSurface& LeafLight)
+{
+    // Plant in loose rows. Test clearance against the nearest road, which
+    // can be the opposite side of a hairpin, as well as the seating blocks.
+    int32 Planted = 0;
+    auto Tree = [&](double S, double Offset, int32 Seed)
+    {
+        const FVector Base = At(Circuit.at(S),Offset,0.);
+        const auto Nearest = Circuit.project(Base.X,Base.Y);
+        const double D = FMath::Abs(Nearest.offset), T = Nearest.s;
+        if (D<32. || ((T<225. || T>5180.) && D<72.)) return;
+        if (D<61. && ((T>440. && T<565.) || (T>1365. && T<1560.) ||
+                      (T>2980. && T<3102.) || (T>4460. && T<4800.))) return;
+        // At most 650 x (6 trunk + 72 canopy + 12 average shrub) quads.
+        if (Planted>=650) return;
+        ++Planted;
+        const double P = Seed*2.39996;
+        const double H = 11.7+2.6*FMath::Sin(P)+2.2*FMath::Cos(S*.053);
+        const double Spread = H*(.30+.055*FMath::Cos(P*1.71));
+        const double Top = Base.Z+H*.67;
+        Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
+        const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
+        AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
+                     {Spread,.92*Spread,H*.305},P);
+        AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.60),
+                     {Spread*.8,Spread*.90,H*.24},P+.83);
+        AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
+                     {Spread*.92,Spread*.76,H*.26},P-.51);
+        if (Planted%2==0)
+            AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,1.4),
+                         {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
+    };
+
+    // Double rows behind the opening complex and the T11 braking point.
+    for (int32 I=0; I<56; ++I)
+    {
+        Tree(408.+I*6.,-63.-7.*FMath::Sin(I*.35),1000+I);
+        Tree(3020.+I*4.,42.+4.*FMath::Sin(I*.41),2000+I);
+        Tree(3260.+I*7.,-88.-11.*FMath::Sin(I*.32),3000+I);
+    }
+    for (int32 I=0; I<545; ++I)
+    {
+        const double S = 10.*I+2.5*FMath::Sin(I*2.27);
+        const double Side = (I/18)%3==1 ? 1. : -1.;
+        const double Setback = 51.+10.*FMath::Cos(I*.14)+4.*FMath::Sin(I*1.23);
+        Tree(S,Side*((S<225. || S>5180.) ? Setback+38. : Setback),I);
     }
 }

@@ -1,4 +1,4 @@
-param([string]$EngineRoot = 'E:\EpicGames\UE_5.9')
+param([string]$EngineRoot = 'E:\EpicGames\UE_5.9', [switch]$TestMixer)
 $ErrorActionPreference = 'Stop'
 $root = & "$PSScriptRoot\ProjectRoot.ps1"
 $editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
@@ -9,8 +9,9 @@ $log = Join-Path $folder 'Capture.log'
 $oldCache = [Environment]::GetEnvironmentVariable('UE-LocalDataCachePath')
 try {
     [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath', "$root\.local\DDC")
+    $sound = if ($TestMixer) { '-muteaudio' } else { '-nosound' }
     $params = @(('"' + $root + '\Shanghai.uproject"'),'-game','-ShanghaiCapture','-unattended',
-        '-RenderOffscreen','-Windowed','-ResX=1280','-ResY=720','-nosplash','-nosound','-nop4',
+        '-RenderOffscreen','-Windowed','-ResX=1280','-ResY=720','-nosplash',$sound,'-nop4',
         '-NoLiveCoding','-NoScreenMessages','-corelimit=4',('-abslog="' + $log + '"'))
     $p = Start-Process -FilePath $editor -ArgumentList $params -WorkingDirectory $root -WindowStyle Hidden -PassThru
     if (!$p.WaitForExit(1800000)) {
@@ -21,9 +22,17 @@ try {
     if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -LiteralPath $log -Pattern 'Shanghai capture result PASS')) {
         throw "UE capture failed. See $log"
     }
+    $kerb = Select-String -LiteralPath $log -Pattern 'Shanghai T13 kerb=([0-9.]+) roll=([-0-9.]+)'
+    if (!$kerb -or [double]$kerb.Matches[0].Groups[1].Value -lt .1 -or [double]$kerb.Matches[0].Groups[2].Value -le 0) {
+        throw "Expected right-hand kerb contact and banking at T13. See $log"
+    }
+    if ($TestMixer -and !(Select-String -Quiet -LiteralPath $log -Pattern 'Audio Mixer Platform Settings|Initializing Sound Submixes|Audio Mixer Platform Interface')) {
+        throw "UE did not initialize the audio mixer. See $log"
+    }
     Add-Type -AssemblyName System.Drawing
     $frames = @{}
-    foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service') {
+    foreach ($name in 'Garage','Silver','Scarlet','Clay','Track','Cockpit','PitEntry','Service',
+                      'T1','T2','T6','T11','T13','Hairpin') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)

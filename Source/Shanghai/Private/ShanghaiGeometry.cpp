@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
+#include "Sim/Surface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -65,75 +66,25 @@ namespace ShanghaiMesh
     FVector At(const shsim::TrackPoint& Point, double Right, double Height)
     {
         return FVector(Point.x - FMath::Sin(Point.yaw)*Right,
-                       Point.y + FMath::Cos(Point.yaw)*Right, Height);
+                       Point.y + FMath::Cos(Point.yaw)*Right,
+                       shsim::surfaceAt(Point.station,Right).z+Height);
     }
 
     #include "ShanghaiLandmarks.inl"
+    #include "ShanghaiSurface.inl"
 }
 
 void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 {
     using namespace ShanghaiMesh;
     FSurface Grass, Road, White, Red, Teal, Graphite, Glass;
-    Grass.Quad({-2400,-2400,-.08},{2400,-2400,-.08},{2400,2400,-.08},
-               {-2400,2400,-.08},FVector::UpVector);
-    for (int32 I=0; I<1817; ++I)
-    {
-        const double S = I*3.0;
-        const auto A = Circuit.at(S), B = Circuit.at(S+3);
-        auto Strip = [&](FSurface& Surface, double Left, double Right, double Z)
-        {
-            Surface.Quad(At(A,Left,Z),At(A,Right,Z),At(B,Right,Z),At(B,Left,Z),FVector::UpVector);
-        };
-        const bool bPitLane = S>=5049 || S<231;
-        Strip(Road,-8,8,0);
-        Strip(White,-8,-7.85,.012);
-        Strip(I%2 ? White : Red,-9.1,-8,.018);
-        if (bPitLane)
-        {
-            Strip(Road,8,18,0);
-            Strip(White,17.85,18,.012);
-            if ((S>=5160 || S<150) || I%3==0) Strip(White,7.85,8,.012);
-            if (I%4==0) Strip(Teal,13.91,14.09,.014);
-        }
-        else
-        {
-            Strip(White,7.85,8,.012);
-            Strip(I%2 ? White : Red,8,9.1,.018);
-        }
-    }
+    FTrackLayers TrackLayers;
+    AddTrackBed(Circuit,Grass,Road,White,Red,Teal,TrackLayers);
+    AddTyreMarks(Circuit,TrackLayers.Rubber,TrackLayers.Scuff);
+    AddTrackWalls(Circuit,White,Red,Graphite,TrackLayers.Rail);
+    AddDistanceBoards(Circuit,White,Red,Graphite);
+    AddBanks(Circuit,Grass,TrackLayers.Turf,White,Red,Glass,TrackLayers.Rail);
 
-    // The same contact surfaces drive the C++ collision response at 240 Hz.
-    for (const auto& Wall : shsim::wallsFor(Circuit))
-    {
-        const FVector A(Wall.a.x,Wall.a.y,0), B(Wall.b.x,Wall.b.y,0);
-        const FVector Span = B-A;
-        const double Angle = FMath::Atan2(Span.Y,Span.X);
-        const double HalfLength = Span.Size()*.5;
-        const FVector Center = (A+B)*.5;
-        if (Wall.kind == shsim::WallKind::PitDivider)
-        {
-            White.Box(Center+FVector(0,0,.50), {HalfLength,Wall.radius-1.,.55},Angle);
-            (Wall.station%40<10 ? Red : Graphite).Box(Center+FVector(0,0,.80),
-                {HalfLength,.346,.16},Angle);
-            Graphite.Box(Center+FVector(0,0,2.), {.045,.045,1.},Angle);
-            Graphite.Box(Center+FVector(0,0,2.95), {HalfLength,.055,.055},Angle);
-            continue;
-        }
-        if (Wall.kind == shsim::WallKind::EndCap)
-        {
-            const double Rear = Wall.side*(Wall.station == 282 ? .15 : -.15);
-            const FVector Shift(-FMath::Sin(Angle)*Rear,FMath::Cos(Angle)*Rear,.52);
-            Red.Box(Center+Shift,{HalfLength,.15,.6},Angle);
-            continue;
-        }
-        const bool bService = Wall.kind == shsim::WallKind::PitOuter;
-        const FVector Z(0,0,bService ? .74 : 1.12);
-        const FVector Inward = FVector(Span.Y,-Span.X,0).GetSafeNormal()*Wall.side;
-        FSurface& Face = bService ? Graphite : ((Wall.station/36)%4==1 ? Red : White);
-        Face.Quad(A,B,B+Z,A+Z,Inward);
-        Graphite.Quad(A+Z,B+Z,B+Z-Inward*.38,A+Z-Inward*.38,FVector::UpVector);
-    }
     for (int32 Mark=0; Mark<5; ++Mark)
     {
         const auto Exit = Circuit.at(151.+15.*Mark);
@@ -149,8 +100,11 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     // The control line also crosses the pit lane. Timing is handled by Session.
     for (double S : {0.,1430.,2999.})
     {
-        const auto Point = Circuit.at(S);
-        White.Box(At(Point,S==0 ? 5 : 0,.014),{.15,S==0 ? 13.0 : 8.0,.009},Point.yaw);
+        const auto A = Circuit.at(S-.15), B = Circuit.at(S+.15);
+        const double HalfWidth = shsim::surfaceAt(S,0.).halfWidth;
+        const double Right = S==0 ? 18. : HalfWidth;
+        White.Quad(At(A,-HalfWidth,.015),At(A,Right,.015),At(B,Right,.015),
+                   At(B,-HalfWidth,.015),FVector::UpVector);
     }
     for (double S : {5160.,150.})
     {
@@ -183,23 +137,10 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
                                             {6.4,.72,Height},Point.yaw);
         }
     }
-    for (double Turn : {550.,1580.,3141.,4796.})
-    {
-        for (int32 Distance=1; Distance<=3; ++Distance)
-        {
-            const auto Point = Circuit.at(Turn-50*Distance);
-            const double Side = Turn==3141 ? 10.5 : -10.5;
-            White.Box(At(Point,Side,.73),{.09,.89,.55},Point.yaw);
-            for (int32 Mark=0; Mark<Distance; ++Mark)
-            {
-                const double Gap = (Mark-(Distance-1)*.5)*.43;
-                Red.Box(At(Point,Side+Gap,.73),{.105,.104,.41},Point.yaw);
-            }
-        }
-    }
-    FSurface Foliage;
+
+    FSurface Foliage, LeafShade, LeafLight;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
-    AddTrees(Circuit,Graphite,Foliage);
+    AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight);
     Grass.Upload(Pavement,0,Paint,{.069f,.165f,.048f});
     Road.Upload(Pavement,1,Paint,{.060f,.068f,.079f});
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f});
@@ -207,7 +148,17 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f});
     Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f});
     Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f});
-    Foliage.Upload(Pavement,7,Paint,{.038f,.125f,.044f});
+    Foliage.Upload(Pavement,7,Paint,{.042f,.119f,.036f});
+    TrackLayers.Worn.Upload(Pavement,8,Paint,{.054f,.061f,.071f});
+    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.046f,.052f,.060f});
+    TrackLayers.Scuff.Upload(Pavement,10,Paint,{.034f,.039f,.045f});
+    TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f});
+    TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f});
+    TrackLayers.Gravel.Upload(Pavement,13,Paint,{.315f,.254f,.166f});
+    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f});
+    TrackLayers.Turf.Upload(Pavement,15,Paint,{.058f,.147f,.040f});
+    LeafShade.Upload(Pavement,16,Paint,{.022f,.066f,.028f});
+    LeafLight.Upload(Pavement,17,Paint,{.101f,.195f,.057f});
 }
 
 #include "ShanghaiCar.inl"
