@@ -506,6 +506,8 @@ namespace ShanghaiCoachwork
                 for(FVector& P:Layer->Positions)P.Y-=100.*Side*Casing.dish;
         const FLinearColor Metal[]={{.125f,.138f,.165f},{.198f,.235f,.258f},{.165f,.157f,.149f}};
         Tyre.Upload(Wheel,0,Paint,{.012f,.013f,.016f},3.f,.78f,0.f,true);
+        if(auto* Compound=Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(0)))
+            Compound->SetScalarParameterValue(TEXT("Specular"),.155f);
         Rim.Upload(Wheel,1,Paint,Metal[Variant],0.f,.31f,.65f);
         Hub.Upload(Wheel,2,Paint,{.009f,.011f,.015f},2.f,.42f,.27f);
         Marking.Upload(Wheel,3,Paint,{.957f,.488f,.013f});

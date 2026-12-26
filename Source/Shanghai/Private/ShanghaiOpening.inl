@@ -135,7 +135,7 @@ void AShanghaiCar::DirectCamera()
                 Hub+FVector(-13.*A,10.,-3.+10.*A),35.f,4.5);
         } else if(Intro<15.5f) {
             const double A=Blend(11.25f,16.f);
-            Lens({102.-137.*A,-172.+15.*A,73.-31.*A},{-17.-63.*A,-63.,51.-7.*A},38.f,4.2);
+            Lens({112.-143.*A,-228.+18.*A,83.-27.*A},{-16.-58.*A,-61.,45.-4.*A},49.f,5.4);
         } else {
             // Resolve into the same composition used by the player's orbit camera.
             AdjustCamera();
@@ -216,8 +216,12 @@ void AShanghaiCar::OpeningReview()
         if(N==301) Shot(TEXT("Peel"));
         if(N==312) Shot(TEXT("Crew"));
         if(N==329) Shot(TEXT("Walk"));
+        if(N==338) Shot(TEXT("Reach"));
+        if(N==342) Shot(TEXT("Brace"));
         if(N==344) Shot(TEXT("Seat"));
+        if(N==347) Shot(TEXT("Halo"));
         if(N==354) Shot(TEXT("Belt"));
+        if(N==356) Shot(TEXT("Unhook"));
         if(N==377) Shot(TEXT("Hands"));
         if(N==398) Shot(TEXT("Power"));
     }
