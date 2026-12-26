@@ -2,6 +2,7 @@
 #include "Circuit.h"
 #include "Session.h"
 #include "Vehicle.h"
+#include <vector>
 
 namespace shsim {
 struct Drive {
@@ -51,6 +52,71 @@ struct Drive {
     bool lane() const {
         return (road.s>=5050 || road.s<=230) && road.offset>8 && road.offset<=18;
     }
+private:
+    // Match the preview's 3 m barrier chords and straight pit wall panels.
+    // Three overlapping circles approximate the chassis at 240 Hz. At 100 m/s
+    // the car advances 0.42 m in a tick, well below the 1 m contact radius.
+    bool resolveWalls() {
+        if(std::abs(road.offset)<5.0)return false;
+        struct Point { double x,y; };
+        struct Wall { Point a,b; double radius; };
+        static const auto walls=[this]{
+            std::vector<Wall> result;
+            auto at=[this](double station,double lateral,double along=0.){
+                const auto p=track.at(station);
+                const double c=std::cos(p.yaw),s=std::sin(p.yaw);
+                return Point{p.x-lateral*s+along*c,p.y+lateral*c+along*s};
+            };
+            for(int i=0;i<5451;i+=3)for(int side:{-1,1}){
+                const bool pit=side==1&&(i>=5049||i<231);
+                const double offset=pit?18.5:side*((i>5180||i<281)?13.:19.);
+                const auto a=at(i,offset),b=at(i+3,offset);
+                // Skip scenery culled on tight inside corners.
+                if(!pit&&(std::abs(track.project(a.x,a.y).offset)<11.9||
+                          std::abs(track.project(b.x,b.y).offset)<11.9))continue;
+                result.push_back({a,b,1.});
+            }
+            for(int i=-24;i<=12;++i)
+                result.push_back({at(i*10,8.65,-5.04),at(i*10,8.65,5.04),1.34});
+            // Close changes in shoulder width so a car cannot get behind a wall.
+            for(int station:{5181,282})
+                result.push_back({at(station,-13),at(station,-19),1.});
+            result.push_back({at(231,13),at(231,18.5),1.});
+            result.push_back({at(282,13),at(282,19),1.});
+            return result;
+        }();
+
+        const double c=std::cos(car.yaw),s=std::sin(car.yaw);
+        bool touched=false;
+        for(const auto& wall:walls){
+            const double dx=wall.b.x-wall.a.x,dy=wall.b.y-wall.a.y;
+            if(std::abs(car.x-wall.a.x)>std::abs(dx)+3.1||
+               std::abs(car.y-wall.a.y)>std::abs(dy)+3.1)continue;
+            for(double along:{1.7,0.,-1.7}){
+                const double x=car.x+along*c-wall.a.x,y=car.y+along*s-wall.a.y;
+                const double t=std::clamp((x*dx+y*dy)/(dx*dx+dy*dy),0.,1.);
+                const double distance=std::hypot(x-t*dx,y-t*dy);
+                if(distance>=wall.radius||distance<1e-9)continue;
+                const double nx=(x-t*dx)/distance,ny=(y-t*dy)/distance;
+                car.x+=nx*(wall.radius-distance);
+                car.y+=ny*(wall.radius-distance);
+                // Resolve only the closing normal velocity. A glancing scrape
+                // loses a fraction of the normal impulse to tangential friction.
+                const double forward=nx*c+ny*s,right=ny*c-nx*s;
+                const double closing=-(car.speed*forward+car.lateralSpeed*right);
+                if(closing>0){
+                    const double drag=std::clamp(0.12*closing/(std::abs(car.speed)+1.),0.,0.4);
+                    car.speed=(std::max)(0.,car.speed+closing*forward)*(1.-drag);
+                    car.lateralSpeed=(car.lateralSpeed+closing*right)*(1.-drag);
+                    car.yawRate*=0.55;
+                }
+                touched=true;
+            }
+        }
+        return touched;
+    }
+
+public:
     void tick(DriverInput demand) {
         if(!running && demand.throttle<=.01)return;
         running=true;
@@ -70,9 +136,13 @@ struct Drive {
             if(grass)car.speed*=1.-.78*Vehicle::dt;
         }
         road=track.project(car.x,car.y);
+        if(resolveWalls()){
+            road=track.project(car.x,car.y);
+            run.valid=false;
+        }
         run.step(road.s,road.offset,car.speed);
         spin=std::fmod(spin+car.speed*Vehicle::dt/.355,6.283185307);
-        // Prototype run-off containment. Keep a recovery from earning a clean lap.
+        // Last-resort reset for gaps between barriers and ambiguous projections.
         if(std::abs(road.offset)>24)recover();
     }
     void advance(double frameSeconds, DriverInput demand) {
