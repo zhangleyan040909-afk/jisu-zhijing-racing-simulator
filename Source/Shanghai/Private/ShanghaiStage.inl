@@ -565,6 +565,8 @@ namespace ShanghaiStage
     }
 }
 
+#include "ShanghaiBoardingArm.inl"
+
 void AShanghaiCar::BuildStage()
 {
     using namespace ShanghaiStage;
@@ -572,6 +574,7 @@ void AShanghaiCar::BuildStage()
     const auto Pit=Drive.track.at(shsim::Session::boxS);
     UMaterialInterface* Lamps=DisplayPaint ? DisplayPaint.Get() : Paint.Get();
     Workshop(Raceway,Paint,Lamps,Pit);
+    BuildBoardingArm();
     auto NewPart=[&]() -> UProceduralMeshComponent*
     {
         auto* Mesh=Part(Raceway);
@@ -603,6 +606,7 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
 {
     using namespace ShanghaiStage;
     if (StageParts.Num()!=ContactIndex+1) return;
+    PoseBoardingHand();
     const double Before=StageTime;
     StageTime+=FMath::Clamp(double(DeltaSeconds),0.,.12);
     const double Dt=StageTime-Before;
