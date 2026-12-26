@@ -27,7 +27,7 @@ try {
     if (!$BuildOnly) {
         $params = @($project,'-unattended','-nosplash','-nosound','-nop4','-nullrhi',
                     "-ExecCmds=Automation RunTest $expected;Quit", "-ReportExportPath=$report",
-                    "-abslog=$report\editor.log",'-NoLiveCoding')
+                    "-abslog=$report\editor.log",'-NoLiveCoding','-corelimit=4')
         & $cmd @params *> "$report\console.log"
         if ($LASTEXITCODE) { throw "UnrealEditor-Cmd returned $LASTEXITCODE. See $report" }
         $results = Get-Content -LiteralPath "$report\index.json" -Raw -Encoding UTF8 | ConvertFrom-Json
