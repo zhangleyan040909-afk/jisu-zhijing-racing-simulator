@@ -29,8 +29,11 @@ try {
         }
     }
     if (!$TestsOnly) {
-        & $compiler @opts "-I$rl/include" Preview/Main.cpp "$rl/lib/libraylib.a" -lopengl32 -lwinmm -lgdi32 -lshell32 -luser32 "-Wl,--subsystem,windows" -o Builds/Shanghai.exe
+        $glyphs=(Get-Content -Raw -Encoding utf8 -LiteralPath Preview/Main.cpp).ToCharArray() | Where-Object { [int]$_ -gt 126 } | Sort-Object -Unique
+        [IO.File]::WriteAllText("$PWD\Builds\glyphs.txt",($glyphs -join ''))
+        & $compiler @opts "-I$rl/include" Preview/Main.cpp "$rl/lib/libraylibdll.a" -lopengl32 -lwinmm -lgdi32 -lshell32 -luser32 -limm32 "-Wl,--subsystem,windows" -o Builds/Shanghai.exe
         if ($LASTEXITCODE){throw "Preview build failed"}
+        Copy-Item "$rl/lib/raylib.dll" Builds/raylib.dll
         Copy-Item "$rl/LICENSE" Builds/raylib-LICENSE.txt
         Copy-Item ThirdParty/f1-circuits/LICENSE.md Builds/circuit-LICENSE.md
         if(Test-Path -LiteralPath Tools/Radio.ps1){& ./Tools/Radio.ps1}
