@@ -18,6 +18,7 @@ class SHANGHAI_API UShanghaiAudio : public UActorComponent
     GENERATED_BODY()
 public:
     void UpdateDrive(const shsim::Drive& Drive);
+    void ResetDrive();
     void RadioCheck() { bCheckRequested = true; }
     void ToggleMute();
     bool IsMuted() const { return bMuted; }

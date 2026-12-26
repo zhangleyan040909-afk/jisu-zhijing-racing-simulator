@@ -3,6 +3,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $engine = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
 if (!(Test-Path -LiteralPath $engine)) { throw "Missing Unreal Editor at $engine" }
+if (!(Test-Path -LiteralPath "$root\Builds\radio\8.wav")) {
+    & "$PSScriptRoot\Radio.ps1"
+}
 if (!(Test-Path -LiteralPath "$root\Binaries\Win64\UnrealEditor-Shanghai.dll")) {
     & "$PSScriptRoot\VerifyUE.ps1" -EngineRoot $EngineRoot -Jobs 1 -BuildOnly
 }

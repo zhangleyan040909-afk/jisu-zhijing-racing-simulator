@@ -56,10 +56,29 @@ void UShanghaiAudio::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
+void UShanghaiAudio::ResetDrive()
+{
+    if (IsValid(Output)) Output->Stop();
+    if (IsValid(Stream)) Stream->ResetAudio();
+    shsim::sound::Mixer Clean;
+    Clean.voice.swap(Mixer.voice);
+    Mixer = MoveTemp(Clean);
+    Previous = shsim::Session{};
+    ActiveCue = -1;
+    bCheckRequested = true;
+    NextLockWarning = CueUntil = 0;
+}
+
 void UShanghaiAudio::ToggleMute()
 {
     bMuted = !bMuted;
-    if (Output) Output->SetVolumeMultiplier(bMuted ? 0.f : 1.f);
+    if (IsValid(Output))
+    {
+        if (bMuted) Output->Stop();
+        Output->SetVolumeMultiplier(bMuted ? 0.f : 1.f);
+    }
+    if (IsValid(Stream)) Stream->ResetAudio();
+    Mixer.cue = -1;
 }
 
 int32 UShanghaiAudio::CurrentCue() const
@@ -102,7 +121,7 @@ void UShanghaiAudio::DetectCall(const shsim::Drive& Drive)
 void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
 {
     DetectCall(Drive);
-    if (!IsValid(Output) || !Stream) return;
+    if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.setGear(Drive.car.gear);
 
     // One producer on the game thread. QueueAudio copies the PCM16 bytes.

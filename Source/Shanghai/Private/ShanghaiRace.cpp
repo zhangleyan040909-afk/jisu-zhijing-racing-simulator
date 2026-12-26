@@ -103,8 +103,8 @@ void AShanghaiCar::AdjustCamera()
     {
         const FVector Position(530.,472.,225.);
         Camera->SetRelativeLocation(Position);
-        Camera->SetRelativeRotation((FVector(93.,-95.,29.)-Position).Rotation());
-        Camera->SetFieldOfView(54.f);
+        Camera->SetRelativeRotation((FVector(-44.,25.,35.)-Position).Rotation());
+        Camera->SetFieldOfView(57.f);
         return;
     }
     Camera->SetRelativeLocation(bCockpit ? FVector(-48,0,100) : FVector(-734,0,266));
@@ -133,7 +133,7 @@ void AShanghaiCar::StartDrive(int32 Mode)
     Drive.run.bestLap = BestTimes[Drive.paint];
     AdjustCamera();
     ApplyPose();
-    RaceAudio->RadioCheck();
+    RaceAudio->ResetDrive();
 }
 
 void AShanghaiCar::ApplyPose()
@@ -164,6 +164,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (PC->WasInputKeyJustPressed(EKeys::V)) RaceAudio->ToggleMute();
     if (PC->WasInputKeyJustPressed(EKeys::G))
     {
+        RaceAudio->ResetDrive();
         bGarage = true;
         SelectSetup(Drive.paint);
         return;
