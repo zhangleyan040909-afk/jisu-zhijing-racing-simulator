@@ -39,6 +39,44 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
     Grass.Quad({-2600,-2600,-7},{2600,-2600,-7},{2600,2600,-7},
                {-2600,2600,-7},FVector::UpVector);
 
+    // Grade the two concourses up to the flat main straight. Keep the inner
+    // edge just under the barrier and the outboard strips on a common axis
+    // so the wide verges cannot fold back across T16.
+    const auto Axis=Circuit.at(-208.);
+    const FVector Along(FMath::Cos(Axis.yaw),FMath::Sin(Axis.yaw),0.);
+    const FVector Across(-Along.Y,Along.X,0.);
+    for(double Side : {-1.,1.})
+    {
+        const bool bPitSide=Side>0.;
+        auto Ground=[&](double S,double D,double H)
+        {
+            const auto P=Circuit.at(S);
+            const FVector Edge=At(P,Side*D,0.);
+            const FVector Outer=At(Axis,0.,0.)+Along*(S+208.)+Across*(Side*D);
+            FVector V=Edge+(Outer-Edge)*FMath::SmoothStep(19.,40.,D);
+            const double Blend=FMath::SmoothStep(-282.,-255.,S)*(1.-FMath::SmoothStep(207.,234.,S));
+            V.Z=-7.1+(7.1+H)*Blend;
+            return V;
+        };
+        for(int32 S=-282; S<234; S+=3)
+        {
+            auto Band=[&](FSurface& Skin,double A,double HA,double B,double HB)
+            {
+                Skin.Quad(Ground(S,A,HA),Ground(S,B,HB),Ground(S+3.,B,HB),
+                          Ground(S+3.,A,HA),FVector::UpVector);
+            };
+            const double Edge=bPitSide?18.42:12.94;
+            Band(Layers.Apron,Edge,-.018,21.,-.027);
+            Band(Layers.Apron,21.,-.027,34.,-.055);
+            Band(Grass,34.,-.055,40.,-.081);
+            Band(Layers.Apron,40.,-.081,66.,-.11);
+            Band(Grass,66.,-.11,74.,.13);
+            Band(Road,74.,.13,81.,.13);
+            Band(Layers.Turf,81.,.13,92.,.48);
+            Band(Grass,92.,.48,124.,-7.1);
+        }
+    }
+
     // Subdivide tight bends at one metre. Keep the ends of the runoffs on
     // the three-metre chords of the collision walls, even when subdividing.
     for (int32 Metre=0; Metre<shsim::Circuit::Length; )

@@ -139,6 +139,12 @@ AShanghaiCar::AShanghaiCar()
             Guard->SetupAttachment(RootComponent);
             Guard->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             Deflectors.Add(Guard);
+            auto* Sleeve=CreateDefaultSubobject<UProceduralMeshComponent>(
+                FName(*FString::Printf(TEXT("Forearm%d"), Index)));
+            Sleeve->SetupAttachment(RootComponent);
+            Sleeve->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Sleeve->SetVisibility(false);
+            Forearms.Add(Sleeve);
         }
     }
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Material(
@@ -263,6 +269,8 @@ void AShanghaiCar::ShowClay(bool bEnabled)
 void AShanghaiCar::AdjustCamera()
 {
     for(int32 I=69;I<=71;++I) SteeringWheel->SetMeshSectionVisible(I,InCockpit());
+    for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(InCockpit());
+    if(InCockpit()) PoseForearms();
     Body->SetMeshSectionVisible(8,InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)

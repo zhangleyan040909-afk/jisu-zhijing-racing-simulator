@@ -112,6 +112,7 @@ private:
     int32 LastCrewFrame = INDEX_NONE;
     void UpdatePitCrew();
     void BuildGloves();
+    void PoseForearms();
     void UpdateField();
     void RunSession(double Delta,shsim::DriverInput Demand,bool Boost,bool Wing);
     void WriteTelemetry();
@@ -129,6 +130,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> RimMaterials;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Deflectors;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Forearms;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
     UPROPERTY() TObjectPtr<AShanghaiCircuit> Raceway;
 

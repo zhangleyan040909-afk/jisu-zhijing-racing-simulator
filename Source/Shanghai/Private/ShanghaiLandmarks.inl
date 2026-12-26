@@ -72,6 +72,27 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Block(Graphite,0.,27.,15.9,3.35,1.63,.75);
             for(double X:{-2.,0.,2.}) Block(White,X,27.,16.68,.88,1.58,.082);
         }
+        // Continue the stand footings below grade. The live workshop floor
+        // and its approach remain open through all three team bays.
+        Block(Graphite,0.,-31.,-.46,6.51,15.8,.49);
+        if(!bTeam) Block(Graphite,0.,26.,-.42,6.51,6.12,.46);
+        if(Bay==0 || Bay==30)
+        {
+            const double End=Bay==0 ? -1. : 1.;
+            for(int32 Panel=0; Panel<10; ++Panel)
+            {
+                const double Depth=16.9+Panel*3.;
+                const double H=Panel<3 ? 1.9+Panel*2.65 : 11.36+(Panel-3)*2.29;
+                Block(Graphite,6.53*End,-Depth,H*.5-.1,.045,1.495,H*.5+.17);
+                Block(White,6.64*End,-Depth+1.45,H*.5,.088,.114,H*.5+.19);
+                Block(Red,6.61*End,-Depth,H-.23,.054,1.48,.114);
+                if(Panel>2)
+                    Block(Glass,6.59*End,-Depth,6.06,.055,1.26,1.11);
+            }
+            for(double Y:{20.8,23.4,26.,28.6,31.2})
+                Block(White,6.56*End,Y,3.01,.081,.09,3.14);
+            Block(Red,6.61*End,26.,5.66,.07,5.96,.152);
+        }
 
         // The original seven lower terraces are joined by a gallery and a
         // second rake reaching the back of the 40.6 m main-stand roof.
@@ -102,6 +123,24 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Block(Graphite,0,-13.62,6.3,.089,.089,6.39);
             Block(Graphite,0,-13.19,12.5,.17,.68,.14);
             Block(White,0,-12.69,12.35,.34,.36,.12);
+        }
+    }
+
+    // Lift-core plinths and pedestrian approaches to both bridge towers.
+    for (double S : {-208.,156.})
+    {
+        const auto P=Circuit.at(S);
+        for(double Side : {-1.,1.})
+        {
+            const double Radius=Side>0. ? 11.62 : 9.3;
+            const FVector Base=At(P,Side*54.,0.);
+            Graphite.Box(Base-FVector(0,0,.24),{Radius,Radius,.63},P.yaw);
+            White.Box(Base+FVector(0,0,.395),{Radius+.12,Radius+.12,.075},P.yaw);
+            const FVector Long(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            for(double End : {-1.,1.})
+                for(int32 K=0; K<3; ++K)
+                    White.Box(Base+Long*(End*(Radius+.28+K*.43))-FVector(0,0,.14),
+                              {.221,3.92,.467-.14*K},P.yaw);
         }
     }
 
@@ -244,24 +283,10 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                      {Spread*.92,Spread*.76,H*.26},P-.51);
         if(D<90.)
         {
-            // Split up the continuous top edge into sunlit tufts and shaded
-            // pockets. Reuse the existing three material batches.
-            for(int32 K=0;K<10;++K)
-            {
-                const double Theta=P+K*2.39996;
-                const FVector Out(FMath::Cos(Theta),FMath::Sin(Theta),0.);
-                const FVector Span(-Out.Y,Out.X,0.);
-                const double Size=Spread*(.18+.061*FMath::Sin(Theta*7.));
-                const double Alt=.71+.275*(K%4)/3.;
-                const FVector Center=Base+Out*(Spread*(K%4==3 ? .69 : 1.))+FVector(0,0,H*Alt);
-                const FVector Peak=Center+FVector(0,0,Size*1.39);
-                const FVector Left=Center-Span*Size, Right=Center+Span*Size;
-                const FVector Tip=Center+Out*(Size*.91);
-                FSurface& Lit=(Seed+K)%3 ? Foliage : LeafLight;
-                Lit.Quad(Left,Tip,Peak+Span*(Size*.36),Peak-Span*(Size*.33),Out-Span);
-                Lit.Quad(Tip,Right,Peak-Out*(Size*.38),Peak+Span*(Size*.36),Out+Span);
-                LeafShade.Quad(Right,Tip,Left,Center-FVector(0,0,Size),Out-FVector::UpVector);
-            }
+            // Anchor the crown within the main ellipsoid, avoiding detached cards.
+            AddLeafClump(Seed%3 ? Foliage : LeafLight,
+                Base+Branch*.46+FVector(0,0,H*.955),
+                {Spread*.64,Spread*.55,H*.178},P+.29);
         }
         if(Planted%4==0)
         {
@@ -276,6 +301,16 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,1.4),
                          {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
     };
+
+    // Clipped patches of low planting between the service lane and the apron.
+    for(double Side : {-1.,1.})
+        for(int32 I=0; I<82; ++I)
+        {
+            const double S=-249.+I*5.46;
+            if(FMath::Abs(S+208.)<17. || FMath::Abs(S-156.)<17.) continue;
+            const FVector Base=At(Circuit.at(S),Side*69.7,.67);
+            AddLeafClump(I%3 ? Foliage : LeafLight,Base,{2.51,2.16,.91},S*.32,true);
+        }
 
     // Double rows behind the opening complex and the T11 braking point.
     for (int32 I=0; I<56; ++I)
