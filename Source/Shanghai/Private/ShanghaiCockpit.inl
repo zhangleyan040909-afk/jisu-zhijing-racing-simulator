@@ -1,3 +1,4 @@
+#include "Sim/Ingress.h"
 // Included after ShanghaiMesh::FSurface in ShanghaiGeometry.cpp.
 // Cockpit dimensions in millimetres. The driver faces +X; the front of the
 // display is the -X face. All parts share the same tilted steering spindle.
@@ -298,7 +299,12 @@ void AShanghaiCar::UpdateCockpit()
     const double RollDegrees=Drive.input.steeringSource==shsim::SteeringSource::Rim
         ? .5*FMath::Clamp(WheelLock,180.f,900.f)*Sim.steering/shsim::Vehicle::rackLock
         : FMath::Clamp(FMath::RadiansToDegrees(Sim.steering)*5.2,-145.,145.);
-    SteeringWheel->SetRelativeRotation(FRotator(-15.,0.,RollDegrees));
+    // Hold the rim displaced until the splined hub is seated. Both gloves
+    // are children of the rim, so grip and sleeve IK remain registered.
+    const auto Join=Screen==EDriveScreen::Power && Hands && !bClay
+        ? shsim::ingress::column(Intro) : shsim::ingress::Coupling{};
+    SteeringWheel->SetRelativeLocationAndRotation(FVector(-11.5+Join.x,Join.y,82.+Join.z),
+        FRotator(-15.+Join.pitch,0.,RollDegrees+Join.roll));
     if(!bGarage && Hands && !bClay) PoseForearms();
     auto Show=[this](int32 Section,bool bVisible)
     {

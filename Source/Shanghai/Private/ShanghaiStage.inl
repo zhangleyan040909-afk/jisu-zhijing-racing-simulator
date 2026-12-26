@@ -290,9 +290,9 @@ namespace ShanghaiStage
             bool bShadow;
         };
         const FStrip Strips[]={
-            {{-368,-270,476},{-96,  0,65},{1.f,.721f,.446f},775.f,326.f,28.f,805.f,.64f,false},
+            {{-368,-270,476},{-96,  0,65},{1.f,.794f,.551f},660.f,346.f,39.f,800.f,.51f,false},
             {{   0, 794,476},{  0,935,93},{.71f,.822f,1.f}, 717.f,362.f,32.f,817.f,.62f,false},
-            {{ 389,   0,403},{ 14, 12,53},{.84f,.924f,1.f},490.f,351.f,42.f,760.f,.45f,true}
+            {{ 389,   0,403},{ 14, 12,53},{.84f,.924f,1.f},425.f,351.f,53.f,760.f,.38f,true}
         };
         for (const auto& Strip:Strips)
         {
@@ -309,7 +309,7 @@ namespace ShanghaiStage
             Lamp->SetSpecularScale(Strip.Specular);
             Lamp->SetCastShadows(Strip.bShadow);
             Lamp->ShadowResolutionScale=.6f;
-            // Cull all three lights outside the bay approach.
+            // Cull the bay lights outside the bay approach.
             Lamp->SetMaxDrawDistance(3150.f);
             Lamp->SetMaxDistanceFadeRange(950.f);
             Lamp->RegisterComponent();
