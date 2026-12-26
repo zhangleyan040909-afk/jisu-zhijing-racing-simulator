@@ -11,7 +11,7 @@ struct Contact {
 };
 
 // Parabolic normal pressure across the tread. Use the same half-widths
-// as the wheel meshes. The longitudinal footprint remains a point sample.
+// as the wheel meshes. Integrate longitudinal strips below.
 struct TreadFootprint {
     double centre, half;
 
@@ -38,6 +38,49 @@ struct TreadFootprint {
     }
 };
 
+struct TreadSample {
+    double friction=1., bump=0., loss=0., loose=0.;
+};
+
+// Integrate the hard longitudinal material boundaries analytically, so
+// crossing into runoff cannot flip the centre strip's weight in one jump.
+inline double runoffCoverage(double s,double half,int side) {
+    const TreadFootprint footprint{s,half};
+    for(const auto& band:profile::runoffs)
+        if(side==band.side && s+half>band.start && s-half<band.end)
+            return footprint.beyond(band.start)-footprint.beyond(band.end);
+    return 0.;
+}
+
+inline TreadSample treadStrip(double s,double offset,double halfWidth,double half,double water,
+                              double outside) {
+    if(pitPavement(s) && offset>0. && offset<=18.5)return {};
+    const TreadFootprint tread{std::abs(offset),half};
+    if(tread.centre+half<=halfWidth)return {};
+    const int side=offset>0. ? 1 : -1;
+    const double zone=kerbZone(s,side);
+    const double kerb=tread.kerbHeightFactor(halfWidth,zone);
+    const double edge=halfWidth+1.1;
+    const double offRoad=tread.beyond(halfWidth);
+    const double pastKerb=tread.beyond(edge);
+    const double gravel=outside*tread.beyond(14.);
+    const double grass=(1.-outside)*tread.beyond(zone>.06?10.:edge);
+    const double apron=(std::max)(0.,pastKerb-gravel-grass);
+    const double friction=(1.-offRoad)+.96*(offRoad-pastKerb)
+        - (.17+.21*water)*kerb + .78*apron + .40*gravel + .47*grass;
+    return {friction,.04*kerb,.025*apron+1.08*gravel+.78*grass,.25*gravel+.11*grass};
+}
+
+// Normal acceleration from the smooth elevation profile. A centred grade
+// difference averages over short transitions between the authored knots.
+// Camber, kerb relief and tread oscillations do not contribute here.
+inline double verticalCurvature(double s) {
+    constexpr double span=8.;
+    const auto before=profile::interpolate(profile::station(s-span),profile::elevation).slope;
+    const auto after=profile::interpolate(profile::station(s+span),profile::elevation).slope;
+    return (after-before)/(2.*span);
+}
+
 // The four contact heights define a support plane. Gravity uses the gradient
 // of the continuous road bed so a curb cannot inject a spurious steep ramp.
 inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetness = 0.) {
@@ -52,26 +95,36 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         const auto p = track.project(car.x + forwardX*x - forwardY*y,car.y + forwardY*x + forwardX*y);
         const auto tyre = surfaceAt(p.s,p.offset);
         bed[i] = tyre.z - .04*tyre.kerb;
-        const double d = std::abs(p.offset);
-        const TreadFootprint tread{d,i<2?.153:.192};
-        const bool pit = pitPavement(p.s) && p.offset>0. && p.offset<=18.5;
-        if (!pit && d+tread.half>tyre.halfWidth) {
-            const int side = p.offset>0. ? 1 : -1;
-            const bool outside = hasRunoff(p.s,side);
-            const double zone=kerbZone(p.s,side);
-            const double kerb=tread.kerbHeightFactor(tyre.halfWidth,zone);
-            const double edge=tyre.halfWidth+1.1;
-            const double looseEdge=outside?14.:(zone>.06?10.:edge);
-            const double offRoad=tread.beyond(tyre.halfWidth);
-            const double pastKerb=tread.beyond(edge);
-            const double loose=tread.beyond(looseEdge);
-            const double apron=pastKerb-loose;
-            result.forces.friction[i] = (1.-offRoad)+.96*(offRoad-pastKerb)
-                    - (.17+.21*result.forces.wetness)*kerb + .78*apron + (outside?.40:.47)*loose;
-            result.forces.resistance += (.025*apron+(outside?1.08:.78)*loose)*.25;
-            result.forces.bump[i]=.04*kerb;
-            result.onKerb += kerb*.5;
-            result.loose += loose*(outside?.25:.11);
+        const double axis=car.yaw-track.at(p.s).yaw;
+        const double along=car.speed*std::cos(axis)-car.lateralSpeed*std::sin(axis);
+        result.forces.normalAccel+=.25*verticalCurvature(p.s)*along*along;
+        const double half=i<2?.153:.192;
+        if(std::abs(p.offset)+half+.13>tyre.halfWidth) {
+            // Approximate area as normal load / gauge pressure. Project
+            // three longitudinal strips into local road space. The central
+            // parabolic-pressure weight is 2/3, each outer weight is 1/6.
+            const auto& wheel=car.wheels[i];
+            const double pressure=(std::max)(wheel.pressure,1.)*6894.757;
+            const double length=std::clamp(wheel.load/(4.*half*pressure),.025,.115);
+            const double angle=axis+car.roadWheelAngle(i);
+            const double dx=.7745966692414834*length*std::cos(angle);
+            const double dy=.7745966692414834*length*std::sin(angle);
+            const double across=(std::max)(.001,half*std::abs(std::cos(angle)));
+            const double longitudinal=std::hypot(length*std::cos(angle),half*std::sin(angle));
+            const double runoff=runoffCoverage(p.s,longitudinal,p.offset>0.?1:-1);
+            const auto slice=[&](double k) {
+                const double s=profile::station(p.s+k*dx);
+                return treadStrip(s,p.offset+k*dy,profile::interpolate(s,profile::widths).value,
+                                  across,result.forces.wetness,runoff);
+            };
+            const auto a=slice(-1.),b=slice(0.),c=slice(1.);
+            const auto blend=[](double u,double v,double w) { return v+((u-v)+(w-v))/6.; };
+            result.forces.friction[i]=blend(a.friction,b.friction,c.friction);
+            result.forces.bump[i]=blend(a.bump,b.bump,c.bump);
+            result.forces.rollingLoss[i]=blend(a.loss,b.loss,c.loss);
+            result.forces.resistance+=.25*result.forces.rollingLoss[i];
+            result.onKerb+=12.5*result.forces.bump[i];
+            result.loose+=blend(a.loose,b.loose,c.loose);
         }
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
         body[i] = result.wheelZ[i] - car.wheels[i].compression;

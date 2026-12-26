@@ -38,6 +38,10 @@ void handoff() {
     d.place(3840.,0.,50.);
     for(int i=0;i<80;++i)d.tick(combineInput({0.,1.,0.},{},{}));
     check(d.input.digitalBrake && d.input.brake<.6,"straight key is modulated");
+    auto simultaneous=d;
+    for(int i=0;i<16;++i)simultaneous.tick(combineInput({0.,1.,0.},{0.,.88,0.},{}));
+    check(simultaneous.input.axisBrake && simultaneous.input.brake==pedal(.88),
+          "S cannot suppress a stronger simultaneous physical pedal");
     for(int i=0;i<40;++i)d.tick(combineInput({},{},{0.,1.,0.}));
     check(d.input.axisBrake && !d.input.digitalBrake && d.input.brake==1. &&
           d.car.wheels[0].brakeLock>.8,"full pedal overrides assistance and can lock");

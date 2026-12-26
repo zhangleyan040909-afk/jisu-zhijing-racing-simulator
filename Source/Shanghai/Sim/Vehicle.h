@@ -21,6 +21,7 @@ struct DriverInput {
     SteeringSource steeringSource = SteeringSource::Generic;
     bool axisThrottle = false, axisBrake = false;
     bool digitalBrake = false; // True only when a held key supplies brake pressure.
+    double pedalFloor = 0.;     // Keep simultaneous analogue pressure available.
 };
 
 // First-pass generic single-seater calibration, not team data.
@@ -49,6 +50,8 @@ struct VehicleSetup {
     double motorPower = 120000;    // W, maximum at the rear wheels
     double rackResponse = .044;    // s, filtered keyboard and gamepad response
     double steeringGain = 1.;      // speed-sensitive rack only
+    double scrubRadius = .009; // signed ground offset at front steering pivots, m
+    double frontBar = 37000., rearBar = 29000.; // N/m against wheel travel difference
     double ackermann = .58;        // fraction of ideal kinematic correction
 };
 
@@ -57,6 +60,8 @@ struct GroundForces {
     double uphill = 0., riseRight = 0., resistance = 0.;
     std::array<double,4> bump{};    // local kerb relief above the road bed, m
     double wetness = 0.;
+    double normalAccel = 0.; // upward road-bed acceleration, m/s^2
+    std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
 
 struct Vehicle {
@@ -157,11 +162,18 @@ struct Vehicle {
         const double weight = cfg.mass * 9.81 / std::sqrt(1. + ground.uphill*ground.uphill
             + ground.riseRight*ground.riseRight);
         const double wheelbase = cfg.frontArm + cfg.rearArm;
-        const double totalLoad = weight + downforce;
-        const double frontLoad = std::clamp(weight * cfg.rearArm / wheelbase
+        const double support=weight+cfg.mass*ground.normalAccel;
+        const double totalLoad = (std::max)(0.,support+downforce);
+        const double frontLoad = std::clamp(support * cfg.rearArm / wheelbase
             + closedLift * cfg.frontAeroShare
             - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
         const double transfer = cfg.mass * lateralAccel * cfg.cgHeight / cfg.track;
+        // Predict both ends before integrating either one. Equal and
+        // opposite bar forces act only in roll, never in pure heave.
+        const auto travel=[&](int i) {
+            return wheels[i].compression+ground.bump[i]-wheels[i].lastBump;
+        };
+        const double bars[]={cfg.frontBar*(travel(0)-travel(1)),cfg.rearBar*(travel(2)-travel(3))};
         double totalReaction = 0.;
         for (int i = 0; i < 4; ++i) {
             const bool front = i < 2;
@@ -171,7 +183,7 @@ struct Vehicle {
             const double targetLoad = std::clamp(axleLoad*.5 - side*transfer*rollShare, 0., axleLoad);
             const double share = .5 * (front ? cfg.rearArm : cfg.frontArm) / wheelbase;
             wheels[i].suspend(weight*share, targetLoad, ground.bump[i], cfg.mass*share,
-                              cfg.spring, cfg.damper, dt);
+                              cfg.spring, cfg.damper, dt, -side*bars[i/2]);
             totalReaction += wheels[i].load;
         }
 
@@ -180,7 +192,12 @@ struct Vehicle {
         const double drag = cfg.aeroDrag * v2 * (drsOpen ? .83 : 1.);
         const double wetDrag = water * v2 * .027;
         const double coast = (140.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
-        double forceX = -drag - floorDrag - wetDrag - coast - cfg.mass*speed*ground.resistance;
+        // The off-track force is applied at each contact. A legacy uniform
+        // resistance remains available for isolated straight-line tests.
+        const bool localLoss=ground.rollingLoss[0]+ground.rollingLoss[1]+
+            ground.rollingLoss[2]+ground.rollingLoss[3]>0.;
+        double forceX = -drag - floorDrag - wetDrag - coast;
+        if(!localLoss)forceX-=cfg.mass*speed*ground.resistance;
         // Side force acts behind the CG and damps high-speed yaw.
         double forceY = -1.5 * lateralSpeed * std::hypot(speed, lateralSpeed);
         double yawMoment = -0.82 * forceY, peakSlip = 0;
@@ -224,7 +241,17 @@ struct Vehicle {
             const double slipWatts = std::abs(wheel.lateralForce * across)
                                    + std::abs(wheel.longitudinalForce * (tread-forward));
             wheel.heat(frictionWatts, slipWatts, speed, water, compound, dt);
-            const double fx = wheel.longitudinalForce * c - wheel.lateralForce * s;
+            // Material displacement resists travel on the loose verge.
+            // Scale with the wheel's share of normal load and cap it on
+            // deep gravel. Applying it at the hub gives a split-surface yaw.
+            const double resistance=ground.rollingLoss[i];
+            const double cap=.40*wheel.load;
+            const double loss=resistance>0. && totalLoad>1. ?
+                cap*std::tanh(cfg.mass*vx*resistance/(.40*totalLoad)) : 0.;
+            // Split braking and soft shoulders pull on the steering pivots.
+            // This output goes to the wheel, not back into the yaw integrator.
+            if(front)wheel.aligningMoment-=side*cfg.scrubRadius*(wheel.longitudinalForce-loss*c);
+            const double fx = wheel.longitudinalForce * c - wheel.lateralForce * s - loss;
             const double fy = wheel.longitudinalForce * s + wheel.lateralForce * c;
             forceX += fx;
             forceY += fy;

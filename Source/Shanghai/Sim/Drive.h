@@ -249,6 +249,13 @@ private:
             const double ramp=corner*corner*(3.-2.*corner);
             targetBrake=(std::min)(targetBrake,1.-ramp*(1.-(.145+.20*air)*traction));
         }
+        // A simultaneous analogue command must not lose authority because
+        // S is held. Keep the physical release rate until that axis lets go.
+        if(demand.pedalFloor>0. && demand.pedalFloor>=targetBrake) {
+            targetBrake=demand.pedalFloor;
+            input.axisBrake=true;
+            input.digitalBrake=false;
+        }
         // Binary release bleeds pressure at the same pace as application.
         // Keep the faster unload when a held pedal must follow lost grip.
         const bool release=input.digitalBrake && demand.brake==0.;

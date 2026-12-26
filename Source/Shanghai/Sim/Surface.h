@@ -77,12 +77,17 @@ inline double kerbZone(double s, int side) {
 
 inline bool pitPavement(double s) { return s>=5049. || s<231.; }
 
+namespace profile {
+inline constexpr KerbBand runoffs[]={
+    {438.,751.,-1}, {846.,1110.,1}, {1515.,1671.,-1}, {2511.,2598.,1},
+    {3060.,3189.,1}, {3198.,3498.,-1}, {4710.,4905.,-1}
+};
+}
+
 inline bool hasRunoff(double s, int side) {
-    return side<0
-        ? ((s>=438. && s<751.) || (s>=1515. && s<1671.) ||
-           (s>=3198. && s<3498.) || (s>=4710. && s<4905.))
-        : ((s>=846. && s<1110.) || (s>=3060. && s<3189.) ||
-           (s>=2511. && s<2598.));
+    for(const auto& band:profile::runoffs)
+        if(side==band.side && s>=band.start && s<band.end)return true;
+    return false;
 }
 
 inline Surface surfaceAt(double station, double d = 0.) {
