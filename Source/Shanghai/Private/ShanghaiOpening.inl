@@ -164,7 +164,7 @@ void AShanghaiCar::DirectCamera()
         } else {
             // Follow the head over the near halo rail before lowering into the seat.
             const double Reach=Blend(27.5f,29.10f),Sit=Blend(28.64f,30.38f);
-            const double Look=Blend(28.73f,30.35f),Rise=Blend(27.52f,28.42f);
+            const double Look=Blend(28.73f,30.35f),Rise=Blend(27.50f,28.20f);
             const double Settle=bFixedView?0.:Blend(29.28f,29.57f)*(1.-Blend(29.57f,30.02f));
             const double Weight=bFixedView?0.:FMath::Sin(Reach*UE_DOUBLE_PI);
             Lens({-16.-35.*Reach,-85.+85.*Reach,156.+27.*Rise-81.8*Sit-1.65*Settle},
