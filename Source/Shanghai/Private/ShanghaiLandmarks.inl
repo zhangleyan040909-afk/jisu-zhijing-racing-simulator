@@ -189,15 +189,24 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Red.Box(At(Line,Lamp*.95,Height)+Front*.34,{.045,.21,.215},Line.yaw);
     }
 
-    // Distant office blocks beyond the first corner.
-    for (int32 I=0; I<33; ++I)
+    // Low skyline clusters at the far end of both straights. Ground extends
+    // down to the background plane so gaps cannot show beneath the towers.
+    for (int32 I=0; I<59; ++I)
     {
-        const FVector Base(890.+(I*79)%421,-820.+I*49.,0.);
+        const FVector Base = I<33
+            ? FVector(890.+(I*79)%421,-820.+I*49.,0.)
+            : FVector(-1160.+(I-33)*54.,-720.-(I*103)%389,0.);
         if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<69.) continue;
         const double H = 12.+(I*17)%30;
-        (I%4 ? Glass : White).Box(Base+FVector(0,0,H),{18,17,H});
+        (I%4 ? Glass : White).Box(Base+FVector(0,0,H-3.5),{18,17,H+3.5});
         White.Box(Base+FVector(0,0,2.*H),{18.5,17.5,.9});
         Graphite.Box(Base+FVector(0,0,2.*H+2.),{10.,8.,1.8});
+        if (I%3)
+        {
+            for (double Z=5.; Z<2.*H-2.; Z+=7.)
+                Graphite.Box(Base+FVector(0,0,Z),{18.1,17.1,.48});
+            White.Box(Base+FVector(9.,0.,H),{1.7,17.35,H});
+        }
     }
 }
 
@@ -214,7 +223,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const FVector Base = At(Circuit.at(S),Side*Distance,0);
         if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<32.) continue;
         const double H = 6.5+((I*31)%23)*.28;
-        Graphite.Box(Base+FVector(0,0,H*.22),{.18,.18,H*.24});
+        const double CrownBase = Base.Z+H*.44;
+        Graphite.Box({Base.X,Base.Y,(CrownBase-7.)*.5},{.18,.18,(CrownBase+7.)*.5});
         auto Crown = [&](int32 K, double Radius, double Level)
         {
             const double Angle = K*UE_DOUBLE_PI/3.+I*.31;
