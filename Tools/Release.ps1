@@ -60,7 +60,9 @@ try {
                 throw "Incomplete opening cue $i"
             }
         }
-        if (!(Test-Path -LiteralPath "$archive\Shanghai\Content\Brand\Logo.png")) {throw 'Missing opening logo'}
+        foreach($plate in 'Logo','Wordmark-A','Wordmark-B','Shade','SoftEdge','Chassis','Location','FirstLight') {
+            if (!(Test-Path -LiteralPath "$archive\Shanghai\Content\Brand\$plate.png")) {throw "Missing opening texture $plate"}
+        }
         Write-Host "Win64 package ready at $archive"
     }
 } finally {

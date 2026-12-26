@@ -19,7 +19,17 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         };
         Han=NewFace(TEXT("Roboto-Medium.ttf"));
         Latin=NewFace(TEXT("Roboto-BlackItalic.ttf"));
-        Symbol=UKismetRenderingLibrary::ImportFileAsTexture2D(this,FPaths::ProjectContentDir()/TEXT("Brand/Logo.png"));
+        auto Brand=[this](const TCHAR* Name){
+            return UKismetRenderingLibrary::ImportFileAsTexture2D(this,FPaths::ProjectContentDir()/TEXT("Brand")/Name);
+        };
+        Symbol=Brand(TEXT("Logo.png"));
+        MorningMark=Brand(TEXT("Wordmark-A.png"));
+        SprintMark=Brand(TEXT("Wordmark-B.png"));
+        Dawn=Brand(TEXT("FirstLight.png"));
+        LocationCard=Brand(TEXT("Location.png"));
+        ChassisNames=Brand(TEXT("Chassis.png"));
+        SideFade=Brand(TEXT("SoftEdge.png"));
+        TopFade=Brand(TEXT("Shade.png"));
     }
     float W=Canvas->SizeX,H=Canvas->SizeY;
     const float K=FMath::Min(W/1280.f,H/720.f);
@@ -42,11 +52,29 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         if(Symbol) DrawTexture(Symbol,OX+K*X,OY+K*Y,K*Size,K*Size*.5625f,0,0,1,1,Fade(White,Alpha));
     };
     auto Veil=[&](float A){DrawRect(FLinearColor(.001f,.001f,.002f,FMath::Clamp(A,0.f,1.f)),0,0,W,H);};
-    auto Tint=[&](float Width) {
-        DrawRect(Base,0,0,OX+Width*K,H);
-        for(int32 I=0;I<80;++I) DrawRect(Fade(Base,1.f-I/80.f),OX+(Width+I*3.f)*K,0,3.2f*K,H);
+    const FLinearColor Paper(.99f,.88f,.68f), Ember(.78f,.054f,.019f), InkBlue(.002f,.004f,.007f);
+    auto Plate=[&](UTexture2D* Tex,float X,float Y,float BW,float BH,float Alpha=1.f){
+        if(Tex && Alpha>0.f) DrawTexture(Tex,OX+X*K,OY+Y*K,BW*K,BH*K,0,0,1,1,Fade(White,Alpha));
     };
-    const TCHAR* Cars[]={TEXT("红牛"),TEXT("梅赛德斯"),TEXT("法拉利")};
+    auto Shade=[&](float Height,float Alpha,bool Bottom=false) {
+        if(!TopFade || Alpha<=0.f)return;
+        const float Depth=OY+Height*K;
+        DrawTexture(TopFade,0,Bottom?H-Depth:0,W,Depth,0,Bottom?1:0,1,Bottom?-1:1,Fade(InkBlue,Alpha));
+    };
+    auto LeftShade=[&](float Width,float Alpha){
+        const float Opaque=OX+Width*K*.26f;
+        DrawRect(Fade(InkBlue,Alpha),0,0,Opaque,H);
+        if(SideFade) DrawTexture(SideFade,Opaque,0,Width*K*.74f,H,0,0,1,1,Fade(InkBlue,Alpha));
+    };
+    auto Keycap=[&](const TCHAR* Key,float X,float Y,float Width,float Alpha) {
+        Box(X,Y,Width,25,Fade(Soft,.72f*Alpha));
+        Box(X+1,Y+1,Width-2,23,Fade(InkBlue,Alpha));
+        Text(Key,X+Width*.5f,Y+4,15,Fade(White,Alpha),.5f,true);
+    };
+    auto Sprint=[&](float X,float Y,float Width) {
+        if(SprintMark) Plate(SprintMark,X,Y,Width,Width/3.6f);
+        else SymbolAt(X,Y,Width*.45f,1.f);
+    };
     const TCHAR* Models[]={TEXT("RB20"),TEXT("W15"),TEXT("SF-24")};
     const FLinearColor TeamColours[]={FLinearColor(1.f,.63f,.014f),Mint,Red};
     const TCHAR* Traits[]={TEXT("均衡调校"),TEXT("低阻调校"),TEXT("高下压力")};
@@ -108,74 +136,138 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     {
         const float T=Car->Intro;
         auto Ramp=[&](float A,float B) {return FMath::SmoothStep(A,B,T);};
-        const float Bars=1-Ramp(31,37);
-        DrawRect(FLinearColor::Black,0,0,W,(OY+44*K)*Bars);
-        DrawRect(FLinearColor::Black,0,H-(OY+44*K)*Bars,W,(OY+44*K)*Bars);
-        if(Screen==S::Opening)
-        {
-            Veil(1-Ramp(4.6f,9.5f));
-            float End=1-Ramp(6.5f,9.f);
-            if(End>.001f) {
-                SymbolAt(551,164,178,End*Ramp(2.55f,3.72f));
-                const float A=Ramp(.32f,1.76f)*End,B=Ramp(2.1f,3.2f)*End;
-                Text(TEXT("上 海"),530,307,61,Fade(White,A),1);
-                Text(TEXT("•"),562,299,72,Fade(Red,Ramp(1.6f,2.05f)*End),.5f);
-                Text(TEXT("极 速 之 境"),593,307,61,Fade(White,B));
-                Text(TEXT("P R O J E C T      S H A N G H A I"),640,405,17,Fade(Soft,B),.5f,true);
-            }
-            const float Cap=Ramp(8,9.4f)*(1-Ramp(12.4f,13.7f));
-            Box(68,540,4,58,Fade(Red,Cap));
-            Text(TEXT("上海国际赛车场"),89,533,30,Fade(White,Cap));
-            Text(TEXT("SHANGHAI   /   06:12   CST"),90,577,14,Fade(White,Cap),0,true);
-            Veil(Ramp(13.6f,14.f)*(1-Ramp(14.f,14.56f)));
-        } else {
-            Veil((1-Ramp(22.f,22.65f))+Ramp(29.7f,30.37f)*(1-Ramp(30.59f,31.56f)));
-            const float A=Ramp(30.14f,30.44f)*(1-Ramp(31.08f,31.68f));
-            Text(TEXT("•"),640,354,50,Fade(Red,A),.5f);
+        const bool Establish=Screen==S::Opening;
+        const float Bars=Establish ? 1-Ramp(20.45f,22.f) : 1-Ramp(30.75f,34.6f);
+        if(Establish && T<5.f) {
+            const float Reveal=1-Ramp(3.52f,4.99f);
+            if(Dawn) {
+                const float Scale=1.04f-.035f*Ramp(0.f,5.f);
+                DrawTexture(Dawn,0,0,W,H,.5f-.5f/Scale,.5f-.5f/Scale,1.f/Scale,1.f/Scale,
+                    Fade(White,(1-.105f*Ramp(.1f,2.6f))*Reveal));
+            } else Veil(Reveal);
+            const float FadeOut=1.f-Ramp(3.57f,4.55f);
+            if(MorningMark) {
+                // Each slice follows a gap between ink contours. The seal and
+                // English baseline move independently of the four ideographs.
+                auto Slice=[&](float U,float V0,float Span,float Height,float Opacity,float Rise){
+                    if(Opacity<=.001f) return;
+                    const float Unit=.21f;
+                    DrawTexture(MorningMark,OX+(262+U*Unit)*K,OY+(257+V0*Unit+Rise)*K,
+                        Span*Unit*K,Height*Unit*K,U/3600,V0/1000,Span/3600,Height/1000,Fade(White,FadeOut*Opacity));
+                };
+                const float Boundaries[]={670,1340,1990,2644,3600};
+                for(int32 I=0; I<4; ++I) {
+                    const float A=Ramp(.39f+I*.16f,1.54f+I*.16f);
+                    Slice(Boundaries[I],0,Boundaries[I+1]-Boundaries[I],720,A,9*(1-A));
+                }
+                const float Stamp=Ramp(1.23f,1.85f);
+                Slice(0,0,670,720,Stamp,-6*(1-Stamp));
+                Slice(0,720,3600,280,Ramp(1.36f,2.46f),0);
+            } else Text(TEXT("上海 · 极速之境"),640,302,55,Fade(Paper,FadeOut*Ramp(.4f,1.7f)),.5f);
+            Veil(1.f-Ramp(0,.85f));
         }
-        if(T>3.f) Text(TEXT("空格   /   跳过"),1227,680,15,Soft,1.f);
+        if(Establish && T>=5.f && T<8.5f) {
+            const float A=Ramp(5.12f,5.85f)*(1.f-Ramp(7.72f,8.4f));
+            Shade(358,.91f*A,true);
+            if(LocationCard) Plate(LocationCard,80,489+10*(1-A),360,100,A);
+            else Text(TEXT("上海国际赛车场    /    06:12"),84,518,28,Fade(Paper,A));
+        }
+        if(Establish) {
+            if(T>8.18f && T<8.82f) {
+                const float Edge=W*.15f;
+                const float Right=(W+2*Edge)*Ramp(8.21f,8.48f)-Edge;
+                const float Left=(W+2*Edge)*Ramp(8.51f,8.8f)-Edge;
+                DrawRect(InkBlue,Left,0,Right-Left,H);
+                if(SideFade) {
+                    DrawTexture(SideFade,Left-Edge,0,Edge,H,1,0,-1,1,InkBlue);
+                    DrawTexture(SideFade,Right,0,Edge,H,0,0,1,1,InkBlue);
+                }
+            }
+            if(Car->bShortIntro) Veil(Ramp(4.45f,5.f)*(1-Ramp(17.f,17.6f)));
+        } else {
+            // Fall into the helmet before switching the garage for the live pit lane.
+            Veil(1.f-Ramp(22.f,22.54f));
+            const float Blink=Ramp(29.24f,30.3f)*(1-Ramp(30.68f,31.43f));
+            if(Blink>0.f) {
+                const float Cut=(H+K*170)*Blink-K*170;
+                if(Cut>0) DrawRect(InkBlue,0,0,W,Cut);
+                if(TopFade) DrawTexture(TopFade,0,Cut,W,K*170,0,0,1,1,InkBlue);
+            }
+        }
+        const float Height=(OY+94*K)*Bars;
+        DrawRect(FLinearColor::Black,0,0,W,Height);
+        DrawRect(FLinearColor::Black,0,H-Height,W,Height);
+        if(T>4.9f && T<29.1f)
+            Text(TEXT("空格    /    跳过"),1215,661,14,Fade(Soft,Bars*.72f),1.f);
         return;
     }
     if(Screen==S::Select)
     {
-        Tint(328.f);
         const int32 Team=Sim.paint;
-        Box(942,595,302,92,Base);
-        Box(942,595,4,92,TeamColours[Team]);
-        Text(Models[Team],963,604,28,White,0,true);
-        Text(TEXT("2024   /   SHANGHAI"),1224,613,14,Soft,1,true);
-        const TCHAR* Profile[]={TEXT("前拉杆    /    后推杆     ·     入弯灵敏"),TEXT("前推杆    /    后推杆     ·     直道低阻"),TEXT("前推杆    /    后拉杆     ·     弯中稳定")};
-        Text(Profile[Team],963,651,15,TeamColours[Team]);
-        SymbolAt(38,29,86,1);
-        Text(TEXT("上海 · 极速之境"),135,29,25,White);
-        Text(TEXT("PROJECT   SHANGHAI    /    4.0.0"),136,62,11,Soft,0,true);
-        Box(40,101,309,1,Muted);
-        Text(TEXT("选择赛车   /   A  D"),43,117,16,Soft);
-        Text(TEXT("2024  SPEC"),338,119,13,Soft,1,true);
-        for(int32 I=0;I<3;++I) {
-            const float Y=151+39*I;
-            if(I==Sim.paint) Box(41,Y,308,36,Muted);
-            Box(41,Y,4,36,TeamColours[I]);
-            Text(Cars[I],56,Y+5,18,White);
-            Text(Models[I],153,Y+6,18,White,0,true);
-            Text(Traits[I],333,Y+8,15,Soft,1);
+        const float A=Car->bOpeningStage ? FMath::SmoothStep(0.f,.56f,Car->SelectAge) : 1.f;
+        const float Lift=12.f*(1-A);
+        const bool Competitive=Car->Practice==3 || Car->Practice==4;
+        const TCHAR* Names[]={TEXT("红牛车队"),TEXT("梅赛德斯车队"),TEXT("法拉利车队")};
+        const TCHAR* Profiles[]={TEXT("入弯灵敏"),TEXT("直道低阻"),TEXT("弯中稳定")};
+        const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("后直道练习"),TEXT("进站演练"),TEXT("排位赛 + 三圈正赛"),TEXT("快速正赛"),TEXT("第一圈")};
+        const TCHAR* Sections[]={TEXT("计时"),TEXT("练习"),TEXT("练习"),TEXT("周末"),TEXT("正赛"),TEXT("序章")};
+        LeftShade(610,.97f*A);
+        Shade(195,.68f*A);
+        Shade(262,.8f*A,true);
+        if(Competitive) Plate(SprintMark,50,25,246,68,A);
+        else {
+            SymbolAt(61,46,76,A);
+            Text(TEXT("P R O J E C T     S H A N G H A I"),156,62,12,Fade(Paper,A));
         }
-        Text(TEXT("驾驶模式     /     1 – 6"),43,288,16,Soft);
-        const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("后直道练习"),TEXT("进站演练"),TEXT("排位赛 + 三圈正赛"),TEXT("快速正赛  ·  第六位发车"),TEXT("序章  ·  第一圈")};
-        for(int32 I=0;I<6;++I) {
-            const int32 Mode=(I+5)%6;
-            const float Y=322+36*I;
-            const bool bActive=Mode==Car->Practice;
-            if(bActive){Box(41,Y,308,34,Muted);Box(41,Y,4,34,Red);}
-            Text(FString::Printf(TEXT("%02d"),Mode+1),58,Y+7,14,bActive?White:Soft,0,true);
-            Text(Modes[Mode],99,Y+4,18,bActive?White:Soft);
-            if(bActive)Text(TEXT(">"),332,Y+4,18,White,1,true);
+        Text(TEXT("06:12     /     CST"),1212,60,16,Fade(Paper,A),1,true);
+        Text(FString::Printf(TEXT("0%d"),Team+1),69,185+Lift,19,Fade(White,A),0,true);
+        Text(TEXT("/    03"),101,190+Lift,13,Fade(Soft,A));
+        Box(69,220+Lift,28,2,Fade(Ember,A));
+        Text(Names[Team],68,244+Lift,27,Fade(Paper,A));
+        if(ChassisNames)
+            DrawTexture(ChassisNames,OX+60*K,OY+(280+Lift)*K,810*K,117*K,0,Team/3.f,1,1.f/3,Fade(White,A));
+        else Text(Models[Team],61,285+Lift,92,Fade(White,A),0,true);
+        Text(Traits[Team],69,404+Lift,17,Fade(White,A));
+        Box(165,407+Lift,1,16,Fade(Soft,.64f*A));
+        Text(Profiles[Team],184,404+Lift,17,Fade(White,A));
+        Keycap(TEXT("A"),69,468+Lift,28,A);Keycap(TEXT("D"),104,468+Lift,28,A);
+        Text(TEXT("切换赛车"),147,471+Lift,15,Fade(White,A));
+        Box(67,562,1146,1,Fade(Soft,.45f*A));
+        if(Competitive) Box(67,562,184,2,Fade(Ember,A));
+        Text(Sections[Car->Practice],68,596,20,Fade(Paper,A));
+        Box(133,609,45,1,Fade(Paper,A));
+        Text(Modes[Car->Practice],197,590,27,Fade(White,A));
+        Keycap(TEXT("1 – 6"),476,597,56,A);
+        Text(TEXT("驾驶模式"),548,600,15,Fade(White,A));
+        Box(997,583,216,55,Fade(Ember,A));
+        Text(Car->Practice==5?TEXT("进入座舱"):TEXT("开始驾驶"),1017,599,19,Fade(White,A));
+        Text(TEXT("ENTER"),1191,602,14,Fade(White,A),1,true);
+        Text(Car->IsClay()?TEXT("TAB    模式与操作          B    恢复涂装"):TEXT("TAB    模式与操作          B    白模"),69,661,14,Fade(Soft,A));
+        Text(Car->HasWheel()?TEXT("方向盘在线      F2    设置"):TEXT("F2    设置      F3    摄影      0    重播      ESC    退出"),1212,661,14,Fade(Soft,A),1);
+        if(Car->bModeList) {
+            Veil(.56f);
+            Box(305,84,670,552,Base);
+            Text(TEXT("驾驶模式"),351,120,28,Paper);
+            Text(TEXT("TAB    /    收起"),923,131,15,Soft,1);
+            for(int32 I=0; I<6; ++I){
+                const float Y=189+43*I;
+                const bool Active=Car->Practice==I;
+                if(Active){Box(348,Y,580,41,Muted);Box(348,Y,4,41,Ember);}
+                Text(FString::Printf(TEXT("%02d"),I+1),366,Y+10,18,Active?Paper:Soft,0,true);
+                Text(I==4?TEXT("快速正赛  ·  第六位发车"):Modes[I],431,Y+9,18,White);
+                if(Active)Text(TEXT("ENTER    选择"),905,Y+11,15,Paper,1);
+            }
+            Box(348,470,580,1,Muted);
+            Text(TEXT("A / D  选车      Q / E  环绕      ↑ / ↓  高度      滚轮  缩放"),353,493,16,White);
+            Text(TEXT("B  白模      F3  摄影      F4  切换摄影机位      F9  拍照"),353,535,16,Soft);
+            Text(TEXT("手柄    左右选车      上下选模式      A 确认      Y 收起"),353,577,16,Soft);
         }
-        Box(41,555,308,53,Red);
-        Text(Car->Practice==5?TEXT("进入座舱"):TEXT("开始驾驶"),60,566,22,White);
-        Text(TEXT("ENTER  >"),329,573,15,White,1,true);
-        Text(Car->IsClay()?TEXT("B   恢复涂装     Q / E  环绕     滚轮  缩放"):TEXT("B   白模     Q / E  环绕     滚轮  缩放"),43,631,14,White);
-        Text(Car->HasWheel()?TEXT("F2  设置     方向盘在线    ESC  退出"):TEXT("F2 设置    F3 摄影  F4 机位  0 重播    ESC 退出"),43,660,14,Soft);
+        if(Car->SwapAge<.8f) {
+            const float P=Car->SwapAge;
+            Veil(FMath::SmoothStep(0.f,.29f,P)*(1-FMath::SmoothStep(.45f,.79f,P)));
+            const float Sweep=FMath::SmoothStep(0.f,.8f,P);
+            DrawRect(Fade(TeamColours[Team],.58f*FMath::Sin(UE_PI*Sweep)),Sweep*W,0,K*2,H);
+        }
         return;
     }
     using Phase=shsim::Phase;
@@ -275,7 +367,26 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         }
     }
     FString Goal;
-    if(Waiting) Goal=TEXT("[ T ]    确认无线电通讯     /     手柄 A");
+    if(Waiting) {
+        const float Time=Car->RadioAge;
+        const float Voice=Car->RaceAudio->VoiceLevel();
+        const float Talk=1.f-FMath::SmoothStep(3.35f,3.82f,Time);
+        const float Reply=Car->IsRadioMuted()?1.f:FMath::SmoothStep(1.85f,2.21f,Time);
+        Shade(306,.97f);
+        if(Talk>.001f) {
+            for(int32 I=0; I<11; ++I) {
+                const float Peak=2.5f+Voice*(4.f+12.f*FMath::Square(FMath::Sin(I*1.39f+Time*12.f)));
+                Box(551+3.8f*I,60-Peak*.5f,2,Peak,Fade(Ember,Talk));
+            }
+            Text(TEXT("车队工程师"),611,50,16,Fade(Paper,Talk));
+            Text(UShanghaiAudio::Caption(0,true),640,79,25,Fade(White,Talk),.5f);
+            Text(UShanghaiAudio::Caption(0,false),640,122,16,Fade(Soft,Talk),.5f);
+        }
+        const float Y=72+99*Talk;
+        Box(529,Y-11,222,48,Fade(InkBlue,.81f*Reply));
+        Keycap(TEXT("T"),548,Y,29,Reply);
+        Text(TEXT("确认通话   /   手柄 A"),592,Y+3,15,Fade(Paper,Reply));
+    }
     else if(Run.servicing()) Goal=FString::Printf(TEXT("保持制动      正在更换%s     %.1f s"),Tyres[Run.selected],Run.serviceLeft);
     else if(Run.missedBox && Sim.lane()) Goal=TEXT("错过停车位     P   重新请求进站");
     else if(Run.requested && Sim.lane() && Sim.road.s>5000 && Sim.road.s<=5354.) Goal=FString::Printf(TEXT("停车位    %+.1f m     横向偏差    %+.1f m    |    S   制动"),5350.-Sim.road.s,Sim.road.offset-14.);
@@ -303,7 +414,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
             if(I==Run.selected)Text(Run.requested?TEXT("已请求"):TEXT("待确认"),237,ChoicesY+44+I*27,14,White,1.f);
         }
     }
-    int32 Cue=Waiting?0:Car->GetRadioCue();
+    int32 Cue=Waiting?-1:Car->GetRadioCue();
     if(Cue>=0 && SessionRace.phase!=shsim::RacePhase::Grid) {
         Box(354,94,572,73,Base);
         Box(354,94,4,73,Red);

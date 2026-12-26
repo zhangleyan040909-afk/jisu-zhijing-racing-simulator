@@ -13,17 +13,21 @@ if(RaceOn){
     const FString Timing=VSC?FString::Printf(TEXT("VSC   80 km/h   %.1f s"),R.safetyLeft):Clock(R.elapsed);
     Text(Timing,876,45,VSC?17:21,VSC?Warm:White,1,true);
     if(Grid){
-        Box(491,99,298,74,Base);
+        Box(392,99,496,74,Base);
+        Sprint(400,109,184);
+        Box(585,114,1,44,Muted);
         for(int32 I=0;I<5;++I) {
-            const float X=510+54*I;
+            const float X=607+54*I;
             Box(X,111,44,22,I<R.lights?Red:FLinearColor(.09f,.013f,.012f));
         }
-        Text(TEXT("保持油门    等待熄灯"),640,140,16,White,.5f);
+        Text(TEXT("保持油门    等待熄灯"),740,140,16,White,.5f);
     }
 }
 if(R.phase==shsim::RacePhase::Qualifying) {
-    Box(525,28,230,42,Base);
-    Text(Run.valid?TEXT("排位赛     /     计时圈"):TEXT("排位赛     /     本圈无效"),640,39,17,Run.valid?White:Warm,.5f);
+    Box(405,28,470,58,Base);
+    Sprint(415,32,178);
+    Box(603,44,2,25,Ember);
+    Text(Run.valid?TEXT("排位赛     /     计时圈"):TEXT("排位赛     /     本圈无效"),738,45,17,Run.valid?White:Warm,.5f);
 }
 // Compact gear repeater remains in view even when steering across the display.
 Box(1012,575,235,115,Base); Box(1012,575,235,3,Team);
@@ -95,6 +99,7 @@ if(!Grid && !InPit && Car->WheelMenu<=0.f && !Car->bHolding && Sim.wetness>.31 &
 if(R.phase==shsim::RacePhase::Finished || Car->bHolding){
     const bool Done=R.phase==shsim::RacePhase::Finished;
     Veil(.61f);
+    if(Done) Sprint(480,77,320);
     Box(374,177,532,366,Base);
     Box(374,177,532,5,Team);
     Text(Done?TEXT("比赛结束"):TEXT("驾驶暂停"),410,209,32,White);

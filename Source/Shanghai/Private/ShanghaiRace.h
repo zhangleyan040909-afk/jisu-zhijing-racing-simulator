@@ -107,6 +107,12 @@ private:
     void Preferences(bool bSave);
     bool SettingsInput(APlayerController* PC);
     void UpdateDriverView();
+    bool bShortIntro=false, bModeList=false;
+    float SelectAge=0.f, SwapAge=1.f, RadioAge=0.f;
+    int32 SwapTarget=INDEX_NONE;
+    void RequestCar(int32 Delta);
+    void AdvanceSelect(float Dt,bool bFinish);
+    void ClearCineLens();
     void DirectCamera();
     void Garage(bool bReplay);
     void BeginBoarding();
@@ -201,6 +207,13 @@ public:
 private:
     void OpeningHUD(const AShanghaiCar* Car);
     UPROPERTY(Transient) TObjectPtr<UTexture2D> Symbol;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> MorningMark;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> SprintMark;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> Dawn;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> LocationCard;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> ChassisNames;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> SideFade;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> TopFade;
     UPROPERTY(Transient) TObjectPtr<UFont> Han;
     UPROPERTY(Transient) TObjectPtr<UFont> Latin;
 };

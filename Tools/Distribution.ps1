@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$StageDir,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='4.0.0',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='4.1.0',
     [ValidatePattern('^([A-Za-z0-9]+)?$')][string]$Channel='',
     [string]$OutputDir=(Join-Path $PSScriptRoot '..\Builds\Release'),
     [string]$RedistPath='E:\EpicGames\UE_5.9\Engine\Extras\Redist\en-us\vc_redist.x64.exe',
@@ -63,7 +63,9 @@ function Assert-ShippingFile([string]$FilePath) {
 }
 
 $required=@('Shanghai.exe','Shanghai\Binaries\Win64\Shanghai-Win64-Shipping.exe',
-            'Shanghai\Content\Brand\Logo.png')
+            'Shanghai\Content\Brand\Logo.png','Shanghai\Content\Brand\Wordmark-A.png','Shanghai\Content\Brand\Wordmark-B.png',
+            'Shanghai\Content\Brand\Shade.png','Shanghai\Content\Brand\SoftEdge.png','Shanghai\Content\Brand\Chassis.png',
+            'Shanghai\Content\Brand\Location.png','Shanghai\Content\Brand\FirstLight.png')
 foreach ($i in 0..17) { $required+="Shanghai\Content\Radio\$i.wav" }
 foreach ($path in $required) { Assert-ShippingFile (Join-Path $stage.FullName $path) }
 $pakDir=Join-Path $stage.FullName 'Shanghai\Content\Paks'

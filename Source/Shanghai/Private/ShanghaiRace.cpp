@@ -310,6 +310,10 @@ void AShanghaiCar::BeginPlay()
     else {
         BuildStage();
         Garage(!FParse::Param(FCommandLine::Get(),TEXT("SkipIntro")));
+        bool bSeen=false;
+        GConfig->GetBool(TEXT("Shanghai.Driver"),TEXT("FirstLightSeen"),bSeen,GGameUserSettingsIni);
+        bShortIntro=!bReviewOpening && !FParse::Param(FCommandLine::Get(),TEXT("FullIntro")) &&
+            (bSeen || FParse::Param(FCommandLine::Get(),TEXT("ShortIntro")));
     }
 }
 
@@ -435,6 +439,8 @@ void AShanghaiCar::StartDrive(int32 Mode)
     ShowClay(false);
     bGarage = false;
     bOpeningStage=false;
+    RadioAge=0.f;
+    ClearCineLens();
     Screen=EDriveScreen::Racing;
     Practice = Mode;
     DriverView={};
@@ -455,7 +461,7 @@ void AShanghaiCar::StartDrive(int32 Mode)
     if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
     AdjustCamera();
     ApplyPose();
-    RaceAudio->ResetDrive();
+    RaceAudio->ResetDrive(Mode==5);
     RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     if(Mode==5) RaceAudio->UpdateDrive(Drive);
 }
@@ -556,6 +562,8 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         DeltaSeconds=1.f/60.f;
         KeyboardReview(PC);
     }
+    if(Screen==EDriveScreen::Select && (PC->WasInputKeyJustPressed(EKeys::F2)||PC->WasInputKeyJustPressed(EKeys::F3)))
+        AdvanceSelect(0.f,true);
     if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
     if(bGarage)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
@@ -579,6 +587,8 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (Press(EKeys::Six)) ChosenMode=5;
     if (bGarage)
     {
+        if(Press(EKeys::Tab) || Press(EKeys::Gamepad_FaceButton_Top)) bModeList=!bModeList;
+        if(bModeList && (Press(EKeys::Escape)||Press(EKeys::Gamepad_FaceButton_Right))) { bModeList=false; return; }
         if (Press(EKeys::Escape)) { UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return; }
         if (Press(EKeys::B)||Press(EKeys::Gamepad_FaceButton_Left)) ShowClay(!bClay);
         if (Press(EKeys::Gamepad_DPad_Up)) Practice=(Practice+5)%6;
@@ -594,10 +604,11 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             AdjustCamera();
         }
         if (Press(EKeys::A) || Press(EKeys::Left) || Press(EKeys::Gamepad_DPad_Left))
-            SelectSetup((Drive.paint+2)%3);
+            RequestCar(-1);
         if (Press(EKeys::D) || Press(EKeys::Right) || Press(EKeys::Gamepad_DPad_Right))
-            SelectSetup((Drive.paint+1)%3);
-        if (ChosenMode != INDEX_NONE) Practice = ChosenMode;
+            RequestCar(1);
+        if (ChosenMode != INDEX_NONE) {Practice=ChosenMode; bModeList=false;}
+        AdvanceSelect(DeltaSeconds,Accept || Press(EKeys::LeftMouseButton));
         RaceAudio->Intro(22.f);
         AnimateStage(DeltaSeconds,-1.f);
         if (Accept || Press(EKeys::LeftMouseButton))
@@ -620,6 +631,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (Press(EKeys::F)) { bFixedView=!bFixedView; Motion=bFixedView?0:1; AdjustCamera(); }
     const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
     if (Drive.prologue.waiting()) {
+        RadioAge=FMath::Min(10.f,RadioAge+DeltaSeconds);
         if (Answer || Accept) Drive.confirmRadio();
         else {
             RaceAudio->UpdateDrive(Drive);

@@ -14,7 +14,7 @@ if ($p.ExitCode -ne 0){throw "Opening review error $($p.ExitCode)"}
 $gallery="$dest\Saved\OpeningReview"
 $result=Get-Item -LiteralPath "$gallery\Result.txt"
 if($result.LastWriteTimeUtc -lt $start -or (Get-Content -Raw $result.FullName) -notmatch '^PASS'){throw 'Opening / six-car transition failed'}
-foreach($n in 'Title','Grandstand','Garage','Select','W15','SF24','Walk','Power','Radio','Release','Weekend','Grid'){
+foreach($n in 'Title','Grandstand','Garage','Select','W15','SF24','Walk','Power','Radio','Release','Weekend','Grid','Modes','Tyre','Intake','Grip','Peel','Crew','Seat','Belt','Hands','Qualifying'){
     $img=Get-Item -LiteralPath "$gallery\$n.png"
     if($img.Length -lt 5000 -or $img.LastWriteTimeUtc -lt $start){throw "Missing or stale $n"}
 }
