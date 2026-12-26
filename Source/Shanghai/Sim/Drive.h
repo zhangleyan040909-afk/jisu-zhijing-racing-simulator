@@ -27,6 +27,7 @@ struct Drive {
         clearHold();
         // Remove the command, never teleport the steering rack.
         if(input.steeringSource==SteeringSource::Keys)input.steer=0.;
+        input.counterKey=false;
     }
 
     // Authored time-trial zones for the back straight and main straight.
@@ -45,16 +46,17 @@ struct Drive {
         if(paint==0) { // Responsive turn-in
             cfg.yawInertia=1070; cfg.frontAeroShare=.432;
             cfg.frontRollShare=.50; cfg.rackResponse=.040;
-            cfg.steeringGain=1.035;
+            cfg.steeringGain=1.035; cfg.diffDrive=.145; cfg.diffCoast=.042;
         } else if(paint==1) { // Low drag and steady on centre
             cfg.aeroDrag=.83; cfg.aeroLift=2.32;
             cfg.yawInertia=1180; cfg.frontAeroShare=.410;
             cfg.frontRollShare=.54; cfg.rackResponse=.052;
             cfg.steeringGain=.955; cfg.frontBrakeShare=.586;
+            cfg.diffDrive=.165; cfg.diffCoast=.058; cfg.diffViscosity=31.;
         } else { // Larger aero load, less front brake bias
             cfg.aeroLift=2.72; cfg.aeroDrag=.93;
             cfg.yawInertia=1110; cfg.frontAeroShare=.425;
-            cfg.frontBrakeShare=.574;
+            cfg.frontBrakeShare=.574; cfg.diffDrive=.128; cfg.diffCoast=.051;
         }
         car.x=a.x-right*std::sin(a.yaw);
         car.y=a.y+right*std::cos(a.yaw);
@@ -262,6 +264,7 @@ private:
         const double press=targetBrake>input.brake || release ? 6.8 : 10.;
         input.brake=slew(input.brake,targetBrake,input.axisBrake?23.:press);
         const auto source=demand.steeringSource;
+        input.counterKey=source==SteeringSource::Keys && demand.steer*car.steering<0.;
         if(source!=SteeringSource::Keys)clearHold();
         if(source!=SteeringSource::Neutral && source!=input.steeringSource) {
             // Do not reinterpret keyboard lock as full mechanical lock
@@ -280,7 +283,10 @@ private:
             // the other direction; a brake release cannot dump full lock.
             const bool reversing=input.steer*target<0.;
             const bool unload=reversing || std::abs(target)<std::abs(input.steer);
-            input.steer=slew(input.steer,reversing?0.:target,unload?10.5:5.8);
+            // Drop the pending old-side command as well as the hold clock.
+            // Otherwise a short countersteer followed by release can add
+            // the old lock back while the rack is still returning.
+            input.steer=reversing ? 0. : slew(input.steer,target,unload?10.5:5.8);
         } else if(input.steeringSource==SteeringSource::Rim) {
             input.steer=demand.steer;
         } else {

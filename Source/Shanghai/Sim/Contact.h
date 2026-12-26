@@ -104,8 +104,7 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             // three longitudinal strips into local road space. The central
             // parabolic-pressure weight is 2/3, each outer weight is 1/6.
             const auto& wheel=car.wheels[i];
-            const double pressure=(std::max)(wheel.pressure,1.)*6894.757;
-            const double length=std::clamp(wheel.load/(4.*half*pressure),.025,.115);
+            const double length=wheel.patchHalfLength(half);
             const double angle=axis+car.roadWheelAngle(i);
             const double dx=.7745966692414834*length*std::cos(angle);
             const double dy=.7745966692414834*length*std::sin(angle);
