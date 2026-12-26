@@ -8,6 +8,10 @@
 | [Mercedes W15](https://www.mercedesamgf1.com/news/mercedes-amg-f1-w15-e-performance-launch) | 银色前半部过渡至黑色发动机罩，青绿色腰线 | [新侧箱和后部推杆](https://www.formula1.com/en/latest/article/tech-analysis-the-major-changes-mercedes-have-made-with-their-w15-in-a-bid.1t0phywYt5RAh63aPZs7V9)，细高车鼻、分隔风道，44 号 |
 | [Ferrari SF-24](https://www.formula1.com/en/latest/article/tech-analysis-whats-new-on-ferraris-sf-24-with-the-2024-challenger-a-big.5xRmOCcG6nZT70IxSXpPPR) | 红色车身、黄白侧线、宽鼻与长缓坡侧箱 | 外伸下唇、三角进气道、前推杆与后拉杆，16 号 |
 
+## 转向细节
+
+玩家车的左右前轮导流罩分别跟随轮心高度和实际内外轮转角，不随胎面自转。静态对手保留车身上的导流罩。座舱内固定手指与轮圈的相对位置，用当前手腕位置和肩位求解肘部，前臂长度 29 厘米、上臂长度 31 厘米。没有制作手指松握和交叉换手动作。
+
 ## 交付与验证
 
 - [断面参数](../Source/Shanghai/Sim/BodyProfiles.h) 使用模拟世界的米制坐标。四片前翼、后翼、侧箱外包络及悬挂安装点按现有物理轴距和轮距拟合。真实比例仍需正交图、标定照片或扫描数据确认。未按上海站单场升级件逐一复现。
