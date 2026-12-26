@@ -66,6 +66,8 @@ namespace ShanghaiMesh
         return FVector(Point.x - FMath::Sin(Point.yaw)*Right,
                        Point.y + FMath::Cos(Point.yaw)*Right, Height);
     }
+
+    #include "ShanghaiLandmarks.inl"
 }
 
 void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
@@ -194,13 +196,17 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             }
         }
     }
-    Grass.Upload(Pavement,0,Paint,{.095f,.23f,.076f});
-    Road.Upload(Pavement,1,Paint,{.098f,.111f,.128f});
+    FSurface Foliage;
+    AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
+    AddTrees(Circuit,Graphite,Foliage);
+    Grass.Upload(Pavement,0,Paint,{.069f,.165f,.048f});
+    Road.Upload(Pavement,1,Paint,{.060f,.068f,.079f});
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f});
     Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f});
     Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f});
     Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f});
     Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f});
+    Foliage.Upload(Pavement,7,Paint,{.038f,.125f,.044f});
 }
 
 void AShanghaiCar::BuildCar()

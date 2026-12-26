@@ -13,6 +13,7 @@
 | 护墙与回正 | feature/containment · feature/recovery · feature/walls | 擦碰、撞墙、出站口、维修中回正及车位前重置。画面和碰撞共用墙段坐标 |
 | 完整驾驶验证 | feature/lap-qa | 三套调校用油门、方向和刹车控制完成有效圈，不直接写入位置 |
 | UE 接入 | feature/unreal | ShanghaiEditor 已编译，UE 内部测试及五个机位的离屏实跑通过。详细步骤见 [UE 运行说明](Docs/Unreal.md) |
+| UE 车辆和场景 | feature/ue-car · feature/ue-scenery · feature/visual-pass | 曲面车身、尾翼、悬架、驾驶舱、主看台、跨赛道桥和维修楼。已复核发车、座舱、进站及服务画面 |
 
 ### Windows 原生验证记录
 
