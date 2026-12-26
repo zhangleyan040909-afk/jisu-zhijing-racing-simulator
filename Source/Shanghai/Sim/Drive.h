@@ -16,10 +16,20 @@ struct Drive {
     double kerbSound=0, looseSound=0;
     int paint=0;
     bool limiter=false, running=false;
+    double wetness=0; // 0..1, preserved when restarting the same weather
+    bool boost=false, drsRequest=false, drsAvailable=false;
+
+    // Authored time-trial zones for the back straight and main straight.
+    // The latter straddles the control line. No opponent gap is required.
+    static bool drsZone(double s) {
+        return (s>=3710. && s<4630.) || s>=5280. || s<355.;
+    }
 
     void place(double station, double right=0, double speed=0) {
         auto a=track.at(station);
         car=Vehicle{};
+        car.fitTyres(run.compound);
+        drsAvailable=false;
         // Three example setups. No real-world team telemetry is implied.
         if(paint==1) {car.setup.aeroDrag=.83; car.setup.aeroLift=2.32;}
         if(paint==2) {car.setup.aeroLift=2.72; car.setup.aeroDrag=.93;}
@@ -35,6 +45,7 @@ struct Drive {
     // 0 standing time trial, 1 T13 approach, 2 practice stopping at the box.
     void reset(int start=0, int setup=0) {
         run=Session{};
+        boost=drsRequest=false;
         paint=std::clamp(setup,0,2);
         spin=0; running=(start==1); limiter=start==2;
         if(start==2){place(5240,Session::boxOffset);aimAtBox();
@@ -47,6 +58,8 @@ struct Drive {
         // Never invalidate a standing start or interrupt an active tyre change.
         if(!running||run.servicing())return;
         const double s=road.s;
+        const auto previousWheels=car.wheels;
+        const double charge=car.ersCharge;
         // A car beyond the garage apron is still on the pit side of the divider.
         const bool pit=(s>=5050 || s<=230) && road.offset>8;
         if(!pit)place(s);
@@ -62,6 +75,18 @@ struct Drive {
             place(inBox?Session::boxS-16.:s,Session::boxOffset);
             if(road.s>=5206 && road.s<Session::boxS-4.)aimAtBox();
         }
+        // Recovery changes pose and cancels motion. It cannot refill the
+        // battery, restore worn tyres or cool hot brakes.
+        car.ersCharge=charge;
+        for(int i=0;i<4;++i) {
+            auto& now=car.wheels[i];
+            const auto& old=previousWheels[i];
+            now.tyreTemp=old.tyreTemp;
+            now.gasTemp=old.gasTemp;
+            now.pressure=old.pressure;
+            now.brakeTemp=old.brakeTemp;
+            now.wear=old.wear;
+        }
         run.valid=false;
         limiter=pit;
     }
@@ -69,6 +94,12 @@ struct Drive {
         return (road.s>=5050 || road.s<=230) && road.offset>8 && road.offset<=18;
     }
 private:
+    bool wingAllowed(double brake) const {
+        return drsZone(road.s) && !limiter && !run.servicing() && !lane()
+            && wetness<=.10 && brake<.001 && input.brake<.001 && car.speed>=20.
+            && std::abs(road.offset)<=surfaceAt(road.s).halfWidth
+            && std::cos(car.yaw-track.at(road.s).yaw)>.5;
+    }
     void aimAtBox() {
         const auto box=track.at(Session::boxS);
         car.yaw=std::atan2(box.y+Session::boxOffset*std::cos(box.yaw)-car.y,
@@ -122,15 +153,20 @@ public:
         input.brake=slew(input.brake,demand.brake,6.8);
         input.steer=slew(input.steer,demand.steer,demand.steer==0?6.0:3.5);
         input.limiter=limiter;
+        input.boost=boost && !limiter && !lane() && demand.brake<.001;
+        input.drs=drsRequest && wingAllowed(demand.brake);
+        const int previousStops=run.stops;
         if(run.servicing()) {
             input={};car.speed=car.lateralSpeed=car.yawRate=0;
-            car.step(input,run.grip());
+            GroundForces pit;
+            pit.wetness=wetness;
+            car.step(input,1.,pit);
         }else{
-            const auto patches=contactAt(track,car);
+            const auto patches=contactAt(track,car,wetness);
             // Catch short contacts between audio blocks at low render rates.
             kerbSound=(std::max)(patches.onKerb,kerbSound*.91);
             looseSound=(std::max)(patches.loose,looseSound*.93);
-            car.step(input,run.grip(),patches.forces);
+            car.step(input,1.,patches.forces);
         }
         road=track.project(car.x,car.y);
         if(resolveWalls()){
@@ -138,6 +174,16 @@ public:
             run.valid=false;
         }
         run.step(road.s,road.offset,car.speed,surfaceAt(road.s).halfWidth);
+        if(run.stops!=previousStops)car.fitTyres(run.compound);
+        // Keep the legacy HUD in sync. The per-wheel contact model already
+        // accounts for temperature and wear, so never multiply by run.grip().
+        run.temperature=run.wear=0.;
+        for(const auto& wheel:car.wheels) {
+            run.temperature+=.25*wheel.tyreTemp;
+            run.wear+=.25*wheel.wear;
+        }
+        drsAvailable=wingAllowed(demand.brake);
+        if(!drsAvailable)car.drsOpen=false;
         spin=std::fmod(spin+car.speed*Vehicle::dt/.355,6.283185307);
         // Last-resort reset for gaps between barriers and ambiguous projections.
         if(std::abs(road.offset)>24)recover();
