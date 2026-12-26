@@ -58,35 +58,49 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     if(Car->bSettings)
     {
         Veil(.63f);
-        Box(345,68,590,584,Base);
-        Box(345,68,6,80,Red);
-        Text(TEXT("驾驶设置"),384,87,30,White);
-        Text(TEXT("PROJECT SHANGHAI     /     02.00"),895,102,13,Soft,1,true);
-        Box(385,149,510,1,Muted);
-        const TCHAR* Labels[]={TEXT("图像质量"),TEXT("驾驶舱视野"),TEXT("镜头惯性"),TEXT("车手双手"),TEXT("引擎和传动"),TEXT("赛道环境"),TEXT("车队无线电")};
+        Box(326,33,628,654,Base);
+        Box(326,33,5,75,Red);
+        Text(TEXT("驾驶设置"),366,53,30,White);
+        Text(TEXT("PROJECT SHANGHAI     /     03.00"),912,67,13,Soft,1,true);
+        Box(366,108,548,1,Muted);
+        const TCHAR* Labels[]={TEXT("键盘转向    A / D"),TEXT("赛道光照"),TEXT("图像质量"),TEXT("驾驶舱视野"),TEXT("镜头惯性"),TEXT("车手双手"),TEXT("引擎和传动"),TEXT("赛道环境"),TEXT("车队无线电")};
+        const TCHAR* Response[]={TEXT("柔和"),TEXT("渐进"),TEXT("快速")};
+        const TCHAR* Times[]={TEXT("日间"),TEXT("清晨"),TEXT("黄昏")};
         const TCHAR* Presets[]={TEXT("性能"),TEXT("均衡"),TEXT("精细")};
         const int32 AudioLevels[]={Car->EngineLevel,Car->AmbientLevel,Car->RadioLevel};
-        for(int32 I=0;I<7;++I)
+        for(int32 I=0;I<9;++I)
         {
-            const float Y=167.f+I*55.f;
+            const float Y=120.f+I*49.f;
             const bool Active=I==Car->SettingRow;
-            if(Active){Box(382,Y,516,47,Muted);Box(382,Y,4,47,Red);}
-            Text(Labels[I],402,Y+11,18,Active?White:Soft);
+            if(Active){Box(365,Y,550,44,Muted);Box(365,Y,4,44,Red);}
+            Text(Labels[I],386,Y+10,18,Active?White:Soft);
             FString Value;
-            if(I==0) Value=Presets[Car->Quality];
-            else if(I==1)Value=FString::Printf(TEXT("%d°"),Car->CockpitFov);
-            else if(I<4) Value=(I==2?Car->Motion:Car->Hands)?TEXT("开"):TEXT("关");
+            if(I==0) Value=Response[Sim.keyResponse];
+            else if(I==1) Value=Times[Car->SessionLight];
+            else if(I==2) Value=Presets[Car->Quality];
+            else if(I==3)Value=FString::Printf(TEXT("%d°"),Car->CockpitFov);
+            else if(I<6) Value=(I==4?Car->Motion:Car->Hands)?TEXT("开"):TEXT("关");
             else {
-                const int32 V=AudioLevels[I-4];
+                const int32 V=AudioLevels[I-6];
                 Value=FString::Printf(TEXT("%d%%"),V*10);
                 for(int32 J=0;J<10;++J)Box(594+16*J,Y+21,13,6,J<V?Mint:Muted);
             }
-            Text(Value,817,Y+11,18,White,.5f);
-            if(Active){Text(TEXT("<"),765,Y+11,18,White);Text(TEXT(">"),867,Y+11,18,White);}
+            Text(Value,817,Y+10,18,White,.5f);
+            if(Active){Text(TEXT("<"),765,Y+10,18,White);Text(TEXT(">"),867,Y+10,18,White);}
         }
-        Box(385,560,510,1,Muted);
-        Text(TEXT("上下选择    /    左右调整"),392,593,16,Soft);
-        Text(TEXT("ENTER    保存并返回"),885,591,18,White,1);
+        const TCHAR* Notes[]={TEXT("轻点修线，长按逐渐加大转角。高速时转向更缓。"),
+            TEXT("适用于计时、练习和比赛。片头与序章保持清晨光照。"),
+            TEXT("调整阴影、反射和后视镜刷新率，保留当前分辨率。"),
+            TEXT("视野范围 78° 至 108°，建议先从 94° 开始。"),
+            TEXT("关闭后固定驾驶镜头，减轻加速和过弯时的晃动。"),
+            TEXT("隐藏双手可减少大转角时对仪表的遮挡。"),
+            TEXT("调整动力单元、换挡和轮胎声。"),
+            TEXT("调整对手、赛道环境和湿地声。"),
+            TEXT("单独调整工程师通话音量。")};
+        Box(366,565,548,1,Muted);
+        Text(Notes[Car->SettingRow],372,580,16,Mint);
+        Text(TEXT("上下选择    /    左右调整"),372,632,16,Soft);
+        Text(TEXT("ENTER    保存并返回"),909,630,18,White,1);
         return;
     }
     if(Screen==S::Opening || Screen==S::Walk || Screen==S::Power)
@@ -133,7 +147,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(Profile[Team],963,651,15,TeamColours[Team]);
         SymbolAt(38,29,86,1);
         Text(TEXT("上海 · 极速之境"),135,29,25,White);
-        Text(TEXT("PROJECT   SHANGHAI    /    2.0.0"),136,62,11,Soft,0,true);
+        Text(TEXT("PROJECT   SHANGHAI    /    3.0.0"),136,62,11,Soft,0,true);
         Box(40,101,309,1,Muted);
         Text(TEXT("选择赛车   /   A  D"),43,117,16,Soft);
         Text(TEXT("2024  SPEC"),338,119,13,Soft,1,true);

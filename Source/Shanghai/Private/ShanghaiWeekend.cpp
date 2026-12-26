@@ -95,7 +95,7 @@ void AShanghaiCar::WriteTelemetry()
         const FString Folder=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Telemetry"));
         IFileManager::Get().MakeDirectory(*Folder,true);
         TelemetryFile=FPaths::Combine(Folder,FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S-%s"))+TEXT(".csv"));
-        FFileHelper::SaveStringToFile(TEXT("world_s,session_s,lap,position,station_m,offset_m,kph,gear,rpm,throttle,brake,steer,ers_fraction,ers_kw,drs,wetness,floor_mm,fl_C,fr_C,rl_C,rr_C,fl_brake_C,fr_brake_C,rl_brake_C,rr_brake_C,fl_psi,fr_psi,rl_psi,rr_psi,fl_wear,fr_wear,rl_wear,rr_wear,compound,fl_slip,fr_slip,rl_slip,rr_slip,floor_contact\n"),
+        FFileHelper::SaveStringToFile(TEXT("world_s,session_s,lap,position,station_m,offset_m,kph,gear,rpm,throttle,brake,steer,ers_fraction,ers_kw,drs,wetness,floor_mm,fl_C,fr_C,rl_C,rr_C,fl_brake_C,fr_brake_C,rl_brake_C,rr_brake_C,fl_psi,fr_psi,rl_psi,rr_psi,fl_wear,fr_wear,rl_wear,rr_wear,compound,fl_slip,fr_slip,rl_slip,rr_slip,floor_contact,key_hold_ms,rack_deg,key_profile\n"),
             *TelemetryFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     }
     const auto& C=Drive.car;
@@ -106,8 +106,9 @@ void AShanghaiCar::WriteTelemetry()
     for(int32 K=0;K<4;++K)
         for(const auto& W : C.wheels)
             Line+=FString::Printf(TEXT(",%.4f"),K==0?W.tyreTemp:K==1?W.brakeTemp:K==2?W.pressure:W.wear);
-    Line+=FString::Printf(TEXT(",%d,%.4f,%.4f,%.4f,%.4f,%.4f\n"),Drive.run.compound,
-        C.wheels[0].slipRatio,C.wheels[1].slipRatio,C.wheels[2].slipRatio,C.wheels[3].slipRatio,C.floorContact);
+    Line+=FString::Printf(TEXT(",%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.2f,%.5f,%d\n"),Drive.run.compound,
+        C.wheels[0].slipRatio,C.wheels[1].slipRatio,C.wheels[2].slipRatio,C.wheels[3].slipRatio,C.floorContact,
+        Drive.keyHoldSeconds()*1000.,FMath::RadiansToDegrees(C.steering),Drive.keyResponse);
     FFileHelper::SaveStringToFile(Line,*TelemetryFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
         &IFileManager::Get(),FILEWRITE_Append);
 }

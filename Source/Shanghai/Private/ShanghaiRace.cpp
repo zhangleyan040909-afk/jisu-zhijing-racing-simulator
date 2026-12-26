@@ -2,6 +2,9 @@
 #include "ShanghaiAudio.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CoreDelegates.h"
+#include "InputKeyEventArgs.h"
+#include "HAL/PlatformTime.h"
 #include "Sim/Controls.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -62,7 +65,14 @@ AShanghaiCircuit::AShanghaiCircuit()
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetRelativeRotation(FRotator(-39, -37, 0));
     Sun->SetAtmosphereSunLight(true);
-    Sun->SetLightSourceAngle(.84f);
+    Sun->SetLightSourceAngle(1.14f);
+    Sun->SetDynamicShadowDistanceMovableLight(19200.f);
+    Sun->SetDynamicShadowCascades(4);
+    Sun->SetCascadeDistributionExponent(3.35f);
+    Sun->SetCascadeTransitionFraction(.13f);
+    Sun->SetShadowBias(.34f);
+    Sun->SetShadowSlopeBias(.43f);
+    Sun->ContactShadowLength=.048f;
     Sun->SetIntensity(8.0f);
     auto* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Sky"));
     Atmosphere->SetupAttachment(RootComponent);
@@ -77,13 +87,17 @@ AShanghaiCircuit::AShanghaiCircuit()
     Clouds->SetReflectionViewSampleCountScale(.24f);
     Clouds->SetShadowViewSampleCountScale(.36f);
     auto* Fill = CreateDefaultSubobject<USkyLightComponent>(TEXT("Ambient"));
+    Skylight=Fill;
     Fill->SetupAttachment(RootComponent);
     Fill->SetMobility(EComponentMobility::Movable);
-    Fill->SetIntensity(1.03f);
+    Fill->SetIntensity(1.13f);
+    Fill->SetLowerHemisphereColor(FLinearColor(.038f,.041f,.044f));
+    Fill->SetRealTimeCaptureEnabled(true);
     Mist=CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("CircuitHaze"));
     Mist->SetupAttachment(RootComponent);
     Mist->SetMobility(EComponentMobility::Movable);
-    Mist->SetStartDistance(4600.f);
+    Mist->SetStartDistance(3600.f);
+    Mist->SetFogMaxOpacity(.76f);
     Mist->SetFogDensity(.007f);
 }
 
@@ -91,10 +105,18 @@ void AShanghaiCircuit::SetMorning(bool bEnabled)
 {
     if(bDawn==bEnabled) return;
     bDawn=bEnabled;
-    KeyLight->SetRelativeRotation(bDawn?FRotator(-24,57,0):FRotator(-39,-37,0));
-    KeyLight->SetLightColor(bDawn?FLinearColor(1.f,.72f,.48f):FLinearColor::White);
+    // Opening scenes have a fixed dawn direction. A race can have its own time.
+    SetDaylight(Daylight);
+}
+
+void AShanghaiCircuit::SetDaylight(int32 Preset)
+{
+    Daylight=FMath::Clamp(Preset,0,2);
+    const FRotator Direction[]={FRotator(-39.,-37.,0.),FRotator(-22.,62.,0.),FRotator(-13.,-122.,0.)};
+    KeyLight->SetRelativeRotation(bDawn?FRotator(-24,57,0):Direction[Daylight]);
+    const double Wetness=FMath::Max(0,Moisture)*.01;
     Moisture=INDEX_NONE;
-    SetWeather(0.);
+    SetWeather(Wetness);
 }
 
 void AShanghaiCircuit::SetWeather(double Wetness)
@@ -103,9 +125,19 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     if (Moisture==Level) return;
     Moisture=Level;
     const float Amount=Level*.01f;
-    KeyLight->SetIntensity((bDawn?9.8f:7.25f)-5.95f*Amount);
-    Mist->SetFogDensity((bDawn?.010f:.007f)+.045f*Amount);
-    for (int32 Index : {1,2,3,4,8,9,10,11,12})
+    const int32 Hour=bDawn?1:Daylight;
+    const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
+    const float Flux[]={7.9f,9.4f,7.4f};
+    const float Haze[]={.011f,.017f,.022f};
+    KeyLight->SetLightColor(FMath::Lerp(Tints[Hour],FLinearColor(.78f,.845f,1.f),Amount));
+    KeyLight->SetIntensity(Flux[Hour]*(1.f-.844f*Amount));
+    KeyLight->SetLightSourceAngle(1.14f+Amount*3.6f);
+    Skylight->SetIntensity((Hour==2?1.38f:1.14f)+.32f*Amount);
+    Skylight->SetLightColor(FMath::Lerp(FLinearColor(.98f,.989f,1.f),FLinearColor(.68f,.742f,.84f),Amount));
+    Mist->SetFogDensity(Haze[Hour]+.047f*Amount);
+    Mist->SetFogInscatteringColor(FMath::Lerp(Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f),
+        FLinearColor(.36f,.432f,.506f),Amount));
+    for (int32 Index : {0,1,2,3,4,7,8,9,10,11,12,13,15,16,17})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
 }
@@ -175,17 +207,22 @@ AShanghaiCar::AShanghaiCar()
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mirror(TEXT("/Game/Finishes/M_RearView.M_RearView"));
     MirrorPaint=Mirror.Object;
     RearCamera=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("RearCamera"));
-    RearCamera->SetupAttachment(RootComponent);
-    RearCamera->SetRelativeLocationAndRotation(FVector(-90.,0.,102.),FRotator(-5.,180.,0.));
-    RearCamera->FOVAngle=100.f;
-    RearCamera->bCaptureEveryFrame=false;
-    RearCamera->bCaptureOnMovement=false;
-    RearCamera->bAlwaysPersistRenderingState=true;
-    RearCamera->CaptureSource=ESceneCaptureSource::SCS_SceneColorHDR;
-    RearCamera->ShowFlags.SetDynamicShadows(false);
-    RearCamera->ShowFlags.SetMotionBlur(false);
-    RearCamera->ShowFlags.SetCloud(false);
-    RearCamera->MaxViewDistanceOverride=26000.f;
+    RightMirrorCamera=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("RightMirror"));
+    auto MirrorLens=[this](USceneCaptureComponent2D* Lens,double Side) {
+        Lens->SetupAttachment(RootComponent);
+        Lens->SetRelativeLocationAndRotation(FVector(18.,56.9*Side,72.7),FRotator(-3.7,180.-Side*20.,0.));
+        Lens->FOVAngle=63.f;
+        Lens->bCaptureEveryFrame=false;
+        Lens->bCaptureOnMovement=false;
+        Lens->bAlwaysPersistRenderingState=true;
+        Lens->CaptureSource=ESceneCaptureSource::SCS_SceneColorHDR;
+        Lens->ShowFlags.SetDynamicShadows(false);
+        Lens->ShowFlags.SetMotionBlur(false);
+        Lens->ShowFlags.SetCloud(false);
+        Lens->MaxViewDistanceOverride=20800.f;
+    };
+    MirrorLens(RearCamera,-1.);
+    MirrorLens(RightMirrorCamera,1.);
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("DriverView"));
     Camera->SetupAttachment(RootComponent);
     Camera->bUsePawnControlRotation = false;
@@ -196,6 +233,21 @@ AShanghaiCar::AShanghaiCar()
     Camera->PostProcessSettings.AmbientOcclusionIntensity=.88f;
     Camera->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
     Camera->PostProcessSettings.AmbientOcclusionRadius=68.f;
+    auto& PP=Camera->PostProcessSettings;
+    PP.bOverride_AutoExposureSpeedUp=PP.bOverride_AutoExposureSpeedDown=true;
+    PP.AutoExposureSpeedUp=5.5f;
+    PP.AutoExposureSpeedDown=3.4f;
+    PP.bOverride_LocalExposureHighlightContrastScale=PP.bOverride_LocalExposureShadowContrastScale=true;
+    PP.LocalExposureHighlightContrastScale=.85f;
+    PP.LocalExposureShadowContrastScale=.89f;
+    PP.bOverride_ColorGainShadows=PP.bOverride_ColorGainHighlights=true;
+    PP.ColorGainShadows=FVector4(.955,1.,1.043,1.);
+    PP.ColorGainHighlights=FVector4(1.,.989,.977,1.);
+    PP.bOverride_ColorSaturation=true;
+    PP.ColorSaturation=FVector4(1.,1.,1.,.96);
+    PP.bOverride_BloomIntensity=PP.bOverride_VignetteIntensity=true;
+    PP.BloomIntensity=.28f;
+    PP.VignetteIntensity=.24f;
     RaceAudio = CreateDefaultSubobject<UShanghaiAudio>(TEXT("RaceAudio"));
 }
 
@@ -205,15 +257,21 @@ void AShanghaiCar::BeginPlay()
     Drive.reset();
     Raceway = GetWorld()->SpawnActor<AShanghaiCircuit>();
     if (ensure(Raceway)) Raceway->BuildRoad(Drive.track);
-    RearFeed=NewObject<UTextureRenderTarget2D>(this);
-    RearFeed->RenderTargetFormat=ETextureRenderTargetFormat::RTF_RGBA16f;
-    RearFeed->InitAutoFormat(640,192);
-    RearCamera->TextureTarget=RearFeed;
-    RearCamera->HideActorComponents(this);
+    auto InitLens=[this](USceneCaptureComponent2D* Lens) {
+        auto* Feed=NewObject<UTextureRenderTarget2D>(this);
+        Feed->RenderTargetFormat=ETextureRenderTargetFormat::RTF_RGBA16f;
+        Feed->InitAutoFormat(448,160);
+        Lens->TextureTarget=Feed;
+        Lens->HideActorComponents(this);
+        return Feed;
+    };
+    RearFeed=InitLens(RearCamera);
+    RightMirrorFeed=InitLens(RightMirrorCamera);
     BuildCar();
     BuildCockpit();
     BuildGloves();
     Preferences(false);
+    FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&AShanghaiCar::ReleaseControls);
     if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
     {
         int32 Gas=2, Brake=5;
@@ -242,6 +300,7 @@ void AShanghaiCar::BeginPlay()
 
 void AShanghaiCar::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    FCoreDelegates::ApplicationWillDeactivateDelegate.RemoveAll(this);
     WheelController.Close();
     StopRumble();
     if (EndPlayReason == EEndPlayReason::Destroyed && IsValid(Raceway)) Raceway->Destroy();
@@ -291,6 +350,7 @@ void AShanghaiCar::AdjustCamera()
     for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(InCockpit() && Hands);
     if(InCockpit()) PoseForearms();
     Body->SetMeshSectionVisible(8,InCockpit());
+    Body->SetMeshSectionVisible(32,InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
@@ -342,6 +402,7 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
         const bool bRestoreClay = bClay;
         ShowClay(false);
         BuildCar();
+        BuildGloves();
         ShownCompound = INDEX_NONE;
         ShowClay(bRestoreClay);
     }
@@ -382,16 +443,31 @@ void AShanghaiCar::StartDrive(int32 Mode)
 
 void AShanghaiCar::UpdateMirrors()
 {
-    if (!InCockpit() || !RearFeed) return;
+    if (!InCockpit() || !RearFeed || !RightMirrorFeed) return;
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now-MirrorLast<1./30.) return;
+    if (Now-MirrorLast<1./(Quality==0?20.:Quality==1?30.:45.)) return;
     RearCamera->CaptureScene();
+    RightMirrorCamera->CaptureScene();
     MirrorLast=Now;
 }
 
 void AShanghaiCar::ApplyPose()
 {
     const auto& Car = Drive.car;
+    const int32 Film=FMath::RoundToInt(Drive.wetness*50.);
+    if(!bClay && (Film!=FinishWetness || ShownCompound==INDEX_NONE))
+    {
+        FinishWetness=Film;
+        auto Finish=[this,Film](UProceduralMeshComponent* Part,int32 Slot){
+            if(auto* Surface=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(Slot))) {
+                Surface->SetScalarParameterValue(TEXT("RainFilm"),Film*.02f);
+                Surface->SetScalarParameterValue(TEXT("Coat"),Drive.paint==0?.56f:.94f);
+                Surface->SetScalarParameterValue(TEXT("Polish"),Drive.paint==0?.255f:.136f);
+            }
+        };
+        for(int32 Slot : {0,2,9}) Finish(Body,Slot);
+        for(int32 Slot : {0,2}) Finish(RearFlap,Slot);
+    }
     if (ShownCompound != Drive.run.compound)
     {
         ShownCompound = Drive.run.compound;
@@ -430,6 +506,15 @@ void AShanghaiCar::ApplyPose()
 
 #include "ShanghaiOpening.inl"
 #include "ShanghaiPreferences.inl"
+#include "Tests/ShanghaiKeyboard.inl"
+
+void AShanghaiCar::ReleaseControls()
+{
+    Drive.releaseSteering();
+    StopRumble();
+    WheelController.Suspend();
+    DriverView={};
+}
 
 void AShanghaiCar::Tick(float DeltaSeconds)
 {
@@ -443,6 +528,13 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         return;
     }
     if(bReviewOpening) { OpeningReview(); return; }
+    static const bool bKeyCheck=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiKeyboardCheck")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
+        FCString::Strifind(FCommandLine::Get(),TEXT("-UserDir="))!=nullptr;
+    if(bKeyCheck && GetWorld()->WorldType==EWorldType::Game) {
+        DeltaSeconds=1.f/60.f;
+        KeyboardReview(PC);
+    }
     if(SettingsInput(PC))return;
     if(bGarage)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
@@ -498,9 +590,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (Press(EKeys::Escape)||Press(EKeys::Gamepad_Special_Right))
     {
         bHolding=!bHolding;
-        StopRumble();
-        WheelController.Suspend();
-        DriverView.trail=DriverView.buzz=0.;
+        ReleaseControls();
         // Paused frames stop feeding the short PCM queue. Preserve the current radio exchange.
     }
     if (bHolding) return;

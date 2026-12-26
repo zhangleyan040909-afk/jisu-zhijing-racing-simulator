@@ -52,8 +52,25 @@ if(!InPit && Car->WheelMenu<=0.f) {
     };
     Bar(PedalsY+46,TEXT("油门"),Sim.input.throttle,Mint);
     Bar(PedalsY+67,TEXT("刹车"),Sim.input.brake,Red);
+    const float Axis=FMath::Clamp(float(Sim.input.steer),-1.f,1.f);
+    Box(93,PedalsY+81,156,2,Muted);
+    Box(170,PedalsY+78,2,7,Soft);
+    Box(169+77*Axis,PedalsY+78,4,7,Mint);
 }
 if(Car->HasTelemetry()){
+    if(!Car->bHolding && R.phase!=shsim::RacePhase::Finished){
+        const TCHAR* Profiles[]={TEXT("柔和"),TEXT("渐进"),TEXT("快速")};
+        const bool Digital=Sim.input.steeringSource==shsim::SteeringSource::Keys;
+        const FString SourceLabel=Digital?FString::Printf(TEXT("键盘 %s     %.0f ms"),Profiles[Sim.keyResponse],Sim.keyHoldSeconds()*1000.):
+            Sim.input.steeringSource==shsim::SteeringSource::Stick?TEXT("手柄"):Sim.input.steeringSource==shsim::SteeringSource::Rim?TEXT("方向盘"):TEXT("转向");
+        Box(453,612,374,58,Base);
+        Text(SourceLabel,470,620,15,Soft);
+        Text(FString::Printf(TEXT("前轮    %+.2f°"),FMath::RadiansToDegrees(V.steering)),810,619,16,White,1);
+        const float Axis=FMath::Clamp(float(Sim.input.steer),-1.f,1.f);
+        Box(470,651,340,4,Muted);
+        if(FMath::Abs(Axis)>.0001f) Box(640+FMath::Min(0.f,Axis)*170,651,FMath::Abs(Axis)*170,4,Mint);
+        Box(639,647,2,12,Soft);
+    }
     Box(936,221,311,219,Base);Box(936,221,4,30,Red);
     Text(TEXT("实时遥测     /     CSV"),950,228,16,White);
     Text(TEXT("胎温     盘温      PSI      磨损     滑移"),995,258,14,Soft);
