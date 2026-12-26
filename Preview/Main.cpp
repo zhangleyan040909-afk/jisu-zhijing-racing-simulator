@@ -294,7 +294,7 @@ struct Game {
         zh("下套",1156,681,19,dim);zh(tyre[r.selected],1228,678,23,WHITE);
         zh(r.requested?"已请求进站":"P  请求进站",1156,724,20,r.requested?ice:WHITE);
         num(d.limiter?"L  ON":"L OFF",1390,722,22,d.limiter?ice:dim,true);
-        if(r.servicing()||r.inPit()||r.missedBox){
+        if(r.servicing()||r.inPit()||(r.missedBox&&d.road.s>=shsim::Session::boxS)){
             box(490,87,460,66,panel);
             if(r.servicing())zh(TextFormat("更换轮胎     %.1f s",r.serviceLeft),583,101,30,ice);
             else if(r.inPit()&&d.road.s<=230.){
@@ -370,7 +370,8 @@ int main(int argc,char** argv){
             if(n==4){game.mode=2;game.start();}
             if(n==5){game.mode=1;game.start();}
             if(n==6)game.screen=2;
-            if(n>6)break;
+            if(n==7){game.mode=2;game.start();game.d.place(170,14);game.d.running=true;}
+            if(n>7)break;
         }
         game.update(game.capture?1.f/60:std::min(GetFrameTime(),.124f));
         const auto& v=game.d.car;
