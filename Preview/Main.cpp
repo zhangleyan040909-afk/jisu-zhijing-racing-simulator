@@ -297,14 +297,26 @@ struct Game {
         if(r.servicing()||r.inPit()||r.missedBox){
             box(490,87,460,66,panel);
             if(r.servicing())zh(TextFormat("更换轮胎     %.1f s",r.serviceLeft),583,101,30,ice);
+            else if(r.inPit()&&d.road.s<=230.){
+                if(r.inLimitZone())
+                    zh(TextFormat("限速 80     %.0f 米后向左并线",150.-d.road.s),543,102,24,r.speeding?ORANGE:WHITE);
+                else zh(TextFormat("向左并线   剩余 %.0f 米   %s",230.-d.road.s,d.limiter?"L 解除限速":""),516,102,23,ice);
+            }
             else if(r.missedBox)zh("错过换胎位   P 重新请求",547,102,27,ORANGE);
             else{
-                double gap=5350.-d.road.s;
-                zh(r.speeding?"超速":"限速 80",505,104,24,r.speeding?RED:ice);
+                double gap=shsim::Session::boxS-d.road.s;
+                zh(r.speeding?"超速":r.inLimitZone()?"限速 80":"减速至 80",505,104,23,r.speeding?RED:ice);
                 if(gap>=-4&&gap<=350&&r.requested)
-                    zh(TextFormat("停车位  %+.1f m   偏移 %+.1f",gap,d.road.offset-14.),632,105,21,WHITE);
+                    zh(TextFormat("停车位  %+.1f m   偏移 %+.1f",gap,d.road.offset-14.),632,105,21,
+                       gap<18.&&d.car.speed>15.?ORANGE:WHITE);
                 else zh("保持右侧，沿维修区通道行驶",632,104,20,WHITE);
             }
+        }else if(r.requested&&d.road.s>=4800&&d.road.s<5200){
+            box(490,87,460,66,panel);
+            zh(d.road.s<5050?"准备进站    T16 后靠右":"靠右进入维修区   L 开启限速",539,103,24,ice);
+        }else if(d.limiter&&d.road.s<480){
+            box(570,87,300,60,panel);
+            zh("L  解除维修区限速",617,100,25,ice);
         }else if(!d.running){
             box(975,704,149,48,panel);zh("W / RT 起步",993,714,22,WHITE);
         }
