@@ -52,11 +52,25 @@ namespace ShanghaiMesh
 
         void Upload(UProceduralMeshComponent* Component, int32 Section,
                     UMaterialInterface* Paint, const FLinearColor& Colour,
-                    float Layer=0.f, float Rough=.56f, float Metal=0.f) const
+                    float Layer=0.f, float Rough=.56f, float Metal=0.f, bool bTyre=false) const
         {
             TArray<FVector2D> UV;
             UV.Reserve(Positions.Num());
-            for (const FVector& P : Positions)
+            if(bTyre)
+            {
+                // Each quad carries its own unwrapped angle to avoid a seam at pi.
+                double Reference=0.;
+                for(int32 I=0;I<Positions.Num();++I)
+                {
+                    const FVector& P=Positions[I];
+                    double T=FMath::Atan2(P.Z,P.X)/(2.*UE_DOUBLE_PI);
+                    if(I%4==0) Reference=T;
+                    if(T-Reference>.5) T-=1.;
+                    if(T-Reference<-.5) T+=1.;
+                    UV.Emplace(P.Y,T);
+                }
+            }
+            else for (const FVector& P : Positions)
                 UV.Emplace(P.X+.57*P.Z,P.Y+.71*P.Z);
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
                 UV, TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);

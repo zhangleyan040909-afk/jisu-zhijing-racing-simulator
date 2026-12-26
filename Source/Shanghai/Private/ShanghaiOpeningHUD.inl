@@ -49,12 +49,46 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     const TCHAR* Models[]={TEXT("RB20"),TEXT("W15"),TEXT("SF-24")};
     const FLinearColor TeamColours[]={FLinearColor(1.f,.63f,.014f),Mint,Red};
     const TCHAR* Traits[]={TEXT("均衡调校"),TEXT("低阻调校"),TEXT("高下压力")};
-    const TCHAR* Tyres[]={TEXT("软胎"),TEXT("中性胎"),TEXT("硬胎")};
-    const FLinearColor Compounds[]={Red,Warm,White};
+    const TCHAR* Tyres[]={TEXT("软胎"),TEXT("中性胎"),TEXT("硬胎"),TEXT("半雨胎"),TEXT("全雨胎")};
+    const FLinearColor Compounds[]={Red,Warm,White,{.07f,.95f,.26f},{.13f,.48f,1.f}};
     auto Clock=[](double V)->FString{
         int32 T=FMath::RoundToInt(FMath::Clamp(V,0.,36000.)*1000.);
         return FString::Printf(TEXT("%02d:%02d.%03d"),T/60000,T/1000%60,T%1000);
     };
+    if(Car->bSettings)
+    {
+        Veil(.63f);
+        Box(345,68,590,584,Base);
+        Box(345,68,6,80,Red);
+        Text(TEXT("驾驶设置"),384,87,30,White);
+        Text(TEXT("PROJECT SHANGHAI     /     02.00"),895,102,13,Soft,1,true);
+        Box(385,149,510,1,Muted);
+        const TCHAR* Labels[]={TEXT("图像质量"),TEXT("驾驶舱视野"),TEXT("镜头惯性"),TEXT("车手双手"),TEXT("引擎和传动"),TEXT("赛道环境"),TEXT("车队无线电")};
+        const TCHAR* Presets[]={TEXT("性能"),TEXT("均衡"),TEXT("精细")};
+        const int32 AudioLevels[]={Car->EngineLevel,Car->AmbientLevel,Car->RadioLevel};
+        for(int32 I=0;I<7;++I)
+        {
+            const float Y=167.f+I*55.f;
+            const bool Active=I==Car->SettingRow;
+            if(Active){Box(382,Y,516,47,Muted);Box(382,Y,4,47,Red);}
+            Text(Labels[I],402,Y+11,18,Active?White:Soft);
+            FString Value;
+            if(I==0) Value=Presets[Car->Quality];
+            else if(I==1)Value=FString::Printf(TEXT("%d°"),Car->CockpitFov);
+            else if(I<4) Value=(I==2?Car->Motion:Car->Hands)?TEXT("开"):TEXT("关");
+            else {
+                const int32 V=AudioLevels[I-4];
+                Value=FString::Printf(TEXT("%d%%"),V*10);
+                for(int32 J=0;J<10;++J)Box(594+16*J,Y+21,13,6,J<V?Mint:Muted);
+            }
+            Text(Value,817,Y+11,18,White,.5f);
+            if(Active){Text(TEXT("<"),765,Y+11,18,White);Text(TEXT(">"),867,Y+11,18,White);}
+        }
+        Box(385,560,510,1,Muted);
+        Text(TEXT("上下选择    /    左右调整"),392,593,16,Soft);
+        Text(TEXT("ENTER    保存并返回"),885,591,18,White,1);
+        return;
+    }
     if(Screen==S::Opening || Screen==S::Walk || Screen==S::Power)
     {
         const float T=Car->Intro;
@@ -90,9 +124,16 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     if(Screen==S::Select)
     {
         Tint(328.f);
+        const int32 Team=Sim.paint;
+        Box(942,595,302,92,Base);
+        Box(942,595,4,92,TeamColours[Team]);
+        Text(Models[Team],963,604,28,White,0,true);
+        Text(TEXT("2024   /   SHANGHAI"),1224,613,14,Soft,1,true);
+        const TCHAR* Profile[]={TEXT("前拉杆    /    后推杆     ·     入弯灵敏"),TEXT("前推杆    /    后推杆     ·     直道低阻"),TEXT("前推杆    /    后拉杆     ·     弯中稳定")};
+        Text(Profile[Team],963,651,15,TeamColours[Team]);
         SymbolAt(38,29,86,1);
         Text(TEXT("上海 · 极速之境"),135,29,25,White);
-        Text(TEXT("PROJECT   SHANGHAI    /    1.1.0"),136,62,11,Soft,0,true);
+        Text(TEXT("PROJECT   SHANGHAI    /    2.0.0"),136,62,11,Soft,0,true);
         Box(40,101,309,1,Muted);
         Text(TEXT("选择赛车   /   A  D"),43,117,16,Soft);
         Text(TEXT("2024  SPEC"),338,119,13,Soft,1,true);
@@ -119,15 +160,27 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         Text(Car->Practice==5?TEXT("进入座舱"):TEXT("开始驾驶"),60,566,22,White);
         Text(TEXT("ENTER  >"),329,573,15,White,1,true);
         Text(Car->IsClay()?TEXT("B   恢复涂装     Q / E  环绕     滚轮  缩放"):TEXT("B   白模     Q / E  环绕     滚轮  缩放"),43,631,14,White);
-        Text(Car->HasWheel()?TEXT("方向盘已连接     0  重播     ESC  退出"):TEXT("0   重播片头          ESC   退出游戏"),43,660,14,Soft);
+        Text(Car->HasWheel()?TEXT("F2  设置     方向盘在线    ESC  退出"):TEXT("F2   驾驶设置     0   重播    ESC   退出"),43,660,14,Soft);
         return;
     }
     using Phase=shsim::Phase;
     const auto Step=Sim.prologue.phase;
     const bool Waiting=Sim.prologue.waiting();
+    const bool Tutorial=Car->Practice==5;
+    const auto& SessionRace=Car->Race;
+    if(Sim.wetness>.01){
+        const double WorldTime=GetWorld()->GetTimeSeconds();
+        for(int32 I=0; I<int32(245*Sim.wetness); ++I){
+            const double T=FMath::Frac(I*.791+WorldTime*(1.4+.088*(I%8)));
+            const float X=W*FMath::Frac((I*79%257)/257.f+.019f*WorldTime);
+            const float Y=H*T;
+            const float Slant=(X-W*.5f)/W*Sim.car.speed*.32f;
+            DrawLine(X,Y,X+K*(Slant+1.2f),Y+K*(8+I%15),FLinearColor(.71f,.81f,.89f,.25f),.9f*K);
+        }
+    }
     if(!Waiting) {
         Box(30,28,304,99,Base); Box(30,28,4,99,Red);
-        Text(FString::Printf(TEXT("LAP  %02d"),Run.lap),48,43,22,White,0,true);
+        Text(FString::Printf(TEXT("LAP  %02d"),SessionRace.showField()?SessionRace.lap:Run.lap),48,43,22,White,0,true);
         Text(Clock(Waiting?0.:Run.lapTime),314,37,28,White,1,true);
         const TCHAR* Session=Run.servicing()?TEXT("换胎中"):Sim.lane()?TEXT("维修区"):Run.outLap?TEXT("出站圈"):Run.valid?TEXT("计时中"):TEXT("本圈无效");
         Text(Session,48,77,16,Run.valid?Mint:Warm);
@@ -162,6 +215,16 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
                 auto A=XY(Plan.Points[I-1]),B=XY(Plan.Points[I]);
                 DrawLine(OX+K*A.X,OY+K*A.Y,OX+K*B.X,OY+K*B.Y,Soft,2*K);
             }
+            for(double Station:{0.,1430.,2999.}){
+                const auto Gate=Sim.track.at(Station);
+                const auto P=XY({-Gate.x,-Gate.y});
+                Box(P.X-2,P.Y-2,5,5,Mint);
+            }
+            if(SessionRace.showField())for(const auto& Bot:SessionRace.bots){
+                const auto Opp=Sim.track.at(Bot.s);
+                const auto P=XY({-Opp.x,-Opp.y});
+                Box(P.X-3,P.Y-3,6,6,Warm);
+            }
             auto Point=XY({-Sim.car.x,-Sim.car.y});
             Box(Point.X-4,Point.Y-4,9,9,Red);
             int32 I=0;while(I<16 && shsim::Circuit::TurnS[I]<Sim.road.s) ++I;
@@ -176,7 +239,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
             const TCHAR* WheelNames[]={TEXT("FL"),TEXT("FR"),TEXT("RL"),TEXT("RR")};
             Text(FString::Printf(TEXT("%s  %.1f kN"),WheelNames[I],Sim.car.wheels[I].load*.001),X+10,Y-3,14,White,0,true);
         }
-        if(!Car->InCockpit()){
+        if(Tutorial && !Car->InCockpit()){
             Box(1016,581,230,109,Base);
             Text(FString::Printf(TEXT("%03.0f"),Sim.car.speed*3.6),1034,588,49,White,0,true);
             Text(TEXT("KM/H"),1133,618,14,Soft,0,true);
@@ -200,25 +263,29 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     else if(Step==Phase::Complete && Run.clock-Sim.prologue.phaseStart<10) Goal=TEXT("序章完成   ·   第一圈      继续自由驾驶");
     else if(Step==Phase::Timed && Run.clock-Sim.prologue.phaseStart<12.) Goal=TEXT("计时开始     完成一个计时圈");
     else if(!Sim.running) Goal=TEXT("W   加速     S   制动     A / D   转向     C   视角");
-    if(!Goal.IsEmpty()) {
-        Box(359,30,562,45,Base);
-        Text(Goal,640,41,18,Run.speeding&&Sim.lane()?Red:White,.5f);
+    if(!Goal.IsEmpty() && (Tutorial || Run.servicing() || Sim.lane() || Sim.limiter || Run.requested || Run.missedBox)) {
+        const float GoalY=SessionRace.phase==shsim::RacePhase::Idle?30.f:175.f;
+        Box(359,GoalY,562,45,Base);
+        Text(Goal,640,GoalY+11,18,Run.speeding&&Sim.lane()?Red:White,.5f);
     }
     if(!Run.servicing() && (Car->WheelMenu>0.f || Run.requested)){
-        Box(31,430,235,134,Base);
-        Text(Run.pitRequestEnabled?TEXT("M   换胎选择    /    P   确认"):TEXT("暖胎后可请求进站"),46,442,16,Soft);
-        for(int32 I=0;I<3;++I) {
-            if(I==Run.selected)Box(46,473+I*27,200,24,Muted);
-            Text(Tyres[I],55,473+I*27,16,Compounds[I]);
-            if(I==Run.selected)Text(Run.requested?TEXT("已请求"):TEXT("待确认"),237,474+I*27,14,White,1.f);
+        Box(31,376,235,188,Base);
+        Text(Run.pitRequestEnabled?TEXT("M   换胎选择    /    P   确认"):TEXT("暖胎后可请求进站"),46,388,16,Soft);
+        for(int32 I=0;I<5;++I) {
+            if(I==Run.selected)Box(46,419+I*27,200,24,Muted);
+            Text(Tyres[I],55,419+I*27,16,Compounds[I]);
+            if(I==Run.selected)Text(Run.requested?TEXT("已请求"):TEXT("待确认"),237,420+I*27,14,White,1.f);
         }
     }
     int32 Cue=Waiting?0:Car->GetRadioCue();
-    if(Cue>=0) {
+    if(Cue>=0 && SessionRace.phase!=shsim::RacePhase::Grid) {
         Box(354,94,572,73,Base);
         Box(354,94,4,73,Red);
         Text(UShanghaiAudio::Caption(Cue,false),640,104,18,White,.5f);
         Text(UShanghaiAudio::Caption(Cue,true),640,133,17,Soft,.5f);
     }
-    if(!Waiting) Text(TEXT("C   视角     M   轮胎     P   进站     L   限速     ESC   暂停"),640,679,14,White,.5f);
+    if(!Waiting && Tutorial)Text(TEXT("C   视角     M   轮胎     P   进站     L   限速     ESC   暂停"),640,679,14,White,.5f);
+    if(!Tutorial || Car->bHolding || Car->HasTelemetry()) {
+        #include "ShanghaiDashboard.inl"
+    }
 }

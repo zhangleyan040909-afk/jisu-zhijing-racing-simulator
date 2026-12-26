@@ -9,6 +9,9 @@
 #include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "HAL/PlatformMemory.h"
+#include "Misc/CommandLine.h"
+#include "ShanghaiEndurance.inl"
 
 // Opt-in offscreen integration run. Exercise the real pawn, camera, HUD,
 // materials, and service loop without injecting keyboard events on the desktop.
@@ -16,6 +19,8 @@ void AShanghaiCar::CaptureDrive()
 {
     if (FScreenshotRequest::IsScreenshotRequested()) return;
     ++CaptureFrame;
+    static const bool bLong=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiLongRun"));
+    if(bLong){CaptureEndurance();return;}
     auto Shot = [](const TCHAR* Name)
     {
 #if !UE_BUILD_SHIPPING
@@ -76,11 +81,16 @@ void AShanghaiCar::CaptureDrive()
             {4310.,1.,0.,TEXT("Lotus"),false},
             {5195.,.2,0.,TEXT("Galleries"),false},
             {5320.,-1.,0.,TEXT("MainStraight"),true},
-            {4720.,0.,.41,TEXT("Uprights"),true}
+            {4720.,0.,.41,TEXT("Uprights"),true},
+            {3850.,0.,0.,TEXT("WingClosed"),false},
+            {3850.,0.,0.,TEXT("WingOpen"),false},
+            {4270.,2.,0.,TEXT("WetTyres"),false},
+            {460.,0.,0.,TEXT("Preferences"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
         {
+            bSettings=false;
             RaceFrame=1;
             return;
         }
@@ -88,9 +98,17 @@ void AShanghaiCar::CaptureDrive()
         if (SurveyFrame%18==1)
         {
             bCockpit=View.Cockpit;
-            SelectSetup(I%3);
+            SelectSetup(I==11?1:I%3);
             StartDrive(1);
-            Drive.place(View.S,View.Right,I==9 ? 12. : 31.);
+            Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
+            if(I==12)
+            {
+                Drive.wetness=.94;
+                Drive.run.compound=4;
+                Drive.run.selected=3;
+                WheelMenu=2.f;
+            }
+            if(I==13)bSettings=true;
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
@@ -120,6 +138,21 @@ void AShanghaiCar::CaptureDrive()
             {
                 UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
                     Drive.kerbSound,GetActorRotation().Roll);
+            }
+        }
+        if(I==10 || I==11)
+        {
+            Drive.drsRequest=I==11;
+            Drive.advance(1./60.,{.55,0.,0.});
+            ApplyPose();
+            const FVector Viewpoint(-484,218,176);
+            Camera->SetRelativeLocationAndRotation(Viewpoint,(FVector(-105.,0.,72.)-Viewpoint).Rotation());
+            Camera->SetFieldOfView(59.f);
+            if(SurveyFrame%18==0 && Drive.car.drsOpen!=(I==11))
+            {
+                UE_LOG(LogTemp,Error,TEXT("DRS comparison failed"));
+                FPlatformMisc::RequestExit(false);
+                return;
             }
         }
         RaceAudio->UpdateDrive(Drive);

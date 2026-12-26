@@ -17,7 +17,7 @@ void AShanghaiCar::UpdateDriverView()
     {
         Camera->SetRelativeLocationAndRotation(FVector(-51.+Eye.surge,Eye.sway,98.5+Eye.lift),
             FRotator(-7.+Eye.pitch,Eye.glance,Eye.bank));
-        Camera->SetFieldOfView(94.f);
+        Camera->SetFieldOfView(static_cast<float>(CockpitFov));
     }
     else
     {
@@ -70,6 +70,16 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
                 FeedbackHandle?EDynamicForceFeedbackAction::Update:EDynamicForceFeedbackAction::Start,FeedbackHandle);
     }
     else StopRumble();
+    RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
+    if(Race.showField())
+    {
+        int32 Id=0;
+        for(const auto& Bot:Race.bots)
+        {
+            const double Ahead=FMath::UnwindDegrees((Bot.s-Drive.road.s)*360./shsim::Circuit::Length)*shsim::Circuit::Length/360.;
+            RaceAudio->SetRival(Id++,Ahead,Bot.offset-Drive.road.offset,Bot.speed-Vehicle.speed,Bot.speed);
+        }
+    }
     RaceAudio->UpdateDrive(Drive);
     ApplyPose();
     UpdateDriverView();
