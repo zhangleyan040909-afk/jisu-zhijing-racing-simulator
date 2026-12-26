@@ -96,6 +96,7 @@ struct RaceControl {
                 continue;
             }
             weather();
+            d.wetness=wetness;
             if (phase==RacePhase::Qualifying) {
                 d.tick(demand);
                 elapsed=d.run.clock;
@@ -280,7 +281,13 @@ private:
             demand.throttle=(std::min)(demand.throttle,std::clamp((vscLimit-d.car.speed)*.8,0.,1.));
             if (d.car.speed>vscLimit) demand.brake=(std::max)(demand.brake,.43);
         }
+        const bool allowPower=safetyLeft<=0.;
+        const bool requestedBoost=d.boost, requestedWing=d.drsRequest;
+        d.boost=allowPower && requestedBoost;
+        d.drsRequest=allowPower && requestedWing;
         d.tick(demand);
+        d.boost=requestedBoost;
+        d.drsRequest=requestedWing;
         const double travel=updateProgress(d);
         if (playerDistance>=finish-1.e-7 && travel>0.) {
             finishTime=elapsed-std::clamp((playerDistance-finish)/travel,0.,1.)*Vehicle::dt;

@@ -87,9 +87,12 @@ void controls() {
     replay.grid(other);
     r=RaceControl{};
     r.grid(d);
+    r.toggleWeather();
+    replay.toggleWeather();
     for (int i=0;i<300;++i) r.advance(d,1./30.,{1.,0.,0.});
     for (int i=0;i<1200;++i) replay.advance(other,1./120.,{1.,0.,0.});
-    check(d.road.s==other.road.s && r.elapsed==replay.elapsed && r.position==replay.position,
+    check(d.wetness>0. && d.wetness==r.wetness && d.wetness==other.wetness &&
+          d.road.s==other.road.s && r.elapsed==replay.elapsed && r.position==replay.position,
           "player timing independent of frame rate");
     for (int i=0;i<5;++i) check(r.bots[i].s==replay.bots[i].s,"field independent of frame rate");
 }

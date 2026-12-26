@@ -19,14 +19,11 @@ void AShanghaiCar::StopRumble()
 void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,bool Wing)
 {
     using shsim::RacePhase;
-    const bool bLimited=Race.safetyLeft>0. || Race.phase==RacePhase::Grid;
-    Drive.boost=Boost && !bLimited;
-    Drive.drsRequest=Wing && !bLimited;
+    Drive.boost=Boost;
+    Drive.drsRequest=Wing;
     if(Race.phase!=RacePhase::Idle)
     {
-        Drive.wetness=Race.wetness;
         Race.advance(Drive,Delta,Demand);
-        Drive.wetness=Race.wetness;
     }
     else
     {
@@ -101,6 +98,7 @@ void AShanghaiCar::UpdateField()
             {
                 if(const FProcMeshSection* Shell=Body->GetProcMeshSection(J))
                     Part->SetProcMeshSection(J,*Shell);
+                Part->SetMeshSectionVisible(J,true);
                 if(J==0 || J==2)
                 {
                     auto* Tint=UMaterialInstanceDynamic::Create(CoachPaint,Part);
@@ -124,7 +122,15 @@ void AShanghaiCar::UpdateField()
                     }
                     const int32 Slot=8+W*4+J;
                     Part->SetProcMeshSection(Slot,Copy);
-                    Part->SetMaterial(Slot,Wheel->GetMaterial(J));
+                    if(J==3)
+                    {
+                        auto* Sidewall=UMaterialInstanceDynamic::Create(Paint,Part);
+                        const FLinearColor Band[]={FLinearColor(.8f,.02f,.02f),FLinearColor(.91f,.52f,.01f),
+                                                   FLinearColor(.85f,.88f,.92f)};
+                        Sidewall->SetVectorParameterValue(TEXT("Color"),Band[Index%3]);
+                        Part->SetMaterial(Slot,Sidewall);
+                    }
+                    else Part->SetMaterial(Slot,Wheel->GetMaterial(J));
                 }
             }
         }
