@@ -15,10 +15,40 @@ $result=Get-Content -Raw -LiteralPath "$dest\Saved\ShanghaiCapture\Endurance.txt
 if($result -notmatch '^PASS cars=6 laps=3 ' -or $result -notmatch 'samples=(\d+)' -or [int]$Matches[1] -lt 4900){throw $result}
 $rivals=@(Import-Csv -LiteralPath "$dest\Saved\ShanghaiCapture\Opponents.csv")
 if($rivals.Count -ne 5){throw 'Missing rival data'}
+# The run ends at the player's finish. Slower cars need not have crossed.
+# Compare each driver's direct-grid replay with the independent CPU test.
+if($result -notmatch 'place=(\d+) .*race_s=([\d.]+)'){throw 'Missing classification'}
+$place=[int]$Matches[1]
+$elapsed=[double]$Matches[2]
+$reference="$root\.local\drivechecks\GridReference.txt"
+$baseline=@{}
+if(Test-Path -LiteralPath $reference){
+    foreach($line in Get-Content -LiteralPath $reference){
+        if($line -match '^GRID car=(\d+) distance_m=([\d.]+) finish_s=([\d.]+)'){
+            $baseline[$Matches[1]]=@([double]$Matches[2],[double]$Matches[3])
+        }
+        if($line -match '^GRID place=(\d+) race_s=([\d.]+)'){
+            if([int]$Matches[1] -ne $place -or [Math]::Abs([double]$Matches[2]-$elapsed) -gt .25){throw 'Player replay mismatch'}
+        }
+    }
+    if($baseline.Count -ne 5){throw 'Refresh reference via TestDrive.ps1'}
+}
+$ahead=0
+if(($rivals.car|Sort-Object) -join ',' -ne '0,1,2,3,4'){throw 'Incorrect start list'}
 foreach($r in $rivals){
-    if(!([double]$r.wear -gt 0 -and [double]$r.wear -le 1 -and [double]$r.distance_m -gt 14000 -and
-         [double]$r.load_N -gt 100 -and [double]$r.speed_ms -gt 1 -and [Math]::Abs([double]$r.offset_m) -lt 10)){
+    $distance=[double]$r.distance_m
+    $finish=[double]$r.finish_s
+    if(!([double]$r.wear -gt 0 -and [double]$r.wear -le 1 -and $distance -gt (5451*2) -and
+         [double]$r.load_N -gt 100 -and [double]$r.speed_ms -gt 1 -and [Math]::Abs([double]$r.offset_m) -lt 5.01 -and
+         $finish -ge 0 -and $finish -le $elapsed -and (($finish -gt 0) -eq ($distance -ge (5451*3))))){
         throw "Rival check failed $($r.car)"
     }
+    if($finish -gt 0){++$ahead}
+    if($baseline.Count){
+        $ref=$baseline[$r.car]
+        if([Math]::Abs($ref[0]-$distance) -gt 3 -or [Math]::Abs($ref[1]-$finish) -gt .25){throw "Replay mismatch $($r.car)"}
+    }
 }
+if($place -ne 1+$ahead){throw 'Classification mismatch'}
+Write-Host "Five distinct opponents. $ahead finished ahead of the player. Matched $($baseline.Count) independent replays."
 Write-Host $result
