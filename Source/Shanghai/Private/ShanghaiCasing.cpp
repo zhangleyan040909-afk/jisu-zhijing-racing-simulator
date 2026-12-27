@@ -9,6 +9,7 @@ namespace ShanghaiBelt {
     constexpr int32 Steps=144,Shoulder=7,Half=2;
     constexpr int32 Span=Half+Shoulder+shsim::coachwork::wheelstudy::flexibleBands;
     constexpr int32 Stride=2*Span+1;
+    constexpr double RowPitch=2.*UE_DOUBLE_PI*shsim::treadview::CasingShape::radius/Steps;
     static_assert((Steps+1)*Stride<=3625,"Live crown stream budget");
 }
 
@@ -223,7 +224,7 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
             {
                 const int32 Start=Row*Stride;
                 const auto& Axis=Layer.Rest[Start+Span].Normal;
-                const auto Slice=Shape.section(FVector::DotProduct(Axis,Down),FVector::DotProduct(Axis,Along));
+                const auto Slice=Shape.section(FVector::DotProduct(Axis,Down),FVector::DotProduct(Axis,Along),RowPitch);
                 if(!bRecoat && !Slice.active && Layer.Deflected[Row]<=0.f)continue;
                 // Fade differential normals at the edge of the active rows.
                 Layer.Deflected[Row]=Slice.active?float(FMath::Clamp(Slice.influence*6.,1.e-8,1.)):0.f;
@@ -284,7 +285,7 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
                     const double Loss=V.Flex*ScarData.lossCM();
                     FVector P=V.Point-FVector(V.Point.X,0.,V.Point.Z)*(Loss*V.InvRadius);
                     const auto Slice=Shape.section(FVector::DotProduct(V.Point,Down)*V.InvRadius,
-                                                   FVector::DotProduct(V.Point,Along)*V.InvRadius);
+                                                   FVector::DotProduct(V.Point,Along)*V.InvRadius,RowPitch);
                     const auto D=Shape.displacement(Slice,{V.Sleeve,V.Flank},Side*V.Band,Loss,
                                                     FVector::DotProduct(P,Down));
                     P+=Along*D.forward-Down*D.up;
