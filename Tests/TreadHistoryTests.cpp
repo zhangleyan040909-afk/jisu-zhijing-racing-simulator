@@ -10,6 +10,19 @@ void check(bool ok,const char* why) {
 }
 
 void phase() {
+    TreadHistory a,b,c;
+    const std::array<double,3> share{{1.,1.,1.}};
+    constexpr double arc=64.*TreadHistory::radians;
+    const double dose=a.abrade(.05,.1,.13,.003,.2,share);
+    b.abrade(-.05,-.1,.13,.003,.2,share);
+    c.abrade(.05+arc,.1,.13,.003,.2,share);
+    check(std::abs(dose-.003)<1.e-12 && a.flatDepth[63]>0. && a.flatDepth[1]>0.,
+          "wrap across both ends of the wear ring");
+    for(int j=0;j<64;++j)check(std::abs(a.flatDepth[j]-b.flatDepth[j])<1.e-12 &&
+        std::abs(a.flatDepth[j]-c.flatDepth[j])<1.e-12,"same patch swept in reverse or after a turn");
+}
+
+void lockRig() {
     WheelState wheel;
     wheel.load=3000.;
     for(int i=0;i<90;++i) {
@@ -92,6 +105,31 @@ void material() {
     check(contactAt(d.track,d.car).forces.grassCover[0]>.99,"grass separate from gravel");
 }
 
+void straight() {
+    Drive d;
+    for(int car=0;car<3;++car)for(double speed:{70.,90.,94.,96.}) {
+        d.reset(1,car); d.place(3840.,0.,speed);
+        auto& v=d.car;
+        double peak=0.;
+        int hits=0;
+        for(int i=0;i<1800;++i) {
+            // Speed-controlled centre-line rig; no artificial body compression.
+            const auto p=d.track.at(3840.+speed*dt*i);
+            v.x=p.x;v.y=p.y;v.yaw=p.yaw;v.speed=speed;
+            const auto contact=contactAt(d.track,v);
+            v.step({1.},1.,contact.forces);
+            if(i<240)continue;
+            if(v.skidWatts>0.)++hits;
+            peak=(std::max)(peak,v.skidWatts);
+        }
+        check(speed>90. || hits==0,"no slider forces on settled 90 m/s straight");
+        check(speed<96. || (peak>1000. && peak<50000.),"loaded high-speed slider contact");
+        if(car==0 && speed==94.)check(hits>0 && hits<1560,"intermittent light contact at a ripple");
+        std::printf("car %d speed %.1f m/s, contact ticks %d/1560, peak %.2f kW\n",
+                    car,speed,hits,peak*.001);
+    }
+}
+
 void plank() {
     GroundForces ground;
     ground.hasSkidSamples=true;
@@ -130,6 +168,6 @@ void plank() {
 }
 
 int main() {
-    phase(); burn(); material(); plank();
+    phase(); lockRig(); burn(); material(); plank(); straight();
     std::puts("PASS: three tread bands, 64 sectors, thermal shoulder split, pickup, slider work and load");
 }
