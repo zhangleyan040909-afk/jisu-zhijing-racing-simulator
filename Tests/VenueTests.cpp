@@ -204,6 +204,34 @@ int main(){
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
     FTrackLayers layers;
     AddTrackBed(circuit,grass,road,white,red,teal,layers);
+    // The sink records A,B,C,D before the renderer flips the winding.
+    // Recover the settlement term of each emitted corner, interpolate
+    // on the A-C diagonal and compare to the exact four-wheel surface.
+    double maxDifference=0.;
+    int probes=0;
+    for(const auto& r:layers.Ribbons){
+        const double d[]={r.A0,r.A1,r.B1,r.B0};
+        require((d[1]-d[0])*(d[2]-d[3])>0. && std::abs(d[1]-d[0])>.009,
+                "folded or empty road band");
+        double dz[4];
+        for(int j=0;j<4;++j){
+            const double s=r.S+(j>=2?r.Span:0.);
+            dz[j]=r.Layer->Positions[r.First+j].Z*.01-shsim::surfaceAt(s,d[j]).z;
+        }
+        for(int k=0;k<=8;++k)for(int h=0;h<=12;++h){
+            const double u=k/8.,v=h/12.;
+            const auto blend=[&](const double* a){
+                return u<v ? a[0]*(1.-v)+a[1]*(v-u)+a[2]*u :
+                             a[0]*(1.-u)+a[2]*v+a[3]*(u-v);
+            };
+            const double error=std::abs(blend(dz)-shsim::paving::ripple(r.S+u*r.Span,blend(d)));
+            require(std::isfinite(error),"invalid pavement height");
+            maxDifference=(std::max)(maxDifference,error);
+            ++probes;
+        }
+    }
+    std::printf("Pavement %d triangle samples, maximum settlement error %.4f mm\n",probes,maxDifference*1000.);
+    require(probes>1900000 && maxDifference<.00024,"mesh does not follow settlement");
     // Before trees and banks are added the field grid is shared between
     // the two grass layers. Every corner near the ribbons must be below grade.
     int groundCorners=0,groundVertices=0,groundTriangles=0;

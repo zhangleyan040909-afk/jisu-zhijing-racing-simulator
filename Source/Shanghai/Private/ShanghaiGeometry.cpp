@@ -212,6 +212,12 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     FCanopyMesh Crown,Verge;
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,[&](const FVector& Base,double H,double W,double Seed,double Range){
         Crown.Tree(Base,H,W,Seed,Range);
+    },[&](const FVector& Base,double H,double W,double Phase,double Tone){
+        const FVector Face=FVector(-Base.X,303.-Base.Y,0.).GetSafeNormal();
+        const FVector Right(-Face.Y,Face.X,0.);
+        Crown.Card(Base,Right*W,FVector::UpVector*H+Face*1.62,
+            Face*.85+FVector::UpVector*.45,int32(Phase*9.7)%3,.78*FMath::Sin(Phase*.56),
+            Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
     });
     Verge.Grass(Circuit);
     Crown.Upload(Pavement,32,Spray);

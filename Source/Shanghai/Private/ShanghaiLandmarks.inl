@@ -375,9 +375,9 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
 }
 
 struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
-template<class Emit=FNoBranches>
+template<class Emit=FNoBranches,class EmitCrown=FNoBranches>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
-              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{})
+              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -464,8 +464,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             const double T=(2.*UE_DOUBLE_PI/Count)*(K%Count)+.142*Belt;
             const double Depth=1.+.033*FMath::Sin(23.*T)+.019*FMath::Cos(11.*T)+
                 .009*FMath::Sin(103.*T)+Belt*.158+Level*.01;
-            const double Height=12.+Belt*3.+2.7*FMath::Sin(57.*T)+2.38*FMath::Cos(137.*T)+
-                1.42*FMath::Cos(331.*T)+2.06*FMath::Sin(9.*T);
+            const double Height=9.4+Belt*2.4+2.1*FMath::Sin(57.*T)+1.38*FMath::Cos(137.*T)+
+                .58*FMath::Cos(331.*T)+1.66*FMath::Sin(9.*T);
             return FVector(810.*Depth*FMath::Cos(T),303.+828.*Depth*FMath::Sin(T),
                            -7.72+(Height+7.72)*Level);
         };
@@ -474,6 +474,15 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             const FVector L=TreeLine(K,0.),R=TreeLine(K+1,0.);
             const FVector A=TreeLine(K,.81),B=TreeLine(K+1,.81);
             const FVector Towards=FVector(-L.X,303.-L.Y,0.);
+            // Keep the opaque core below the leaf skyline. Small clusters
+            // use the same masked atlas and batch as the foreground trees.
+            for(int32 J=0;J<(Belt?2:3);++J){
+                const double T=K*2.39996+J*1.71+32.13*Belt;
+                const double F=(J+.52+.19*FMath::Cos(T))/(Belt?2.:3.);
+                const FVector Base=A+(B-A)*F+Towards.GetSafeNormal()*(4.2+1.3*FMath::Cos(3.14*T));
+                Skyline(Base,5.86+1.72*FMath::Sin(T*.81),3.64+1.11*FMath::Sin(T),T,
+                        .59+.106*FMath::Cos(T)+.083*Belt);
+            }
             (Belt ? Foliage : LeafShade).Quad(L,R,B,A,Towards);
             (K%5 && !Belt ? Foliage : LeafLight).Quad(A,B,TreeLine(K+1,1.),
                                                      TreeLine(K,1.),Towards);

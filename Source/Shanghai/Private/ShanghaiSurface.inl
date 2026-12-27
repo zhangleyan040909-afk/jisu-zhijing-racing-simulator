@@ -141,7 +141,19 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
         const bool bPit = shsim::pitPavement(S);
         const bool bBraking = (S>=395. && S<500.) || (S>=1430. && S<1565.) ||
                               (S>=2999. && S<3124.) || (S>=4610. && S<4780.);
-        Strip(Layers.Worn,LineA-.63,LineA+.63,LineB-.63,LineB+.63);
+        bool bSettlement=false;
+        for(const auto& Zone:shsim::paving::settlements)
+        {
+            if(S+Step<Zone.centre-Zone.halfSpan-4.)break;
+            if(S<=Zone.centre+Zone.halfSpan+4.){ bSettlement=true; break; }
+        }
+        // On corner exit the centre band can also cross the falloff.
+        if(bSettlement){
+            for(int32 Part=-1;Part<=1;++Part){
+                const double D=Part*.42;
+                Strip(Layers.Worn,LineA+D-.21,LineA+D+.21,LineB+D-.21,LineB+D+.21);
+            }
+        } else Strip(Layers.Worn,LineA-.63,LineA+.63,LineB-.63,LineB+.63);
         for (int32 Side : {-1,1})
         {
             const double DA = Side*WA, DB = Side*WB;
@@ -150,7 +162,23 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             Strip(bBraking ? Layers.Scuff : Layers.Rubber,
                   LineA+Side*.63,LineA+Side*Tyre,LineB+Side*.63,LineB+Side*NextTyre);
             Strip(Layers.Worn,LineA+Side*Tyre,LineA+Side*1.6,LineB+Side*NextTyre,LineB+Side*1.6);
-            Strip(Road,LineA+Side*1.6,DA-Side*.17,LineB+Side*1.6,DB-Side*.17);
+            // A wide strip would bridge the entire 5-7 m falloff of a
+            // settlement. Add cross-sections only where the road deforms.
+            // Start and stop in flat cells so the end vertices stay coplanar.
+            double InnerA=LineA+Side*1.6, InnerB=LineB+Side*1.6;
+            if(bSettlement)
+            {
+                // As the line runs out to the white stripe, preserve a
+                // positive width even when an endpoint passes a cut.
+                for(double D:{5.,5.5,6.,6.5,6.8}) {
+                    const double NextA=Side*(std::max)(D,Side*InnerA+.024);
+                    const double NextB=Side*(std::max)(D,Side*InnerB+.024);
+                    Strip(Road,InnerA,NextA,InnerB,NextB);
+                    InnerA=NextA;
+                    InnerB=NextB;
+                }
+            }
+            Strip(Road,InnerA,DA-Side*.17,InnerB,DB-Side*.17);
             const bool bLane = bPit && Side>0;
             const bool bDashed = bLane && S>=150. && S<5160. && I%3!=0;
             Strip(bDashed ? Road : White,DA-Side*.17,DA,DB-Side*.17,DB);
