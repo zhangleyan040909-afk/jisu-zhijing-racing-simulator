@@ -78,13 +78,13 @@ AShanghaiCircuit::AShanghaiCircuit()
     Sun->CloudShadowMapResolutionScale=.65f;
     Sun->CloudShadowRaySampleCountScale=.52f;
     Sun->SetLightSourceAngle(1.14f);
-    Sun->SetDynamicShadowDistanceMovableLight(19200.f);
+    Sun->SetDynamicShadowDistanceMovableLight(24500.f);
     Sun->SetDynamicShadowCascades(4);
-    Sun->SetCascadeDistributionExponent(3.35f);
+    Sun->SetCascadeDistributionExponent(3.6f);
     Sun->SetCascadeTransitionFraction(.13f);
     Sun->SetShadowBias(.34f);
     Sun->SetShadowSlopeBias(.43f);
-    Sun->ContactShadowLength=.048f;
+    Sun->ContactShadowLength=.063f;
     Sun->SetIntensity(8.0f);
     auto* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Sky"));
     Atmosphere->SetupAttachment(RootComponent);
@@ -152,7 +152,11 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const int32 Hour=bDawn?1:Daylight;
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
     const float Flux[]={5.86f,7.52f,7.42f};
-    const float Haze[]={.0069f,.0122f,.0164f};
+    const float Haze[]={.0082f,.0122f,.0164f};
+    // Pull the haze toward the camera as spray builds. Distant silhouettes
+    // diffuse in rain while the braking boards keep their local contrast.
+    Mist->SetStartDistance((bDawn?2250.f:4800.f)*(1.f-.74f*Amount));
+    Mist->SetFogMaxOpacity((bDawn?.68f:.73f)+.155f*Amount);
     // Warm low direct sun, cool soft sky and neutral distant air. Preserve
     // the regular time-of-day presets when leaving the prologue.
     const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
@@ -160,13 +164,13 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const auto Air=bDawn?FLinearColor(.363f,.407f,.496f):
         Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f);
     KeyLight->SetLightColor(FMath::Lerp(SunTint,FLinearColor(.78f,.845f,1.f),Amount));
-    KeyLight->SetIntensity((bDawn?8.16f:Flux[Hour])*(1.f-.844f*Amount));
+    KeyLight->SetIntensity((bDawn?8.16f:Flux[Hour])*(1.f-.88f*Amount));
     // Soften shadows and lift the ambient lobe as overcast replaces direct sun.
-    const float Penumbra[]={1.08f,1.23f,1.42f};
-    KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*4.35f);
+    const float Penumbra[]={.79f,1.12f,1.32f};
+    KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*5.15f);
     Skylight->SetLowerHemisphereColor(FMath::Lerp(
         FLinearColor(.083f,.089f,.071f),FLinearColor(.049f,.053f,.061f),Amount));
-    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.81f:1.54f)+.59f*Amount);
+    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.76f:1.41f)+.77f*Amount);
     Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
     Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.037f*Amount+.012f*Amount*Amount);
     Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
@@ -271,16 +275,16 @@ AShanghaiCar::AShanghaiCar()
     Camera->PostProcessSettings.bOverride_AmbientOcclusionIntensity=true;
     Camera->PostProcessSettings.AmbientOcclusionIntensity=1.08f;
     Camera->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
-    Camera->PostProcessSettings.AmbientOcclusionRadius=67.f;
+    Camera->PostProcessSettings.AmbientOcclusionRadius=57.f;
     auto& PP=Camera->PostProcessSettings;
     PP.bOverride_AutoExposureSpeedUp=PP.bOverride_AutoExposureSpeedDown=true;
     PP.AutoExposureSpeedUp=5.5f;
     PP.AutoExposureSpeedDown=3.4f;
     PP.bOverride_LocalExposureHighlightContrastScale=PP.bOverride_LocalExposureShadowContrastScale=true;
-    PP.LocalExposureHighlightContrastScale=.72f;
-    PP.LocalExposureShadowContrastScale=.89f;
+    PP.LocalExposureHighlightContrastScale=.66f;
+    PP.LocalExposureShadowContrastScale=.81f;
     PP.bOverride_ColorGainShadows=PP.bOverride_ColorGainHighlights=true;
-    PP.ColorGainShadows=FVector4(.963,.991,1.022,1.);
+    PP.ColorGainShadows=FVector4(.951,.986,1.012,1.);
     PP.ColorGainHighlights=FVector4(1.,.987,.958,1.);
     PP.bOverride_ColorSaturation=true;
     PP.ColorSaturation=FVector4(.993,.983,.99,.877);

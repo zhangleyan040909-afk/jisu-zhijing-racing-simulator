@@ -183,6 +183,15 @@ namespace ShanghaiMesh
                 Component->SetMaterial(Section, Instance);
             }
         }
+        // Each track batch is consumed exactly once. Release its staging
+        // arrays before allocating the next component section and the crowd.
+        void Consume(UProceduralMeshComponent* Component, int32 Section,
+                     UMaterialInterface* Paint, const FLinearColor& Colour,
+                     float Layer, float Rough, float Metal=0.f)
+        {
+            Upload(Component,Section,Paint,Colour,Layer,Rough,Metal);
+            *this=FSurface{};
+        }
     };
 
     FVector At(const shsim::TrackPoint& Point, double Right, double Height)
@@ -231,6 +240,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             Weave,{}, {},false,false);
         Pavement->SetMaterial(37,Wire);
     }
+    Net=FSurface{};
     AddDistanceBoards(Circuit,White,Red,Graphite);
     AddInfield(Circuit,Grass);
     AddBanks(Circuit,Grass,TrackLayers.Turf);
@@ -316,6 +326,38 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     };
     Grade(Grass,GrassBefore);
     Grade(TrackLayers.Turf,TrackLayers.Turf.Positions.Num());
+    // Recompute normals after the terrain has been cut for the road and
+    // service foundations. Both turf colours share positions but use separate
+    // index buffers, so accumulate by grid coordinate across the material seam.
+    TArray<FVector> Slopes;
+    Slopes.Init(FVector::ZeroVector,97*97);
+    auto GridPass=[&](FSurface& Ground,bool bWrite){
+        auto GridIndex=[](const FVector& V)->int32{
+            const int32 X=FMath::RoundToInt(V.X/2400.)+48;
+            const int32 Y=FMath::RoundToInt(V.Y/2400.)+38;
+            if(X<0 || X>96 || Y<0 || Y>96 || FMath::Abs(V.X-(X-48)*2400.)>.01
+                 || FMath::Abs(V.Y-(Y-38)*2400.)>.01)return INDEX_NONE;
+            return Y*97+X;
+        };
+        for(int32 I=0;I<Ground.Indices.Num();I+=3){
+            const auto* Id=Ground.Indices.GetData()+I;
+            const auto& V=Ground.Positions;
+            const int32 A=GridIndex(V[Id[0]]),B=GridIndex(V[Id[1]]),C=GridIndex(V[Id[2]]);
+            if(A<0 || B<0 || C<0)continue;
+            if(!bWrite){
+                const auto N=FVector::CrossProduct(V[Id[2]]-V[Id[0]],V[Id[1]]-V[Id[0]]);
+                if(N.Z>0.){Slopes[A]+=N; Slopes[B]+=N; Slopes[C]+=N;}
+            }else{
+                Ground.Normals[Id[0]]=Slopes[A].GetSafeNormal();
+                Ground.Normals[Id[1]]=Slopes[B].GetSafeNormal();
+                Ground.Normals[Id[2]]=Slopes[C].GetSafeNormal();
+            }
+        }
+    };
+    for(bool bWrite:{false,true}){
+        GridPass(Grass,bWrite);
+        GridPass(TrackLayers.Turf,bWrite);
+    }
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass,&Site);
     FCanopyMesh Crown;
     const FPlantGround Soil(Grass,TrackLayers.Turf);
@@ -353,13 +395,15 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     });
     UE_LOG(LogTemp,Display,TEXT("Anting avenue trees: %d"),Planted);
     Crown.Upload(Pavement,32,Spray);
+    Crown=FCanopyMesh{};
     // Road-local coordinates stay small in half precision. UV2 has lateral
     // metres and the tyre-line offset, UV3 has the longitudinal phase and
-    // binder coverage. The zero sentinel keeps other mesh sections unmarked.
+    // cycle index.    The zero sentinel keeps other mesh sections unmarked.
     for(FSurface* Layer:{&Road,&TrackLayers.Worn,&TrackLayers.Rubber,&TrackLayers.Scuff})
     {
         Layer->LineUV.SetNumZeroed(Layer->Positions.Num());
         Layer->SealUV.SetNumZeroed(Layer->Positions.Num());
+        Layer->Swatches.Init(FLinearColor(.5f,0.f,0.f,1.f),Layer->Positions.Num());
     }
     for(const auto& Strip:TrackLayers.Ribbons)
     {
@@ -367,11 +411,15 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             const double S=shsim::profile::station(Strip.S+T);
             const double Width=shsim::profile::interpolate(S,shsim::profile::widths).value;
             const auto State=shsim::paving::sample(S,D,Width,0.);
+            // Encode signed drainage as UNORM, independent of the UV wrap.
+            const auto Bed=shsim::surfaceAt(S,D);
+            const double Hold=shsim::paving::retentionBase(Bed,shsim::paving::ripple(S,D));
+            Strip.Layer->Swatches[Strip.First+I]=FLinearColor(float(.5+.5*Hold),float(.5+6.*Bed.bank),float((Width-6.9)*.7),1.f);
             Strip.Layer->LineUV[Strip.First+I]={D+16.,State.offset};
             // Ninety periods close the lap. Add T after wrapping so that
             // even a quad across phase zero interpolates in the travel sense.
             constexpr double Cycle=shsim::Circuit::Length/90.;
-            Strip.Layer->SealUV[Strip.First+I]={FMath::Fmod(Strip.S,Cycle)+T,State.repair};
+            Strip.Layer->SealUV[Strip.First+I]={FMath::Fmod(Strip.S,Cycle)+T,FMath::FloorToDouble(Strip.S/Cycle)};
         };
         const bool bReverse=Strip.A1<Strip.A0;
         Set(0,0.,Strip.A0);
@@ -398,29 +446,29 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     };
     PanelUV(White,WhiteStart,WhiteEnd);
     PanelUV(Red,RedStart,RedEnd);
-    Grass.Upload(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
-    Road.Upload(Pavement,1,Paint,{.037f,.042f,.049f},1.f,.79f);
-    White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
-    Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f},1.f,.54f);
-    Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f},1.f,.53f);
-    Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f},.2f,.52f,.18f);
-    Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f},.3f,.15f,.58f);
-    Foliage.Upload(Pavement,7,Paint,{.030f,.066f,.020f},4.32f,.76f);
-    TrackLayers.Worn.Upload(Pavement,8,Paint,{.040f,.045f,.052f},1.04f,.74f);
-    TrackLayers.Rubber.Upload(Pavement,9,Paint,{.038f,.043f,.050f},1.15f,.69f);
-    TrackLayers.Scuff.Upload(Pavement,10,Paint,{.030f,.032f,.038f},1.24f,.67f);
-    TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f},1.f,.8f);
-    TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f},1.f,.58f);
-    TrackLayers.Gravel.Upload(Pavement,13,Paint,{.248f,.205f,.154f},5.f,.93f);
-    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f},.2f,.36f,.61f);
-    TrackLayers.Turf.Upload(Pavement,15,Paint,{.048f,.098f,.024f},4.f,.9f);
-    LeafShade.Upload(Pavement,16,Paint,{.013f,.036f,.017f},4.32f,.81f);
-    LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
-    Bark.Upload(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
+    Grass.Consume(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
+    Road.Consume(Pavement,1,Paint,{.037f,.042f,.049f},1.f,.79f);
+    White.Consume(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
+    Red.Consume(Pavement,3,Paint,{.81f,.026f,.021f},1.f,.54f);
+    Teal.Consume(Pavement,4,Paint,{.012f,.76f,.57f},1.f,.53f);
+    Graphite.Consume(Pavement,5,Paint,{.03f,.046f,.069f},.2f,.52f,.18f);
+    Glass.Consume(Pavement,6,Paint,{.046f,.151f,.225f},.3f,.15f,.58f);
+    Foliage.Consume(Pavement,7,Paint,{.030f,.066f,.020f},4.32f,.76f);
+    TrackLayers.Worn.Consume(Pavement,8,Paint,{.040f,.045f,.052f},1.04f,.74f);
+    TrackLayers.Rubber.Consume(Pavement,9,Paint,{.038f,.043f,.050f},1.15f,.69f);
+    TrackLayers.Scuff.Consume(Pavement,10,Paint,{.030f,.032f,.038f},1.24f,.67f);
+    TrackLayers.Apron.Consume(Pavement,11,Paint,{.118f,.128f,.139f},1.f,.8f);
+    TrackLayers.Runoff.Consume(Pavement,12,Paint,{.015f,.265f,.157f},1.f,.58f);
+    TrackLayers.Gravel.Consume(Pavement,13,Paint,{.248f,.205f,.154f},5.f,.93f);
+    TrackLayers.Rail.Consume(Pavement,14,Paint,{.117f,.143f,.162f},.2f,.36f,.61f);
+    TrackLayers.Turf.Consume(Pavement,15,Paint,{.048f,.098f,.024f},4.f,.9f);
+    LeafShade.Consume(Pavement,16,Paint,{.013f,.036f,.017f},4.32f,.81f);
+    LeafLight.Consume(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
+    Bark.Consume(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
     AddVenue(Circuit,Pavement,Paint,&Site);
-    Pond.Upload(Pavement,38,Paint,{.019f,.071f,.072f},6.f,.162f,.19f);
-    Granite.Upload(Pavement,39,Paint,{.349f,.312f,.265f},7.f,.683f);
-    Promenade.Upload(Pavement,40,Paint,{.156f,.166f,.173f},7.f,.727f);
+    Pond.Consume(Pavement,38,Paint,{.019f,.071f,.072f},6.f,.162f,.19f);
+    Granite.Consume(Pavement,39,Paint,{.349f,.312f,.265f},7.f,.683f);
+    Promenade.Consume(Pavement,40,Paint,{.156f,.166f,.173f},7.f,.727f);
 }
 
 void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
