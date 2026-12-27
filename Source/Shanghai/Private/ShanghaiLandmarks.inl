@@ -6,7 +6,8 @@
 #include "ShanghaiPeriphery.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
-                  FSurface& Teal, FSurface& Graphite, FSurface& Glass)
+                  FSurface& Teal, FSurface& Graphite, FSurface& Glass,
+                  const shsim::VenuePlan* Site=nullptr)
 {
     // Keep a 39 m opening around the live garage used in ShanghaiStage.
     for (int32 Bay=0; Bay<31; ++Bay)
@@ -245,7 +246,8 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
     }
 
     for(const auto& Plot:ShanghaiPeriphery::Plan(Circuit))
-        ShanghaiPeriphery::Build(Plot,White,Graphite,Glass,Red);
+        if(!Site || !Site->reserved(Plot.X,Plot.Y,std::hypot(Plot.HalfX,Plot.HalfY)))
+            ShanghaiPeriphery::Build(Plot,White,Graphite,Glass,Red);
 }
 
 // Callers without a generated landscape can still emit the base mesh.
