@@ -174,6 +174,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         if(Bay%4==2) ShanghaiStartLine::Platform(P,Navy,Pearl,Aluminium,Crystal,Amber);
         if(Bay>=ShanghaiStandSpan::First && Bay<=ShanghaiStandSpan::Last)
             ShanghaiStandSpan::Build(Circuit,Bay,Navy,Pearl,Aluminium,Crystal,Cherry,Amber);
+        else ShanghaiStandSpan::Outer(Circuit,Bay,Navy,Pearl,Aluminium,Crystal,Cherry);
         if(Bay==ShanghaiPitShell::StudioBay)
             ShanghaiPitStudios::Pair(P,Navy,Pearl,Aluminium,Crystal,Cherry,Jade,Amber,Pavement);
         ShanghaiPitShell::Deck(P,Bay,Navy,Pearl,Aluminium,Crystal);
@@ -435,6 +436,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along=Layout.Along,Away=Layout.Away,Anchor=Layout.Anchor;
         const double Half=Layout.Half,Tread=Layout.Tread;
         const FVector Rear=Anchor+Away*(7.5*Tread);
+        const FVector Fascia=Anchor-Away*(bLotus?Tread*.5+.027:Tread*.53);
+        ShanghaiStandSpan::Bank(Fascia,Along,Away,Half,Seed,Navy,Pearl,Aluminium,Amber);
         if(bLotus) {
             ShanghaiLotus::Terrace(Layout,Number,Seed,Aluminium,Pearl,Navy,Amber,Cherry,Crystal,Crowd);
             Flag(Anchor-Along*(Half-.68)+Away*(Tread*3.28)+Up*6.6,Along,-Away,Seed/24);

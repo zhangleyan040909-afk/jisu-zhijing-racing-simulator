@@ -105,18 +105,40 @@ namespace ShanghaiPitStudios
                 Block(Metal,U,22.456,H,.51,.35,.048);
             if(Side<0.)
             {
-                // Three vertically stacked slicks with a rounded shoulder,
-                // painted identification ring and visible hollow bead.
+                // Race-ready spares on stub axles. Form the rolled rim lip
+                // and dished aero cover in front of the barrel. Conceal the
+                // rear bracing in the wheel aperture from all approach angles.
                 const FSection Belt[]={
-                    {.229,-.215,nullptr},{.306,-.215,&Navy},{.319,-.215,&Amber},
-                    {.348,-.194,&Navy},{.36,-.157,&Navy},{.36,.157,&Navy},
-                    {.336,.207,&Navy},{.229,.207,&Navy},{.229,-.215,&Navy}
+                    {.044,-.206,nullptr},{.066,-.215,&Metal},{.198,-.189,&Navy},
+                    {.218,-.21,&Glass},{.231,-.213,&Metal},{.301,-.221,&Navy},
+                    {.314,-.22,&Amber},{.343,-.202,&Navy},{.36,-.148,&Navy},
+                    {.36,.166,&Navy},{.044,.207,&Navy}
+                };
+                const FSection Nut[]={
+                    {.018,-.238,nullptr},{.036,-.239,&Pearl},{.048,-.228,&Metal},
+                    {.048,-.192,&Navy}
                 };
                 for(int32 K=0;K<3;++K)
                 {
-                    const double H=.604+K*.719;
-                    Turn(Pt(U,22.436,H),X,Z,Y,Belt,16);
+                    const double H=.645+K*.728;
+                    const FVector Hub=Pt(U,22.436,H);
+                    Turn(Hub,X,Z,Y,Belt,24);
+                    Turn(Hub,X,Z,Y,Nut,6);
+                    Block(Navy,U,22.438,H,.021,.239,.021);
                     Block(Navy,U,22.686,H,.42,.037,.039);
+                    VenueBrace(Metal,Hub+Y*.183,Hub+Y*.271,.049);
+                    // Short opposing factory marks on the tyre and a painted
+                    // index tab on each rack post identify individual sets.
+                    for(double Sign:{-1.,1.})for(int J=0;J<3;++J)
+                    {
+                        const double A=.37+.793*K+J*.17;
+                        const FVector Out=(X*FMath::Cos(A)+Z*FMath::Sin(A))*Sign;
+                        const FVector Tan=(Z*FMath::Cos(A)-X*FMath::Sin(A))*Sign;
+                        Panel(J==0?Amber:Pearl,Hub+Out*.281-Y*.225,Tan*.019,Out*.009,-Y);
+                    }
+                    Face(Accent,U-.463,22.099,H,.048,.089);
+                    for(int J=0;J<=K;++J)
+                        Face(Pearl,U-.463,22.091,H-.046+J*.045,.03,.009);
                 }
             }
             else
@@ -312,13 +334,13 @@ namespace ShanghaiPitStudios
             const FVector Source=Pt(0.,23.56,3.357);
             Lamp->SetRelativeLocationAndRotation(Source*100.,(-Z+Y*.15).Rotation());
             Lamp->SetIntensityUnits(ELightUnits::Lumens);
-            Lamp->SetIntensity(Side<0. ? 1010.f : 920.f);
+            Lamp->SetIntensity(Side<0. ? 704.f : 646.f);
             Lamp->SetLightColor(Side<0.?FLinearColor(.88f,.921f,1.f):FLinearColor(1.f,.959f,.849f));
             Lamp->SetSourceWidth(336.f);
             Lamp->SetSourceHeight(18.f);
             Lamp->SetAttenuationRadius(380.f);
             Lamp->SetCastShadows(false);
-            Lamp->SetSpecularScale(.44f);
+            Lamp->SetSpecularScale(.35f);
             Lamp->SetMaxDrawDistance(3900.f);
             Lamp->SetMaxDistanceFadeRange(1200.f);
             Lamp->RegisterComponent();
