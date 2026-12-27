@@ -12,6 +12,13 @@ struct FTrackLayers
         double S, Span, A0, A1, B0, B1;
     };
     std::vector<FRibbon> Ribbons;
+    // Painted shoulder quads already follow the four rib chords.
+    // Keep a separate UV range so wall panels and pit stripes stay untouched.
+    struct FShoulder {
+        FSurface* Layer;
+        int32 First, S, Step, Side, Rib;
+    };
+    std::vector<FShoulder> Shoulders;
 };
 
 double GrooveAt(double Station)
@@ -232,16 +239,10 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 const double D0 = Side*1.10*Rib/Divisions;
                 const double D1 = Side*1.10*(Rib+1)/Divisions;
                 const auto RibPatch=Strip(Shoulder,DA+D0,DA+D1,DB+D0,DB+D1);
-                if(bKerb)Details.Kerb(Layers.Apron,RibPatch,int32(S),Side,Rib,Step);
-                // Seal only full-height paired blocks. Interpolate the actual
-                // ribbon chords so paint never bridges over a tight radius.
-                if(bKerb && Metre-Step==I*3 && I%2==0 &&
-                    shsim::kerbZone(S,Side)>.99 && shsim::kerbZone(S+Step,Side)>.99)
+                if(bKerb)
                 {
-                    const FVector U=At(A,DA+D0,.008),V=At(A,DA+D1,.008);
-                    const double Fraction=.038/Step;
-                    Layers.Scuff.Quad(U,V,V+(At(B,DB+D1,.008)-V)*Fraction,
-                        U+(At(B,DB+D0,.008)-U)*Fraction,FVector::UpVector);
+                    Layers.Shoulders.push_back({&Shoulder,Shoulder.Positions.Num()-4,int32(S),Step,Side,Rib});
+                    Details.Kerb(Layers.Apron,RibPatch,int32(S),Side,Rib,Step);
                 }
             }
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
@@ -439,65 +440,12 @@ void AddDistanceBoards(const shsim::Circuit& Circuit, FSurface& White,
 
 void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scuff)
 {
-    // A few interrupted pairs of lock-up marks, not a painted guidance line.
-    auto Trace = [&](double Start, int32 Segments, double Bias, double Drift)
-    {
-        for (int32 J=0; J<Segments; ++J)
-        {
-            if ((J+Segments)%13==0) continue;
-            const auto A = Circuit.at(Start+3.*J), B = Circuit.at(Start+3.*J+3.);
-            auto D = [&](const shsim::TrackPoint& Point, double T)
-            {
-                return shsim::surfaceAt(Point.station,0.).halfWidth*GrooveAt(Point.station)
-                     + Bias+Drift*T*T;
-            };
-            const double Ax = D(A,double(J)/Segments), Bx = D(B,double(J+1)/Segments);
-            for (double Tyre : {-.80,.80})
-            {
-                const double W = .09+.035*FMath::Cos(J*.6+Tyre);
-                FSurface& Ink = (J<3 || J>Segments-4) ? Rubber : Scuff;
-                Ink.Quad(At(A,Ax+Tyre-W,.009),At(A,Ax+Tyre+W,.009),
-                         At(B,Bx+Tyre+W,.009),At(B,Bx+Tyre-W,.009),FVector::UpVector);
-            }
-        }
-    };
-    Trace(408.,21,.72,-1.18);
-    Trace(717.,19,.38,-.92);
-    Trace(1479.,26,-.30,.81);
-    Trace(1506.,15,.86,-.48);
-    Trace(3036.,24,-.78,1.43);
-    Trace(4611.,39,.66,-.90);
-    Trace(4692.,27,1.33,-2.06);
-    Trace(4737.,14,-.58,1.12);
-    Trace(4575.,32,-.48,1.36);
-    Trace(4656.,22,1.93,-1.13);
-    Trace(438.,17,1.36,-1.14);
-    Trace(867.,14,1.18,-.67);
+    // Old brake streaks and kerb transfers are shaded directly on the
+    // supporting triangles. Do not float opaque ribbons over the camber.
     TrackDetail::ForGrates([&](double S,double D)
     {
         TrackDetail::Drain(Circuit,Rubber,Scuff,S,D);
     });
-
-    // Small broken streaks where tyres clip the painted kerb. Sample the
-    // same parabolic ridge as the tyre solver, including entry and exit ramps.
-    for(const auto& Band:shsim::profile::kerbs)
-    {
-        for(double S=Band.start+8.; S<Band.end-7.; S+=3.)
-        {
-            const double Phase=S*.427;
-            if(FMath::Cos(Phase)<-.34) continue;
-            const auto P=Circuit.at(S);
-            const auto Q=Circuit.at(S+.92+.62*FMath::Sin(Phase));
-            const double From=.48+.26*FMath::Sin(Phase*2.);
-            auto Cut=[&](const shsim::TrackPoint& Point,double D)
-            {
-                const double Edge=shsim::surfaceAt(Point.station,0.).halfWidth;
-                return At(Point,Band.side*(Edge+D),.004);
-            };
-            Rubber.Quad(Cut(P,From-.076),Cut(P,From+.076),Cut(Q,From+.146),
-                        Cut(Q,From+.078),FVector::UpVector);
-        }
-    }
 
     TrackDetail::Launch(Circuit,Rubber,Scuff);
 }

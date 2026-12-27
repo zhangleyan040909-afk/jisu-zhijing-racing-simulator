@@ -1,5 +1,10 @@
 """Run with the UE PythonScript commandlet. The finished materials are cooked as regular assets."""
+import os
 import unreal as u
+# Refresh only the venue graph without touching the independent vehicle,
+# foliage, crowd or safety fence assets.
+venue_only=(os.environ.get('SHANGHAI_VENUE_ONLY')=='1' or
+            '-shanghaivenueonly' in getattr(u.SystemLibrary,'get_command_line',lambda:'')().lower().split())
 m = u.MaterialEditingLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
 directory = '/Game/Finishes'
@@ -7,7 +12,6 @@ directory = '/Game/Finishes'
 # Linear packed map. The normal and colour functions share the same texture
 # object, derivatives and world coordinates, including over ribbon seams.
 def road_texture():
-    import os
     name=directory+'/T_Aggregate'
     if not u.EditorAssetLibrary.does_asset_exist(name):
         source=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
@@ -20,6 +24,8 @@ def road_texture():
         tools.import_asset_tasks([task])
     tex=u.load_asset(name)
     assert tex
+    if venue_only and not tex.get_editor_property('srgb') and tex.get_editor_property('compression_settings')==u.TextureCompressionSettings.TC_BC7:
+        return tex
     tex.set_editor_property('srgb',False)
     tex.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7)
     assert u.EditorAssetLibrary.save_loaded_asset(tex,False)
@@ -156,12 +162,30 @@ if(Layer>.5 && Layer<1.5)
         c=max(.005,c)*(1.-.22*wet);
         r=lerp(.71+.086*rain-.13*rub,.39,wet);
     }
+    // The shoulder carries its own distance from the white line and a
+    // 3 m block coordinate. Transfer and expansion joints sit ON the rib.
+    // Reuse the filtered aggregate channels instead of adding a decal pass.
+    if(RoadFrame.x>31. && RoadFrame.x<34.) {
+        float acrossKerb=RoadFrame.x-32.;
+        float blockD=min(RoadFrame.y,3.-RoadFrame.y);
+        float fa=clamp(.005*px,.006,.24);
+        float cut=(1.-smoothstep(.008,.022+fa,blockD))*saturate(.025/fa);
+        float cap=1.-smoothstep(.07,.52,abs(acrossKerb-.43+.21*patch+.07*seams));
+        float scrub=cap*RoadSeal.x*saturate(.73+1.04*coarse+.55*patch+.35*seams);
+        float broken=smoothstep(.22,.47,clasts+.54*stone+.21*coarse)*saturate(1.38-.14*px);
+        float bare=saturate((.21+.82*scrub)*broken+.23*scrub);
+        c=lerp(c,float3(.24,.225,.209)*max(.32,tint)*(1.-.38*wet),bare);
+        c*=1.-.65*cut-.38*scrub;
+        r=lerp(r,.68+.11*stone-.33*wet,bare)-.086*scrub+.17*cut;
+    }
     if(RoadFrame.x>5. && RoadFrame.x<27.) {
         float lane=RoadFrame.x-16.;
         float phase=RoadSeal.x*(6.28318530718*90./5451.);
         // Store the unwrapped cycle index per quad. Interpolating binder
         // coverage across wide shoulder triangles erases the debris band.
-        float angle=phase/90.+RoadSeal.y*(6.28318530718/90.);
+        float period=floor(RoadSeal.y+.015625);
+        float transfer=saturate((RoadSeal.y-period)*(16./15.));
+        float angle=phase/90.+period*(6.28318530718/90.);
         float seal=.5+.32*sin(angle*49.+.26*lane)+.18*cos(angle*117.-.12*lane);
         float wander=.047*sin(phase*3.)+.031*cos(phase*7.)+.07*patch;
         float across=abs(RoadFrame.y+wander);
@@ -201,7 +225,17 @@ if(Layer>.5 && Layer<1.5)
         asphalt*=max(.18,tint)*(1.-.16*roller-.34*joint+.109*seamLip-abrasion);
         asphalt+=float3(.019,.015,.011)*smoothstep(.24,.48,clasts)*(.87-.55*joint);
         asphalt+=float3(.009,.008,.006)*grit*(.72+.45*wash);
-        float scuffed=step(1.21,Layer)*smoothstep(.04,.24,wheelMask);
+        // Widen the braking band progressively into each turn, with twin
+        // feathered wheel sweeps and a weaker, offset late-brake line.
+        // No 3 m strip steps, floating overlays or hard material boundaries.
+        float flow=RoadFrame.y+.053*patch+.029*seams;
+        float feather=min(.34,.016+.54*fwidth(flow));
+        float tyre=abs(abs(flow)-.82);
+        float burn=1.-smoothstep(.067,.228+feather,tyre);
+        float late=1.-smoothstep(.06,.192+feather,abs(abs(flow-.65+.21*coarse)-.82));
+        float belt=1.-smoothstep(.79,1.72,abs(flow));
+        float scuffed=transfer*saturate(.21*belt+(.66*burn+.32*late)*saturate(.18/feather)
+            *(.81+.43*dragging+.39*strands*saturate(1.36-.24*px)+.38*patch));
         // Faint wheel paths are visible at mid-distance. Tiny chips and
         // rubber outside the line resolve only within their pixel footprint.
         float grainLane=n.Grain(float2(lane*4.2,phase*1.25+coarse));
@@ -231,10 +265,12 @@ if(Layer>.5 && Layer<1.5)
         asphalt*=1.-.58*beads-.108*torn-.165*dustLine+.063*cobble;
         asphalt+=float3(.017,.014,.01)*dustLine*(1.-film)+.007*chip*cobble;
         asphalt=max(.002,asphalt);
-        c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.20*scuffed);
+        c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.55*scuffed);
         float baseR=.79-.55*ribbon+.06*marbles-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
         baseR+=.044*fines-.135*respray-.052*passEdge+.054*broom-.069*laneMask;
         baseR+=.065*cobble+.15*beads-.084*torn+.041*dustLine;
+        // A rubbered-in dry surface must not show mirror-like wet streaks.
+        baseR=max(.395+.037*stone,baseR);
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
     }
 } else if(Layer>1.5 && Layer<2.5) {
@@ -404,6 +440,24 @@ if(Layer>.5 && Layer<1.5)
             .15*sin(17.*ViewDir.x+wall.x*.26+.91*variation);
         c*=lerp(1.,sheen*lerp(.74,1.,edge),glazing);
         c+=float3(.040,.032,.022)*glazing*blind*(.46+.54*louvers*wipe);
+        // Project to a shallow backing plane in the window's own frame.
+        // The glass and mullions stay fixed while recessed fins, the ceiling
+        // and fitted lights reveal different proportions from the cockpit.
+        if(glazing>.5 && dot(RoadSeal,RoadSeal)>.65) {
+            float front=abs(dot(ViewDir.xy,RoadSeal));
+            float lateral=abs(RoadSeal.x)>abs(RoadSeal.y)?ViewDir.y:ViewDir.x;
+            float2 inside=(wall-.63*float2(lateral,ViewDir.z)/max(.31,front))*float2(.52,.285);
+            float2 room=frac(inside);
+            float visibility=edge*smoothstep(.08,.64,front)*saturate(1.42-.021*px);
+            float fin=smoothstep(.39,.47,abs(room.x-.5));
+            float ceiling=smoothstep(.70,.79,room.y);
+            float stripLight=(1.-smoothstep(.018,.055,abs(room.y-.82)))
+                *(1.-smoothstep(.21,.35,abs(room.x-.5)))*saturate(1.29-.061*px);
+            float3 backing=c*(.45+.32*ceiling-.29*fin);
+            backing+=float3(.145,.122,.085)*stripLight*(.72+.51*band);
+            c=lerp(c,backing,.74*visibility*(1.-.71*blind));
+            c+=float3(.016,.021,.026)*(1.-front)*(1.-front);
+        }
         c*=1.-.157*anodised*soot-.14*ground*anodised;
         r+=glazing*(.034*soot+.037*sill)+anodised*.084*soot;
         r+=chalk*(.072*streak+.17*pit);
@@ -565,21 +619,26 @@ return normalize(float3(slope*saturate(1.22-span*1.5),1.));
         stone_input(expr)
         normal_code=normal_code.replace('// AGGREGATE',"""
     float2 uv=xy/102.4;
-    float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ddx(uv),ddy(uv));
     float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
-    float2 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,ddx(uv2),ddy(uv2)).rg-.5;
+    // Take gradients before the divergent branches. The existing grain,
+    // clast and ripple filters all reach zero beyond 5.13 cm per pixel.
+    float2 ux=ddx(uv),uy=ddy(uv),vx=ddx(uv2),vy=ddy(uv2);
+    [branch] if(span>=5.13) return float3(0.,0.,1.);
+    float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ux,uy);
+    float2 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,vx,vy).rg-.5;
     float2 chipSlope=(chips.rg-.5)*1.18+float2(.8*chip2.x-.6*chip2.y,.6*chip2.x+.8*chip2.y)*.45;
     slope+=chipSlope*(1.-.83*Moisture)*saturate(1.49-.291*span)*1.11;
+    [branch] if(Moisture<=.28 || span>=2.74) return normalize(float3(slope,1.));
 """)
     expr.set_editor_property('code',normal_code)
     save()
 
-if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_RearView'):
+if not venue_only and not u.EditorAssetLibrary.does_asset_exist(directory+'/M_RearView'):
     create('M_RearView',u.MaterialShadingModel.MSM_UNLIT)
     sample=node('TextureSampleParameter2D',-400,0,parameter_name='ViewFeed',texture=u.load_asset('/Engine/EngineResources/DefaultTexture'))
     output(sample,'EMISSIVE_COLOR')
     save()
-if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_Coachwork'):
+if not venue_only and not u.EditorAssetLibrary.does_asset_exist(directory+'/M_Coachwork'):
     create('M_Coachwork',u.MaterialShadingModel.MSM_CLEAR_COAT)
     output(node('VectorParameter',-640,-200,parameter_name='Color',default_value=u.LinearColor(.2,.2,.2,1)),'BASE_COLOR')
     output(scalar('Roughness',.24,0),'ROUGHNESS')
@@ -589,7 +648,8 @@ if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_Coachwork'):
         output(scalar('Polish',.105,540),'CUSTOM_DATA_1')
     save()
 micro_normal('M_Surface','Shanghai material detail',0.)
-micro_normal('M_Coachwork','Shanghai paint detail',0.)
+if not venue_only:
+    micro_normal('M_Coachwork','Shanghai paint detail',0.)
 
 # The procedural mesh stores a signed local residual and an integer 512 cm
 # tile index in UV0 and UV1. Recombine after interpolation in full precision.
@@ -618,7 +678,8 @@ def world_uv(asset):
     save()
 
 world_uv('M_Surface')
-world_uv('M_Coachwork')
+if not venue_only:
+    world_uv('M_Coachwork')
 
 # Draw a fine metallic base beneath the continuous clear coat. Use local
 # coordinates so the flakes stick to the car and the moving DRS element.
@@ -684,12 +745,12 @@ return float4(pigment*(1.-.096*film),clamp(rough*(1.-.35*film),.095,.58));
 """)
     save()
 
-coach_finish()
+if not venue_only:
+    coach_finish()
 
 # Import the project-authored alpha atlas only when absent. The Node tool
 # creates the offline source. Existing cooked projects don't require Node.
 def make_bough():
-    import os
     global mat
     texname=directory+'/T_Bough'
     refresh=os.environ.get('SHANGHAI_REFRESH_BOUGH')=='1'
@@ -739,7 +800,8 @@ return float3(gust,.33*gust+.23*sin(Clock*2.53+Twig.x),.105*gust)*Twig.y;""")
         assert m.connect_material_expressions(value,'',sway,key)
     output(sway,'WORLD_POSITION_OFFSET')
     save()
-make_bough()
+if not venue_only:
+    make_bough()
 
 # All articulated supporters share one draw. The linear vertex colours
 # encode diffuse reflectance and material roughness. UV3 contains phase and
@@ -772,7 +834,8 @@ return Motion.y*float3(.75*sin(beat),.52*cos(beat*.86),.39*sin(beat*1.85))
         assert m.connect_material_expressions(value,'',motion,key)
     output(motion,'WORLD_POSITION_OFFSET')
     save()
-supporters()
+if not venue_only:
+    supporters()
 
 def blade_shader():
     global mat
@@ -809,7 +872,8 @@ return float3(sin(p)+.16*cos(2.6*p),.33*cos(p*1.32),.05*sin(2.*p))*Sway.y;""")
     output(flex,'WORLD_POSITION_OFFSET')
     save()
 
-blade_shader()
+if not venue_only:
+    blade_shader()
 
 # Thin welded wire is filtered analytically. At distance its subpixel wires
 # converge to open-area coverage, without thousands of individual cylinders.
@@ -845,10 +909,9 @@ return .83*coverage*(1.-.78*smoothstep(.8,3.5,min(footprint.x,footprint.y)));
         output(node('Constant3Vector',-580,-230,constant=u.LinearColor(.036,.044,.049,1.)),'EMISSIVE_COLOR')
     save()
 
-safety_net()
-
-# Keep the single-material commandlet and a full regenerated asset set identical.
-if not globals().get('venue_only', False):
-    import os, runpy
+if not venue_only:
+    safety_net()
+    # Keep full regeneration and a single-material refresh identical.
+    import runpy
     runpy.run_path(os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
                                 'Tools', 'MakeCoachwork.py'))
