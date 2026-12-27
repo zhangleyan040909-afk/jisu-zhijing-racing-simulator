@@ -1,0 +1,4 @@
+TestPackage.ps1 -Launch
+PASS First Light seal, Tangent qualifying/grid/weekend and three chassis plates
+PASS opening, radio, release, return, 6-car grid, qualifying, short replay, all skips
+PASS | 66 files matched by SHA-256 | Chinese path | 2 shortcuts | uninstall | save and local file retained

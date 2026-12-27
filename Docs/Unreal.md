@@ -1,6 +1,6 @@
 # UE 5.9 本地运行与验证
 
-## 5.0.0 片头和比赛回归
+## 6.0.0 片头和比赛回归
 
 片头以车辆状态和场景时间驱动。默认首次完整播放，完整看完后写入当前用户的 FirstLightSeen 标记。再次启动播放约 10 秒，按 0 随时重播完整片头。命令行参数 `-FullIntro` 强制完整版，`-ShortIntro` 强制短版，`-SkipIntro` 直接进入车库。
 
@@ -8,7 +8,7 @@
 
 ### 车辆和赛道检查
 
-整合版测试覆盖 35 组独立程序、UE 进站自动化与 55 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
+整合版测试覆盖 39 组独立程序、UE 进站自动化与 68 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
 
 已提交 Content/Finishes 下的材质与贴图，通常直接构建。首次从零生成树叶和草丛图集时，先执行 `node Tools/Foliage.cjs`，再用 UE 的 PythonScript 命令行工具执行 `Tools/MakeFinishes.py`。脚本会复用已有的 T_Bough 贴图和 M_Spray 材质。修改图集后需在编辑器中重新导入 T_Bough 并保存相应资源。
 
@@ -26,12 +26,12 @@ $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
 .\Tools\KeyboardWin64.ps1 -Archive $arc
 .\Tools\EnduranceWin64.ps1 -Archive $arc
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\5.0.0"
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\6.0.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
-TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 48 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5 和 F9，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [5.0 验收](v5.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 53 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6 和 F9，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [6.0 验收](v6.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 

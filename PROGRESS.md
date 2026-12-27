@@ -2,6 +2,19 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 6.0.0 · 车身、看台与底盘
+
+[实机图与验收](Docs/v6.0.md) · [集成审查 #15](../../pull/15) · [私有发行版](../../releases/tag/v6.0.0) · [实机对照](Docs/Compare60.html) · [车型对照](Docs/Scale.html) · [底盘回放](Docs/PlatformLab.html)
+
+| 分支 | 审查范围 | 复核 |
+|---|---|---|
+| `feature/v60-cars` | RB20 侧箱和图案，推广到 W15 和 SF-24 | 翼尖包络、贴花投影、百叶定位及三车近景 |
+| `feature/v60-grandstand` | 主看台、后场幕墙、楼梯和荷叶顶棚 | 64 处门厅、24 对顶棚连接和关键净空 |
+| `feature/v60-physics` | 三车车身动态和气动，湿地制动，回放 | 零侧倾力矩、镜像、跨帧率、全圈和换胎 |
+| `feature/v60-integration` | 路面、光照材质、人物与植物，整合和发行 | 路面三角采样、39 组测试、68 个 UE 镜头，独立包回归 |
+
+[车辆尺寸与参考](Docs/CarStudy.md) · [建筑资料与偏差](Docs/Tribune.md) · [底盘假设](Docs/Platform.md)
+
 ## 5.0.0 · 三车与上赛精修
 
 [车辆、场景和驾驶验收](Docs/v5.0.md) · [集成审查 #14](../../pull/14) · [私有发行版](../../releases/tag/v5.0.0) · [三车同机位](Docs/Scale.html) · [转向数据](Docs/DriveLab.html) · [车库对照](Docs/FirstLight.html)
