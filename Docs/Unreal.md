@@ -75,7 +75,7 @@ $out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\13.0.0"
 
 FlexWin64 生成 9 张实机截图和一份 Flex.csv，再生成可拖动对照的 index.html。CSV 依次是工况、左前轮载荷（牛）、胎压（psi）、轮心压缩量、理论接地长度、网格接地长度、轮胎单侧最大外扩、最低点与支撑面间隙（以上长度均为毫米）、落在中央接地带内的顶点数。中央带宽 120 毫米，接地阈值 0.25 毫米。台架工况只用于验收。
 
-CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 105 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9、F10 和 J，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [12.0 验收](v12.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 105 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9、F10 和 J，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [13.0 验收](v13.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 
