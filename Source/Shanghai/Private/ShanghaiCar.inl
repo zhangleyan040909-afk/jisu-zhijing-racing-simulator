@@ -327,6 +327,7 @@ namespace ShanghaiCoachwork
     #include "ShanghaiWheelStudy.inl"
     #include "ShanghaiHardware.inl"
     #include "ShanghaiSeat.inl"
+    #include "ShanghaiDriverFit.inl"
     #include "ShanghaiBodywork.inl"
     #include "ShanghaiUpperBody.inl"
     #include "ShanghaiAeroDetail.inl"
@@ -1019,7 +1020,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     Loft(Dark,{{-2.322,0,.439,.063,.055,.99},{-2.293,0,.439,.064,.055,.99}});
 
     Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
-    Loft(Helmet,{{-.695,0,.721,.149,.101},{-.52,0,.704,.216,.127},{-.311,0,.632,.151,.095}});
+    DriverFit(Dark,HelmetSeal,HelmetInk,Helmet,bRival);
     DriverHelmet(Variant,Helmet,Visor,HelmetInk,HelmetSeal,bRival);
 
     const FLinearColor Bodies[]={{.008f,.019f,.063f},{.436f,.535f,.588f},{.655f,.007f,.011f}};
@@ -1034,7 +1035,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     const FLinearColor LensTint[]={{.018f,.055f,.118f},{.018f,.094f,.076f},{.144f,.058f,.008f}};
     Visor.Upload(Body,6,Paint,LensTint[Variant],0.f,.12f,.72f);
     HelmetInk.Upload(Body,13,Paint,bBlue?Highlights[0]:(bSilver?Stripes[1]:Bodies[2]),0.f,.24f,.17f);
-    HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.45f,.08f);
+    HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.66f,.03f);
     Halo.Upload(Body,7,Paint,{.013f,.018f,.024f},2.f,.4f,.19f);
     Fairings.Upload(Body,9,CoachPaint,Highlights[Variant],0.f,.31f,.08f);
     White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
