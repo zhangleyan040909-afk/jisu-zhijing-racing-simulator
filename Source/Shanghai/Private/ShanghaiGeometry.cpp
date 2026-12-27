@@ -4,6 +4,7 @@
 #include "Sim/VenuePlan.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
 #include "Sim/Pavement.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -312,6 +313,11 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             UE_LOG(LogTemp,Error,TEXT("Invalid or missing Anting site geometry: %s"),*File);
         } else {
             UE_LOG(LogTemp,Display,TEXT("Loaded Anting site: %d setback areas"),int32(Site.zoneCount()));
+            if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGallery")))
+            {
+                const FString Report=FString::Printf(TEXT("Loaded Anting site: %d setback areas"),int32(Site.zoneCount()));
+                FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("Site.txt")));
+            }
         }
     }
     // Flatten only the remote ground grid and the backs of the berms;

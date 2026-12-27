@@ -23,11 +23,14 @@ void AShanghaiCar::CaptureDrive()
     if(bLong){CaptureEndurance();return;}
     auto Shot = [](const TCHAR* Name)
     {
-#if !UE_BUILD_SHIPPING
+#if UE_BUILD_SHIPPING
+        static const bool bGallery=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGallery"));
+        if(!bGallery)return;
+#endif
         const auto File = FPaths::ConvertRelativePathToFull(
             FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ShanghaiCapture"),FString(Name)+TEXT(".png")));
+        IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
         FScreenshotRequest::RequestScreenshot(File, false, false);
-#endif
     };
     if(RaceFrame>0)
     {
@@ -329,6 +332,12 @@ void AShanghaiCar::CaptureDrive()
             }
             if (I==4)
             {
+                if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGallery")))
+                {
+                    const FString Report=FString::Printf(TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
+                        Drive.kerbSound,GetActorRotation().Roll);
+                    FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("ShanghaiCapture/Kerb.txt")));
+                }
                 UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
                     Drive.kerbSound,GetActorRotation().Roll);
             }
