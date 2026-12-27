@@ -45,17 +45,28 @@ struct Drive {
         auto& cfg=car.setup;
         if(paint==0) { // Responsive turn-in
             cfg.yawInertia=1070; cfg.frontAeroShare=.432;
+            cfg.pitchInertia=1080.; cfg.rollInertia=179.;
+            cfg.rearRate=1.065; cfg.pitchBypass=.32; cfg.rollBypass=.22;
+            cfg.reboundBias=.12;
             cfg.frontRollShare=.50; cfg.rackResponse=.040;
             cfg.steeringGain=1.035; cfg.diffDrive=.145; cfg.diffCoast=.042;
         } else if(paint==1) { // Low drag and steady on centre
             cfg.aeroDrag=.83; cfg.aeroLift=2.32;
             cfg.yawInertia=1180; cfg.frontAeroShare=.410;
+            cfg.pitchInertia=1180.; cfg.rollInertia=198.;
+            cfg.spring=224000.; cfg.damper=8570.; cfg.rearRate=1.035;
+            cfg.pitchBypass=.25; cfg.rollBypass=.18; cfg.reboundBias=.16;
+            cfg.frontBar=41000.; cfg.rearBar=27000.;
             cfg.frontRollShare=.54; cfg.rackResponse=.052;
             cfg.steeringGain=.955; cfg.frontBrakeShare=.586;
             cfg.diffDrive=.165; cfg.diffCoast=.058; cfg.diffViscosity=31.;
         } else { // Larger aero load, less front brake bias
             cfg.aeroLift=2.72; cfg.aeroDrag=.93;
             cfg.yawInertia=1110; cfg.frontAeroShare=.425;
+            cfg.pitchInertia=1130.; cfg.rollInertia=188.;
+            cfg.spring=244000.; cfg.damper=8360.; cfg.rearRate=1.085;
+            cfg.pitchBypass=.29; cfg.rollBypass=.20;
+            cfg.frontBar=35500.; cfg.rearBar=33700.;
             cfg.frontBrakeShare=.574; cfg.diffDrive=.128; cfg.diffCoast=.051;
         }
         car.x=a.x-right*std::sin(a.yaw);
