@@ -217,16 +217,14 @@ void W15Flank(const FCarPanel& Panel,FSurface& Silver,FSurface& Aqua,
 {
     const FPanelInk Belt{Panel,Aqua,1.0},Top{Panel,Silver,.65},Edge{Panel,Alloy,.82};
     auto Arch=[](double T,double V){
-        const double End=std::sin(UE_DOUBLE_PI*T);
-        const double Rise=.369+.135*T+.049*End;
-        return FPrintPoint{-1.037+1.399*T,Rise+(.006+.021*End)*V};
+        return TapePoint(shsim::coachwork::studio::W15Tape,T,V);
     };
-    Belt.Stripe(32,Arch);
-    Top.Stripe(32,[&](double T,double V){
+    Belt.Stripe(36,Arch);
+    Top.Stripe(36,[&](double T,double V){
         const auto At=Arch(T,1.);
         return FPrintPoint{At.x,At.y+V*(.04+.02*std::sin(UE_DOUBLE_PI*T))};
     });
-    Edge.Stripe(32,[&](double T,double V){
+    Edge.Stripe(36,[&](double T,double V){
         const auto At=Arch(T,0.);
         return FPrintPoint{At.x,At.y-V*.003};
     });
@@ -261,13 +259,11 @@ void SF24Flank(const FCarPanel& Panel,FSurface& Gold,FSurface& White,
 {
     const FPanelInk Line{Panel,White,.93},Key{Panel,Gold,.93},Base{Panel,Carbon,.76};
     auto Sweep=[](double U,double V){
-        const double T=U*UE_DOUBLE_PI;
-        return FPrintPoint{-1.09+1.585*U,.389+.100*U+.049*std::sin(T)
-                           +(.016+.019*std::sin(T))*V};
+        return TapePoint(shsim::coachwork::studio::SF24Tape,U,V);
     };
-    Key.Stripe(32,[&](double U,double V){return Sweep(U,.61+.39*V);});
-    Line.Stripe(32,[&](double U,double V){return Sweep(U,.61*V);});
-    Base.Stripe(32,[&](double U,double V){return Sweep(U,-.12*V);});
+    Key.Stripe(36,[&](double U,double V){return Sweep(U,.61+.39*V);});
+    Line.Stripe(36,[&](double U,double V){return Sweep(U,.61*V);});
+    Base.Stripe(36,[&](double U,double V){return Sweep(U,-.12*V);});
     FPanelInk Name{Panel,Ink,1.26};
     TeamWord(Name,2,[&](double U,double V){
         const double X=-.265+Panel.Side*((U-.5)*.880+.016*(1.-V*.1));
