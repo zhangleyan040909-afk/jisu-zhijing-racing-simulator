@@ -50,7 +50,8 @@ try {
                       'Paving','WetPaving','BrakingLine','Turf','Tail','LotusRow','LotusAerial',
                       'ContactDry','ContactWet','Harness','Workshop','PitRooftop',
                       'ModeList','PauseMenu','Recovery','TrackStation','CircuitPanorama','SafetyFence',
-                      'Anting','Plaza','Waterfront','Karting','SkyBridge','PaddockWalk','FanPortrait','ChipSeal') {
+                      'Anting','Plaza','Waterfront','Karting','SkyBridge','PaddockWalk','FanPortrait','ChipSeal',
+                      'RoofLanterns','PitGallery','Crest','Snail') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)

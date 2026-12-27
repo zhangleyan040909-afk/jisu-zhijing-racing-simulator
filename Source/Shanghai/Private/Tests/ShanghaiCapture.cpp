@@ -158,7 +158,11 @@ void AShanghaiCar::CaptureDrive()
             {5202.,0.,0.,TEXT("SkyBridge"),false},
             {150.,0.,0.,TEXT("PaddockWalk"),false},
             {5332.,0.,0.,TEXT("FanPortrait"),false},
-            {120.,0.,0.,TEXT("ChipSeal"),false}
+            {120.,0.,0.,TEXT("ChipSeal"),false},
+            {5295.,0.,0.,TEXT("RoofLanterns"),false},
+            {5435.,0.,0.,TEXT("PitGallery"),false},
+            {833.,.45,0.,TEXT("Crest"),false},
+            {693.,0.,0.,TEXT("Snail"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -209,7 +213,7 @@ void AShanghaiCar::CaptureDrive()
                 bPhoto=true;
                 AdjustCamera();
                 Raceway->SetDaylight(I==25?1:0);
-                if(I>=66 && I<74){
+                if(I>=66 && I<78){
                     Raceway->SetWeather(0.);
                     PhotoSite=13+I-66;
                     SetPhotoView(0.,120.,1.);
