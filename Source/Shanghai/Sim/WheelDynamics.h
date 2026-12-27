@@ -20,6 +20,10 @@ struct WheelState {
     static constexpr double radius = .355;
     double longitudinalForce = 0;  // N, in wheel axes
     double lateralForce = 0;
+    double roadGrip = 1.;          // wet or dry pavement multiplier, excludes compound
+    double capacity = 0.;          // available combined contact force, N
+    double utilization = 0.;       // magnitude of delivered force / capacity
+    double scrubWatts = 0.;        // frictional heating at this contact, W
     double aligningMoment = 0;     // N m at contact, positive clockwise
     double rollingAngle = 0.;      // rad, integrated wheel phase
     double compression = 0;        // m from static ride height, positive in bump
@@ -34,6 +38,8 @@ struct WheelState {
         rollingAngle = 0.;
         angularSpeed = slipRatio = relaxedAngle = relaxedRatio = brakeLock = 0.;
         slipAngle = slip = longitudinalForce = lateralForce = aligningMoment = 0.;
+        capacity = utilization = scrubWatts = 0.;
+        roadGrip = 1.;
         spinPrimed = false;
         tyreTemp = gasTemp = 72;
         pressure = 22;
@@ -64,7 +70,8 @@ struct WheelState {
         const double old=spinPrimed ? angularSpeed*radius : forward;
         spinPrimed=true;
         const double direction=std::clamp(forward/.5,-1.,1.);
-        const double braking=brake*direction;
+        const double rolling=std::clamp(speed/4.,0.,1.);
+        const double blend=rolling*rolling*(3.-2.*rolling);
         slipAngle=std::atan2(across,(std::max)(speed,4.5));
         // The shell flexes over a base travel plus an amount proportional
         // to the footprint. An unloaded contact has no stored ground shear.
@@ -75,7 +82,12 @@ struct WheelState {
         const bool touching=load>1. && budget>0.;
         if(!touching || (speed<.04 && std::abs(across)<.04 && std::abs(old)<.04))
             relaxedRatio=relaxedAngle=0.;
-        if(touching)relaxedAngle+=(slipAngle-relaxedAngle)*length/(lateralLength+length);
+        // At rest there is no distance to advect old tread deflection.
+        // Transition to a viscous lateral constraint instead of retaining
+        // a cornering moment through the last few centimetres of a stop.
+        const double beforeAngle=relaxedAngle, beforeRatio=relaxedRatio;
+        const double memoryY=lateralLength/length*blend;
+        if(touching)relaxedAngle=(memoryY*relaxedAngle+slipAngle)/(1.+memoryY);
         const double y=-stiffness*load*relaxedAngle;
         const double limit=(std::max)(1.e-6,budget);
         // Launch/exit torque aid preserves a lateral reserve when the driver
@@ -94,30 +106,64 @@ struct WheelState {
         // k'=(m*k + (free-forward-h*(braking+Fx))/reference)/(1+m)
         // and Fx=C*k', eliminate k' before applying the combined-slip cap.
         // Fade stored shear at walking speed to avoid judder near a stop.
-        const double memory=longitudinalLength/length*std::clamp((speed-1.)/3.,0.,1.);
+        const double memory=longitudinalLength/length*blend;
         const double stiffnessX=19.*(std::max)(load,1.);
-        const double x=(free-forward-h*braking+reference*memory*relaxedRatio)
-                      /(h+reference*(1.+memory)/stiffnessX);
-        const double ratio=std::hypot(x,y)/limit;
         const double oldSlip=(old-forward)/reference;
         const double slide=std::clamp((std::abs(oldSlip)-.12)/.70,0.,1.);
-        const double scale=budget>0. ? forceScale(ratio,std::abs(y)/limit)*
-            (1.-.12*slide*slide*(3.-2.*slide)) : 0.;
+        const double sliding=1.-.12*slide*slide*(3.-2.*slide);
+        // Static brake constraint. Solve the reaction at zero shaft speed
+        // first. A held wheel must not pull a parked car backwards or let
+        // small drive torques through. If the brake cannot hold, use its
+        // full opposing torque and let the contact determine shaft speed.
+        const double compliance=reference*(1.+memory)/stiffnessX;
+        const double shear=reference*memory*relaxedRatio-forward;
+        const double held=shear/compliance;
+        double braking=0.;
+        bool locked=false;
+        if(brake>0.) {
+            const double reaction=touching ? held*forceScale(std::hypot(held,y)/limit,
+                                                             std::abs(y)/limit)*sliding : 0.;
+            const double balance=free/h-reaction;
+            locked=std::abs(balance)<=brake;
+            braking=std::clamp(balance,-brake,brake);
+        }
+        const double x=locked ? held : (free-h*braking+shear)/(h+compliance);
+        const double ratio=std::hypot(x,y)/limit;
+        const double scale=touching ? forceScale(ratio,std::abs(y)/limit)*sliding : 0.;
         longitudinalForce=x*scale;
         lateralForce=y*scale;
         // A clamped brake can hold the wheel at zero but cannot drive it backwards.
         const double unbraked=free-h*longitudinalForce;
-        const double next=unbraked-std::clamp(unbraked,-h*brake,h*brake);
+        const double next=locked ? 0. : unbraked-std::clamp(unbraked,-h*brake,h*brake);
         angularSpeed=next/radius;
         slipRatio=(next-forward)/reference;
         // Preserve only elastic deflection. Sliding rubber cannot store a
         // full locked-wheel slip that would hold the brake after release.
-        const double yieldRatio=limit/stiffnessX;
+        // A patch already supporting lateral load cannot retain a second
+        // full budget of longitudinal spring force on the next tick.
+        const double yieldRatio=std::sqrt((std::max)(0.,limit*limit-lateralForce*lateralForce))/stiffnessX;
         relaxedRatio=touching ? std::clamp((memory*relaxedRatio+slipRatio)/(1.+memory),
                                           -yieldRatio,yieldRatio) : 0.;
         rollingAngle=std::fmod(rollingAngle+.5*(old+next)*dt/radius,6.283185307179586);
         brakeLock=brake>0. ? std::clamp((-slipRatio*direction-.025)/.89,0.,1.) : 0.;
         lateralForce*=1.-.24*brakeLock;
+        capacity=touching?budget:0.;
+        utilization=touching?std::hypot(longitudinalForce,lateralForce)/limit:0.;
+        // For each relaxation length L and stiffness C, the equivalent
+        // spring energy is C*L*slip^2/2. Evaluate old and new states at the
+        // same load so suspension work cannot heat a stationary contact.
+        // Sliding deflection is capped at yield, and low-speed memory fades.
+        const auto stored=[&](double k,double a) {
+            const double fx=k*stiffnessX, fy=a*stiffness*load;
+            const double demand=std::hypot(fx,fy);
+            const double cap=demand>limit ? limit/demand : 1.;
+            return .5*blend*cap*cap*(fx*k*longitudinalLength+fy*a*lateralLength);
+        };
+        const double storage=(stored(relaxedRatio,relaxedAngle)-stored(beforeRatio,beforeAngle))/dt;
+        // The clutch impulse is already in coupled. Using mean tread speed
+        // here matches angular kinetic work over a constant-force tick.
+        const double work=longitudinalForce*(.5*(coupled+next)-forward)-lateralForce*across;
+        scrubWatts=touching ? (std::max)(0.,work-storage) : 0.;
         const double motion=std::clamp((speed+std::abs(across))/3.,0.,1.);
         slip=std::clamp((std::max)((ratio-.82)*1.5,(std::abs(slipRatio)-.08)*5.),0.,1.)*motion;
         const double falloff=std::clamp((ratio-.45)/1.05,0.,1.);

@@ -161,7 +161,10 @@ private:
         // A small linear term gives feedback from the first physics tick.
         // The quintic ramps up gently, then settles near full lock.
         const double ease=t*t*t*(10.+t*(6.*t-15.));
-        return side*(.15*t+.85*ease);
+        // Reduce very short taps by up to one third. Restore the original
+        // linear contribution smoothly before sustained lock or a long turn.
+        const double linear=.10+.05*paving::smooth(t/.38);
+        return side*(linear*t+(1.-linear)*ease);
     }
 
     bool wingAllowed(double brake) const {
@@ -226,7 +229,13 @@ private:
             double capacity=0.;
             for(int i=2*axle;i<2*axle+2;++i) {
                 const auto& w=car.wheels[i];
-                capacity+=w.load*w.loadSensitivity()*w.tyreGrip(car.compound);
+                // Previous contact forces already include tyre relaxation.
+                // Keep some braking authority even at saturated cornering,
+                // then restore pressure as the outside tyre unwinds.
+                const double lateral=w.capacity>1. ?
+                    std::clamp(std::abs(w.lateralForce)/w.capacity,0.,.95) : 0.;
+                capacity+=w.load*w.loadSensitivity()*w.tyreGrip(car.compound)
+                         *std::sqrt(1.-lateral*lateral);
             }
             const double surface=(std::min)(ground.friction[2*axle],ground.friction[2*axle+1]);
             const double peak=capacity*setup.peakMu*water*surface;

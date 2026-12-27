@@ -21,6 +21,10 @@ struct TreadFootprint {
         return u*u*(3.-2.*u);
     }
 
+    double band(double start,double end) const {
+        return beyond(start)-beyond(end);
+    }
+
     double kerbHeightFactor(double width,double zone) const {
         constexpr double span=1.10;
         if(zone==0. || centre+half<=width || centre-half>=width+span)return 0.;
@@ -71,6 +75,42 @@ inline TreadSample treadStrip(double s,double offset,double halfWidth,double hal
     return {friction,.04*kerb,.025*apron+1.08*gravel+.78*grass,.25*gravel+.11*grass};
 }
 
+// The pit entry/exit dashes start on 3 m cell boundaries. A patch narrower
+// than a cell can straddle only one boundary. Blend along the tyre there.
+inline double lineCoverage(double s,double along,int side) {
+    if(side<0)return 1.;
+    const double boundary=3.*std::round(s/3.);
+    const double after=TreadFootprint{s,along}.beyond(boundary);
+    return (paving::edgePaint(boundary-.5,side)?1.-after:0.)+
+           (paving::edgePaint(boundary+.5,side)?after:0.);
+}
+
+// Distinct contacts for a wide tread crossing a strip and a narrow one
+// running along it. Use projected pressure widths (matching second moments)
+// for longitudinal seams and edge paint, including a steering or yaw angle.
+inline double pavementGrip(double s,double offset,double width,double water,
+                           double length,double half,double angle,double base) {
+    const double d=std::abs(offset);
+    if(d>width+.25)return base;
+    const double c=std::cos(angle), sn=std::sin(angle);
+    const TreadFootprint tread{d,std::hypot(half*c,length*sn)};
+    if(d+tread.half>width-paving::stripeWidth) {
+        const double painted=tread.band(width-paving::stripeWidth,width)
+            *lineCoverage(s,std::hypot(length*c,half*sn),offset>0.?1:-1);
+        // Gritted dry paint targets adjacent asphalt. A film on the
+        // marking costs grip well before the tyre is fully on the verge.
+        base-=painted*.34*paving::smooth(water);
+    }
+    if(d>=width)return base;
+    const auto finish=paving::sample(s,offset,width,water);
+    const double joint=paving::sealCentre(s);
+    const double overlap=tread.band(joint-paving::sealHalf,joint+paving::sealHalf);
+    // Sealant replaces the local surface, it does not inherit an extra
+    // layer of dry or wet rubber. Binder-rich repairs retain a thicker film.
+    const double sealed=.957-(.128+.065*finish.repair)*paving::smooth(water);
+    return base*finish.grip+overlap*(sealed-finish.grip);
+}
+
 // Normal acceleration from the smooth elevation profile. A centred grade
 // difference averages over short transitions between the authored knots.
 // Camber, kerb relief and tread oscillations do not contribute here.
@@ -99,13 +139,12 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         const double along=car.speed*std::cos(axis)-car.lateralSpeed*std::sin(axis);
         result.forces.normalAccel+=.25*verticalCurvature(p.s)*along*along;
         const double half=coachwork::TyreProfile::fitted(i<2).halfTread;
+        const double length=car.wheels[i].patchHalfLength(half);
+        const double angle=axis+car.roadWheelAngle(i);
         if(std::abs(p.offset)+half+.13>tyre.halfWidth) {
             // Approximate area as normal load / gauge pressure. Project
             // three longitudinal strips into local road space. The central
             // parabolic-pressure weight is 2/3, each outer weight is 1/6.
-            const auto& wheel=car.wheels[i];
-            const double length=wheel.patchHalfLength(half);
-            const double angle=axis+car.roadWheelAngle(i);
             const double dx=.7745966692414834*length*std::cos(angle);
             const double dy=.7745966692414834*length*std::sin(angle);
             const double across=(std::max)(.001,half*std::abs(std::cos(angle)));
@@ -126,11 +165,10 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             result.loose+=blend(a.loose,b.loose,c.loose);
         }
         // Keep the absolute kerb signal separate from signed settlement.
-        if(std::abs(p.offset)<tyre.halfWidth) {
-            const auto finish=paving::sample(p.s,p.offset,tyre.halfWidth,result.forces.wetness);
-            result.forces.friction[i]*=finish.grip;
+        result.forces.friction[i]=pavementGrip(p.s,p.offset,tyre.halfWidth,result.forces.wetness,
+                                                length,half,angle,result.forces.friction[i]);
+        if(std::abs(p.offset)<tyre.halfWidth)
             result.forces.bump[i]+=paving::ripple(p.s,p.offset);
-        }
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
         // The rendered wheel is at the current sample. Suspension travel
         // belongs to the previous one and may be at a mechanical stop.
