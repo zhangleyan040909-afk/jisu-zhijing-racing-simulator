@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "ShanghaiAudio.h"
+#include "ShanghaiFinish.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/App.h"
@@ -519,19 +520,13 @@ void AShanghaiCar::ApplyPose()
     if(!bClay && (Film!=FinishWetness || ShownCompound==INDEX_NONE))
     {
         FinishWetness=Film;
-        auto Finish=[this,Film](UProceduralMeshComponent* Part,int32 Slot){
-            if(auto* Surface=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(Slot))) {
-                Surface->SetScalarParameterValue(TEXT("RainFilm"),Film*.02f);
-                constexpr float Intensity[]={.56f,.99f,.90f};
-                constexpr float Gloss[]={.255f,.117f,.151f};
-                const int32 PaintIndex=FMath::Clamp(int32(Drive.paint),0,2);
-                Surface->SetScalarParameterValue(TEXT("Coat"),FMath::Lerp(Intensity[PaintIndex],1.f,Film*.02f));
-                Surface->SetScalarParameterValue(TEXT("Polish"),FMath::Lerp(Gloss[PaintIndex],.073f,Film*.02f));
-            }
-        };
-        // Tread water is driven per wheel by FShanghaiCasing::Update.
-        for(int32 Slot : {0,2,9}) Finish(Body,Slot);
-        for(int32 Slot : {0,2}) Finish(RearFlap,Slot);
+        ShanghaiFinish::Apply(Body,Drive.paint,Film*.02f);
+        ShanghaiFinish::Apply(RearFlap,Drive.paint,Film*.02f,true);
+        // BuildCar creates one MID set per team. During field placement
+        // the player's first seat is omitted; each team still has a seat.
+        if(Rivals.Num()==5 && RivalPaint==Drive.paint)
+            for(int32 Team=0;Team<3;++Team)
+                ShanghaiFinish::Apply(Rivals[Team*2-(Team>RivalPaint?1:0)],Team,Film*.02f);
     }
     if (ShownCompound != Drive.run.compound)
     {

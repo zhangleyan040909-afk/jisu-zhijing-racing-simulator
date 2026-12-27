@@ -3,6 +3,7 @@
 #include "Sim/BrakeStudy.h"
 #include "Sim/CockpitFit.h"
 #include "Sim/AeroDetail.h"
+#include "ShanghaiFinish.h"
 #include "Sim/Livery.h"
 #include <initializer_list>
 #include <vector>
@@ -247,54 +248,152 @@ namespace ShanghaiCoachwork
             }
     }
 
-    // Sweep a thin, cambered element between arbitrary leading and
-    // trailing edges. Each face and its edge trim share the same section samples.
+    // Station frames are cached once, not recomputed per triangle. The
+    // leading edge has a shared point and a shared outward normal, including
+    // across a change from the pinstripe to the underside material.
     template<typename Edges>
     void Blade(FSurface& Face, FSurface& Underside, FSurface& Trim,
-               int32 Steps, Edges Edge, double Thickness, bool bTrim)
+               int32 Steps, Edges Edge, double Thickness, bool bTrim, bool bRival,
+               double RootCapSide=0.)
     {
-        constexpr int32 ChordSteps=BodyProfile::RearWing::chordSteps;
+        using FProfile=shsim::coachwork::RolledFoil;
+        struct FSection {FVector Front,Chord,Across,Delta;};
+        TArray<FSection,TInlineAllocator<41>> Frames;
+        Frames.Reserve(Steps+1);
+        for(int32 K=0;K<=Steps;++K)
+        {
+            const FVector Front=Edge(K,false);
+            Frames.Add(FSection{Front,Edge(K,true)-Front,FVector::ZeroVector,FVector::ZeroVector});
+        }
+        for(int32 K=0;K<=Steps;++K)
+        {
+            const auto& L=Frames[K?K-1:K];
+            const auto& R=Frames[K<Steps?K+1:K];
+            Frames[K].Across=R.Front-L.Front;
+            Frames[K].Delta=R.Chord-L.Chord;
+        }
+        const int32 Last=FProfile::steps-(bRival?2:0);
+        auto Step=[&](int32 J){return bRival?(J==0?0:J==1?2:J+2):J;};
+        using FRib=std::array<FVector,FProfile::steps+1>;
+        FRib RootTop{},RootBottom{};
         for(double S:{-1.,1.})
         {
-            // Continuous foil normals at the camber and between colour passes.
-            // Keep the hard, narrow cap at each edge.
-            auto Normal=[&](int32 I,int32 J)
+            std::array<FProfile::Point,FProfile::steps+1> Section{};
+            for(int32 J=0;J<=Last;++J) Section[J]=FProfile::sample(Step(J),S,Thickness);
+            FRib Prev{},Normals{};
+            for(int32 K=0;K<=Steps;++K)
             {
-                const double T=J/double(ChordSteps);
-                const int32 L=I==0 ? I : I-1;
-                const int32 R=I==Steps ? I : I+1;
-                const FVector Span=(Edge(R,false)-Edge(L,false))*(1.-T)+
-                                   (Edge(R,true)-Edge(L,true))*T;
-                const double Slope=Thickness*(.85*S-1.1)*UE_DOUBLE_PI*FMath::Cos(UE_DOUBLE_PI*T);
-                const FVector Chord=Edge(I,true)-Edge(I,false)+FVector(0,0,Slope);
-                const auto N=FVector::CrossProduct(Span,Chord).GetSafeNormal();
-                return N.Z*S<0. ? -N : N;
-            };
-            for(int32 K=0; K<Steps; ++K)
-            {
-                const FVector A=Edge(K,false), B=Edge(K,true);
-                const FVector D=Edge(K+1,false), C=Edge(K+1,true);
-                auto Skin=[&](FVector Front,FVector Back,int32 J)
+                FRib Rib{},Local{};
+                const auto& F=Frames[K];
+                for(int32 J=0;J<=Last;++J)
                 {
-                    const double T=J/double(ChordSteps);
-                    return Front+(Back-Front)*T+FVector(0,0,BodyProfile::RearWing::loft(T,S,Thickness));
-                };
-                for(int32 J=0; J<ChordSteps; ++J)
-                {
-                    auto& PaintLayer=S<0?Underside:((J==0 && bTrim)?Trim:Face);
-                    const FVector P=Skin(A,B,J), Q=Skin(A,B,J+1), R=Skin(D,C,J+1), T=Skin(D,C,J);
-                    const bool bFlip=FVector::CrossProduct(T-P,Q-P).Z*S<0.;
-                    PaintLayer.Quad(P,Q,R,T,{0,0,S});
-                    const int32 N=PaintLayer.Normals.Num()-4;
-                    PaintLayer.Normals[N]=Normal(K,J);
-                    PaintLayer.Normals[N+1]=bFlip?Normal(K+1,J):Normal(K,J+1);
-                    PaintLayer.Normals[N+2]=Normal(K+1,J+1);
-                    PaintLayer.Normals[N+3]=bFlip?Normal(K,J+1):Normal(K+1,J);
+                    const auto& P=Section[J];
+                    Rib[J]=F.Front+F.Chord*P.u+FVector(0,0,P.z);
+                    const FVector Across=F.Across+F.Delta*P.u;
+                    const FVector Tangent=F.Chord*P.du+FVector(0,0,P.dz);
+                    const auto N=FVector::CrossProduct(Across,Tangent).GetSafeNormal(1.e-20);
+                    Local[J]=(J?N.Z*S:N.X)<0. ? -N:N;
                 }
-                const FVector First=Edge(K,S>0), Last=Edge(K+1,S>0);
-                const FVector Cap(0,0,Thickness*.15);
-                (S>0?Underside:Face).Quad(First+Cap,Last+Cap,Last-Cap,First-Cap,{-S,0,0});
+                if(!K)
+                {
+                    if(RootCapSide!=0.) (S>0.?RootTop:RootBottom)=Rib;
+                }
+                else for(int32 J=0;J<Last;++J)
+                {
+                    auto& Skin=S<0.?Underside:(bTrim && Step(J)<4?Trim:Face);
+                    const bool Flip=FVector::CrossProduct(Rib[J]-Prev[J],Prev[J+1]-Prev[J]).Z*S<0.;
+                    Skin.Quad(Prev[J],Prev[J+1],Rib[J+1],Rib[J],{0,0,S});
+                    const int32 N=Skin.Normals.Num()-4;
+                    Skin.Normals[N]=Normals[J];
+                    Skin.Normals[N+1]=Flip?Local[J]:Normals[J+1];
+                    Skin.Normals[N+2]=Local[J+1];
+                    Skin.Normals[N+3]=Flip?Normals[J+1]:Local[J];
+                }
+                if(K && S>0.)
+                {
+                    const FVector Cap(0,0,Thickness*.3);
+                    Underside.Quad(Prev[Last],Rib[Last],Rib[Last]-Cap,Prev[Last]-Cap,{-1,0,0});
+                }
+                Prev=Rib;
+                Normals=Local;
             }
+        }
+        if(RootCapSide!=0.)
+        {
+            const FVector Out(0.,RootCapSide,0.);
+            Underside.Quad(RootTop[0],RootTop[1],(RootTop[1]+RootBottom[1])*.5,RootBottom[1],Out);
+            for(int32 J=1;J<Last;++J)
+                Underside.Quad(RootTop[J],RootTop[J+1],RootBottom[J+1],RootBottom[J],Out);
+        }
+    }
+
+    // The former pair of solid elliptical caps read as a flat black decal
+    // from the chase camera. Form a thin lip and a continuous recessed bore.
+    void TailPipe(FSurface& Metal,FSurface& Dark,bool bRival)
+    {
+        using FPipe=shsim::coachwork::ExhaustLip;
+        const int32 Around=bRival?20:48;
+        auto P=[&](int32 K,int32 J)
+        {
+            const auto& R=FPipe::profile[K];
+            const double A=2.*UE_DOUBLE_PI*J/Around;
+            return FVector(R.x,R.yRadius*FMath::Sin(A),FPipe::axis(R.x)+R.zRadius*FMath::Cos(A));
+        };
+        using FLoop=std::array<FVector,48>;
+        FLoop Prev{},Normal{};
+        for(int32 K=0;K<FPipe::count;++K)
+        {
+            FLoop Points{},Local{};
+            for(int32 J=0;J<Around;++J)
+            {
+                Points[J]=P(K,J);
+                const auto Forward=P(K?K-1:K,J)-P(FMath::Min(K+1,FPipe::count-1),J);
+                Local[J]=FVector::CrossProduct(Forward,P(K,J+1)-P(K,J-1)).GetSafeNormal(1.e-20);
+            }
+            if(K) for(int32 J=0;J<Around;++J)
+            {
+                const int32 L=(J+1)%Around;
+                auto& Skin=K<8?Metal:Dark;
+                const FVector N=FVector::CrossProduct(Prev[J]-Points[J],Points[L]-Points[J]);
+                Skin.Quad(Points[J],Points[L],Prev[L],Prev[J],N);
+                const int32 Start=Skin.Normals.Num()-4;
+                Skin.Normals[Start]=Local[J]; Skin.Normals[Start+1]=Local[L];
+                Skin.Normals[Start+2]=Normal[L]; Skin.Normals[Start+3]=Normal[J];
+            }
+            Prev=Points;
+            Normal=Local;
+        }
+        const auto Centre=(Prev[0]+Prev[Around/2])*.5;
+        for(int32 J=0;J<Around;J+=2)
+            Dark.Quad(Centre,Prev[J],Prev[J+1],Prev[(J+2)%Around],{-1,0,0});
+    }
+
+    // Machine a seat round the active lens. Keep the original image plane,
+    // a dark gasket, and a silver return visible from the cockpit.
+    void MirrorSeat(FSurface& Alloy,FSurface& Dark,double Side)
+    {
+        constexpr int32 Steps=48;
+        auto Edge=[&](int32 I,double X,double Width,double Height)
+        {
+            const double A=I*(2.*UE_DOUBLE_PI/Steps);
+            return FVector(X,Side*.569+Width*FMath::Sin(A),.727+Height*FMath::Cos(A));
+        };
+        for(int32 J=0;J<Steps;++J)
+        {
+            auto Rim=[&](FSurface& Skin,double X,double W,double H,double X2,double W2,double H2)
+            {
+                const FVector A=Edge(J,X,W,H),B=Edge(J+1,X,W,H);
+                const FVector C=Edge(J+1,X2,W2,H2),D=Edge(J,X2,W2,H2);
+                Skin.Quad(A,B,C,D,FVector::CrossProduct(B-A,D-A));
+            };
+            Rim(Dark,.191,.103,.043,.184,.100,.040);
+            Rim(Alloy,.184,.100,.040,.180,.097,.037);
+            Rim(Alloy,.180,.097,.037,.1795,.096,.036);
+            Rim(Dark,.1795,.096,.036,.1795,.0895,.0311);
+            Rim(Dark,.1795,.0895,.0311,.1823,.0895,.0311);
+            if(!(J%2))
+                Alloy.Quad({.183,Side*.569,.727},Edge(J,.183,.093,.034),
+                    Edge(J+1,.183,.093,.034),Edge(J+2,.183,.093,.034),{-1,0,0});
         }
     }
 
@@ -529,7 +628,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     Tube(Carbon,{.884,0,.093},{.801,0,.251},.012);
     const double BaseZ=bBlue?.398:(bSilver?.421:.386);
     auto& Cowl=bSilver ? Carbon : Shell;
-    auto& SideColour=bSilver ? Dark : Shell;
+    auto& SideColour=bSilver ? Carbon : Shell;
     const FRing Hood{1.056,0,BaseZ+.024,Nose.waist+.061,.147,.39};
     const FRing Bulkhead{1.702,0,BaseZ-.007,Nose.waist+.022,.112,.40};
     const int32 BridgeIndex=Shell.Indices.Num();
@@ -756,7 +855,8 @@ void AShanghaiCar::BuildCar(bool bRival)
         Tube(Carbon,{.319,S*.56,.536},{.257,S*.597,.697},.008);
         Loft(Shell,{{.191,S*.569,.726,.104,.045},{.241,S*.569,.725,.107,.044,.64},
                     {.298,S*.569,.725,.093,.033,.55},{.32,S*.569,.724,.067,.016}},&Accent,5);
-        Loft(Alloy,{{.184,S*.569,.727,.095,.034},{.192,S*.569,.727,.094,.035}});
+        if(bRival) Loft(Alloy,{{.184,S*.569,.727,.095,.034},{.192,S*.569,.727,.094,.035}});
+        else MirrorSeat(Alloy,Dark,S);
 
         for (double X : {Rear,Front})
         {
@@ -815,7 +915,7 @@ void AShanghaiCar::BuildCar(bool bRival)
                     const FVector Pivot=FVector(X,Hub,.36)*100.;
                     for(FVector& Point:Moving.Positions) Point-=Pivot;
                     auto* Guard=Deflectors[S<0.?0:1].Get();
-                    Moving.Upload(Guard,0,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+                    Moving.Upload(Guard,0,nullptr,FLinearColor::Black);
                     Guard->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
                 }
             }
@@ -831,7 +931,7 @@ void AShanghaiCar::BuildCar(bool bRival)
                 return FVector(P.x,S*Offset,P.z);
             };
             FSurface& Foil=J==Wing.blades-1 ? Shell : Carbon;
-            Blade(Foil,Dark,bBlue?Fairings:Accent,28,Edge,J==0?.008:.005,J==0 || J==3);
+            Blade(Foil,Dark,bBlue?Fairings:Accent,28,Edge,J==0?.008:.005,J==0 || J==3,bRival);
             if(!bRival && J==3)
             {
                 // Segmented trailing return follows the changing elevation of
@@ -964,8 +1064,8 @@ void AShanghaiCar::BuildCar(bool bRival)
     }
 
     if(!bScarlet)
-        Loft(Carbon,{{-2.473,0,.658,.026,.097,.52},{-2.351,0,.564,.032,.211,.44},
-                     {-2.184,0,.447,.034,.171,.49},{-1.856,0,.354,.052,.104}});
+        Loft(Carbon,{{-2.473,0,.658,.026,.097,.52},{-2.351,0,.655,.032,.120,.44},
+                     {-2.184,0,.598,.034,.066,.49},{-1.856,0,.354,.052,.104}});
     FSurface FlapFace, FlapCarbon, FlapTrim, FlapInk;
     for (int32 J=0; J<2; ++J)
     {
@@ -976,16 +1076,22 @@ void AShanghaiCar::BuildCar(bool bRival)
             return FVector(Point.x,U*Tail.halfSpan,Point.z);
         };
         if(J==0 && !bRival)
-            Blade(FlapFace,FlapCarbon,FlapTrim,40,RearEdge,FTail::skin,true);
+            Blade(FlapFace,FlapCarbon,FlapTrim,40,RearEdge,FTail::skin,true,false);
         else
-            Blade(J==0?Shell:Carbon,Carbon,Accent,40,RearEdge,FTail::skin,J==0);
-        auto BeamEdge=[&](int32 K,bool bTrailing)
+            Blade(J==0?Shell:Carbon,Carbon,Accent,40,RearEdge,FTail::skin,J==0,bRival);
+        // Leave a real passage for the exhaust rather than cutting straight
+        // across the bore. Both exposed inboard ribs have closed ends.
+        for(double S:{-1.,1.})
         {
-            const double U=K/12.-1.;
-            return FVector(-2.446+.156*J+(bTrailing?0.:.176),U*.537,
-                .473-.087*J+.033*U*U-(bTrailing?0.:.095));
-        };
-        Blade(Carbon,Dark,Accent,24,BeamEdge,.005,false);
+            auto BeamEdge=[&](int32 K,bool bTrailing)
+            {
+                const double Y=FMath::Lerp(shsim::coachwork::ExhaustLip::cut,.537,K/10.);
+                const double U=Y/.537;
+                return FVector(-2.446+.156*J+(bTrailing?0.:.176),S*Y,
+                    .473-.087*J+.033*U*U-(bTrailing?0.:.095));
+            };
+            Blade(Carbon,Dark,Accent,10,BeamEdge,.005,false,bRival,-S);
+        }
     }
     // The rear element leading edge is reinforced where each endplate meets
     // the foil, and the spar carries a short, high-contrast race stripe.
@@ -1022,9 +1128,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     for(int32 I=-2; I<=2; ++I)
         for(int32 J=-1; J<=1; ++J)
             Stop.Box({-2.326,.032*J,.26+.028*I},{.004,.013,.011});
-    const FRing Pipe{-2.321,0,.439,.072,.063,.99};
-    Loft(Alloy,{Pipe,{-2.227,0,.436,.067,.061,.99},{-2.015,0,.434,.061,.059,.99}});
-    Loft(Dark,{{-2.322,0,.439,.063,.055,.99},{-2.293,0,.439,.064,.055,.99}});
+    TailPipe(Alloy,Dark,bRival);
 
     Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
     DriverFit(Dark,HelmetSeal,HelmetInk,Helmet,bRival);
@@ -1040,22 +1144,24 @@ void AShanghaiCar::BuildCar(bool bRival)
         return FLinearColor(F.r,F.g,F.b);
     };
     Shell.Upload(Body,0,CoachPaint,Tint(Enamel),0.f,Enamel.rough,Enamel.metal);
-    Carbon.Upload(Body,1,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+    Carbon.Upload(Body,1,CoachPaint,{.018f,.021f,.025f},1.f,.383f,0.f);
+    if(!bRival) for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
     Accent.Upload(Body,2,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
-    Alloy.Upload(Body,3,Paint,{.253f,.28f,.309f},0.f,.24f,.83f);
+    Alloy.Upload(Body,3,CoachPaint,{.447f,.469f,.502f},2.f,.267f,.93f);
     Dark.Upload(Body,4,Paint,{.004f,.005f,.008f},0.f,.54f,.06f);
     Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.62f,.012f) : FLinearColor(.86f,.89f,.92f));
     const FLinearColor LensTint[]={{.018f,.055f,.118f},{.018f,.094f,.076f},{.144f,.058f,.008f}};
     Visor.Upload(Body,6,Paint,LensTint[Variant],0.f,.12f,.72f);
     HelmetInk.Upload(Body,13,Paint,Tint(bBlue?Flash:(bSilver?Keyline:Enamel)),0.f,.24f,.17f);
     HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.66f,.03f);
-    Halo.Upload(Body,7,Paint,{.013f,.018f,.024f},2.f,.4f,.19f);
+    Halo.Upload(Body,7,CoachPaint,{.015f,.019f,.025f},1.f,.435f,0.f);
     Fairings.Upload(Body,9,CoachPaint,Tint(Flash),0.f,Flash.rough,Flash.metal);
-    White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
+    White.Upload(Body,10,CoachPaint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
     Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
     RearLettering(bRival?TeamInk:FlapInk,Tail,Variant);
     const auto InkColour=bSilver?FLinearColor(.72f,.92f,.91f):FLinearColor(.97f,.97f,.96f);
-    TeamInk.Upload(Body,12,Paint,InkColour,0.f,.37f,.06f);
+    TeamInk.Upload(Body,12,CoachPaint,InkColour,0.f,.34f,0.f);
+    if(bRival) ShanghaiFinish::Apply(Body,Variant,static_cast<float>(Drive.wetness));
     if(!bRival)
     {
         // Wing pivot in vehicle space. All paint passes, wear strip and lettering
@@ -1064,9 +1170,9 @@ void AShanghaiCar::BuildCar(bool bRival)
         for(FSurface* Layer:{&FlapFace,&FlapCarbon,&FlapTrim,&FlapInk})
             for(auto& Point:Layer->Positions) Point-=Pivot;
         FlapFace.Upload(RearFlap,0,CoachPaint,Tint(Enamel),0.f,Enamel.rough,Enamel.metal);
-        FlapCarbon.Upload(RearFlap,1,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
+        FlapCarbon.Upload(RearFlap,1,CoachPaint,{.018f,.021f,.025f},1.f,.383f,0.f);
         FlapTrim.Upload(RearFlap,2,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
-        FlapInk.Upload(RearFlap,3,Paint,InkColour,0.f,.37f,.06f);
+        FlapInk.Upload(RearFlap,3,CoachPaint,InkColour,0.f,.34f,0.f);
         RearFlap->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
         FSurface Ram;
         Tube(Ram,{0,0,0},{.2,0,0},.006);
