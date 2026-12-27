@@ -21,7 +21,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     ShanghaiTribune::Concourse(Circuit,Navy,Pearl,Aluminium,Crystal,Cherry,Jade);
     ShanghaiGalleries::Detail(Circuit,Aluminium,Navy,Cherry,Pearl,Crystal,Amber);
     const FVector Up = FVector::UpVector;
-    // Batch the crowd into the facade draw calls. A staggered row has empty
+    FSurface Supporters, Tee, Face, Cap, Jeans, Binding, Sunglasses;
+    // Distant rows share the facade batches. A staggered row has empty
     // seats, contrasting shirts, faces and team caps visible from the track.
     auto Crowd = [&](FVector Seat, FVector Along, FVector Forward, int32 Count, int32 Seed, bool bNear=false)
     {
@@ -46,14 +47,26 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             FSurface& Hat=Style%5==0 ? Navy : (Style%3 ? (Style%2 ? Cherry : Pearl) : Amber);
             if(bNear)
             {
-                ShanghaiSpectators::Person(Shirt,Ochre,Hat,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
-                // Front row, starting grid spectators and pit balcony receive full limbs. The
-                // other banks keep the cheap spectator silhouette.
+                // One vertex-coloured section for the front rows and pit balcony.
                 if((Count==19 && (Seat.Z<2.7 || (Seat.Z<4.9 && Seat.X> -55. && Seat.X<14.))) || Count==12){
-                    ShanghaiSpectators::Fan(Shirt,Ochre,Navy,Style%5==3?Amber:Pearl,Crystal,
+                    ShanghaiSpectators::Person(Tee,Face,Cap,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,true);
+                    ShanghaiSpectators::Fan(Tee,Face,Jeans,Binding,Sunglasses,
                         Root,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
+                    const FLinearColor Cloth[]={{.022f,.029f,.063f,.86f},{.017f,.226f,.193f,.81f},
+                        {.21f,.241f,.30f,.76f},{.47f,.023f,.018f,.78f},{.066f,.132f,.216f,.82f},
+                        {.64f,.228f,.025f,.8f},{.031f,.038f,.049f,.91f},{.62f,.586f,.54f,.79f}};
+                    const FLinearColor Skin[]={{.46f,.231f,.136f,.62f},{.57f,.329f,.218f,.6f},
+                        {.333f,.148f,.082f,.63f},{.192f,.086f,.051f,.59f},{.411f,.210f,.128f,.61f}};
+                    const FLinearColor Hair[]={{.03f,.019f,.014f,.71f},{.018f,.014f,.013f,.72f},{.104f,.062f,.031f,.73f}};
+                    Supporters.Dress(Tee,Waist,Style,Cloth[Style%8]);
+                    Supporters.Dress(Face,Waist,Style,Skin[Style%5]);
+                    Supporters.Dress(Cap,Waist,Style,Style%5<2?Hair[Style%3]:Cloth[(Style/3)%8]);
+                    Supporters.Dress(Jeans,Waist,Style,{.018f,.026f,.043f,.88f});
+                    Supporters.Dress(Binding,Waist,Style,Cloth[Style%3==0?5:7]);
+                    Supporters.Dress(Sunglasses,Waist,Style,{.012f,.021f,.026f,.185f});
                     continue;
                 }
+                ShanghaiSpectators::Person(Shirt,Ochre,Hat,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
             }
             else
             {
@@ -571,6 +584,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
         Signals[K].Upload(Pavement,23+K,Paint,{.042f,.003f,.003f});
     }
+    Supporters.Upload(Pavement,34,Paint,{.12f,.074f,.066f});
     Navy.Upload(Pavement,18,Paint,{.013f,.022f,.046f});
     Pearl.Upload(Pavement,19,Paint,{.808f,.824f,.842f},.1f,.61f);
     Cherry.Upload(Pavement,20,Paint,{.67f,.021f,.019f});

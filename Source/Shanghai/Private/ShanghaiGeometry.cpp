@@ -16,6 +16,29 @@ namespace ShanghaiMesh
         TArray<FVector> Normals;
         TArray<int32> Indices;
         TArray<FVector2D> LineUV,SealUV;
+        TArray<FLinearColor> Swatches;
+
+        void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone)
+        {
+            const int32 Base=Positions.Num();
+            const float Vary=.79f+.044f*float((Style*43)%10);
+            for(int32 I=0;I<Part.Positions.Num();++I)
+            {
+                const FVector& P=Part.Positions[I];
+                const double H=P.Z*.01-Waist.Z;
+                const double Phase=(Style%71)*.08849;
+                const float Fold=.74f+.23f*FMath::SmoothStep(-.08f,.38f,float(H))
+                    +.08f*float(Part.Normals[I].Z);
+                Swatches.Emplace(Tone.R*Fold*Vary,Tone.G*Fold*Vary,Tone.B*Fold*Vary,Tone.A);
+                SealUV.Emplace(Phase,FMath::Clamp(H*2.1,0.,2.64));
+            }
+            Positions.Append(Part.Positions);
+            Normals.Append(Part.Normals);
+            for(int32 I:Part.Indices) Indices.Add(Base+I);
+            Part.Positions.Reset();
+            Part.Normals.Reset();
+            Part.Indices.Reset();
+        }
 
         void Quad(FVector A, FVector B, FVector C, FVector D, FVector Outward)
         {
@@ -112,9 +135,34 @@ namespace ShanghaiMesh
                 if(T.SizeSquared()<.0001) T=FVector::ForwardVector;
                 Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);
             }
+            TArray<FVector2D> FacadeUV;
+            // Project the long axis of a vertical face against its height.
+            // Limit magnitudes for the half floats used by the mesh proxy.
+            if (Layer>.05f && Layer<.39f)
+            {
+                FacadeUV.Reserve(Positions.Num());
+                for(int32 I=0; I<Positions.Num(); ++I)
+                {
+                    const FVector& P=Positions[I];
+                    const FVector& N=Normals[I];
+                    const double Span=FMath::Abs(N.X)>FMath::Abs(N.Y)?P.Y:P.X;
+                    const int32 Start=I-I%4;
+                    const FVector& A=Positions[Start];
+                    const double Origin=FMath::Abs(N.X)>FMath::Abs(N.Y)?A.Y:A.X;
+                    FacadeUV.Emplace(Span*.01-FMath::FloorToDouble(Origin*.01/100.)*100.,P.Z*.01);
+                }
+            }
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
-                UV, UvBlocks, LineUV, SealUV,
-                TArray<FLinearColor>(), Basis, false, false);
+                UV, UvBlocks, FacadeUV.IsEmpty()?LineUV:FacadeUV, SealUV,
+                Swatches, Basis, false, false);
+            if (Section==34 && !Swatches.IsEmpty())
+            {
+                if(auto* Cloth=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_Supporters.M_Supporters")))
+                {
+                    Component->SetMaterial(Section,Cloth);
+                    return;
+                }
+            }
             if (Paint)
             {
                 auto* Instance = UMaterialInstanceDynamic::Create(Paint, Component);

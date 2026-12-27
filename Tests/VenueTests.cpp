@@ -45,7 +45,7 @@ void require(bool ok,const char* why){
 }
 struct UProceduralMeshComponent {};
 struct UMaterialInterface {};
-struct FLinearColor {float r,g,b;};
+struct FLinearColor {float r,g,b,a=1.f;};
 struct VecList : std::vector<FVector> {
     void Add(FVector v){push_back(v);}
     int Num()const{return static_cast<int>(size());}
@@ -55,11 +55,25 @@ struct IndexList : std::vector<int> {
 };
 int quads=0;
 int sharedStandVertices=0,sharedStandTriangles=0;
-int uploaded[32]={};
+int uploaded[35]={};
 struct FSurface {
     VecList Positions,Normals;
     IndexList Indices;
     int emittedQuads=0;
+    int swatches=0;
+    void Dress(FSurface& part,FVector waist,int style,FLinearColor tone) {
+        require(tone.a>.15f && tone.a<.96f && style>=0,"invalid spectator colour");
+        const int base=Positions.Num();
+        for(auto p:part.Positions) {
+            require((p-waist*100.).Size()<153.,"crowd motion envelope");
+            Positions.Add(p);
+            ++swatches;
+        }
+        for(auto n:part.Normals)Normals.Add(n);
+        for(int i:part.Indices)Indices.push_back(base+i);
+        emittedQuads+=part.emittedQuads;
+        part.Indices.clear();part.Normals.clear();part.Positions.clear();part.emittedQuads=0;
+    }
     void Quad(FVector a,FVector b,FVector c,FVector d,FVector outward) {
         ++quads;
         ++emittedQuads;
@@ -85,7 +99,8 @@ struct FSurface {
     }
     void Upload(UProceduralMeshComponent*,int slot,UMaterialInterface*,FLinearColor,
                 float=0.f,float=.56f,float=0.f) const {
-        require(slot>=18 && slot<32 && !uploaded[slot],"venue material slot");
+        require(((slot>=18 && slot<32)||slot==34) && !uploaded[slot],"venue material slot");
+        if(slot==34)require(swatches>120000 && swatches==Positions.Num(),"spectator materials");
         const int extra=Positions.Num()-emittedQuads*4;
         require(extra%6==0 && Indices.size()%3==0 && static_cast<int>(Indices.size())>=2*extra,"crowd topology");
         for(int index:Indices)require(index>=0 && index<Positions.Num(),"crowd index");
@@ -138,7 +153,7 @@ int main(){
             const double rise=style%13==3 || style%11==5?.327:0.;
             ShanghaiSpectators::Fan(m,m,m,m,m,{0,0,0},{0,0,rise},{0,0,.40+rise},
                 {0,.065*side,.464+rise},{0,.07*side,.671+rise},{.22*side,0,0},{0,side,0},style);
-            require(m.emittedQuads>=16 && m.emittedQuads<=27 && m.Indices.size()==360,"fan detail budget");
+            require(m.emittedQuads>=16 && m.emittedQuads<=27 && m.Indices.size()==(style%3==1?612u:576u),"fan detail budget");
             for(int index:m.Indices)require(index>=0 && index<m.Positions.Num(),"sleeve index");
             for(auto v:m.Positions) require(v.Z> -55. && v.Z<156. && std::abs(v.X)<38.,
                 "arm or foot beyond seat envelope");
@@ -272,6 +287,7 @@ int main(){
     AddLandmarks(circuit,white,red,teal,steel,glass);
     AddTrees(circuit,steel,foliage,shade,light);
     AddVenue(circuit,nullptr,nullptr);
+    require(uploaded[34]>30000,"articulated crowd");
     for(int slot=18;slot<=31;++slot)require(uploaded[slot]>0,"missing material or start lamp");
     int foliageVertices=0, foliageTriangles=0;
     for(const auto* layer:{&foliage,&light,&shade}){
@@ -300,8 +316,10 @@ int main(){
     // 5.6 adds PTFE surface meshes, radial steelwork and return aisles.
     // Rear concourse, curtain wall and stair footings, at most 28k vertices.
     // Front-row spectator anatomy uses indexed limbs in the stand batches.
+    // Budget the extra twelve-sided shoulders, jaw, head, cuffs and thumbs.
+    constexpr int portraitVertices=231000,portraitTriangles=342000;
     constexpr int detailedFans=216000;
-    require(vertices<1812434+detailedFans && triangles<1306722+183000,"venue geometry budget exceeded");
+    require(vertices<1812434+detailedFans+portraitVertices && triangles<1306722+183000+portraitTriangles,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
