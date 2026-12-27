@@ -170,12 +170,14 @@ inline std::array<PodSection,9> pod(const BodyProfile& p) {
 
 // Preserve the direction of each station interval, avoiding the overshoot of
 // a uniform Catmull-Rom fit near the intake. Sample both paint and mesh from
-// exactly the same 25 rings; longitudinal coordinates run from 0 to 8.
+// exactly the same 49 rings; longitudinal coordinates run from 0 to 8.
 struct PodLoft {
-    static constexpr int divisions=3;
+    static constexpr int divisions=6;
     std::array<PodSection,8*divisions+1> rings{};
     double channel;
-    explicit PodLoft(const BodyProfile& style):channel(style.number==1?.017:style.number==44?.026:.041){
+    int number;
+    explicit PodLoft(const BodyProfile& style):channel(style.number==1?.030:style.number==44?.026:.041),
+                                               number(style.number){
         const auto p=pod(style);
         for(int i=0;i<8;++i)for(int k=0;k<divisions;++k){
             const double t=double(k)/divisions;
@@ -202,7 +204,22 @@ struct PodLoft {
         const double center=(s+.14)/.51;
         const double depth=channel*std::clamp((f-2.)*.45,0.,1.)*std::clamp((8.-f)*.63,0.,1.);
         const double inset=v>0.?depth*std::exp(-center*center)*v:0.;
-        return {p.x,p.y+s*(p.width*(1.+p.taper*v)+offset),p.z+(p.height+offset)*v-inset};
+        double y=p.y+s*(p.width*(1.+p.taper*v)+offset);
+        double z=p.z+(p.height+offset)*v-inset;
+        if(number==1) {
+            // Fold back the floor-side surface under a high outer shoulder.
+            // The last section meets the duct unchanged. Keep the heel swept
+            // well inboard of the inner edge of the fitted rear tyre.
+            const double envelope=std::clamp((f-2.)*.46,0.,1.)*std::clamp((8.-f)*.8,0.,1.);
+            const double throat=envelope*std::exp(-std::pow((f-6.16)*.52,2));
+            const double lower=std::max(0.,-v);
+            y-=throat*(.031+.060*std::max(0.,s))*lower*lower;
+            z+=throat*.057*lower*lower;
+            const double crown=std::max(0.,v)*std::exp(-std::pow((s-.64)*3.42,2));
+            z+=.018*envelope*crown;
+            y+=.011*envelope*crown;
+        }
+        return {p.x,y,z};
     }
 };
 

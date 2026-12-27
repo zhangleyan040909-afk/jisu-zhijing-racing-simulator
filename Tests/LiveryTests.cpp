@@ -1,0 +1,148 @@
+// Cross-platform recorder for the actual paint and panel clipping functions.
+// All visible geometry arrives through surface indices, including both mirrors.
+#include "../Source/Shanghai/Sim/Livery.h"
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+namespace study {
+using namespace shsim::coachwork;
+using FPod=PodLoft;
+using int32=int;
+constexpr double UE_DOUBLE_PI=3.141592653589793;
+struct FVector {
+    double X,Y,Z;
+    FVector(double x,double y,double z):X(x),Y(y),Z(z){}
+    static const FVector ZeroVector;
+    FVector operator*(double t)const{return {X*t,Y*t,Z*t};}
+    FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
+    FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
+    double size()const{return std::sqrt(X*X+Y*Y+Z*Z);}
+    FVector GetSafeNormal(double eps)const{return size()*size()>eps?*this*(1./size()):ZeroVector;}
+    static FVector cross(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
+    static double dot(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
+};
+const FVector FVector::ZeroVector(0,0,0);
+struct FVector2D {
+    double X,Y;
+    FVector2D(double x,double y):X(x),Y(y){}
+    FVector2D operator*(double t)const{return {X*t,Y*t};}
+    FVector2D operator+(FVector2D p)const{return {X+p.X,Y+p.Y};}
+    FVector2D operator-(FVector2D p)const{return {X-p.X,Y-p.Y};}
+    double Size()const{return std::hypot(X,Y);}
+    FVector2D GetSafeNormal()const{return *this*(1./Size());}
+};
+namespace FMath {
+    double Cos(double t){return std::cos(t);}
+    double Sin(double t){return std::sin(t);}
+    double Lerp(double a,double b,double t){return a+(b-a)*t;}
+    int Max(int a,int b){return std::max(a,b);}
+    int CeilToInt(double p){return int(std::ceil(p));}
+}
+template<class T> void Swap(T& a,T& b){std::swap(a,b);}
+template<class T> struct List:std::vector<T>{
+    void Add(const T& value){this->push_back(value);}
+    int Num()const{return static_cast<int>(this->size());}
+    void Append(std::initializer_list<T> args){this->insert(this->end(),args);}
+};
+struct FSurface {
+    List<FVector> Positions,Normals;
+    List<int> Indices;
+    void Quad(FVector a,FVector b,FVector c,FVector d,FVector desired){
+        auto n=FVector::cross(d-a,b-a).GetSafeNormal(1.e-24);
+        if(FVector::dot(n,desired)<0.){Swap(b,d);n=n*(-1.);}
+        const int i=Positions.Num();
+        for(auto v:{a,b,c,d}){Positions.Add(v*100.);Normals.Add(n);}
+        Indices.Append({i,i+1,i+2,i,i+2,i+3});
+    }
+};
+FVector PodAt(const FPod& loft,double u,double v,double side,double offset){
+    const auto p=loft.sample(int(u*FPod::divisions),v,offset);
+    return {p.x,p.y*side,p.z};
+}
+template<class Sample,class Surface>
+void ClosedRings(int n,int around,bool,Sample sample,Surface target){
+    auto point=[&](int i,int j) {
+        auto p=sample(i,j%around);return FVector(p.x,p.y,p.z);
+    };
+    for(int i=0;i<n;++i)for(int j=0;j<around;++j){
+        auto a=point(i,j),b=point(i,j+1),c=point(i+1,j+1),d=point(i+1,j);
+        target(i,j).Quad(a,b,c,d,FVector::cross(d-a,b-a));
+    }
+}
+#include "../Source/Shanghai/Private/ShanghaiLettering.inl"
+#include "../Source/Shanghai/Private/ShanghaiPaintwork.inl"
+
+void require(bool ok,const char* message){
+    if(!ok){std::fprintf(stderr,"Livery failed %s\n",message);std::exit(EXIT_FAILURE);}
+}
+double verify(const FCarPanel& panel,const FSurface& ink,double maxLift,int& count){
+    require(ink.Positions.Num()==ink.Normals.Num() && ink.Indices.Num()>=9,"empty transfer");
+    double area=0.;
+    for(int k=0;k<ink.Indices.Num();k+=3){
+        const auto a=ink.Positions[ink.Indices[k]],b=ink.Positions[ink.Indices[k+1]],c=ink.Positions[ink.Indices[k+2]];
+        const double projected=FVector::cross(c-a,b-a).Y*panel.Side;
+        require(projected>1.e-8,"outward triangle winding");
+        area+=projected*.5;
+        const auto q=(a+b+c)*(1./3.);
+        const FPrintPoint uv{q.X*.01,q.Z*.01};
+        bool onSkin=false;
+        for(const auto& f:panel.Faces){
+            if(uv.x<f.MinX || uv.x>f.MaxX || uv.y<f.MinZ || uv.y>f.MaxZ)continue;
+            auto w=f.Screen.locate(uv);
+            if(std::min({w.a,w.b,w.c})< -1.e-8)continue;
+            const double diff=(q.Y-w.a*f.P[0].Y-w.b*f.P[1].Y-w.c*f.P[2].Y)*panel.Side*10.;
+            if(diff>.49 && diff<maxLift+.001){onSkin=true;break;}
+        }
+        require(onSkin,"paint pierced or floating above skin");
+        ++count;
+    }
+    return area;
+}
+void run(){
+    // Clip a square onto two triangles with opposite windings. The projected
+    // area is invariant even for strokes exactly on an edge or shared vertex.
+    using namespace transfer;
+    for(double side:{-1.,1.}){
+        const Triangle tri({0.,0.},{side,0.},{0.,1.});
+        double total=0.;
+        for(double d:{0.,.13,.4,1.}){
+            auto emit=[&](Weight p,Weight q,Weight r){
+                auto project=[&](Weight w){return tri.p[0]*w.a+tri.p[1]*w.b+tri.p[2]*w.c;};
+                total+=std::abs(cross(project(q)-project(p),project(r)-project(p)))*.5;
+            };
+            total=0.;
+            tri.clip({-side,-1.},{2.*side,-1.},{side*d,2.},emit);
+            tri.clip({side*d,2.},{-side,2.},{-side,-1.},emit);
+            require(std::abs(total-.5)<1.e-10,"clip coverage");
+        }
+    }
+    int count=0;
+    for(bool low:{false,true})for(double side:{-1.,1.}){
+        const auto& body=profiles[0];
+        FPod pod(body);
+        FSurface shell,red,gold,ink;
+        ClosedRings(static_cast<int>(pod.rings.size())-1,40,false,
+            [&](int i,int j){auto p=pod.sample(i,j);p.y*=side;return p;},
+            [&](int,int)->FSurface&{return shell;});
+        // Reflection of the left-side loft also reflects the winding.
+        if(side<0.)for(int i=0;i<shell.Indices.Num();i+=3)
+            Swap(shell.Indices[i+1],shell.Indices[i+2]);
+        const FCarPanel flank(shell,0,side);
+        BlueFlank(flank,gold,red,ink,low);
+        const auto letters=verify(flank,ink,1.22,count);
+        require(letters>190. && letters<620.,"name registration in square cm");
+        verify(flank,gold,.8,count);
+        verify(flank,red,.8,count);
+        FSurface cowling,shade,sun,charge,metal,carbon;
+        SplitCooler(cowling,carbon,shade,charge,sun,metal,side,low);
+        const FCarPanel outer(cowling,0,side);
+        const auto disk=verify(outer,sun,1.,count);
+        require(disk>412. && disk<479.,"sun registration");
+        verify(outer,charge,1.54,count);
+        std::printf("RB20 side %.0f low %d word %.1f gold %.1f cm2\n",side,int(low),letters,disk);
+    }
+    std::printf("PASS: %d clipped, outward-facing artwork triangles\n",count);
+}
+}
+int main(){study::run();}

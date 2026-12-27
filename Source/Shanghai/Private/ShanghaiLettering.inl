@@ -1,7 +1,7 @@
 // Vehicle identifiers on the underside of the upper rear flap. Stroke paths
 // are original condensed lettering, projected onto the camber of the blade.
-template <typename TProject>
-void TeamWord(FSurface& Ink,int32 Team,TProject Surface,FVector Facing)
+template <typename TLayer,typename TProject>
+void TeamWord(TLayer& Ink,int32 Team,TProject Surface,FVector Facing)
 {
     const char* Words[]={"RED BULL","MERCEDES","FERRARI"};
     const char* Word=Words[Team];
