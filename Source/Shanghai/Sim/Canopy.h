@@ -62,6 +62,44 @@ struct PlantGround {
     }
 };
 
+// Structural limbs for close street trees. The fork nodes are shared by
+// the tapering wood and the leaf sprays, so gaps reveal connected branches.
+struct TreeJoint {
+    double x,y,z;
+};
+struct ArborFork {
+    TreeJoint stem,elbow,outside,inside;
+    double direction,light;
+    int tile;
+};
+inline TreeJoint leader(double height,double radius,double phase,double fraction){
+    const double reach=radius*(.105*fraction+.039*std::sin(fraction*8.2)*fraction);
+    return {reach*std::cos(phase),reach*std::sin(phase),height*fraction};
+}
+template<class Emit> void avenueForks(double height,double radius,double phase,Emit emit){
+    const bool wide=std::sin(phase*1.47)>.03;
+    const int count=wide?11:10;
+    for(int j=0;j<count;++j){
+        const double layer=(j+.61)/count;
+        const double a=phase+j*2.399963+.12*std::sin(j+phase*1.64);
+        const double q=std::cos(phase*3.16+j*1.77);
+        const double spread=std::sqrt(1.-.81*layer*layer);
+        const double r=radius*(wide?.696:.621)*spread*(1.+.115*q);
+        const double z=height*((wide?.439:.458)+.31*layer+.038*std::sin(a*1.27));
+        const double sign=j%2?-1.:1.;
+        const auto stem=leader(height,radius,phase,.251+.312*layer);
+        auto joint=[&](double turn,double reach,double level){
+            return TreeJoint{stem.x+r*reach*std::cos(a+turn),
+                             stem.y+r*reach*std::sin(a+turn),
+                             stem.z+(z-stem.z)*level};
+        };
+        const int tile=wide?(j%3==1?1:0):(j%3==1?0:1);
+        emit(ArborFork{stem,joint(.21*sign,.47,.63),
+                       joint(-.117*sign,1.,1.),joint(.59*sign,.827,1.27),
+                       a,.68+.235*layer+.065*q,tile});
+    }
+}
+
 struct Spray {
     double x,y,z, azimuth, halfWidth, lift, reach, tilt;
     double brightness,phase,flex;

@@ -335,22 +335,19 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         const double H=R*(2.56+.38*FMath::Sin(Phase*3.17));
         const bool OnPlaza=FMath::Square(X-155.)+FMath::Square(Y+387.)<220.*220.;
         const FVector Base(X,Y,OnPlaza?1.62:Soil.Height(X,Y)),Up=FVector::UpVector;
-        Sapwood(Bark,Base-Up*.33,Base+Up*(H*.65),.14,.073,Phase,5);
         const bool Detail=Y< -80. && Y> -378. && X>-250. && X<370.;
-        AddLeafClump(Seed%3?Foliage:LeafLight,Base+Up*(H*.68),{R*.58,R*.53,H*.213},Phase);
         if(Detail){
-            for(int32 I=0;I<4;++I){
-                const double A=Phase+I*2.39;
-                const FVector Tip=Base+FVector(FMath::Cos(A),FMath::Sin(A),0.)*(R*.48)+Up*(H*(.54+.051*I));
-                Sapwood(Bark,Base+Up*(H*(.28+.064*I)),Tip,.08,.028,A,4);
-                AddLeafClump(I%2?Foliage:LeafLight,Tip,{R*.38,R*.43,H*.17},A);
-            }
-            Crown.Tree(Base,H,R,Phase,54.);
-        } else for(int32 I=0;I<9;++I){
-            const double A=Phase+I*2.39;
-            const FVector Out(FMath::Cos(A),FMath::Sin(A),0.),Side(-Out.Y,Out.X,0.);
-            Crown.Card(Base+Up*(H*.33)+Out*R*.145,Side*(R*.55),Up*(H*(.41+.027*I))+Out*(R*(.83-.067*I)),
-                Out*.8+Up*.62,(Seed+I)%3,.1,.82,Phase*.021,.28,.16);
+            Crown.Avenue(Base,H,R,Phase,Soil,OnPlaza,
+                [&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
+                    AvenueWood(Bark,A,B,Root,End,Twist,Facets);
+                });
+        } else {
+            AvenueWood(Bark,Base-Up*.33,Base+Up*(H*.65),.14,.073,Phase,5);
+            const bool Narrow=FMath::Cos(Phase*2.48)>.53;
+            const double Height=H*(Narrow?1.19:.96),Spread=R*(Narrow?.584:.95);
+            AddLeafClump(Seed%3?Foliage:LeafLight,Base+Up*(Height*.654),
+                         {Spread*.365,Spread*.397,Height*.187},Phase);
+            Crown.Tree(Base,Height,Spread,Phase,125.,Soil);
         }
         ++Planted;
     });
