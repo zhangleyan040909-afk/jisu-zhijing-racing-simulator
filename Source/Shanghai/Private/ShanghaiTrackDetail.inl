@@ -2,6 +2,13 @@
 // of a paint stroke, rather than projecting a flat billboard through the road.
 namespace TrackDetail
 {
+    // Grid paint is a thin optical offset. Follow the same paved height as
+    // the ribbon and the four tyre contacts, including the grid undulations.
+    FVector OnGrid(const shsim::TrackPoint& P,double D,double Lift)
+    {
+        return At(P,D,Lift+shsim::paving::ripple(P.station,D));
+    }
+
     void Stripe(const shsim::Circuit& Circuit,FSurface& Ink,double Start,double End,
                 double L,double R,double Lift)
     {
@@ -21,7 +28,10 @@ namespace TrackDetail
             const double D=shsim::RaceControl::gridLane(Place);
             auto Paint=[&](FSurface& Ink,double L,double R,double From,double To)
             {
-                Stripe(Circuit,Ink,S+From,S+To,D+L,D+R,.012);
+                const auto A=Circuit.at(S+From), B=Circuit.at(S+To);
+                constexpr double Lift=.00135;
+                Ink.Quad(OnGrid(A,D+L,Lift),OnGrid(A,D+R,Lift),OnGrid(B,D+R,Lift),
+                         OnGrid(B,D+L,Lift),FVector::UpVector);
             };
             Paint(Pearl,-Edge,Edge,1.18,1.30);
             for(double Side:{-1.,1.})
@@ -80,9 +90,9 @@ namespace TrackDetail
             for(double Edge:{-1.,1.})
             {
                 const double L=D+Edge*.014,R=D+Edge*.178;
-                Scuff.Quad(At(Start,L,.007),At(Start,R,.007),At(Mid,R,.007),At(Mid,L,.007),FVector::UpVector);
-                Rubber.Quad(At(Mid,L,.007),At(Mid,R,.007),At(Tip,D+Drift+Edge*.091,.007),
-                    At(Tip,D+Drift+Edge*.008,.007),FVector::UpVector);
+                Scuff.Quad(OnGrid(Start,L,.001),OnGrid(Start,R,.001),OnGrid(Mid,R,.001),OnGrid(Mid,L,.001),FVector::UpVector);
+                Rubber.Quad(OnGrid(Mid,L,.001),OnGrid(Mid,R,.001),OnGrid(Tip,D+Drift+Edge*.091,.001),
+                    OnGrid(Tip,D+Drift+Edge*.008,.001),FVector::UpVector);
             }
         }
     }

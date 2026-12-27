@@ -6,6 +6,7 @@ namespace shsim::paving {
 // A visual guide only, never an input to steering or to a qualifying lap.
 inline double lineFraction(double Station)
 {
+    Station=profile::station(Station);
     struct FKnot { double S, Lateral; };
     static constexpr FKnot Line[] = {
         {0.,0.},{365.,-.63},{463.,-.67},{569.,.58},{690.,-.33},
@@ -58,6 +59,7 @@ inline constexpr Zone settlements[]={
 };
 inline double ripple(double s,double d) {
     if(std::abs(d)>=7.)return 0.;
+    s=profile::station(s);
     double height=0.;
     for (const auto& z:settlements){
         if(z.centre>s+30.)break;
@@ -77,6 +79,7 @@ struct State {
     double grip;      // multiplies the compound's existing wet response
 };
 inline State sample(double s,double d,double width,double water) {
+    s=profile::station(s);
     const double r=d-width*lineFraction(s);
     const double shoulder=smooth((width-.18-std::abs(d))*2.);
     const double rolling=smooth((.63-std::abs(std::abs(r)-.82))/.47)*shoulder;

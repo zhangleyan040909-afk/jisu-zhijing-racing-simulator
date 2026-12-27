@@ -11,6 +11,11 @@ void check(bool ok,const char* message) {
 int main(){
     using namespace shsim;
     using namespace shsim::paving;
+    for(double s:{-121.,-73.,-5.,0.,72.,219.,5451.}){
+        const double t=s+Circuit::Length;
+        check(lineFraction(s)==lineFraction(t) && ripple(s,1.)==ripple(t,1.) &&
+              sample(s,1.,8.,.7).grip==sample(t,1.,8.,.7).grip,"grid and start line wrap");
+    }
     double peak=0.,maxStep=0.,maxChord=0.,least=1.,most=1.,previous=-40.;
     for(const auto& z:settlements) {
         check(z.centre-previous>30.,"ordered, separate repairs");
