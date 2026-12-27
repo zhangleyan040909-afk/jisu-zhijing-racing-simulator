@@ -37,4 +37,8 @@ foreach($name in $cases){
         '08-Flat' {if($peaks.smokeL+$peaks.smokeR -lt .2){throw 'No slide'}}
     }
 }
+$template=Get-Content -LiteralPath "$PSScriptRoot\GroundGallery.html" -Raw -Encoding utf8
+$samples=Get-Content -LiteralPath "$folder\Ground.csv" -Raw -Encoding utf8
+if($samples -match '[<>]'){throw 'Unexpected capture contents'}
+[IO.File]::WriteAllText("$folder\index.html",$template.Replace('@@GROUND@@',$samples),[Text.UTF8Encoding]::new($false))
 Write-Host "PASS 8 images and $($table.Count) contact samples at $folder"

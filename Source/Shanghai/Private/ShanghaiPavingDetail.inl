@@ -45,7 +45,7 @@ namespace PavingDetail
 
         // Raked gravel has alternating ridges with low-frequency lateral
         // drift. Both ends, the apron and the wall meet the original ribbon.
-        void Trap(FSurface& Bed,const FPatch& Base,int32 S,int32 Step,int32 Side)
+        void Trap(FSurface& Bed,const FPatch& Base,int32 S,int32 Step,int32 Side,bool bClose=false)
         {
             FRandomStream Stream(6571+S*137+Side);
             constexpr int32 Cuts=20;
@@ -63,6 +63,25 @@ namespace PavingDetail
                 const FVector B=Profile(S,V,Base.Sample(0.,V));
                 const FVector C=Profile(S+Step,V,Base.Sample(1.,V));
                 const FPatch Patch{A,B,C,D};
+                if(bClose)
+                {
+                    // Near-field aggregate is streamed separately. The exact
+                    // same ridges support the near caps and the distant bed.
+                    for(int32 K=0;K<Step*31;++K)
+                    {
+                        const double U=(K+.12+.76*Stream.FRand())/(Step*31);
+                        const double Across=.05+.9*Stream.FRand();
+                        const double Radius=.006+.018*Stream.FRand();
+                        const double Heading=6.283*Stream.FRand();
+                        const double Ratio=.53+.42*Stream.FRand();
+                        const double Skew=(Stream.FRand()-.5)*.45;
+                        Chip(Stream.FRand()<.49f?Ochre:Flint,Patch,U,Across,
+                            Heading,Radius,Ratio,.47*Radius,Skew);
+                        ++Stones;
+                    }
+                    A=B;D=C;
+                    continue;
+                }
                 Bed.Quad(A,B,C,D,FVector::UpVector);
                 for(int32 M=0;M<Step;++M)
                 {

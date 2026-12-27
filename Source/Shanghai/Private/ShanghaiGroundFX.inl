@@ -1,8 +1,10 @@
+#include "ShanghaiLooseStone.inl"
 // Included by ShanghaiStage.inl. World-space, SI units until mesh upload.
 // All transient effects consume the same fixed-step samples, independently
 // of render frequency. No actors or collision bodies per stone or spark.
 struct FShanghaiGroundFX
 {
+    FShanghaiLooseStone Aggregate;
     using FEvent=shsim::RoadEvent;
     static constexpr int32 CloudCount=ShanghaiStage::ParticleCount;
     static constexpr int32 ChipCount=176;
@@ -69,14 +71,14 @@ struct FShanghaiGroundFX
     } Batch[LayerCount];
     struct FCloud
     {
-        FVector At,Velocity;
-        double Age=0.,Life=0.,Amount=0.;
+        FVector At,Velocity,Direction;
+        double Age=0.,Life=0.,Amount=0.,Stretch=0.;
         int32 Kind=0;
     } Clouds[CloudCount]{};
     struct FChip
     {
         FVector At,Velocity;
-        double Age=0.,Life=0.,Floor=0.,Slope=0.,Size=0.;
+        double Age=0.,Life=0.,Floor=0.,Slope=0.,Size=0.,Exposure=0.;
         bool Metal=false;
         int32 Bounces=0;
     } Chips[ChipCount]{};
@@ -100,12 +102,13 @@ struct FShanghaiGroundFX
             Parts.Add(Piece);
             Batch[L].Init(Piece,L>=Hot?Light:Paint,C,Count,R);
         };
-        Add(Rubber,{.017f,.016f,.015f},1024,.76f);
+        Aggregate.Init(Owner,Paint,Parts);
+        Add(Rubber,{.026f,.026f,.025f},1024,.76f);
         Add(Rut,{.175f,.124f,.081f},768,.91f);
         Add(Damp,{.068f,.070f,.071f},384,.48f);
         Add(Stone,{.31f,.217f,.142f},ChipCount*4,.89f);
-        Add(Hot,{34.f,13.8f,3.6f},ChipCount,.4f);
-        Add(Ember,{12.f,2.7f,.26f},ChipCount,.4f);
+        Add(Hot,{38.f,12.5f,1.82f},ChipCount,.4f);
+        Add(Ember,{8.7f,1.21f,.058f},ChipCount,.4f);
     }
     void Reset(bool bRoad)
     {
@@ -152,10 +155,11 @@ struct FShanghaiGroundFX
         S.At=Point;S.Floor=Point.Z;S.Slope=Grade;
         S.At.Z+=.015;S.Metal=bHot;S.Age=0.;S.Bounces=0;
         S.Life=bHot?.12+.28*Rand():.38+.55*Rand();
-        S.Size=bHot?.0035+.006*Rand():.006+.014*Rand();
+        S.Size=bHot?.0028+.0054*Rand():.006+.014*Rand();
+        S.Exposure=.0014+.0051*Rand();
         S.Velocity=Velocity*(bHot?.40+.46*Rand():.04+.24*Rand())
             +Side*((Rand()-.5)*(bHot?5.8:6.4));
-        S.Velocity.Z=.44+(bHot?3.5:4.9)*Rand();
+        S.Velocity.Z=.44+(bHot?4.8:4.9)*Rand();
     }
     void Emit(const FEvent& E)
     {
@@ -180,15 +184,18 @@ struct FShanghaiGroundFX
             }
             const double Peak=FMath::Max3(P.dust,P.smoke,P.spray);
             const int32 K=Peak==P.smoke?0:Peak==P.dust?1:2;
-            F.Haze+=H*Peak*(K==0?54.:39.);
+            F.Haze+=H*Peak*(K==0?84.:K==1?41.:62.);
             if(F.Haze>=1.)
             {
                 --F.Haze;
                 auto& C=Clouds[CloudIndex];
                 CloudIndex=(CloudIndex+1)%CloudCount;
-                C.At=At+Side*((Rand()-.5)*.19)+FVector(0.,0.,.025);
+                C.At=At+Side*((Rand()-.5)*.19)+FVector(0.,0.,.018);
+                C.Direction=Velocity.GetSafeNormal();
+                C.Stretch=FMath::Min(.76,Velocity.Size()*(K==2?.015:.013));
+                C.At-=C.Direction*(C.Stretch*.41);
                 C.Velocity=Velocity*(.07+.13*Rand())+Side*((Rand()-.5)*2.7+(I%2?.45:-.45));
-                C.Velocity.Z=.52+Rand()*(K==2?2.45:1.06);
+                C.Velocity.Z=1.15+Rand()*(K==2?2.78:1.36);
                 C.Age=0.;C.Life=(K==0?1.21:K==1?1.47:.65)*(.81+.35*Rand());
                 C.Kind=K;C.Amount=Peak;
             }
@@ -233,7 +240,7 @@ struct FShanghaiGroundFX
             {
                 const FVector Dir=S.Velocity.GetSafeNormal();
                 const FVector W=FVector::CrossProduct(Dir,View).GetSafeNormal()*Size;
-                const FVector Tail=S.At-S.Velocity*.009;
+                const FVector Tail=S.At-S.Velocity*S.Exposure;
                 auto& Glow=Batch[S.Age<S.Life*.36?Hot:Ember];
                 Glow.Quad(Tail-W*.18,Tail+W*.18,S.At+W,S.At-W,View);
             }
@@ -264,13 +271,18 @@ struct FShanghaiGroundFX
             if(Puff->IsVisible()!=Show)Puff->SetVisibility(Show);
             if(!Show)continue;
             const double T=C.Age/C.Life;
-            const double R=.108+FMath::Sqrt(T)*(C.Kind==1?1.26:C.Kind==2?.84:.93);
-            FRotator Facing=(Eye-C.At).Rotation();
-            Facing.Roll=K*39.+C.Age*31.;
-            Puff->SetWorldTransform(FTransform(Facing,C.At*100.,FVector(1.,R,R*.83)));
+            const double R=.126+FMath::Sqrt(T)*(C.Kind==1?1.26:C.Kind==2?1.11:1.12);
+            const FVector View=(Eye-C.At).GetSafeNormal();
+            const double Across=FVector::CrossProduct(View,C.Direction).Size();
+            const FVector U=Across>.01?C.Direction:FVector::RightVector;
+            FRotator Facing=FRotationMatrix::MakeFromXY(View,U).Rotator();
+            Facing.Roll+=FMath::Sin(K*35.1)*7.+C.Age*16.;
+            const double Width=R+C.Stretch*Across*(1.-T);
+            const FVector Centre=C.At+FVector(0.,0.,.17*R);
+            Puff->SetWorldTransform(FTransform(Facing,Centre*100.,FVector(1.,Width,R*.75)));
             const float Fade=float((1.-T)*(1.-T)*(.35+.65*C.Amount));
-            FLinearColor Tone=C.Kind==0?FLinearColor(.79f,.815f,.834f,.81f*Fade):
-                 C.Kind==1?FLinearColor(.54f,.411f,.27f,.62f*Fade):FLinearColor(.67f,.742f,.811f,.42f*Fade);
+            FLinearColor Tone=C.Kind==0?FLinearColor(.57f,.61f,.649f,.48f*Fade):
+                 C.Kind==1?FLinearColor(.52f,.389f,.263f,.54f*Fade):FLinearColor(.53f,.61f,.702f,.30f*Fade);
             if(auto* M=Cast<UMaterialInstanceDynamic>(Puff->GetMaterial(0)))
                 M->SetVectorParameterValue(TEXT("TintColorAndOpacity"),Tone);
         }
@@ -296,6 +308,7 @@ struct FShanghaiGroundFX
                 CloudIndex=(CloudIndex+1)%CloudCount;
                 C.At=FVector(Line.x,Line.y,shsim::surfaceAt(Line.station,Right).z+.06)+Across*Right;
                 C.Velocity=Forward*(Car.speed*.15)+Across*(Rand()*2.-1.)+FVector(0.,0.,1.6+Rand());
+                C.Direction=Forward;C.Stretch=.42;
                 C.Age=0.;C.Life=.56;C.Kind=2;C.Amount=Strength*.85;
             }
         }
@@ -321,6 +334,7 @@ struct FShanghaiGroundFX
             Advect();
             Emit(History.event(++Seen));
         }
+        Aggregate.Update(Drive,Eye,!Garage && Quality>0);
         RivalSpray(Drive,Race,Elapsed);
         RenderChips(Eye,Quality);
         RenderClouds(Eye,Parts,Quality);

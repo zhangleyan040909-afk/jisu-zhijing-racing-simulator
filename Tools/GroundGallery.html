@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>极速之境 · 接地实测 11.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e7eaed;font:15px/1.7 "Microsoft YaHei UI",sans-serif;background:#101316}
+main{width:min(94%,1530px);margin:0 auto 45px}header,.label,.nav,.stat{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{height:68px;border-bottom:1px solid #41464b;margin-bottom:22px;letter-spacing:.12em;font-weight:600}
+header i{display:inline-block;width:20px;height:11px;background:#fb4c35;transform:skew(-29deg);margin-right:12px}
+header small,small,.mono{font:13px/1.5 Consolas,monospace;color:#aeb8bf;letter-spacing:.05em}
+article{display:grid;grid-template-columns:minmax(0,2.7fr) minmax(300px,1fr);gap:28px}#hero{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;cursor:zoom-in}
+h1{margin:9px 0 2px;font-size:clamp(23px,2.2vw,37px);line-height:1.26;letter-spacing:.04em}
+#note{min-height:83px;color:#c3cbd0;font-size:14px}#tag{color:#ff705a;font-weight:700;font-size:13px}
+#numbers{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;margin:12px 0}
+.cell{border-top:1px solid #373e43;padding:8px 0 0;color:#abb4ba;font-size:13px}.cell b{display:block;font:24px/1.45 Consolas,monospace;color:#fff}
+label{font-size:13px;color:#b6c0c5}svg{width:100%;display:block;max-height:100px;background:#171c20}
+.nav{margin:12px 0 5px;color:#acb5bc;font-size:13px}.nav div{display:flex;gap:5px}a{color:#c4cdd3;text-underline-offset:4px}
+button{background:transparent;color:#e0e3e6;font:inherit;cursor:pointer;border:1px solid #454b4e;padding:3px 14px}button:hover,button:focus-visible{border-color:#ff6045;color:white}
+#list{display:grid;gap:12px;grid-template-columns:repeat(8,1fr);margin:20px 0 22px}#list button{text-align:left;font-size:13px;padding:0 0 7px;border:0;border-bottom:2px solid #343c42;color:#b0b9be}
+#list .on{border-bottom-color:#fc563c;color:white}#list img{width:100%;aspect-ratio:16/9;display:block;margin-bottom:7px;opacity:.64}
+#list .on img,#list button:hover img{opacity:1}footer{border-top:1px solid #30383c;padding-top:15px;font-size:13px;color:#9ca6ae}
+@media(max-width:1040px){article{grid-template-columns:1fr;gap:10px}#note{min-height:0}#numbers{grid-template-columns:repeat(4,1fr)}#list{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:620px){#numbers{grid-template-columns:1fr 1fr}header{font-size:13px}header small{font-size:11px}.nav{font-size:12px}#list{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><main>
+<header><span><i></i>极速之境　/　上海国际赛车场</span><small>WIN64　11.0.0</small></header>
+<article><section><a id="full" target="_blank"><img id="hero" alt=""></a>
+<div class="nav"><span id="progress"></span><span>点击画面看原图　·　← → 切换</span><div><button id="prev" aria-label="上一组">←</button><button id="next" aria-label="下一组">→</button></div></div>
+</section><aside><div class="label"><span id="tag"></span><small id="car"></small></div>
+<h1 id="subject"></h1><p id="note"></p><div id="numbers"></div>
+<div class="stat"><label id="measure"></label><small id="peak"></small></div>
+<svg id="graph" viewBox="0 0 340 90" preserveAspectRatio="none" aria-label="工况采样曲线"></svg>
+<div class="stat"><small>0.00 s</small><label>竖线为截帧时刻</label><small>0.58 s</small></div>
+</aside></article><div id="list"></div>
+<footer>八组画面均取自本机 Windows 独立版的固定工况回放。车辆以指定初速进入测试路段，随后由物理解算。曲线每秒记录 60 次，每组 36 个样本，数据来自游戏模型。左前滑移率接近 −100% 表示车轮接近抱死。烟雾、抛石和水雾强度均为游戏内部的归一化值。<br>
+<a href="Ground.csv">读取 288 条原始采样</a>　·　列顺序为场景、帧号、里程、横向偏移、车速（米/秒）、左前滑移率和耗散功率（瓦）、左右前轮烟量、左右前轮抛石量、左前排水量、底板总摩擦功率（瓦）。</footer>
+</main>
+<script id="samples" type="text/plain">@@GROUND@@</script>
+<script>
+const el=id=>document.getElementById(id);
+const sets=[
+['01-Roll','RB20','正常制动','后直道','制动请求为 18%。观察左前轮下缘的承重形变。车轮仍在转动，路面没有新增浓烟。',6,'左前滑动耗散','kW'],
+['02-Lock','RB20','重刹抱死','十四号弯前','全行程踏板叠加轻微转向。左前轮停止转动，接地斑后缘开始出烟，烟带留在行驶轨迹上。',6,'左前滑动耗散','kW'],
+['03-Runoff','RB20','冲入砂石','十四号弯外侧','左右轮都进入砂石床。贴地的棕色扬尘后方能看到弹跳碎石，近景颗粒沿砂石床的起伏分布。',9,'左前抛石强度','%'],
+['04-Skid','RB20','底板擦地','降低车高的压力测试','仅此组将静态参考高度由 44 毫米降至 29 毫米，用于检查护块摩擦和火星。日常设置下不保证持续触底。',12,'底板摩擦功率','kW'],
+['05-Spray','W15','湿地排水','主直道','初始水膜指数为 0.82。白色水雾从轮后拉开，干胎锁死烟受到抑制。水膜指数不代表实测积水深度。',11,'左前排水强度','%'],
+['06-Split','SF-24','单侧压砂','十四号弯外侧','左轮进入砂石，右轮留在硬质铺装上。看两侧扬尘差异。右前轮在这段采样里的抛石量为零。',9,'左前抛石强度','%'],
+['07-Stock','RB20','标准车高','高速初始条件','以 96 米/秒初速开始。悬架在初始化后出现短暂触底，到截帧时摩擦已归零。这组起点与初速不同于第 4 组。',12,'底板摩擦功率','kW'],
+['08-Flat','SF-24','胎面近看','全行程制动','左前轮抱死后，磨损集中到圆周局部。观察接地烟源。平斑造成的周期振动要在松刹、恢复滚动后体验。',6,'左前滑动耗散','kW']
+];
+const samples=el('samples').textContent.trim().split(/\r?\n/).map(l=>l.split(','));
+let index=1;
+sets.forEach(([id,car,title],k)=>{
+ const b=document.createElement('button');b.innerHTML='<img alt="" src="'+id+'.png">'+id.slice(0,2)+'　'+title;b.onclick=()=>choose(k);el('list').appendChild(b);
+});
+function choose(k){
+ index=(k+sets.length)%sets.length;
+ const [id,car,title,tag,note,col,label,unit]=sets[index],rows=samples.filter(r=>r[0]===id),p=rows.find(r=>r[1]==='42');
+ el('hero').src=id+'.png';el('hero').alt=car+' '+title;el('full').href=id+'.png';
+ Object.entries({car,subject:title,tag,note,progress:'游戏实机　'+id.slice(0,2)+' / 08',measure:label}).forEach(([name,v])=>el(name).textContent=v);
+ [...el('list').children].forEach((b,i)=>{b.classList.toggle('on',index===i);b.setAttribute('aria-pressed',String(index===i))});
+ const stats=[['车速',(p[4]*3.6).toFixed(1)+' km/h'],['赛道里程',Number(p[2]).toFixed(1)+' m'],['左前滑移率',(p[5]*100).toFixed(1)+' %'],['底板摩擦',(p[12]/1000).toFixed(1)+' kW']];
+ el('numbers').innerHTML=stats.map(([label,v])=>'<div class="cell">'+label+'<b>'+v+'</b></div>').join('');
+ const a=rows.map(r=>+r[col]*(unit==='%'?100:.001)),peak=Math.max(...a);
+ el('peak').textContent='峰值 '+peak.toFixed(1)+' '+unit;
+ const line=a.map((v,i)=>[6+i*328/35,80-68*v/Math.max(peak,1)].join(',')).join(' ');
+ const x=6+32*328/35;
+ el('graph').innerHTML='<path d="M6 12 H334 M6 46 H334 M6 80 H334" stroke="#374049"/><polyline stroke="#ff684b" stroke-width="2" fill="none" points="'+line+'"/><path d="M'+x+' 3 V87" stroke="#fafafa" stroke-dasharray="3 3"/>';
+}
+el('prev').onclick=()=>choose(index-1);el('next').onclick=()=>choose(index+1);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')choose(index-1);if(e.key==='ArrowRight')choose(index+1)});
+choose(1);
+</script></body></html>

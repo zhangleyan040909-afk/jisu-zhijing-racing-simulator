@@ -16,7 +16,7 @@ namespace ShanghaiStage
     constexpr int32 FirstArm=3, ArmParts=4; // upper, forearm, palm, digits
     constexpr int32 BlanketSlot=FirstArm+ArmParts*2, Stride=BlanketSlot+2;
     constexpr int32 FirstParticle=CrewCount*Stride;
-    constexpr int32 ParticleCount=72;
+    constexpr int32 ParticleCount=104;
     constexpr int32 ContactIndex=FirstParticle+ParticleCount;
 
     double SplineRamp(double T, double Low, double High)

@@ -364,6 +364,20 @@ int main(){
     require(pavingStats.marbles>=6000 && pavingStats.marbles<=7500,"off-line rubber cap count");
     require(pavingStats.repairs>=420 && pavingStats.repairs<=500,"transverse repair strips");
     const int pavingCaps=pavingStats.stones+pavingStats.marbles;
+    {
+        // Run the optional short-range tier separately from the static
+        // track accounting. The pool must never exceed nine 3-m cells.
+        const auto original=pavingStats;
+        PavingDetail::FBatch detail;
+        FSurface bed;
+        const auto a=circuit.at(4734.),b=circuit.at(4737.);
+        const PavingDetail::FPatch patch{At(a,-14.,0.),At(a,-19.,0.),At(b,-19.,0.),At(b,-14.,0.)};
+        detail.Trap(bed,patch,4734,3,-1,true);
+        require(bed.Positions.IsEmpty() && detail.Stones==1860,"near-field cap density without double bed");
+        detail.Flush(&pavement,&paint);
+        require(pavingStats.stones-original.stones==1860 && detail.Stones*9*4<=67000,"near gravel pool");
+        pavingStats=original;
+    }
     // The sink records A,B,C,D before the renderer flips the winding.
     // Recover the settlement term of each emitted corner, interpolate
     // on the A-C diagonal and compare to the exact four-wheel surface.
