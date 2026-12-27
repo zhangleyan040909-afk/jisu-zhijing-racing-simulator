@@ -1,0 +1,149 @@
+// Main grandstand. Station, depth and height are in metres. Keep the
+// load-bearing rows, the visible opening and seat occupancy on the same datum.
+namespace ShanghaiTribune
+{
+    constexpr bool Entrance(int32 Bay) { return Bay>=2 && Bay<=28 && Bay%2==0; }
+    constexpr bool Passage(int32 Bay,int32 Row) { return Entrance(Bay) && Row>=5 && Row<=6; }
+    constexpr double HalfDoor=1.82;
+    constexpr double Floor=16.12;
+    constexpr double Mouth=25.408+1.48*5.;
+    // Access bridges meet the back wall between 13 m canopy columns.
+    // Align each return with an open span, avoiding the canopy posts.
+    constexpr double StairStation(int32 Block)
+    {
+        constexpr int32 Bay[]={3,5,6,8,9,11,13,14,16,17,19,21,22,24,25,27};
+        return -221.+13.*Bay[Block];
+    }
+
+    void Portals(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
+                 FSurface& Cherry,FSurface& Metal,FSurface& Amber,FSurface& Crystal)
+    {
+        const FVector Z=FVector::UpVector;
+        for(int32 Bay=2;Bay<=28;Bay+=2)
+        {
+            const auto P=Circuit.at(-221.+13.*Bay);
+            const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            const FVector Y(-X.Y,X.X,0.);
+            auto Wall=[&](double U,double D,double H) {return At(P,-D,H)+X*U;};
+            auto Face=[&](FSurface& Mat,double U,double D,double H,double W,double Height) {
+                const FVector A=Wall(U,D,H),B=X*W,C=Z*Height;
+                Mat.Quad(A-B-C,A+B-C,A+B+C,A-B+C,Y);
+            };
+            // A pair of exposed cheeks returns into the raked slab. The top of
+            // the passage meets the underside of the next tier at 18.39 m.
+            constexpr double Roof=Floor+2.265;
+            constexpr double Back=Mouth+2.95;
+            auto Slab=[&](FSurface& Mat,double H,FVector N) {
+                Mat.Quad(Wall(-HalfDoor,Mouth,H),Wall(HalfDoor,Mouth,H),
+                         Wall(HalfDoor,Back,H),Wall(-HalfDoor,Back,H),N);
+            };
+            Slab(Metal,Floor,Z);
+            Face(Navy,0.,Back,Floor+1.133,HalfDoor,1.135);
+            for(double Side:{-1.,1.}) {
+                const double Edge=HalfDoor*Side;
+                Face(Crystal,Side*.831,Back-.017,Floor+1.011,.783,.998);
+                // Two different slopes follow the steps. Leave the centre
+                // of the portal completely clear of people and barriers.
+                for(int32 I=0;I<2;++I) {
+                    const double D=Mouth+I*1.48,H=Floor+(1.+I)*1.14;
+                    const FVector A=Wall(Edge,D,H),B=Wall(Edge,D+1.48,H);
+                    Cherry.Quad(A-Z*((I+1)*1.14),B-Z*((I+1)*1.14),B+Z*.052,A+Z*.052,-X*Side);
+                    const FVector Inner=X*(.176*Side);
+                    Pearl.Quad(A+Z*.052,B+Z*.052,B+Z*.052-Inner,A+Z*.052-Inner,Z);
+                    VenueBrace(Metal,A-Inner*.5,A-Inner*.5+Z*.871,.044);
+                    VenueBrace(Pearl,A-Inner*.5+Z*.871,B-Inner*.5+Z*.871,.047);
+                    VenueBrace(Metal,B-Inner*.5,B-Inner*.5+Z*.871,.044);
+                    Face(Metal,Edge-.088*Side,D-.035,H-.54,.088,.58);
+                }
+                const FVector Foot=Wall(Edge-.085*Side,Mouth-.38,Floor);
+                VenueBrace(Metal,Foot,Foot+Z*1.01,.048);
+                VenueBrace(Pearl,Foot+Z*1.01,Wall(Edge-.085*Side,Mouth,Floor+2.011),.047);
+                Face(Amber,Side*.85,Back-.06,Floor+1.83,.45,.045);
+            }
+            Face(Cherry,0.,Mouth-.07,Roof+.456,HalfDoor,.461);
+            Face(Navy,0.,Mouth-.085,Roof+.967,HalfDoor,.054);
+            // Give the section sign a real canopy with two recessed downlights.
+            Metal.Quad(Wall(-HalfDoor,Mouth-.07,Roof),Wall(HalfDoor,Mouth-.07,Roof),
+                       Wall(HalfDoor,Mouth+2.98,Roof+.011),Wall(-HalfDoor,Mouth+2.98,Roof+.011),-Z);
+            for(double Side:{-1.,1.}) {
+                const FVector C=Wall(.91*Side,Mouth+.45,Roof-.047),A=X*.324,B=Y*.14;
+                Pearl.Quad(C-A-B,C+A-B,C+A+B,C-A+B,-Z);
+                const FVector Toe=Wall(HalfDoor*Side,Mouth-.07,Roof);
+                Metal.Quad(Toe,Toe+Z*.917,Toe+Z*.917-Y*3.041,Toe-Y*3.041,-X*Side);
+            }
+            const double Level=Roof+.917;
+            Metal.Quad(Wall(-HalfDoor,Mouth-.07,Level),Wall(HalfDoor,Mouth-.07,Level),
+                       Wall(HalfDoor,Mouth+2.96,Level),Wall(-HalfDoor,Mouth+2.96,Level),Z);
+            // White seven-segment digits, viewed from the pit wall.
+            constexpr int32 Digits[]={63,6,91,79,102,109,125,7,127,111};
+            for(int32 I=0;I<2;++I) {
+                const int32 Mask=Digits[(Bay/2)/(I?1:10)%10];
+                for(int32 K=0;K<7;++K)if(Mask & (1<<K)) {
+                    constexpr double U[]={0,-1,-1,0,1,1,0}, V[]={2,1,-1,-2,-1,1,0};
+                    const bool Bar=K==0 || K==3 || K==6;
+                    Face(Pearl,(I?-.241:.241)+U[K]*.143,Mouth-.113,
+                         Roof+.452+V[K]*.144,Bar?.127:.036,Bar?.036:.121);
+                }
+            }
+            for(double Side:{-1.,1.}) {
+                Face(Amber,Side*1.22,Mouth-.114,Roof+.451,.436,.042);
+                Face(Pearl,Side*1.22,Mouth-.114,Roof+.313,.436,.02);
+            }
+        }
+    }
+
+    // Six return flights connect the four levels. The 16 switchbacks
+    // stand outside the main columns, clear of the two bridge drums.
+    void Stairs(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
+                FSurface& Metal,FSurface& Crystal)
+    {
+        const FVector Z=FVector::UpVector;
+        for(int32 Block=0;Block<16;++Block) {
+            const auto P=Circuit.at(StairStation(Block));
+            const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            const FVector Y(-X.Y,X.X,0.);
+            const FVector Base=At(P,-57.1,.086);
+            constexpr double Run=5.44,Rise=(Floor-.086)/6.;
+            for(double End:{-1.,1.})for(double Edge:{-1.,1.}) {
+                const FVector Post=Base+X*(End*4.23)+Y*(Edge*1.647);
+                VenueBrace(Navy,Post-Z*1.18,Post+Z*(6.*Rise+1.11),.126);
+            }
+            for(int32 FloorIndex=0;FloorIndex<=6;++FloorIndex) {
+                const double Sign=FloorIndex%2 ? -1. : 1.;
+                const FVector Start=Base+Z*(FloorIndex*Rise)-X*(Sign*Run*.5);
+                const FVector Landing=Start-X*(Sign*.793);
+                Metal.Box(Landing-Z*.117,{.794,1.687,.116},P.yaw);
+                // Every other landing returns to an access door. Support the
+                // landing off the two outside posts, with an exposed parapet.
+                if(FloorIndex%2==0) {
+                    Metal.Box(Landing+Y*4.501-Z*.117,{.794,2.82,.116},P.yaw);
+                    for(double Edge:{-1.,1.}) {
+                        const FVector L=Landing+X*(Edge*.751);
+                        VenueBrace(Navy,L+Y*1.63+Z,L+Y*7.34+Z,.059);
+                        VenueBrace(Navy,L+Y*4.45,L+Y*4.45+Z,.059);
+                    }
+                }
+                const FVector C=Landing-X*(.765*Sign);
+                VenueBrace(Pearl,C-Y*1.664+Z,C+Y*1.664+Z,.068);
+                if(FloorIndex==6)continue;
+                const FVector Foot=Start-Y*(Sign*.84);
+                const FVector Step=X*(Run*Sign/16.);
+                const FVector Riser=Z*(Rise/16.);
+                const FVector Width=Y*.786;
+                for(int32 I=0;I<16;++I) {
+                    const FVector A=Foot+(Step+Riser)*I, B=A+Riser;
+                    Metal.Quad(A-Width,A+Width,B+Width,B-Width,-X*Sign);
+                    Pearl.Quad(B-Width,B+Width,B+Step+Width,B+Step-Width,Z);
+                }
+                const FVector Head=Foot+Step*16.+Z*Rise;
+                Navy.Quad(Foot-Width,Foot+Width,Head+Width,Head-Width,-Z);
+                for(double Side:{-1.,1.}) {
+                    const FVector A=Foot+Width*Side,B=Head+Width*Side;
+                    Crystal.Quad(A,B,B+Z*.995,A+Z*.995,Y*Side);
+                    VenueBrace(Metal,A,B,.089);
+                    VenueBrace(Pearl,A+Z,B+Z,.056);
+                }
+            }
+        }
+    }
+}

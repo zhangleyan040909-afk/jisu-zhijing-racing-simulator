@@ -48,6 +48,23 @@ namespace ShanghaiGalleries
                 for(double S:{-1.,1.})
                 {
                     const FVector Out=X*S;
+                    // A continuous folded sill wraps the bridge nose. It is
+                    // split under the city mark, keeping the red fascia clear.
+                    if(S>0. || I<27 || I>=41) {
+                        const FVector L=Rib(T0,.94*S,29.05),R=Rib(T1,.94*S,29.05);
+                        const FVector Lip=Out*.73-Z*.071, Edge=Z*.248;
+                        Navy.Quad(L,R,R+Lip,L+Lip,-Z);
+                        Pearl.Quad(L+Lip,R+Lip,R+Lip+Edge,L+Lip+Edge,Out);
+                        Aluminium.Quad(L+Lip+Edge,R+Lip+Edge,R+Edge,L+Edge,Z);
+                    }
+                    // Triangulated spandrels and sloping glass fins anchor the
+                    // opening to the changing curvature at both ends.
+                    if(I%2==0) {
+                        const FVector A=Rib(T0,.974*S,31.65),B=Rib(T1,.98*S,34.12);
+                        const FVector Offset=Out*.324;
+                        Aluminium.Quad(A,B,B+Offset,A+Offset,Y);
+                        Pearl.Quad(A+Offset,B+Offset,B+Offset+Y*.106,A+Offset+Y*.106,Out);
+                    }
                     for(double H:{31.56,34.43})
                     {
                         const double D=H<32.?.975:.993;
