@@ -1,8 +1,8 @@
-# 上海 · 极速之境
+# 急速之境-赛车模拟器
 
-上海国际赛车场单人方程式模拟器，开发平台为 Windows x64 和 Unreal Engine 5.9。
+《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
 
-**UE v6.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [私有发行版](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v6.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v6.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v6.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
 
 **键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 再按 Enter 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。S 制动会随轴荷和抓地逐步调压。F3 进入摄影模式，F4 切换围场、水上会所、主直道和本车，F5 查看左前制动、左后制动和整车，F6 轮换侧箱、主看台外墙、顶棚与前排，F9 保存，F3 或 Esc 返回。
 

@@ -2,9 +2,9 @@
 
 片头保留「晨印」的落印与清晨，赛事选车、计时和发车使用「切线」。车库按 **0** 重播，按 **A / D** 选车，**6** 选择序章，**Enter** 开始登车。工程师呼叫后按 **T** 回复，**W** 驶离。空格可跳过当前片段。
 
-[打开双版本实机对照页](FirstLight.html) · [三车结构](Scale.html) · [驾驶测试](DriveLab.html) · [5.0 私有下载](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v5.0.0)
+[打开双版本实机对照页](FirstLight.html) · [三车结构](Scale.html) · [驾驶测试](DriveLab.html) · [5.0 下载](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v5.0.0)
 
-本页截图来自 UE 开场集成样板，使用五个分支的代码和新版车漆、地面材质，在最终轮刹和全赛道细节合入前拍摄。可下载仓库后离线打开 FirstLight.html，选择机位并拖动滑块。在私有发行页查看合成后的序章视频。
+本页截图来自 UE 开场集成样板，使用五个分支的代码和新版车漆、地面材质，在最终轮刹和全赛道细节合入前拍摄。可下载仓库后离线打开 FirstLight.html，选择机位并拖动滑块。在发行页查看合成后的序章视频。
 
 ![车库内的四位技师](Checks/v5-opening/Crew.jpg)
 
@@ -40,12 +40,12 @@
 
 ## 两份声音演示
 
-- `Garage-5.0.mp4` 为 49.5 秒的 1920 × 1080 演示，画面用 [4edf8a3](https://github.com/zhangleyan040909-afk/project-shanghai/tree/4edf8a3) 的 UE 环境按每秒 24 帧采集。选车停留 3 秒。第 25 秒开始拆毯，第 30.5 秒靠近 Halo，第 41 秒开始电台确认。音轨由游戏混音器离线输出，其中最后 204 帧按同一次采集记录的转速、油门、车速与四个轮子的状态驱动。
+- `Garage-5.0.mp4` 为 49.5 秒的 1920 × 1080 演示，画面用 [4edf8a3](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/4edf8a3) 的 UE 环境按每秒 24 帧采集。选车停留 3 秒。第 25 秒开始拆毯，第 30.5 秒靠近 Halo，第 41 秒开始电台确认。音轨由游戏混音器离线输出，其中最后 204 帧按同一次采集记录的转速、油门、车速与四个轮子的状态驱动。
 - `Three-Engines.wav` 依次播放红牛、梅赛德斯与法拉利的程序声，每车 8 秒。同一组离线测试输入覆盖加速、升挡、抬油、制动和左前轮抱死。可使用耳机听取左右定位。
 
 ## 验收说明
 
-- [开场与场地分支初版](https://github.com/zhangleyan040909-afk/project-shanghai/tree/150a0bd12b2b3a5b64352091a148a86261e5d528)运行了 32 组独立 MSVC 测试。在首轮画面中发现了近裁切，调整后又按眼点间隙细调抬脚与仰身时序，复跑 IngressTests。全项目测试数以最终发行验收为准。
+- [开场与场地分支初版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/150a0bd12b2b3a5b64352091a148a86261e5d528)运行了 32 组独立 MSVC 测试。在首轮画面中发现了近裁切，调整后又按眼点间隙细调抬脚与仰身时序，复跑 IngressTests。全项目测试数以最终发行验收为准。
 - 检查 567 个进气唇点、843 个襟翼站位、48 个轮锁截面、12,655 个幕墙采样和 511,832 个枝簇样本。声音独立测试校验了左右定位、失去载荷、收油及方向盘接合。
 - 运行 `Tools/ReviewOpening.ps1` 会采集 32 张画面，检查三车铭牌、两套标识、跳过、重播、电台、放行及发车。六个新增登车节点还需通过画面去重。视觉审查另外检查了腿部遮挡、轮胎与保温毯的位置和手臂支撑。
 - 实际采用程序化模型、关节运动与简化布面动力学。安全带锁扣保留静态几何，扣合通过声音表现。未使用真人动捕、全身软组织解算或原厂 CAD。声音以程序合成和项目现有电台为主，未以实车录音标定。
