@@ -186,12 +186,12 @@ struct FPortrait
             // Low ridges flow from the off-centre part to a broken hairline.
             // Each lock follows the crown instead of protruding straight out.
             const double Sweep=Style%2?1.:-1.;
-            for(int32 I=-10;I<10;++I){
+            for(int32 I=-8;I<8;++I){
                 auto Fringe=[&](int32 K,double T){
                     const double L=I+.62*K;
                     const double Wave=FMath::Sin(I*8.51+.79*Style);
                     const double Wind=Sweep*(.47+.062*Wave)*FMath::Sin(T*1.94);
-                    const double A=L*.117+Wind+.033*FMath::Sin(7.*T+I);
+                    const double A=L*.131+Wind+.033*FMath::Sin(7.*T+I);
                     const double End=.136+.016*FMath::Cos(A*2.13)
                         -.018*FMath::Sin(A*3.6+Sweep*1.1)+.007*Wave+.004*FMath::Abs(double(K));
                     const double H=.224+Lift+T*(End-.224-Lift);
