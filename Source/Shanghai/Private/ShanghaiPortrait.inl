@@ -175,7 +175,7 @@ struct FPortrait
             for(double Sign:{-1.,1.})for(int32 J=0;J<12;++J){
                 auto Lock=[&](double U,double T){
                     const double A=.48+U*.125-.12*T+.08*FMath::Sin(2.*T+Sign);
-                    const double Length=.046+.027*FMath::Sin(.54*U)+.009*FMath::Cos(J+Style);
+                    const double Length=.046+.027*FMath::Sin(.54*U)+.009*FMath::Cos(double(J+Style));
                     const double Depth=1.-.027*T;
                     return P(Sign*.094*FMath::Sin(A)*Depth,.111*FMath::Cos(A)*Depth-.005,.169-T*Length);
                 };
