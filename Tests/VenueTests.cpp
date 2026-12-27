@@ -206,6 +206,7 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
 #include "TrackDetailChecks.inl"
 #include "TribuneChecks.inl"
 #include "ArchitectureChecks.inl"
+#include "StartLineChecks.inl"
 #include "LotusChecks.inl"
 }
 
@@ -214,6 +215,7 @@ int main(){
     CheckTrackDetail(circuit);
     CheckTribune(circuit);
     CheckPitArchitecture(circuit);
+    CheckStartLine(circuit);
     CheckLotus(circuit);
     CheckMarshals();
     // Gate all thirteen head turns and both stand orientations independently
