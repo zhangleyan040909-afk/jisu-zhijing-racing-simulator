@@ -4,7 +4,7 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
 {
     FSurface shell,deck,blocks;
     AddLandmarks(circuit,blocks,blocks,blocks,blocks,blocks);
-    int workshops=0,recesses=0,shutters=0;
+    int workshops=0,recesses=0,shutters=0,studios=0;
     for(int bay=0;bay<31;++bay) {
         const auto p=circuit.at(-221.+13.*bay);
         const FVector x(std::cos(p.yaw),std::sin(p.yaw),0.);
@@ -29,6 +29,12 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
             if(live){
                 require(!hit(18.,31.9),"active team's route obstructed");
                 ++workshops;
+            } else if(bay==ShanghaiPitShell::StudioBay) {
+                for(double u:{-1.74,0.,1.74}) {
+                    require(!hit(18.,31.61,u),"studio still has a false back or shutter");
+                    require(hit(31.61,31.7,u),"missing studio rear wall");
+                }
+                ++studios;
             } else if(hit(20.18,20.75)) {
                 ++shutters;
             } else {
@@ -40,7 +46,7 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
             }
         }
     }
-    require(workshops==6 && recesses==14 && shutters==42,"open workshops and closed shutters");
+    require(workshops==6 && recesses==13 && studios==2 && shutters==41,"open workshops and closed shutters");
     for(const auto* layer:{&deck,&shell}) {
         for(int i=0;i<layer->Positions.Num();i+=4) {
             const auto* v=layer->Positions.data()+i;
@@ -56,8 +62,8 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
             }
         }
     }
-    std::printf("Pit elevation %d clear team modules, %d recessed service rooms, %d closed shutters, %d deck quads\n",
-                workshops,recesses,shutters,deck.emittedQuads);
+    std::printf("Pit elevation %d clear team modules, %d recessed service rooms, %d full-depth studios, %d closed shutters, %d deck quads\n",
+                workshops,recesses,studios,shutters,deck.emittedQuads);
     // Include the 31 gallery modules from the indexed Blender export.
     require(deck.emittedQuads>3000 && deck.emittedQuads<=15500,"pit deck detail budget");
 }

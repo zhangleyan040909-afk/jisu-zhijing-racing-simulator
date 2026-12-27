@@ -13,6 +13,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Components/RectLightComponent.h"
 
 namespace ShanghaiMesh
 {
