@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -70,6 +71,10 @@ public:
         }
 
         curves.reserve(Count);
+        // The knots are immutable. Split contiguous runs in two so every
+        // wheel on every car can reuse a small read-only spatial index.
+        bounds.reserve(256);
+        buildBounds(0,Count);
         for (std::size_t i = 0; i < Count; ++i) {
             const V p = points[i], q = points[(i + 1) % Count];
             curves.emplace_back(p, q, (q - points[(i + Count - 1) % Count]) * 0.5,
@@ -92,15 +97,62 @@ public:
         const V query{x, y};
         std::size_t nearest = 0;
         double best = (points[0] - query).dot(points[0] - query);
-        for (std::size_t i = 1; i < Count; ++i) {
-            const V r = points[i] - query;
-            const double dist = r.dot(r);
-            if (dist < best) {
-                nearest = i;
-                best = dist;
-            }
-        }
+        search(0,query,nearest,best);
+        return refine(query,nearest,best);
+    }
 
+private:
+    friend struct CircuitProjectionAudit;
+    struct Bounds {
+        V lo,hi;
+        std::size_t first,end,right;
+        double distance2(V p) const {
+            const double dx=p.x-std::clamp(p.x,lo.x,hi.x);
+            const double dy=p.y-std::clamp(p.y,lo.y,hi.y);
+            return dx*dx+dy*dy;
+        }
+    };
+    std::vector<Bounds> bounds;
+    std::size_t buildBounds(std::size_t first,std::size_t end) {
+        const auto node=bounds.size();
+        Bounds box{points[first],points[first],first,end,0};
+        for(auto i=first+1;i<end;++i) {
+            box.lo.x=(std::min)(box.lo.x,points[i].x);
+            box.lo.y=(std::min)(box.lo.y,points[i].y);
+            box.hi.x=(std::max)(box.hi.x,points[i].x);
+            box.hi.y=(std::max)(box.hi.y,points[i].y);
+        }
+        bounds.push_back(box);
+        if(end-first>16) {
+            const auto mid=(first+end)/2;
+            buildBounds(first,mid);
+            const auto right=buildBounds(mid,end);
+            bounds[node].right=right;
+        }
+        return node;
+    }
+    void search(std::size_t node,V query,std::size_t& nearest,double& best) const {
+        const Bounds& box=bounds[node];
+        if(!box.right) {
+            for(auto i=box.first;i<box.end;++i) {
+                const V r=points[i]-query;
+                const double d=r.dot(r);
+                // Match the ascending linear scan even at a tied seam.
+                if(d<best || (d==best && i<nearest)){nearest=i;best=d;}
+            }
+            return;
+        }
+        const auto left=node+1,right=box.right;
+        const double a=bounds[left].distance2(query), b=bounds[right].distance2(query);
+        // Visit the closer bounds first. Check the other side against the
+        // updated distance, including ties and a guard for floating point.
+        const auto visit=[&](std::size_t n,double d){
+            if(d<=best+1.e-12*(1.+best))search(n,query,nearest,best);
+        };
+        if(a<=b){visit(left,a);visit(right,b);}
+        else {visit(right,b);visit(left,a);}
+    }
+    Projection refine(V query,std::size_t nearest,double best) const {
         // Refine on both sides of the nearest sample. Minimise squared distance
         // on the same cubics used by at(), not the straight chords between knots.
         std::size_t index = nearest;
@@ -133,7 +185,6 @@ public:
                 (tangent.x * error.y - tangent.y * error.x) / tangent.norm()};
     }
 
-private:
     static constexpr std::size_t Count = 1817;
     static constexpr double Step = Length / Count;
     std::vector<V> points;
