@@ -226,7 +226,11 @@ if(Layer>.5 && Layer<1.5)
             float patches=smoothstep(.14,.46,.8*bank+regrowth+.39*tufts);
             c*=float3(.86,.95,.94)*(1.+.101*swath+.29*regrowth+.23*crown);
             c=lerp(c,float3(.132,.112,.049)*(1.+.41*tufts+.19*blades),patches*.59);
-            r+=.036*swath-.07*patches;
+            float stem=n.Grain(float2(q.x*.74,q.y*.157)+.35*tufts)*saturate(1.21-.24*px);
+            float sage=n.Grain(float2(p.x*.003,p.y*.0017)+.47*regrowth);
+            c*=float3(.93,.952,1.09)*(1.+.38*stem+.22*sage);
+            c+=float3(.024,.022,.009)*smoothstep(.27,.56,stem+.47*blades+.17*tufts);
+            r+=.036*swath-.07*patches+.08*stem;
         }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.
@@ -257,6 +261,16 @@ if(Layer>.5 && Layer<1.5)
         float tone=1.+.16*wear+.18*binder+.22*turn+.28*score;
         c*=tone*lerp(float3(.64,.65,.69),float3(.96,.94,.92),track);
         r=clamp(r+.08*wear-.17*track+.16*score+.07*turn,.25,.78);
+    }
+    else if(Layer>.03 && Layer<.05) {
+        float2 wood=RoadFrame*100.;
+        float knots=n.Grain(wood*.079);
+        float bark=n.Grain(float2(wood.x*.86+knots*.56,wood.y*.091));
+        float ridges=n.Grain(wood*float2(.21,.015)+.46*knots);
+        c*=1.+.59*ridges+.42*bark*saturate(1.4-.12*px)+.21*knots;
+        c+=float3(.029,.033,.009)*smoothstep(.28,.52,knots+.21*ridges);
+        r-=.17*RainAmount;
+        c*=1.-.23*RainAmount;
     }
     else if(Layer>.05 && Layer<.39) {
         float variation=n.Grain(q*.0032);
@@ -639,3 +653,40 @@ return Motion.y*float3(.75*sin(beat),.52*cos(beat*.86),.39*sin(beat*1.85))
     output(motion,'WORLD_POSITION_OFFSET')
     save()
 supporters()
+
+def blade_shader():
+    global mat
+    if u.EditorAssetLibrary.does_asset_exist(directory+'/M_GrassBlade'):
+        return
+    create('M_GrassBlade',u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    mat.set_editor_property('two_sided',True)
+    colour=node('VertexColor',-1270,-350)
+    output(colour,'BASE_COLOR')
+    gain=node('Multiply',-820,-240,const_b=.72)
+    assert m.connect_material_expressions(colour,'',gain,'A')
+    output(gain,'SUBSURFACE_COLOR')
+    output(scalar('Roughness',.836,140),'ROUGHNESS')
+    output(scalar('Specular',.173,310),'SPECULAR')
+    # Use the upward growth normal on both sides of the thin blade.
+    sign=node('TwoSidedSign',-1360,544)
+    axis=node('Constant3Vector',-1360,718,constant=u.LinearColor(0.,0.,1.,1.))
+    direction=node('Multiply',-650,586)
+    assert m.connect_material_expressions(axis,'',direction,'A')
+    assert m.connect_material_expressions(sign,'',direction,'B')
+    output(direction,'NORMAL')
+    pins=[]
+    wires={'Sway':node('TextureCoordinate',-1340,984,coordinate_index=1),
+           'T':node('Time',-1340,1208)}
+    for key in wires:
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name',key)
+        pins.append(pin)
+    flex=node('Custom',-690,1080,inputs=pins,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
+        code="""float p=Sway.x+T*2.27;
+return float3(sin(p)+.16*cos(2.6*p),.33*cos(p*1.32),.05*sin(2.*p))*Sway.y;""")
+    for key,src in wires.items():
+        assert m.connect_material_expressions(src,'',flex,key)
+    output(flex,'WORLD_POSITION_OFFSET')
+    save()
+
+blade_shader()

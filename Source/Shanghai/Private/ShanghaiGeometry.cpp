@@ -138,7 +138,7 @@ namespace ShanghaiMesh
             TArray<FVector2D> FacadeUV;
             // Project the long axis of a vertical face against its height.
             // Limit magnitudes for the half floats used by the mesh proxy.
-            if (Layer>.05f && Layer<.39f)
+            if (Layer>.03f && Layer<.39f)
             {
                 FacadeUV.Reserve(Positions.Num());
                 for(int32 I=0; I<Positions.Num(); ++I)
@@ -240,10 +240,10 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         Graphite.Box(At(Control,Right,3.6),{.34,.34,3.6},Control.yaw);
     Graphite.Box(At(Control,4.5,7.4),{.54,16,.62},Control.yaw);
     Teal.Box(At(Control,4.5,6.8),{.56,16,.065},Control.yaw);
-    FSurface Foliage, LeafShade, LeafLight;
+    FSurface Foliage, LeafShade, LeafLight, Bark;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
     FCanopyMesh Crown,Verge;
-    AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,[&](const FVector& Base,double H,double W,double Seed,double Range){
+    AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,Bark,[&](const FVector& Base,double H,double W,double Seed,double Range){
         Crown.Tree(Base,H,W,Seed,Range);
     },[&](const FVector& Base,double H,double W,double Phase,double Tone){
         const FVector Face=FVector(-Base.X,303.-Base.Y,0.).GetSafeNormal();
@@ -299,6 +299,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     TrackLayers.Turf.Upload(Pavement,15,Paint,{.048f,.098f,.024f},4.f,.9f);
     LeafShade.Upload(Pavement,16,Paint,{.013f,.036f,.017f},4.32f,.81f);
     LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
+    Bark.Upload(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
     AddVenue(Circuit,Pavement,Paint);
 }
 

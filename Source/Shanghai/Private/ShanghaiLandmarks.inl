@@ -375,10 +375,27 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
     }
 }
 
+// Leaning segmented stems and tapered forks. Use the ground skirt below
+// the sloping bank to prevent daylight appearing under the root.
+void Sapwood(FSurface& Bark,FVector A,FVector B,double Root,double End,double Seed,int32 Facets)
+{
+    const FVector Axis=(B-A).GetSafeNormal();
+    const FVector Across=FVector::CrossProduct(Axis,FVector(1.,0.,0.)).GetSafeNormal();
+    const FVector Other=FVector::CrossProduct(Axis,Across);
+    auto Radius=[&](int32 I){
+        const double R=Seed+2.*UE_DOUBLE_PI*I/Facets;
+        return Across*FMath::Cos(R)+Other*FMath::Sin(R);
+    };
+    for(int32 I=0;I<Facets;++I){
+        const FVector U=Radius(I),V=Radius(I+1);
+        Bark.Quad(A+U*Root,A+V*Root,B+V*End,B+U*End,U+V);
+    }
+}
+
 struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
 template<class Emit=FNoBranches,class EmitCrown=FNoBranches>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
-              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{})
+              FSurface& LeafShade, FSurface& LeafLight, FSurface& Bark, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -403,9 +420,17 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         // Recess the opaque leaf mass behind the individually cut branches.
         const double H=Size*(Narrow?.822:.784);
         const double Spread=Radius*(Narrow?.54:.503);
-        const double Top = Base.Z+H*.67;
-        Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
+        const FVector Elbow=Base+Branch*.17+FVector(0.,0.,H*.32);
+        const double Stub=.135+.052*FMath::Cos(P*.67);
+        Sapwood(Bark,{Base.X,Base.Y,-7.},Elbow,Stub*1.98,Stub,P,7);
+        Sapwood(Bark,Elbow,Base+FVector(0,0,H*.72),Stub,Stub*.35,P,7);
+        if(D<90.)for(double Side:{-1.,1.}){
+            const FVector Limb=Elbow+Branch*(Side*.72)+FVector(0.,0.,H*.193);
+            Sapwood(Bark,Elbow,Limb,Stub*.69,Stub*.42,P,5);
+            Sapwood(Bark,Limb,Limb+Branch*(Side*.61)+FVector(0,0,H*.152),
+                    Stub*.42,Stub*.19,P,4);
+        }
         AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
                      {Spread,.92*Spread,H*.305},P,false,D<105.);
         AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.67),
@@ -434,7 +459,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         {
             // Uneven sunlit crown, broken outer contour and a shaded fork.
             const FVector Fork=Base+FVector(0,0,H*.39);
-            VenueBrace(Graphite,Fork,Fork+Branch+FVector(0,0,H*.23),.084);
+            Sapwood(Bark,Fork+Branch*.135,Fork+Branch+FVector(0,0,H*.23),.072,.031,P,4);
             const FVector Tuft(-Branch.Y,Branch.X,H*.71);
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Tuft,
                 {Spread*.69,Spread*.68,H*.226},P+.35);
@@ -525,7 +550,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             if(FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<62.)continue;
             const double H=7.9+2.22*FMath::Cos(P)+.85*FMath::Sin(3.*P);
             const double R=H*(I%4==0?.24:.38);
-            Graphite.Box({Base.X,Base.Y,(Base.Z+H*.69-7.6)*.5},{.14,.14,(Base.Z+H*.69+7.6)*.5},P);
+            Sapwood(Bark,{Base.X,Base.Y,-7.6},Base+FVector(.16,.12,H*.69),.236,.085,P,6);
             AddLeafClump(I%3?Foliage:LeafLight,Base+FVector(0.,0.,H*.64),{R*.59,R*.66,H*.31},P);
             AddLeafClump(LeafShade,Base+FVector(R*.29,R*.12,H*.54),{R*.54,R*.5,H*.27},P+.35);
             Decorate(Base,H,R,P,86.);

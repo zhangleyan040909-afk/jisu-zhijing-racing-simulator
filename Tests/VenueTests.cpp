@@ -287,7 +287,9 @@ int main(){
     AddDistanceBoards(circuit,white,red,steel);
     AddBanks(circuit,grass,layers.Turf);
     AddLandmarks(circuit,white,red,teal,steel,glass);
-    AddTrees(circuit,steel,foliage,shade,light);
+    FSurface bark;
+    AddTrees(circuit,steel,foliage,shade,light,bark);
+    require(bark.emittedQuads>12000 && bark.emittedQuads<24000,"missing woody branches");
     AddVenue(circuit,nullptr,nullptr);
     require(uploaded[34]>30000,"articulated crowd");
     for(int slot=18;slot<=31;++slot)require(uploaded[slot]>0,"missing material or start lamp");
@@ -323,8 +325,9 @@ int main(){
     constexpr int detailedFans=216000;
     // Recessed workshops, spatial trusses, lantern collars and tower crowns.
     constexpr int architecture=80000;
-    require(vertices<1812434+detailedFans+architecture+portraitVertices &&
-            triangles<1306722+183000+architecture/2+portraitTriangles,"venue geometry budget exceeded");
+    constexpr int branches=63600;
+    require(vertices<1812434+detailedFans+architecture+portraitVertices+branches &&
+            triangles<1306722+183000+architecture/2+portraitTriangles+branches/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
