@@ -275,10 +275,15 @@ struct Vehicle {
         const double base=setup.aeroLift*speed*speed;
         double torque=0.;
         const auto pair=[&](double height,double split) {
-            const double left=.5*base*split*factor(height+arm*body.lean);
-            const double right=.5*base*split*factor(height-arm*body.lean);
-            torque+=arm*(right-left);
-            return left+right;
+            // Equal gaps share one pressure value. Subtract pressure
+            // factors before scaling to avoid a one-sided contracted
+            // multiply leaking a fictitious roll moment into a straight.
+            const double halfLoad=.5*base*split;
+            const double left=factor(height+arm*body.lean);
+            if(body.lean==0.)return 2.*halfLoad*left;
+            const double right=factor(height-arm*body.lean);
+            torque+=arm*halfLoad*(right-left);
+            return halfLoad*(left+right);
         };
         frontDownforce=pair(nose,setup.frontAeroShare);
         const double rear=pair(tail,1.-setup.frontAeroShare);

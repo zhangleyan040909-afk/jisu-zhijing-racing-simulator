@@ -25,11 +25,10 @@ void rig(int setup) {
     check(cfg.damping(.8)<8.*cfg.damping(.1),"digressive compression damping");
     v.speed=60.;
     v.body.heave=.014;
-    // Last-bit differences in left/right products can survive subtraction
-    // with contracted multiplies. Apply the same N m bound as the mirror test.
+    // An exactly level platform must produce a bit-exact neutral moment.
     const double level=v.groundEffect({});
     std::printf("setup %d neutral roll torque %.12g N m\n",setup,level);
-    check(std::abs(level)<1.e-10,"level car has no aero roll couple");
+    check(level==0.,"level car has no aero roll couple");
     const double neutral=v.downforce;
     auto fraction=[&](){return v.frontDownforce/v.downforce;};
     check(std::abs(fraction()-cfg.frontAeroShare)<1.e-12,"level aero split");
@@ -43,7 +42,7 @@ void rig(int setup) {
     const double closed=v.downforce, front=v.frontDownforce;
     v.drsOpen=true;
     v.groundEffect({});
-    check(std::abs(v.frontDownforce-front)<1.e-10 && v.downforce<closed && v.downforce>front,
+    check(v.frontDownforce==front && v.downforce<closed && v.downforce>front,
           "wing only acts on rear contribution");
     v.drsOpen=false;
     v.body.dive=0.;
