@@ -85,6 +85,10 @@ struct GroundForces {
     double wetness = 0.;
     std::array<double,4> filmCorrection{};
     double film(int i) const {return std::clamp(wetness+filmCorrection[i],0.,1.);}
+    std::array<double,4> gravelCover{}, grassCover{};
+    static constexpr std::array<double,3> skidStations{{.68,-.295,-1.27}}; // m along plank
+    std::array<double,3> skidRise{}; // m above the bed plane at the sliders
+    bool hasSkidSamples=false;
     double normalAccel = 0.; // upward road-bed acceleration, m/s^2
     std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
@@ -117,6 +121,8 @@ struct Vehicle {
     double ersPower = 0;            // kW at the axle, negative on regeneration
     double floorHeight = .044;      // m
     double floorContact = 0., floorDrag = 0.; // 0..1 skid block compression, N
+    double skidWatts=0., skidX=0.; // dissipated W, dominant slider x (m)
+    double skidLoad=0., skidPitch=0., skidSide=0., skidYaw=0.; // N, Nm, N, Nm
     bool drsOpen = false;
     double diffTorque = 0.;        // N m, positive when RR transfers to RL
 
@@ -184,6 +190,8 @@ struct Vehicle {
         const double brakeTransfer=-cfg.mass*contactAccel*cfg.cgHeight/length;
         const double overturn=-cfg.mass*lateralAccel*cfg.cgHeight;
         double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
+        auto bump=road.bump;
+        for(int i=0;i<4;++i)bump[i]-=.0014*wheels[i].flatAt(wheels[i].rollingAngle);
         double sum=0.;
         for(int axle=0;axle<2;++axle) {
             const bool front=axle==0;
@@ -194,7 +202,7 @@ struct Vehicle {
             const double directRoll=overturn*cfg.rollBypass*
                 (front?cfg.frontRollShare:1.-cfg.frontRollShare)/(2.*half);
             const int left=2*axle;
-            const double twist=road.bump[left]-road.bump[left+1]-2.*half*body.lean;
+            const double twist=bump[left]-bump[left+1]-2.*half*body.lean;
             const double bar=twist*(front?cfg.frontBar:cfg.rearBar);
             for(int k=0;k<2;++k) {
                 const int i=left+k;
@@ -203,13 +211,13 @@ struct Vehicle {
                 // Vertical geometry transfers a fraction of the moment
                 // directly at the hub. The rest passes through the springs.
                 const double base=staticLoad+directPitch+side*(directRoll-bar);
-                const double travel=body.travel(offsetX,offsetY)+road.bump[i];
-                const double slew=(road.bump[i]-wheel.lastBump)/dt;
+                const double travel=body.travel(offsetX,offsetY)+bump[i];
+                const double slew=(bump[i]-wheel.lastBump)/dt;
                 const double rate=body.velocity(offsetX,offsetY)+std::clamp(slew,-.85,.85);
                 const double stop=(std::max)(0.,travel-.032);
                 const double spring=cfg.spring*(front?1.:cfg.rearRate)*(travel+66.*stop*stop);
                 wheel.load=(std::max)(0.,base+spring+cfg.damping(rate));
-                wheel.lastBump=road.bump[i];
+                wheel.lastBump=bump[i];
             }
             const double axleLoad=wheels[left].load+wheels[left+1].load;
             sum+=axleLoad;
@@ -235,7 +243,7 @@ struct Vehicle {
             const double offsetY=(i%2==0?-.5:.5)*cfg.contactTrack(i<2);
             auto& wheel=wheels[i];
             wheel.bodyRate=body.velocity(offsetX,offsetY);
-            wheel.compression=std::clamp(body.travel(offsetX,offsetY)+road.bump[i],-.023,.042);
+            wheel.compression=std::clamp(body.travel(offsetX,offsetY)+bump[i],-.023,.042);
             // Preserve vertical force budget used by the planar tyre solver.
             // Redistribute the budget in proportion to compressive reactions.
             wheel.load=sum>1. ? wheel.load*totalLoad/sum :
@@ -247,7 +255,7 @@ struct Vehicle {
     // and rear axle equivalents. Their left/right imbalance acts in roll.
     // Heights use the body state at the start of this tick, not last tick's
     // compressed wheel travel. DRS removes load only from the rear.
-    double groundEffect(const GroundForces& road) {
+    double groundEffect(const GroundForces& road,double support=7848.) {
         // Short, one-sided kerbs rarely pass under the central skid strip.
         // Use the full mean for mild paired resurfacing and taper a split
         // kerb's influence as the across-track height difference increases.
@@ -262,10 +270,7 @@ struct Vehicle {
             return setup.staticFloor-body.travel(station,0.)-(rearRise+t*(frontRise-rearRise));
         };
         const double nose=centreGap(1.26),tail=centreGap(-1.07);
-        const double low=(std::min)(nose,tail);
         floorHeight=(std::max)(0.,.5*(nose+tail));
-        floorContact=std::clamp((.011-low)/.009,0.,1.);
-        floorDrag=550.*floorContact*floorContact*std::clamp(speed/5.,0.,1.);
 
         // Extra suction as the gap closes. Below 15 mm flow restriction
         // reduces suction. Map values are design parameters, not team CFD.
@@ -290,6 +295,35 @@ struct Vehicle {
         frontDownforce=pair(nose,setup.frontAeroShare);
         const double rear=pair(tail,1.-setup.frontAeroShare);
         downforce=frontDownforce+rear-(drsOpen?.10*base:0.);
+        // Three compliant skid blocks project 11 mm below the reference
+        // plane. Additional loaded-radius loss is relative to static sag.
+        // Synthetic flat rigs can omit the explicit centreline samples.
+        const double squash=std::clamp(downforce/4200000.,0.,.007);
+        const double available=(std::max)(0.,support+downforce);
+        const double mu=.32-.14*std::clamp(road.wetness,0.,1.);
+        skidWatts=skidX=skidLoad=skidPitch=skidSide=skidYaw=floorContact=floorDrag=0.;
+        double strongest=0.;
+        for(int i=0;i<3;++i) {
+            const double station=GroundForces::skidStations[i];
+            const double gap=road.hasSkidSamples ?
+                setup.staticFloor-body.travel(station,0.)-road.skidRise[i] : centreGap(station);
+            const double depth=.011+squash-gap;
+            if(depth<=0. || available<=0.)continue;
+            const double reaction=std::clamp(310000.*depth+1250.*body.velocity(station,0.),
+                                              0.,available*.14);
+            if(reaction<=0.)continue;
+            floorContact=(std::max)(floorContact,(std::min)(1.,depth/.006));
+            skidLoad+=reaction;
+            skidPitch+=reaction*station;
+            const double vy=lateralSpeed+station*yawRate;
+            const double drag=mu*reaction/(std::max)(1.,std::hypot(speed,vy));
+            floorDrag+=drag*speed;
+            skidSide-=drag*vy;
+            skidYaw-=drag*vy*station;
+            const double work=drag*(speed*speed+vy*vy);
+            skidWatts+=work;
+            if(work>strongest){strongest=work;skidX=station;}
+        }
         return torque;
     }
 
@@ -318,14 +352,16 @@ struct Vehicle {
         const auto& treadSpec=TyreSpec::get(compound);
 
         drsOpen = input.drs && !input.limiter && brake < .001 && water <= .10;
-        const double aeroMoment=groundEffect(ground);
         const double weight = cfg.mass * 9.81 / std::sqrt(1. + ground.uphill*ground.uphill
             + ground.riseRight*ground.riseRight);
         const double wheelbase = cfg.frontArm + cfg.rearArm;
         const double support=weight+cfg.mass*ground.normalAccel;
-        const double totalLoad = (std::max)(0.,support+downforce);
+        const double aeroMoment=groundEffect(ground,support);
+        // Remove the plank support and its pitch moment from the spring
+        // reactions. Only the remaining normal load can generate tyre grip.
+        const double totalLoad = (std::max)(0.,support+downforce-skidLoad);
         const double frontLoad = std::clamp(support * cfg.rearArm / wheelbase
-            + frontDownforce
+            + frontDownforce - (skidPitch+skidLoad*cfg.rearArm)/wheelbase
             - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
         suspension(weight,totalLoad,frontLoad,ground,aeroMoment);
 
@@ -341,6 +377,8 @@ struct Vehicle {
         // Side force acts behind the CG and damps high-speed yaw.
         double forceY = -1.5 * lateralSpeed * std::hypot(speed, lateralSpeed);
         double yawMoment = -0.82 * forceY, peakSlip = 0;
+        forceY+=skidSide;
+        yawMoment+=skidYaw;
         diffTorque=rearTransfer(engine+assist,decelRequest*(1.-cfg.frontBrakeShare));
         for (int i = 0; i < 4; ++i) {
             const bool front = i < 2;
@@ -360,6 +398,9 @@ struct Vehicle {
             const double loadFactor = wheel.loadSensitivity();
             // Only this footprint's water enters compound loss and cooling.
             const double localWater=ground.film(i);
+            wheel.waterFilm=localWater;
+            wheel.gravelCover=std::clamp(ground.gravelCover[i],0.,1.);
+            wheel.grassCover=std::clamp(ground.grassCover[i],0.,1.);
             const double wetGrip=treadSpec.waterScale(localWater,std::abs(forward));
             const double mu = cfg.peakMu * grip * wheel.tyreGrip(compound) * wetGrip;
             wheel.roadGrip=(std::max)(.01,ground.friction[i]);
@@ -383,7 +424,7 @@ struct Vehicle {
                     frictionWatts -= recovered;
                 }
             }
-            wheel.heat(frictionWatts, wheel.scrubWatts, speed, localWater, compound, dt);
+            wheel.heat(frictionWatts,wheel.scrubWatts,std::hypot(forward,across),localWater,compound,dt,side);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.

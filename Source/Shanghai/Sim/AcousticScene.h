@@ -41,6 +41,7 @@ struct AcousticScene {
     unsigned cursor=0;
     float walls=0.f, wallsTarget=0.f, water=0.f, waterTarget=0.f;
     float cab=0.f, cabTarget=0.f, dull=0.f, grind=0.f, buzz=0.f, hiss=0.f;
+    float skidEnvelope=0.f, skidFront=.5f;
     float effects=1.f, voice=1.f, ambience=1.f;
     std::uint32_t rng=0xa129caa3u;
 
@@ -81,7 +82,10 @@ struct AcousticScene {
         const float v=std::clamp(speed/85.f,0.f,1.f);
         // Water from the tyres vanishes at a stop. Both contact pairs
         // have an independent noise field and a small near-ear bias.
-        const float spray=water*(.075f*std::clamp(v*6.f,0.f,1.f)+.18f*v)*hiss+grind*v*(.47f*buzz+.052f*white);
+        skidEnvelope+=(grind-skidEnvelope)*(grind>skidEnvelope?.0065f:.00082f);
+        const float scrape=skidEnvelope*std::clamp(v*3.f,0.f,1.f)*
+            ((.42f-.13f*skidFront)*buzz+.137f*(hiss-buzz)+(.019f+.045f*skidFront)*(white-hiss));
+        const float spray=water*(.075f*std::clamp(v*6.f,0.f,1.f)+.18f*v)*hiss+scrape;
         rng=rng*1664525u+1013904223u;
         const float grain=static_cast<float>(rng>>8)/8388608.f-1.f;
         wake+=.193f*(grain-wake);

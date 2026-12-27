@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <vector>
 
@@ -36,6 +37,8 @@ namespace FMath {
     double Sqrt(double x){return std::sqrt(x);}
     double Atan2(double y,double x){return std::atan2(y,x);}
     int Min(int a,int b){return std::min(a,b);}
+    double Min(double a,double b){return std::min(a,b);}
+    double Max(double a,double b){return std::max(a,b);}
     double SmoothStep(double a,double b,double x){
         const double t=std::clamp((x-a)/(b-a),0.,1.);
         return t*t*(3.-2.*t);
@@ -44,12 +47,53 @@ namespace FMath {
 void require(bool ok,const char* why){
     if(!ok){std::fprintf(stderr,"Venue check failed: %s\n",why);std::exit(1);}
 }
-struct UProceduralMeshComponent {};
+// Match FRandomStream's unsigned wrap and 23-bit fraction, so the same
+// station seeds select the same deposits in the renderer and in this test.
+struct FRandomStream {
+    std::uint32_t seed;
+    explicit FRandomStream(int value){Initialize(value);}
+    void Initialize(int value){seed=static_cast<std::uint32_t>(value);}
+    float FRand(){
+        seed=seed*196314165u+907633515u;
+        return float(seed>>9)/8388608.f;
+    }
+    int RandRange(int low,int high){return low+int(FRand()*float(high-low+1));}
+};
+struct PavingStats {
+    int cells=0,stones=0,marbles=0,repairs=0,sections=0;
+} pavingStats;
+enum class ECollisionEnabled { NoCollision };
+struct UProceduralMeshComponent {
+    int sections=0,triangles=0;
+    bool attached=false,collision=true,nav=true,shadow=true;
+    float cull=0;
+    UProceduralMeshComponent* GetOwner(){return this;}
+    void SetupAttachment(UProceduralMeshComponent* road){attached=road && road!=this;}
+    void SetCollisionEnabled(ECollisionEnabled e){collision=e!=ECollisionEnabled::NoCollision;}
+    void SetCanEverAffectNavigation(bool value){nav=value;}
+    void SetCastShadow(bool value){shadow=value;}
+    void SetCullDistance(float value){cull=value;}
+    void RegisterComponent(){
+        require(attached && !collision && !nav && !shadow,"paving cell setup");
+        require(cull>=9000.f && cull<=15000.f,"paving cell culling distance in cm");
+        require(sections>0 && sections<=3 && triangles>0 && triangles<10000,"paving cell budget");
+        ++pavingStats.cells;
+        pavingStats.sections+=sections;
+    }
+};
+template<typename T> T* NewObject(UProceduralMeshComponent* owner){
+    // The production generator registers each cell before creating the next.
+    require(owner!=nullptr,"paving owner");
+    static T cell;
+    cell=T{};
+    return &cell;
+}
 struct UMaterialInterface {};
 struct FLinearColor {float r,g,b,a=1.f;};
 struct VecList : std::vector<FVector> {
     void Add(FVector v){push_back(v);}
     int Num()const{return static_cast<int>(size());}
+    bool IsEmpty()const{return empty();}
 };
 struct IndexList : std::vector<int> {
     void Append(std::initializer_list<int> x){insert(end(),x);}
@@ -61,6 +105,7 @@ struct FSurface {
     VecList Positions,Normals;
     IndexList Indices;
     int emittedQuads=0;
+    std::vector<int> quadStarts;
     int swatches=0;
     void Dress(FSurface& part,FVector waist,int style,FLinearColor tone) {
         require(tone.a>.15f && tone.a<.96f && style>=0,"invalid spectator colour");
@@ -72,12 +117,15 @@ struct FSurface {
         }
         for(auto n:part.Normals)Normals.Add(n);
         for(int i:part.Indices)Indices.push_back(base+i);
+        for(int i:part.quadStarts)quadStarts.push_back(base+i);
+        part.quadStarts.clear();
         emittedQuads+=part.emittedQuads;
         part.Indices.clear();part.Normals.clear();part.Positions.clear();part.emittedQuads=0;
     }
     void Quad(FVector a,FVector b,FVector c,FVector d,FVector outward) {
         ++quads;
         ++emittedQuads;
+        quadStarts.push_back(Positions.Num());
         for(auto v:{a,b,c,d}){
             require(std::isfinite(v.Size()) && v.Size()<6000.,"invalid vertex");
             Positions.push_back(v*100.);
@@ -97,6 +145,36 @@ struct FSurface {
             n=p+z*s;
             Quad(n-x-y,n+x-y,n+x+y,n-x+y,z*s);
         }
+    }
+    void CheckPavingQuads()const {
+        for(int i:quadStarts){
+            auto a=Positions[i],b=Positions[i+1],c=Positions[i+2],d=Positions[i+3];
+            const double first=FVector::CrossProduct(c-a,b-a).Z,second=FVector::CrossProduct(d-a,c-a).Z;
+            require(std::abs(first)>1.e-4 && std::abs(second)>1.e-4 && first*second>0.,
+                    "degenerate or folded pavement quad");
+        }
+    }
+    void Consume(UProceduralMeshComponent* cell,int slot,UMaterialInterface* paint,FLinearColor,
+                 float layer,float rough){
+        require(cell && paint && slot==cell->sections && (layer==1.f || layer==5.f) &&
+                rough>=.65f && rough<=1.f,"paving section or material");
+        require(Positions.size()==Normals.size(),"paving vertex normals");
+        CheckPavingQuads();
+        const int extra=Positions.Num()-4*emittedQuads;
+        require(extra>=0 && extra%5==0 && int(Indices.size())==12*(extra/5),"paving cap topology");
+        for(auto n:Normals)require(std::abs(n.Size()-1.)<1.e-6,"paving normal");
+        for(auto p:Positions)require(p.Size()<600000.,"invalid paving vertex");
+        for(int i:Indices)require(i>=0 && i<Positions.Num(),"paving vertex index");
+        for(size_t i=0;i<Indices.size();i+=3){
+            auto a=Positions[Indices[i]],b=Positions[Indices[i+1]],c=Positions[Indices[i+2]];
+            require(FVector::CrossProduct(c-a,b-a).Z>1.e-4,"degenerate or inverted paving cap");
+        }
+        if(layer==5.f)pavingStats.stones+=extra/5;
+        else pavingStats.marbles+=extra/5;
+        pavingStats.repairs+=emittedQuads;
+        cell->triangles+=2*emittedQuads+int(Indices.size()/3);
+        ++cell->sections;
+        *this=FSurface{};
     }
     void Upload(UProceduralMeshComponent*,int slot,UMaterialInterface*,FLinearColor,
                 float=0.f,float=.56f,float=0.f) const {
@@ -119,7 +197,11 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
     return {p.x-std::sin(p.yaw)*d,p.y+std::cos(p.yaw)*d,shsim::surfaceAt(p.station,d).z+h};
 }
 #include "../Source/Shanghai/Private/ShanghaiLandmarks.inl"
+#define TEXT(x) x
+#define UE_LOG(category,level,format,...) std::printf(format "\n",__VA_ARGS__)
 #include "../Source/Shanghai/Private/ShanghaiSurface.inl"
+#undef UE_LOG
+#undef TEXT
 #include "../Source/Shanghai/Private/ShanghaiVenue.inl"
 #include "TrackDetailChecks.inl"
 #include "TribuneChecks.inl"
@@ -271,7 +353,31 @@ int main(){
     quads=0;
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
     FTrackLayers layers;
-    AddTrackBed(circuit,grass,road,white,red,teal,layers);
+    UProceduralMeshComponent pavement;
+    UMaterialInterface paint;
+    AddTrackBed(circuit,grass,road,white,red,teal,layers,&pavement,&paint);
+    layers.Gravel.CheckPavingQuads();
+    layers.Apron.CheckPavingQuads();
+    require(layers.Gravel.emittedQuads>=16000 && layers.Gravel.emittedQuads<18000,"gravel bed budget");
+    require(pavingStats.cells==76 && pavingStats.sections<=130,"paving cell count or section budget");
+    require(pavingStats.stones>=20000 && pavingStats.stones<=23000,"physical gravel clast count");
+    require(pavingStats.marbles>=6000 && pavingStats.marbles<=7500,"off-line rubber cap count");
+    require(pavingStats.repairs>=420 && pavingStats.repairs<=500,"transverse repair strips");
+    const int pavingCaps=pavingStats.stones+pavingStats.marbles;
+    {
+        // Run the optional short-range tier separately from the static
+        // track accounting. The pool must never exceed nine 3-m cells.
+        const auto original=pavingStats;
+        PavingDetail::FBatch detail;
+        FSurface bed;
+        const auto a=circuit.at(4734.),b=circuit.at(4737.);
+        const PavingDetail::FPatch patch{At(a,-14.,0.),At(a,-19.,0.),At(b,-19.,0.),At(b,-14.,0.)};
+        detail.Trap(bed,patch,4734,3,-1,true);
+        require(bed.Positions.IsEmpty() && detail.Stones==1860,"near-field cap density without double bed");
+        detail.Flush(&pavement,&paint);
+        require(pavingStats.stones-original.stones==1860 && detail.Stones*9*4<=67000,"near gravel pool");
+        pavingStats=original;
+    }
     // The sink records A,B,C,D before the renderer flips the winding.
     // Recover the settlement term of each emitted corner, interpolate
     // on the A-C diagonal and compare to the exact four-wheel surface.
@@ -333,7 +439,7 @@ int main(){
     require(groundCorners>=97*97 && groundTriangles==96*96*2,"incomplete distant ground");
     const int priorScuff=layers.Scuff.Positions.Num();
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
-    require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or rubber fragments");
+    require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or tyre scuffs");
     FSurface net;
     AddTrackWalls(circuit,white,red,steel,layers.Rail,net);
     int expectedPanels=0;
@@ -381,9 +487,9 @@ int main(){
         foliageVertices+=layer->Positions.Num()-layer->emittedQuads*4;
         foliageTriangles+=static_cast<int>(triangles.size()/3);
     }
-    const int vertices=quads*4+foliageVertices+groundVertices+sharedStandVertices;
+    const int vertices=quads*4+foliageVertices+groundVertices+sharedStandVertices+pavingCaps*5;
     require(foliageVertices>145000 && sharedStandVertices>80000,"missing leaf sprays or crowd");
-    const int triangles=quads*2+foliageTriangles+groundTriangles+sharedStandTriangles;
+    const int triangles=quads*2+foliageTriangles+groundTriangles+sharedStandTriangles+pavingCaps*4;
     std::printf("Venue geometry: %d vertices, %d triangles, %d shared vegetation vertices, %d ground vertices, %d rail quads\n",
         vertices,triangles,foliageVertices,groundVertices,layers.Rail.Positions.Num()/4);
     // 3.4/3.7 add the garden, gallery and near-field spectator shells.
@@ -408,8 +514,11 @@ int main(){
     constexpr int netting=6842*4, nearCrowd=25000, accessAndWorkshop=76000, service=86000+16000, banking=53000;
     constexpr int hardscape=architecture+branches+secondaryStands+seatPans+
         netting+nearCrowd+accessAndWorkshop+service+banking;
-    require(vertices<1812434+detailedFans+portraitVertices+hardscape &&
-            triangles<1306722+183000+portraitTriangles+hardscape/2,"venue geometry budget exceeded");
+    // Charge both the independently culled caps and the raked bed, chipped
+    // kerbs and sealing strips. Repair quads were already counted by Quad().
+    constexpr int capBudget=30500,addedQuads=19000;
+    require(vertices<1812434+detailedFans+portraitVertices+hardscape+capBudget*5+addedQuads*4 &&
+            triangles<1306722+183000+portraitTriangles+hardscape/2+capBudget*4+addedQuads*2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }

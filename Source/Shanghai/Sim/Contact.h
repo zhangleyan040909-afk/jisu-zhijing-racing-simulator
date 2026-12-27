@@ -5,7 +5,9 @@
 namespace shsim {
 struct Contact {
     GroundForces forces;
-    std::array<double,4> wheelZ{};
+    std::array<double,4> wheelZ{}, wheelS{}, wheelOffset{};
+    std::array<double,3> skidZ{};
+    std::array<bool,3> solidSkid{};
     double onKerb = 0., loose = 0.;
     double z = 0., pitch = 0., roll = 0.; // m and radians, UE pitch / roll signs
 };
@@ -43,7 +45,7 @@ struct TreadFootprint {
 };
 
 struct TreadSample {
-    double friction=1., bump=0., loss=0., loose=0.;
+    double friction=1., bump=0., loss=0., loose=0., gravel=0., grass=0.;
 };
 
 // Integrate the hard longitudinal material boundaries analytically, so
@@ -72,7 +74,7 @@ inline TreadSample treadStrip(double s,double offset,double halfWidth,double hal
     const double apron=(std::max)(0.,pastKerb-gravel-grass);
     const double friction=(1.-offRoad)+.96*(offRoad-pastKerb)
         - (.17+.21*water)*kerb + .78*apron + .40*gravel + .47*grass;
-    return {friction,.04*kerb,.025*apron+1.08*gravel+.78*grass,.25*gravel+.11*grass};
+    return {friction,.04*kerb,.025*apron+1.08*gravel+.78*grass,.25*gravel+.11*grass,gravel,grass};
 }
 
 // The pit entry/exit dashes start on 3 m cell boundaries. A patch narrower
@@ -133,6 +135,8 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         const double x = i<2 ? setup.frontArm : -setup.rearArm;
         const double y = setup.contactTrack(i<2)*(i%2==0 ? -.5 : .5);
         const auto p = track.project(car.x + forwardX*x - forwardY*y,car.y + forwardY*x + forwardX*y);
+        result.wheelS[i]=p.s;
+        result.wheelOffset[i]=p.offset;
         const auto tyre = surfaceAt(p.s,p.offset);
         bed[i] = tyre.z - .04*tyre.kerb;
         const double axis=car.yaw-track.at(p.s).yaw;
@@ -163,6 +167,8 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             result.forces.resistance+=.25*result.forces.rollingLoss[i];
             result.onKerb+=12.5*result.forces.bump[i];
             result.loose+=blend(a.loose,b.loose,c.loose);
+            result.forces.gravelCover[i]=blend(a.gravel,b.gravel,c.gravel);
+            result.forces.grassCover[i]=blend(a.grass,b.grass,c.grass);
         }
         // Keep the absolute kerb signal separate from signed settlement.
         paving::Drainage field{};
@@ -193,6 +199,29 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
     const double widthSum=setup.contactTrack(true)+setup.contactTrack(false);
     result.forces.riseRight = (bed[1]-bed[0]+bed[3]-bed[2])/widthSum;
     result.z = (front*setup.rearArm + rear*setup.frontArm)/length;
+    // Locate each central slider on the actual pavement, relative to the
+    // wheel-bed plane. Seed from the nearest axle (unwrap across the line)
+    // and refine along the tangent to avoid three global searches per tick.
+    const auto middle=[&](int i) {
+        return result.wheelS[i]+.5*std::remainder(result.wheelS[i+1]-result.wheelS[i],Circuit::Length);
+    };
+    const double aft=middle(2), span=std::remainder(middle(0)-aft,Circuit::Length);
+    result.forces.hasSkidSamples=true;
+    for(int i=0;i<3;++i) {
+        const double x=GroundForces::skidStations[i], t=(x+setup.rearArm)/length;
+        const double wx=car.x+forwardX*x, wy=car.y+forwardY*x;
+        const auto seed=track.at(aft+t*span);
+        const auto at=track.at(seed.station+(wx-seed.x)*std::cos(seed.yaw)+(wy-seed.y)*std::sin(seed.yaw));
+        const double d=(wy-at.y)*std::cos(at.yaw)-(wx-at.x)*std::sin(at.yaw);
+        const auto sample=surfaceAt(at.station,d);
+        const double plane=.5*((1.-t)*(bed[2]+bed[3])+t*(bed[0]+bed[1]));
+        const bool pavedPit=pitPavement(at.station) && d>0. && d<=18.5;
+        const double width=hasRunoff(at.station,d<0.?-1:1)?14.:
+            (kerbZone(at.station,d<0.?-1:1)>.06?10.:sample.halfWidth+1.1);
+        result.solidSkid[i]=std::abs(d)<width || pavedPit;
+        result.skidZ[i]=sample.z+(std::abs(d)<sample.halfWidth?paving::ripple(at.station,d):0.);
+        result.forces.skidRise[i]=result.skidZ[i]-plane;
+    }
     result.pitch = std::atan2(front-rear,length);
     result.roll = std::atan2(h[0]-h[1]+h[2]-h[3],widthSum);
     return result;

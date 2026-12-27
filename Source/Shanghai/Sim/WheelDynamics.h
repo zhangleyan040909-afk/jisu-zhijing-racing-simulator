@@ -1,5 +1,6 @@
 #pragma once
 #include "TyreSpec.h"
+#include "TreadHistory.h"
 #include <algorithm>
 #include <cmath>
 
@@ -7,7 +8,7 @@ namespace shsim {
 
 // Tunable single-seater approximations. Each contact carries its history
 // across physics ticks, including airborne ticks and stationary pit stops.
-struct WheelState {
+struct WheelState : TreadHistory {
     double load = 0;               // N
     double slipAngle = 0;          // rad, velocity relative to wheel heading
     double slip = 0;               // normalized feedback signal, not slip ratio
@@ -32,10 +33,14 @@ struct WheelState {
     double brakeTemp = 160;        // deg C
     double tyreTemp = 72, gasTemp = 72; // deg C, blanket start
     double pressure = 22;          // gauge psi
+    double gravelCover=0., grassCover=0., waterFilm=0.; // instantaneous footprint fractions
+    double sweptAngle=0., patchAngle=.15; // rad, last spin solve / footprint half angle
     double wear = 0;               // 0..1
 
     void fitTyre() {
-        rollingAngle = 0.;
+        static_cast<TreadHistory&>(*this)=TreadHistory{};
+        rollingAngle=sweptAngle=0.;
+        patchAngle=.15;
         angularSpeed = slipRatio = relaxedAngle = relaxedRatio = brakeLock = 0.;
         slipAngle = slip = longitudinalForce = lateralForce = aligningMoment = 0.;
         capacity = utilization = scrubWatts = 0.;
@@ -43,6 +48,7 @@ struct WheelState {
         spinPrimed = false;
         tyreTemp = gasTemp = 72;
         pressure = 22;
+        gravelCover=grassCover=waterFilm=0.;
         wear = 0;
     }
 
@@ -144,7 +150,9 @@ struct WheelState {
         const double yieldRatio=std::sqrt((std::max)(0.,limit*limit-lateralForce*lateralForce))/stiffnessX;
         relaxedRatio=touching ? std::clamp((memory*relaxedRatio+slipRatio)/(1.+memory),
                                           -yieldRatio,yieldRatio) : 0.;
-        rollingAngle=std::fmod(rollingAngle+.5*(old+next)*dt/radius,6.283185307179586);
+        sweptAngle=.5*(old+next)*dt/radius;
+        patchAngle=patch/radius;
+        rollingAngle=std::fmod(rollingAngle+sweptAngle,6.283185307179586);
         brakeLock=brake>0. ? std::clamp((-slipRatio*direction-.025)/.89,0.,1.) : 0.;
         lateralForce*=1.-.24*brakeLock;
         capacity=touching?budget:0.;
@@ -196,8 +204,11 @@ struct WheelState {
 
     double tyreGrip(int compound) const {
         const double inflation = std::clamp((std::abs(pressure - 24.) - 1.) / 7., 0., 1.);
+        const double worst=(std::max)({wearBand[0],wearBand[1],wearBand[2]});
+        const double uneven=(std::max)(0.,worst-wear);
+        const double damage=.13*pickup+.065*graining+.055*flatAt(rollingAngle)+.11*uneven;
         return TyreSpec::get(compound).grip(tyreTemp,wear)
-                              * (1. - .13*inflation*inflation);
+                              * (1. - .13*inflation*inflation)*(1.-damage);
     }
 
     double brakeEfficiency() const {
@@ -209,7 +220,7 @@ struct WheelState {
     // Wheel work is split between friction brakes, the motor-generator
     // and contact heating using the independently integrated surface speeds.
     void heat(double rollingPower, double slipPower, double speed, double water,
-              int compound, double dt) {
+              int compound, double dt, double side=1.) {
         const auto& spec=TyreSpec::get(compound);
         const double air = 28. - water*6.;
         const double cooling = (1. + .021*speed + water*.45) / 31.;
@@ -225,13 +236,39 @@ struct WheelState {
         // The gas lags a sudden spike in tread temperature.
         gasTemp += (tyreTemp - gasTemp) * dt / 9.;
         pressure = (22. + 14.7) * (gasTemp + 273.15) / (72. + 273.15) - 14.7;
-        if (load > 0.) {
-            const double hot = std::clamp((tyreTemp - spec.upperTemp) / 40., 0., 1.);
-            const double stress = std::clamp(load / 3500., 0., 2.);
-            const double scrub = std::clamp(slipPower / 18000., 0., 8.);
-            const double abrasion = (.65 + .28*stress + .65*scrub) * (1. + 1.5*hot);
-            wear = (std::min)(1., wear + speed*dt*abrasion*(1.+dryPenalty) / (5451.*spec.nominalLaps));
+        // Negative camber preloads the inner shoulder. Lateral force
+        // transfers pressure across the tread; overinflation favours the
+        // crown. Unit mean keeps an equal wear budget on either side.
+        const double corner=std::clamp(-side*lateralForce/(1.7*(std::max)(load,1.)),-1.,1.);
+        const double shift=.28*corner-.055;
+        const double crown=std::clamp(.042*(pressure-24.),-.14,.22);
+        const std::array<double,3> share{{1.-shift-.5*crown,1.+crown,1.+shift-.5*crown}};
+        const double work=load>1. ? (std::max)(0.,slipPower)*dt : 0.;
+        for(int i=0;i<3;++i) {
+            auto& skin=tempBand[i];
+            skin=std::clamp(skin+dt*(tyreTemp-skin)*(.9+water)+work*share[i]/3900.,air,220.);
         }
+        if(load<=1.)return;
+        const double distance=std::abs(speed)*dt;
+        const double travel=(std::max)(distance,std::abs(sweptAngle)*radius);
+        const double loose=std::clamp(gravelCover+.64*grassCover,0.,1.);
+        pickup=std::clamp(pickup+travel*(.085*loose*(1.-pickup)-(.018+.012*water)*(1.-loose)*pickup),0.,1.);
+        const double skin=(tempBand[0]+tempBand[1]+tempBand[2])/3.;
+        const double cold=std::clamp((spec.lowerTemp-skin)/28.,0.,1.);
+        const double hot=std::clamp((skin-spec.upperTemp)/50.,0.,1.);
+        // Cold sliding tears rubber. Running in the window gradually
+        // scrubs the grains away. A lifted or parked tyre cannot self-clean.
+        graining=std::clamp(graining+work/165000.*cold*(1.-graining)*(1.-.5*water)
+                                -travel*.003*(1.-cold)*graining,0.,1.);
+        const double stress=std::clamp(load/3500.,0.,2.);
+        // Rolling fatigue is distance-based. Adhesive abrasion consumes
+        // dissipated work even during a burnout at zero chassis speed.
+        const double dose=(distance*(.65+.28*stress)+work*.0019)*(1.+1.5*hot)
+                         *(1.+dryPenalty)*(1.-.52*loose)/(5451.*spec.nominalLaps);
+        if(dose<=0.)return;
+        const double lock=std::clamp((brakeLock-.76)/.24,0.,1.);
+        const double gouge=work*lock*(1.-loose)*(1.-.6*water)/69000.;
+        wear=(std::min)(1.,wear+abrade(rollingAngle,sweptAngle,patchAngle,dose,gouge,share));
     }
 };
 

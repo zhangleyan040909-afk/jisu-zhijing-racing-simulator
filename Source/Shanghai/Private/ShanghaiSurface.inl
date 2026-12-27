@@ -1,4 +1,5 @@
 #include "ShanghaiTrackDetail.inl"
+#include "ShanghaiPavingDetail.inl"
 #include "../Sim/AntingGround.inl"
 
 // Included inside ShanghaiMesh. Parameters and all local vertices are in metres.
@@ -19,7 +20,8 @@ double GrooveAt(double Station)
 }
 
 void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
-                 FSurface& White, FSurface& Red, FSurface& Teal, FTrackLayers& Layers)
+                 FSurface& White, FSurface& Red, FSurface& Teal, FTrackLayers& Layers,
+                 UProceduralMeshComponent* Pavement, UMaterialInterface* Paint)
 {
     TrackDetail::Surrounds(Circuit,Layers.Rail);
     TrackDetail::PitDrain(Circuit,Layers.Rail,Layers.Scuff,Layers.Apron);
@@ -112,10 +114,12 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
         }
     }
 
+    PavingDetail::FBatch Details;
     // Subdivide tight bends at one metre. Keep the ends of the runoffs on
     // the three-metre chords of the collision walls, even when subdividing.
     for (int32 Metre=0; Metre<shsim::Circuit::Length; )
     {
+        if(Metre%72==0)Details.Flush(Pavement,Paint);
         const int32 I = Metre/3;
         const double Cell = I*3., S = Metre;
         const auto Start = Circuit.at(Cell), End = Circuit.at(Cell+3.);
@@ -142,11 +146,22 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 if(bRacing)V.Z+=shsim::paving::ripple(P.station,D);
                 return V;
             };
-            Skin.Quad(SkinPoint(A,A0,T0),SkinPoint(A,A1,T0),SkinPoint(B,B1,T1),SkinPoint(B,B0,T1),FVector::UpVector);
+            const PavingDetail::FPatch Patch{SkinPoint(A,A0,T0),SkinPoint(A,A1,T0),
+                                               SkinPoint(B,B1,T1),SkinPoint(B,B0,T1)};
+            if(&Skin==&Layers.Gravel)
+                Details.Trap(Skin,Patch,int32(S),Step,A0>0.?1:-1);
+            else
+                Skin.Quad(Patch.A,Patch.B,Patch.C,Patch.D,FVector::UpVector);
+            return Patch;
         };
         const bool bPit = shsim::pitPavement(S);
         const bool bBraking = (S>=395. && S<500.) || (S>=1430. && S<1565.) ||
                               (S>=2999. && S<3124.) || (S>=4610. && S<4780.);
+        bool bJoint=false;
+        for(const auto& Zone:shsim::paving::settlements){
+            if(Zone.centre>=S+Step)break;
+            if(Zone.centre>=S){ bJoint=true; break; }
+        }
         bool bSettlement=false;
         for(const auto& Zone:shsim::paving::settlements)
         {
@@ -172,6 +187,13 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             // settlement. Add cross-sections only where the road deforms.
             // Start and stop in flat cells so the end vertices stay coplanar.
             double InnerA=LineA+Side*1.6, InnerB=LineB+Side*1.6;
+            const bool bOutside = shsim::hasRunoff(S,Side);
+            auto Course=[&](double AX,double AY,double BX,double BY){
+                const auto Patch=Strip(Road,AX,AY,BX,BY);
+                Details.Course(Patch,int32(S),Step,Side,Side*(AY-AX),Side*(BY-BX),
+                    FMath::Min(Side*(AX-LineA),Side*(BX-LineB)),FMath::Max(WA-Side*AY,WB-Side*BY),
+                    bBraking,bOutside,bJoint);
+            };
             if(bSettlement)
             {
                 // As the line runs out to the white stripe, preserve a
@@ -179,12 +201,12 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 for(double D:{5.,5.5,6.,6.5,6.8}) {
                     const double NextA=Side*(std::max)(D,Side*InnerA+.024);
                     const double NextB=Side*(std::max)(D,Side*InnerB+.024);
-                    Strip(Road,InnerA,NextA,InnerB,NextB);
+                    Course(InnerA,NextA,InnerB,NextB);
                     InnerA=NextA;
                     InnerB=NextB;
                 }
             }
-            Strip(Road,InnerA,DA-Side*.17,InnerB,DB-Side*.17);
+            Course(InnerA,DA-Side*.17,InnerB,DB-Side*.17);
             const bool bLane = bPit && Side>0;
             const bool bDashed = bLane && S>=150. && S<5160. && I%3!=0;
             Strip(bDashed ? Road : White,DA-Side*.17,DA,DB-Side*.17,DB);
@@ -209,7 +231,8 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             {
                 const double D0 = Side*1.10*Rib/Divisions;
                 const double D1 = Side*1.10*(Rib+1)/Divisions;
-                Strip(Shoulder,DA+D0,DA+D1,DB+D0,DB+D1);
+                const auto RibPatch=Strip(Shoulder,DA+D0,DA+D1,DB+D0,DB+D1);
+                if(bKerb)Details.Kerb(Layers.Apron,RibPatch,int32(S),Side,Rib,Step);
                 // Seal only full-height paired blocks. Interpolate the actual
                 // ribbon chords so paint never bridges over a tight radius.
                 if(bKerb && Metre-Step==I*3 && I%2==0 &&
@@ -221,7 +244,6 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                         U+(At(B,DB+D0,.008)-U)*Fraction,FVector::UpVector);
                 }
             }
-            const bool bOutside = shsim::hasRunoff(S,Side);
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
             Strip((bKerb || bOutside) ? Layers.Runoff : Grass,
                   DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);
@@ -238,6 +260,9 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             }
         }
     }
+    Details.Flush(Pavement,Paint);
+    UE_LOG(LogTemp,Display,TEXT("Paving: %d cells, %d gravel clasts, %d marbles, %d kerb chips, %d repair strips"),
+        Details.Cells,Details.Stones,Details.Marbles,Details.Spalls,Details.Joints);
 }
 
 void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
@@ -448,24 +473,6 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
     Trace(4656.,22,1.93,-1.13);
     Trace(438.,17,1.36,-1.14);
     Trace(867.,14,1.18,-.67);
-    // Rubber fragments collect off the loaded line. Project short torn edges
-    // onto both station samples so camber and elevation stay continuous.
-    for(int32 Turn : {1,2,6,8,11,13,14,16})
-    {
-        const double S=shsim::Circuit::TurnS[Turn-1];
-        const int32 Outside=Turn==11 || Turn==16 ? 1 : -1;
-        for(int32 J=0;J<158;++J)
-        {
-            const double T=S-36.+((J*947+Turn*107)%807)*.115;
-            const double Edge=shsim::surfaceAt(T,0.).halfWidth;
-            const double D=Outside*(Edge-.32-((J*433+Turn*11)%149)*.011);
-            const auto P=Circuit.at(T), Q=Circuit.at(T+.049+(J%9)*.009);
-            const double W=.014+.006*(J%5);
-            const double Skew=.034*FMath::Cos(T*3.3);
-            (J%3 ? Scuff : Rubber).Quad(At(P,D-W,.011),At(P,D+W,.011),
-                At(Q,D+W*.6+Skew,.011),At(Q,D-W*.4+Skew,.011),FVector::UpVector);
-        }
-    }
     TrackDetail::ForGrates([&](double S,double D)
     {
         TrackDetail::Drain(Circuit,Rubber,Scuff,S,D);

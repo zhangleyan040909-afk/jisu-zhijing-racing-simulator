@@ -336,6 +336,7 @@ void AShanghaiCar::BeginPlay()
     ClayPaint = Clay;
     bReviewOpening=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiOpeningReview"));
     if (FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture"))) {
+        BuildStage();
         Screen=EDriveScreen::Select;
         bOpeningStage=false;
         Practice=0;
@@ -528,9 +529,7 @@ void AShanghaiCar::ApplyPose()
                 Surface->SetScalarParameterValue(TEXT("Polish"),FMath::Lerp(Gloss[PaintIndex],.073f,Film*.02f));
             }
         };
-        for(const auto& Wheel:Wheels)
-            if(auto* Tread=Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(0)))
-                Tread->SetScalarParameterValue(TEXT("RainAmount"),Film*.02f);
+        // Tread water is driven per wheel by FShanghaiCasing::Update.
         for(int32 Slot : {0,2,9}) Finish(Body,Slot);
         for(int32 Slot : {0,2}) Finish(RearFlap,Slot);
     }
@@ -558,7 +557,8 @@ void AShanghaiCar::ApplyPose()
         const double CentreY=Car.setup.contactTrack(Index<2)*(Index%2==0 ? -.5 : .5);
         const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - CentreY*FMath::Tan(Contact.roll);
         const double Travel = Contact.wheelZ[Index] - GroundZ;
-        Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
+        const double Squash=Casings[Index].Update(Wheels[Index],Index,Car.wheels[Index]);
+        Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel-Squash*.01)*100.,
             FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));
         if(Index<2)
             Deflectors[Index]->SetRelativeLocationAndRotation(
@@ -593,6 +593,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (bCapture && GetWorld()->WorldType == EWorldType::Game)
     {
         CaptureDrive();
+        AnimateStage(DeltaSeconds,-1.f);
         return;
     }
     if(bReviewOpening) { OpeningReview(); return; }

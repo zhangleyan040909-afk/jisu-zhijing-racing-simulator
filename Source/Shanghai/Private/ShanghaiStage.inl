@@ -16,7 +16,7 @@ namespace ShanghaiStage
     constexpr int32 FirstArm=3, ArmParts=4; // upper, forearm, palm, digits
     constexpr int32 BlanketSlot=FirstArm+ArmParts*2, Stride=BlanketSlot+2;
     constexpr int32 FirstParticle=CrewCount*Stride;
-    constexpr int32 ParticleCount=32;
+    constexpr int32 ParticleCount=104;
     constexpr int32 ContactIndex=FirstParticle+ParticleCount;
 
     double SplineRamp(double T, double Low, double High)
@@ -414,6 +414,7 @@ namespace ShanghaiStage
 }
 
 #include "ShanghaiBoardingArm.inl"
+#include "ShanghaiGroundFX.inl"
 
 void AShanghaiCar::BuildStage()
 {
@@ -451,6 +452,8 @@ void AShanghaiCar::BuildStage()
         AlphaQuad(NewPart(),SmokePaint,Plume,false);
     auto* Shadow=NewPart();
     AlphaQuad(Shadow,SmokePaint,Mask(true),true);
+    GroundFX=MakeShared<FShanghaiGroundFX>();
+    GroundFX->Init(GroundParts,Raceway,Paint,Lamps);
 }
 
 
@@ -459,9 +462,6 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
     using namespace ShanghaiStage;
     if (StageParts.Num()!=ContactIndex+1) return;
     PoseBoardingHand();
-    const double Before=StageTime;
-    StageTime+=FMath::Clamp(double(DeltaSeconds),0.,.12);
-    const double Dt=StageTime-Before;
     if (bOpeningStage && !bGarage) UpdateCockpit();
     const bool bBoard=bOpeningStage && bGarage && BoardingSeconds>=0.f;
     const FTransform Chassis=GetActorTransform();
@@ -540,45 +540,5 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
         }
     }
 
-    // Recycle a bounded pool. Particles are owned by the circuit, never by a
-    // rotating tyre or the car. Their expanding diameter stores the age so
-    // every puff continues drifting after the brake is released.
-    const FVector Eye=Camera->GetComponentLocation();
-    for(int32 K=0;K<ParticleCount;++K)
-    {
-        auto* Puff=StageParts[FirstParticle+K].Get();
-        if(!Puff->IsVisible()) continue;
-        const double Age=(Puff->GetComponentScale().Y-.185)/.813+Dt;
-        if(Age>.868 || bGarage)
-        {
-            Puff->SetVisibility(false);
-            continue;
-        }
-        const double Size=.185+.813*Age;
-        const double Drift=FMath::Sin(K*3.8334+Age*3.);
-        const FVector At=Puff->GetComponentLocation()+FVector(64.+37.*Drift,47.*Drift,68.+11.*Drift)*Dt;
-        FRotator Facing=(Eye-At).Rotation();
-        Facing.Roll=K*29.+Age*48.;
-        Puff->SetWorldLocationAndRotation(At,Facing);
-        Puff->SetWorldScale3D({1.,Size,Size*.873});
-        if(auto* M=Cast<UMaterialInstanceDynamic>(Puff->GetMaterial(0)))
-            M->SetVectorParameterValue(TEXT("TintColorAndOpacity"),
-                FLinearColor(.79f,.835f,.876f,float(.83*(1.-SplineRamp(Age,.017,.849)))));
-    }
-    if (!bGarage && Drive.car.speed>12. && FMath::FloorToInt(StageTime*34.)>FMath::FloorToInt(Before*34.))
-    {
-        for(int32 I=0;I<4;++I)
-        {
-            if (Drive.car.wheels[I].brakeLock<=.75) continue;
-            auto* Puff=SetPart(FirstParticle+StageSeed,true);
-            StageSeed=(StageSeed+1)%ParticleCount;
-            const double S=(I%2==0) ? -1. : 1.;
-            const FVector At=Wheels[I]->GetComponentLocation()+Chassis.TransformVectorNoScale(
-                {-9.,S*(11.+9.*FMath::Sin(StageTime*27.)),-20.});
-            Puff->SetWorldLocationAndRotation(At,(Eye-At).Rotation());
-            Puff->SetWorldScale3D({1.,.185,.167});
-            if(auto* M=Cast<UMaterialInstanceDynamic>(Puff->GetMaterial(0)))
-                M->SetVectorParameterValue(TEXT("TintColorAndOpacity"),FLinearColor(.79f,.835f,.876f,.91f));
-        }
-    }
+    if(GroundFX)GroundFX->Tick(Drive,Race,Camera->GetComponentLocation()*.01,StageParts,bGarage,Quality);
 }
