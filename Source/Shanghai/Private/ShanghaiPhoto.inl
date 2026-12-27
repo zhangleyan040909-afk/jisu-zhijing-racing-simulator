@@ -52,7 +52,32 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(54./PhotoZoom));
         return;
     }
-    if(PhotoSite>0) {
+    if(PhotoSite>=9 && PhotoSite<=12){
+        // Eye and aim in metres along, away from and above the track at S.
+        // All four views share the camera and the live time of day.
+        struct FSurvey {double S,Side; FVector Focus,Eye; double Lens;};
+        static const FSurvey Stops[]={
+            {3930.,1.,{1.,25.9,6.91},{-19.,9.,10.6},67.},
+            {435.,-1.,{-1.9,25.4,2.12},{9.,13.3,7.26},66.},
+            {1592.,-1.,{6.,-3.,3.},{-66.,-49.,42.},76.},
+            {4532.,-1.,{36.,16.,3.6},{0.,17.65,2.2},63.}
+        };
+        static_assert(UE_ARRAY_COUNT(Stops)==4);
+        const auto& Site=Stops[PhotoSite-9];
+        const auto Axis=Drive.track.at(Site.S);
+        const FVector X=FVector(FMath::Cos(Axis.yaw),FMath::Sin(Axis.yaw),0.)*Site.Side;
+        const FVector Y(-X.Y,X.X,0.);
+        const FVector Base(Axis.x,Axis.y,shsim::surfaceAt(Axis.station,Site.Side*Site.Focus.Y).z);
+        const FVector Aim=Base+X*Site.Focus.X+Y*Site.Focus.Y+FVector::UpVector*Site.Focus.Z;
+        const FVector Ray=Site.Eye-Site.Focus;
+        FVector Eye=Aim+X*(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A))
+            +Y*(Ray.X*FMath::Sin(A)+Ray.Y*FMath::Cos(A));
+        Eye.Z=Base.Z+Site.Eye.Z*(.64+PhotoLift*.003);
+        Camera->SetWorldLocationAndRotation(Eye*100.,(Aim-Eye).Rotation());
+        Camera->SetFieldOfView(float(Site.Lens/PhotoZoom));
+        return;
+    }
+    if(PhotoSite>0 && PhotoSite<=8) {
         // Paddock landmarks in world metres. Orbit around a fixed architectural
         // feature independent of the frozen car's orientation or session mode.
         struct FLocation { FVector Eye,Focus; double Lens; };
@@ -66,6 +91,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
             {{-40.4,13.9,2.28},{-35.8,21.1,2.47},69.},
             {{-84.,8.2,11.8},{-20.,21.1,8.9},66.}
         };
+        static_assert(UE_ARRAY_COUNT(Sites)==8);
         const FLocation& Place=Sites[PhotoSite-1];
         const FVector Ray=Place.Eye-Place.Focus;
         FVector Station=Place.Focus+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
@@ -99,6 +125,12 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
         PhotoSite=0;
         SetInspection(InspectWheel==0?2:InspectWheel==2?INDEX_NONE:0);
         SetPhotoView(InspectWheel==INDEX_NONE?(bGarage?42.:145.):0.,120.,1.);
+        return true;
+    }
+    if(Press(EKeys::F8)) {
+        SetInspection(INDEX_NONE);
+        PhotoSite=PhotoSite>=9 && PhotoSite<12?PhotoSite+1:PhotoSite==12?0:9;
+        SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }
     if(Press(EKeys::F7)) {

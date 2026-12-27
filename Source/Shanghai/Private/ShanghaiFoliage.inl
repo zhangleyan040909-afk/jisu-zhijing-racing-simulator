@@ -19,10 +19,13 @@ struct FCanopyMesh {
             const FVector Edge=Top+Across*Side+FVector::UpVector*(Side*Bend);
             Points.Add((Tip?Edge:RootCorner)*100.);
             Normals.Add((Normal+Tangent*(.25*Side)+FVector::UpVector*(Tip?.58:.18)).GetSafeNormal());
-            UV.Emplace(X+(Side<0.?.003:.497),Y+(Tip?.003:.497));
+            UV.Emplace(X+(Side<0.?.003:.497),Y+(Tip?.003:bGrass?.185:.497));
             Wind.Emplace(Phase,Tip?Flex:0.);
-            const float V=float(L*(Tip?1.:.64));
-            Tint.Emplace(V*(.945f+.094f*float(Warmth)),V,V*((Tile==2?1.f:.89f)-.123f*float(Warmth)),1.f);
+            const float V=float(L*(Tip?1.:bGrass?.73:.61));
+            // Cool the shaded roots and keep the exposed outer leaf clusters warm.
+            // The second channel is the common value reference across the atlas.
+            const float Bias=float(Warmth)+(Tip?.09f:-.115f);
+            Tint.Emplace(V*(.951f+.175f*Bias),V,V*((Tile==2?1.11f:.965f)-.26f*Bias),1.f);
         }
         Triangles.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
     }
@@ -36,8 +39,6 @@ struct FCanopyMesh {
                 B.brightness,B.phase,B.flex,B.warmth);
             // Give the upward and low boughs a second plane so they retain
             // their volume near grazing angles. Both share a tip phase.
-            // Break the long lateral hedge into small clumps. Tall seed
-            // stems grow only on the uncut bank beyond the service verge.
             const double Angle=P*2.39+B.phase*.7;
             // Finely divided branch ends break the coarse planes of the upper crown.
             if(D<96. && B.z>Height*.58 && FMath::Cos(Angle*3.787)>.015) {
@@ -66,9 +67,32 @@ struct FCanopyMesh {
                      B.brightness*.87,B.phase,B.flex,B.warmth);
             }
         });
+        shsim::crownEdge(Height,Width,P,D,[&](const shsim::Spray& B){
+            const FVector Out(FMath::Cos(B.azimuth),FMath::Sin(B.azimuth),0.);
+            const FVector Side(-Out.Y,Out.X,0.);
+            // Roll paired sprays in opposite directions to make an open fork.
+            // Let the ends catch the sky rather than shading them edge-on.
+            const FVector Across=(Side+Out*(B.tilt*.74))*B.halfWidth;
+            Card(Base+FVector(B.x,B.y,B.z),Across,
+                 Out*B.reach+FVector::UpVector*B.lift,
+                 Out*.62+FVector::UpVector*(B.z<0.?.58:.94),B.tile,
+                 B.tilt*B.halfWidth,B.brightness,B.phase,B.flex,B.warmth);
+        });
     }
-    // Model individual blades, including the tips. No alpha quad borders
-    // on the horizon, and no back-facing cards across the mown verge.
+    void Tufts(const shsim::Circuit& Circuit){
+        shsim::vergeClusters([&](const shsim::GrassCluster& C){
+            const auto P=Circuit.at(C.station);
+            // A flat ribbon on a cambered shoulder floats at one end.
+            // Sample its two roots against the actual crossfall and grade.
+            const FVector A=At(Circuit.at(C.station-C.along),C.offset-C.lateral,-.012);
+            const FVector B=At(Circuit.at(C.station+C.along),C.offset+C.lateral,-.012);
+            const FVector Right(-FMath::Sin(P.yaw),FMath::Cos(P.yaw),0.);
+            const FVector Tip=(FVector::UpVector+Right*(.21*FMath::Sin(C.phase)))*C.height;
+            Card((A+B)*.5,(B-A)*(.23+.05*FMath::Cos(C.phase)),Tip*.76,FVector::UpVector,3,
+                 .11*C.height*FMath::Sin(C.phase),C.tone,C.phase,.47,C.warmth);
+        });
+    }
+    // Individual pointed blades break the tuft outlines at low camera angles.
     void Blade(const FVector& Base,const FVector& Span,const FVector& Tip,
                double Bright,double Phase,double Hue)
     {
@@ -81,7 +105,11 @@ struct FCanopyMesh {
             UV.Emplace(J==0?0.:J==1?1.:.5,bTip?1.:0.);
             Wind.Emplace(Phase,bTip?.58:0.);
             const float T=float(Bright*(bTip?1.34:.68));
-            Tint.Emplace(T*float(.078+.024*Hue),T*.14f,T*float(.034-.008*Hue),1.f);
+            // Straw-coloured tips occur in groups, not as an even tint
+            // over the whole verge. Keep the basal leaf sheath greener.
+            const float Dry=bTip?float(FMath::SmoothStep(.48,1.,Hue)):0.f;
+            Tint.Emplace(T*(float(.078+.024*Hue)+.052f*Dry),T*(.14f-.012f*Dry),
+                         T*(float(.034-.008*Hue)+.009f*Dry),1.f);
         }
         Triangles.Append({First,First+2,First+1});
     }
@@ -108,9 +136,10 @@ struct FCanopyMesh {
                     const double A=T+J*2.09;
                     const FVector Axis=Along*FMath::Cos(A)+Right*FMath::Sin(A);
                     const FVector Span=Along*(-FMath::Sin(A))+Right*FMath::Cos(A);
-                    const double Reach=.37+.26*FMath::Sin(T*.322+J);
-                    const FVector Tip=(FVector::UpVector*(1.+.21*FMath::Sin(A))+Axis*Reach)*Height;
-                    Blade(Root+Axis*.007,Span*(.005+.005*Band),Tip,
+                    const double Reach=.48+.37*FMath::Sin(T*.322+J);
+                    const double Length=Height*(.95+.25*FMath::Cos(T*.83+J*2.47));
+                    const FVector Tip=(FVector::UpVector*(1.+.21*FMath::Sin(A))+Axis*Reach)*Length;
+                    Blade(Root+Axis*(.009+.01*Band),Span*(.004+.0038*Band),Tip,
                           .79+.16*Density+.126*FMath::Sin(T),3.14*FMath::Sin(T*.44),Hue);
                 }
             }

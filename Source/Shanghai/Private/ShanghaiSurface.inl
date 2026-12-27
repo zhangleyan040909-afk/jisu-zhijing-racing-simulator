@@ -41,7 +41,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             const double Hill=.76+1.45*FMath::Sin(X*.023+Y*.016)+
                 .65*FMath::Cos(Y*.054-X*.026)+.37*FMath::Cos(Y*.042+X*.039);
             const double Edge=FMath::Min(FMath::Min(Col,96-Col),FMath::Min(Row,96-Row));
-            const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(54.,101.,Range);
+            const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(54.,86.,Range);
             Current[Col]=FVector(X,Y,-7.18+Gain*(7.18+Hill));
             Samples[0][Row%2][Col]=Samples[1][Row%2][Col]=-1;
             if(Col && Row)
@@ -235,7 +235,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
 }
 
 void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
-                   FSurface& Graphite, FSurface& Rail)
+                   FSurface& Graphite, FSurface& Rail, FSurface& Net)
 {
     for (const auto& Wall : shsim::wallsFor(Circuit))
     {
@@ -322,11 +322,16 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         const FVector Foot = Back*.43+Top;
         const FVector Tip = Foot+FVector(0,0,2.50);
         const FVector Lip = Tip+Inward*.43+FVector(0,0,.44);
+        // Two fabric strips follow the same wall chord as the cables.
+        // Recess the mesh slightly so that it never flickers against the posts.
+        const FVector Setback=Inward*.018;
+        Net.Quad(A+Foot-Setback,B+Foot-Setback,B+Tip-Setback,A+Tip-Setback,Inward);
+        Net.Quad(A+Tip-Setback,B+Tip-Setback,B+Lip-Setback,A+Lip-Setback,Inward);
         for (double H : {.51,1.17,1.83,2.49})
         {
             const FVector Shift = Foot+FVector(0,0,H);
             // Bundle the tension wires so distant spans survive sub-pixel sampling.
-            const FVector Width(0,0,.048);
+            const FVector Width(0,0,.028);
             Rail.Quad(A+Shift,B+Shift,B+Shift+Width,A+Shift+Width,Inward);
         }
         Rail.Quad(A+Lip,B+Lip,B+Lip+FVector(0,0,.056),A+Lip+FVector(0,0,.056),Inward);
@@ -334,7 +339,7 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         {
             // Diagonal bracing only where catch fencing is close enough to
             // resolve. Staggered panels share a single projected cable edge.
-            const FVector Delta(0.,0.,.033);
+            const FVector Delta(0.,0.,.018);
             for(int32 K=0;K<3;++K)
             {
                 const FVector L=A+Foot+Span*(K/3.)+Inward*.056;
@@ -482,6 +487,39 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
     }
 
     TrackDetail::Launch(Circuit,Rubber,Scuff);
+}
+
+// Connect the back of the concrete to the landscape. Project each strip
+// against the whole lap, as a wide verge may meet the next turn. Reject
+// inverted and folded cells before they can form spikes at the hairpins.
+void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
+{
+    for(int32 S=282;S<5181;S+=3)for(double Side:{-1.,1.}){
+        const auto A=Circuit.at(S), B=Circuit.at(S+3.);
+        auto Edge=[&](const shsim::TrackPoint& P,double D,double Down){
+            auto V=At(P,D*Side,0.);
+            V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331);
+            return V;
+        };
+        FVector L=Edge(A,19.12,.13),R=Edge(B,19.12,.13);
+        for(double D:{25.,32.,43.,57.}){
+            const double H=D<26.?.25:D<33.?.48:D<44.?2.6:8.;
+            const auto EndL=Edge(A,D,H),EndR=Edge(B,D,H);
+            const auto Edge0=R-L,Edge1=EndR-EndL;
+            if(Edge0.X*Edge1.X+Edge0.Y*Edge1.Y<.04) break;
+            const auto Centre=(L+R+EndL+EndR)*.25;
+            const double Distance=FMath::Abs(Circuit.project(Centre.X,Centre.Y).offset);
+            double Radius=0.;
+            for(const auto& Corner:{L,R,EndL,EndR}){
+                const auto Diff=Centre-Corner;
+                const double R2=Diff.X*Diff.X+Diff.Y*Diff.Y;
+                if(R2>Radius)Radius=R2;
+            }
+            if(Distance<17.5+FMath::Sqrt(Radius))break;
+            Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
+            L=EndL;R=EndR;
+        }
+    }
 }
 
 void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)

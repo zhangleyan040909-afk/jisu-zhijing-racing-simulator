@@ -160,6 +160,93 @@ namespace ShanghaiTribune
                 Sheet(Level==3 ? Cherry : Navy,Base+Out*.142+Z*4.994,6.496,.115);
                 Sill(Pearl,Base+Z*5.225,6.494,.421);
             }
+            // Keep the tower junctions and every stair approach clear.
+            // The service pockets alternate with the 16 escape stairs.
+            if(!bStair && Bay>=3 && Bay<=27){
+                for(double Sign:{-1.,1.}){
+                    const FVector Door=Wall+X*(Sign*3.513);
+                    // Projecting entry portal with two metal-capped sliding
+                    // leaves. The outer pair of cheeks support the canopy.
+                    Sheet(Navy,Door+Out*.207+Z*1.448,1.434,1.462);
+                    for(double Side:{-1.,1.}){
+                        const FVector C=Door+X*(Side*.646);
+                        Sheet(Glass,C+Out*.236+Z*1.322,.608,1.275);
+                        Sheet(Metal,C+Out*.253+Z*.173,.633,.131);
+                        Sheet(Pearl,C+Out*.263+Z*1.029,.621,.056);
+                        Sheet(Cherry,C+Out*.266+Z*1.151,.621,.033);
+                        const FVector Handle=C-X*(Side*.478)+Out*.339;
+                        VenueBrace(Pearl,Handle+Z*.778,Handle+Z*1.436,.027);
+                        for(double Height:{.791,1.423})
+                            VenueBrace(Navy,Handle+Z*Height,Handle+Z*Height-Out*.119,.022);
+                        const FVector D=Door+X*(Side*1.398);
+                        Metal.Box(D+Z*1.534+Out*.365,{.085,.231,1.541},P.yaw);
+                        const FVector Seat=Door+X*(Side*2.224)+Out*3.174;
+                        Metal.Box(Seat+Z*.081,{.198,.198,.21},P.yaw);
+                        VenueBrace(Pearl,Seat+Z*.194,Seat+Z*3.73,.083);
+                        VenueBrace(Navy,Seat+Z*2.37,Seat+Z*3.627-Out*1.262,.056);
+                    }
+                    // Glazed canopy in seven bays. Support the rear edge
+                    // independently of the existing curtain wall pressure caps.
+                    const FVector Deck=Door+Z*3.716;
+                    Sill(Glass,Deck,2.741,3.648);
+                    for(int32 I=-3;I<=3;++I){
+                        const FVector C=Deck+X*(I*.906);
+                        VenueBrace(Metal,C-Z*.148,C+Out*3.624-Z*.148,.058);
+                        if(I%2==0)
+                            Pearl.Box(C+Out*1.864-Z*.217,{.068,1.122,.034},P.yaw);
+                    }
+                    VenueBrace(Navy,Deck-X*2.712+Out*3.177-Z*.25,Deck+X*2.712+Out*3.177-Z*.25,.094);
+                    Sheet(Cherry,Deck+Out*3.668-Z*.163,2.741,.159);
+                    Sheet(Pearl,Deck+Out*3.676-Z*.031,2.749,.031);
+                    // Gate number and direction bars, visible from the
+                    // courtyard path. Numbered separately from stair exits.
+                    const FVector Plaque=Door+Out*.343+Z*2.979;
+                    Sheet(Cherry,Plaque,1.332,.318);
+                    constexpr int32 Glyphs[]={63,6,91,79,102,109,125,7,127,111};
+                    const int32 Gate=Bay*2+(Sign>0.?2:1);
+                    for(int32 I=0;I<2;++I)for(int32 K=0;K<7;++K) {
+                        constexpr double U[]={0,-1,-1,0,1,1,0},V[]={2,1,-1,-2,-1,1,0};
+                        const bool Horizontal=K==0 || K==3 || K==6;
+                        if(Glyphs[Gate/(I?1:10)%10] & (1<<K))
+                            Sheet(Pearl,Plaque+Out*.016+X*((I?.159:-.159)+U[K]*.105)+Z*(V[K]*.11),
+                                  Horizontal?.091:.021,Horizontal?.021:.088);
+                    }
+                    for(double Side:{-1.,1.})
+                        Sheet(Pearl,Plaque+Out*.02+X*(Side*.857),.413,.057);
+                    // Separate bollards with retroreflective collars on
+                    // the forecourt side of the doors. No collision bodies.
+                    for(double Side:{-1.,1.}){
+                        const FVector Foot=Door+Out*4.333+X*(Side*1.416);
+                        Metal.Box(Foot+Z*.472,{.113,.113,.638},P.yaw);
+                        Cherry.Box(Foot+Z*.944,{.128,.128,.086},P.yaw);
+                        Pearl.Box(Foot+Z*1.103,{.127,.127,.024},P.yaw);
+                    }
+                }
+            }
+            // Recessed mechanical floor above the public concourse.
+            // Implicit room zones determine the amount of solar shading.
+            for(double Sign:{-1.,1.}){
+                const FVector C=Wall+X*(Sign*3.513);
+                for(int32 I=1;I<=3;++I) {
+                    if((Bay+I+(Sign>0.?2:0))%5>=2)continue;
+                    const FVector L=C+Z*(I*Storey+4.261);
+                    Sheet(Navy,L+Out*.211-Z*.483,2.711,.48);
+                    for(int32 K=0;K<4;++K){
+                        const FVector A=L+Out*.215-Z*(.225*K)-X*2.713;
+                        const FVector B=A+X*5.426,F=Out*.167-Z*.185;
+                        Metal.Quad(A,B,B+F,A+F,Out+Z*.90);
+                        Pearl.Quad(A+F,B+F,B+F-Z*.038,A+F-Z*.038,Out);
+                    }
+                }
+                const FVector Vent=C+Out*.215+Z*24.391;
+                Sheet(Navy,Vent,2.69,.696);
+                for(int32 J=-2;J<=2;++J){
+                    const FVector A=Vent+Z*(.254*J+.082)-X*2.618;
+                    const FVector B=A+X*5.236,F=Out*.159-Z*.15;
+                    Metal.Quad(A,B,B+F,A+F,Out+Z);
+                    Sheet(Pearl,(A+B)*.5+F,2.62,.031);
+                }
+            }
             // Shadow gap and coping connect the curtain wall to the rear
             // glazing. The feet of the clerestory fins land on this beam.
             Sill(Metal,Wall+Z*26.758,6.498,2.112);
@@ -183,6 +270,27 @@ namespace ShanghaiTribune
                 const FVector Post=Base+X*(End*4.23)+Y*(Edge*1.647);
                 Metal.Box(Post-Z*.359,{.312,.312,.608},P.yaw);
                 VenueBrace(Navy,Post-Z*1.18,Post+Z*(6.*Rise+1.11),.126);
+            }
+            // A braced outer cage carries wind loads around the flights.
+            // Keep clear of the access bridges on the opposite face.
+            for(int32 I=0;I<3;++I){
+                const FVector A=Base-Y*1.786+Z*(Storey*I);
+                const FVector B=A+Z*Storey;
+                for(double S:{-1.,1.}) {
+                    const FVector Start=A+X*(4.23*S);
+                    VenueBrace(Metal,Start,B-X*(4.23*S),.049);
+                    const FVector Pad=Start+Z*.118-Y*.069,W=X*.173,H=Z*.188;
+                    Metal.Quad(Pad-W-H,Pad+W-H,Pad+W+H,Pad-W+H,-Y);
+                }
+                VenueBrace(Pearl,B-X*4.23,B+X*4.23,.077);
+                const FVector Plate=(A+B)*.5-Y*.074;
+                auto SignPanel=[&](FSurface& Mat,double HalfW,double HalfH,double Offset){
+                    const FVector C=Plate-Y*Offset,W=X*HalfW,H=Z*HalfH;
+                    Mat.Quad(C-W-H,C+W-H,C+W+H,C-W+H,-Y);
+                };
+                SignPanel(Navy,.484,.244,.054);
+                SignPanel(Crystal,.431,.201,.072);
+                SignPanel(Pearl,.242,.045,.101);
             }
             for(int32 FloorIndex=0;FloorIndex<=6;++FloorIndex) {
                 const double Sign=FloorIndex%2 ? -1. : 1.;

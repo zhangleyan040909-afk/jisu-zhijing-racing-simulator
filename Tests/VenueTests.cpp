@@ -218,6 +218,55 @@ int main(){
         }
         std::printf("Checked %d garden and %d gallery samples for clearance\n",waterChecks,bridgeChecks);
     }
+    {
+        const int before=quads;
+        for(const auto& pole:ShanghaiOperations::Cameras){
+            FSurface mast;
+            ShanghaiOperations::FBatches rig{mast,mast,mast,mast,mast,mast};
+            rig.CameraPole(circuit,pole.S,pole.Side);
+            require(mast.Positions.Num()>600,"incomplete camera mast");
+            for(const auto p:mast.Positions)
+                require(std::abs(circuit.project(p.X*.01,p.Y*.01).offset)>19.8,"mast crosses barrier");
+        }
+        std::printf("Checked camera masts, %d vertices\n",(quads-before)*4);
+        require((quads-before)*4<=16000,"mast budget");
+        {
+            FSurface tyre;
+            ShanghaiOperations::FBatches rig{tyre,tyre,tyre,tyre,tyre,tyre};
+            rig.Tyre({0,0,.39},{1,0,0},{0,1,0});
+            int arc[4]={};
+            double bottom=1.,top=0.;
+            for(const auto v:tyre.Positions){
+                bottom=std::min(bottom,v.Z*.01);top=std::max(top,v.Z*.01);
+                if(std::abs(v.X)>8. && std::abs(v.Z-39.)>8.)
+                    ++arc[(v.X<0.?2:0)+(v.Z<39.?1:0)];
+            }
+            for(int n:arc)require(n>30,"incomplete service tyre");
+            require(std::abs(bottom)<1.e-6 && std::abs(top-.78)<1.e-6,"service tyre contact");
+        }
+        const int pads=quads;
+        int stations=0,cranes=0;
+        for(const auto& site:ShanghaiOperations::Sites){
+            FSurface chassis,body,stripe,alloy,glasswork,yellow;
+            ShanghaiOperations::FBatches rig{chassis,body,stripe,alloy,glasswork,yellow};
+            rig.Compound(circuit,site);
+            double clearance=999.,height=-1.;
+            const auto base=At(circuit.at(site.S),25.9*site.Side,.53);
+            for(auto* layer:{&chassis,&body,&stripe,&alloy,&glasswork,&yellow}){
+                require(!layer->Positions.empty(),"missing service equipment");
+                for(const auto p:layer->Positions){
+                    clearance=std::min(clearance,std::abs(circuit.project(p.X*.01,p.Y*.01).offset));
+                    height=std::max(height,p.Z*.01-base.Z);
+                }
+            }
+            std::printf("Compound %.0f setback %.2f m, height %.2f m\n",site.S,clearance,height);
+            require(clearance>19.7,"roadside recovery pad crosses barrier");
+            require(std::abs(height-(site.bHoist?15.01:3.71))<.01,"hoist or awning incomplete");
+            ++stations;cranes+=int(site.bHoist);
+        }
+        std::printf("Checked %d rescue pads and %d hoists, %d vertices\n",stations,cranes,(quads-pads)*4);
+        require(stations==7 && cranes==3 && (quads-pads)*4<86000,"recovery stations budget");
+    }
     quads=0;
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
     FTrackLayers layers;
@@ -284,8 +333,30 @@ int main(){
     const int priorScuff=layers.Scuff.Positions.Num();
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
     require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or rubber fragments");
-    AddTrackWalls(circuit,white,red,steel,layers.Rail);
+    FSurface net;
+    AddTrackWalls(circuit,white,red,steel,layers.Rail,net);
+    int expectedPanels=0;
+    for(const auto& wall:shsim::wallsFor(circuit))
+        if(wall.kind==shsim::WallKind::Outer)expectedPanels+=2;
+    require(net.emittedQuads==expectedPanels && expectedPanels>6500,"missing catch fence span");
+    for(int i=0;i<net.Positions.Num();i+=8){
+        const auto& p=net.Positions;
+        require((p[i+3]-p[i+4]).Size()<1.e-6 && (p[i+2]-p[i+5]).Size()<1.e-6,"fence cant gap");
+        require(std::abs((p[i+3]-p[i]).Size()-250.)<.001,"fence height");
+        require((p[i+7]-p[i+4]).Size()>60. && (p[i+7]-p[i+4]).Size()<63.,"fence lip");
+    }
+    std::printf("Safety net: %d linked fence panels\n",expectedPanels);
     AddDistanceBoards(circuit,white,red,steel);
+    const int first=grass.Positions.Num();
+    AddInfield(circuit,grass);
+    const int infield=grass.Positions.Num()-first;
+    double setback=1.e6;
+    for(int i=first;i<grass.Positions.Num();++i){
+        const auto p=grass.Positions[i]*.01;
+        setback=std::min(setback,std::abs(circuit.project(p.X,p.Y).offset));
+    }
+    std::printf("Infield %d vertices, min offset %.2f m\n",infield,setback);
+    require(infield>32000 && infield<53000 && setback>17.4,"landscape crosses course");
     AddBanks(circuit,grass,layers.Turf);
     AddLandmarks(circuit,white,red,teal,steel,glass);
     FSurface bark;
@@ -328,7 +399,9 @@ int main(){
     constexpr int architecture=80000;
     constexpr int branches=63600,secondaryStands=52000;
     constexpr int seatPans=31*7*19*4;
-    constexpr int hardscape=architecture+branches+secondaryStands+seatPans;
+    constexpr int netting=6842*4, nearCrowd=25000, accessAndWorkshop=76000, service=86000+16000, banking=53000;
+    constexpr int hardscape=architecture+branches+secondaryStands+seatPans+
+        netting+nearCrowd+accessAndWorkshop+service+banking;
     require(vertices<1812434+detailedFans+portraitVertices+hardscape &&
             triangles<1306722+183000+portraitTriangles+hardscape/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");

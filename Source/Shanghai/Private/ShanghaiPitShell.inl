@@ -100,6 +100,40 @@ namespace ShanghaiPitShell
             const FVector A=Pt(U-W,D,H), B=A+X*(2.*W);
             Mat.Quad(A,B,Pt(U+W,D+Span,H),Pt(U-W,D+Span,H),N);
         };
+        // Sun screens sit behind the existing 1.44 m pressure caps. Pairs of
+        // panes share a roller with staggered drops across the occupied rooms.
+        // A folded return projects a shadow over the upper viewing terrace.
+        Front(Navy,0.,20.028,11.846,6.39,.217);
+        Shelf(Aluminium,0.,19.577,11.644,6.39,.512,-Z);
+        Front(Pearl,0.,19.566,11.681,6.39,.044);
+        for(int32 I=-4;I<4;++I){
+            const double U=(I+.5)*1.44;
+            const int32 Blind=(Bay*5+(I+4)/2*7)%11;
+            const double Drop=.23+(Blind<4?.27*Blind:0.);
+            Front(Aluminium,U,20.054,11.625-Drop*.5,.692,Drop*.5);
+            Front(Navy,U,20.029,11.626-Drop,.692,.038);
+            // Thin folded louvers, distinct from the vertical glazing fins.
+            if(Blind<4)for(int32 J=0;J<=Blind;++J){
+                const double Top=11.523-.249*J;
+                const FVector A=Pt(U-.687,20.016,Top);
+                const FVector B=A+X*1.374;
+                const FVector Fold=-Y*.067-Z*.153;
+                Pearl.Quad(A,B,B+Fold,A+Fold,-Y+Z*.44);
+            }
+            Front(Navy,U,20.021,8.692,.699,.243);
+            Front(Aluminium,U,20.012,8.958,.698,.022);
+        }
+        // Silver cable trunking, seam covers and a protected amber call box
+        // at each jamb. Nothing crosses a door opening at pedestrian height.
+        for(double Side:{-1.,1.}){
+            const double U=Side*5.781;
+            Front(Navy,U,19.385,2.368,.109,2.059);
+            Front(Aluminium,U,19.366,2.373,.047,2.071);
+            for(int32 J=0;J<5;++J)Front(Pearl,U,19.345,.572+J*.85,.094,.043);
+            Front(Navy,U,19.339,1.368,.109,.161);
+            Front(Amber,U,19.317,1.365,.086,.117);
+            Front(Cherry,U,19.293,1.371,.045,.055);
+        }
         // Continuous shutter boxes, two horizontal vents and a soffit
         // instead of exposed sky between the door heads and the balcony.
         Front(Navy,0.,19.865,5.085,6.47,1.16);
@@ -123,7 +157,23 @@ namespace ShanghaiPitShell
             // Recessed cowl with a projecting folded nose over the number.
             Shelf(Pearl,U,19.21,4.655,2.67,.65,-Z);
             Front(Aluminium,U,19.205,4.707,2.67,.054);
-            if(!Open)continue;
+            // Rubber compression seal and a pair of aluminium runners on
+            // each closed door. Set the handles below the row of vision ports.
+            if(!Open){
+                Front(Navy,U,20.336,.266,2.346,.109);
+                for(double Side:{-1.,1.}){
+                    const double Runner=U+Side*2.165;
+                    Front(Aluminium,Runner,20.359,2.023,.055,1.737);
+                    for(int32 J=0;J<5;++J) {
+                        const double H=.411+.62*J;
+                        Front(Navy,Runner,20.333,H,.082,.083);
+                        Front(Pearl,Runner,20.315,H,.061,.029);
+                    }
+                    Front(Navy,U+Side*1.59,20.327,1.15,.184,.087);
+                    Front(Pearl,U+Side*1.59,20.315,1.173,.142,.022);
+                }
+                continue;
+            }
             // The rear workbench stands 3.6 m behind the door. The ceiling
             // lights, rolled shutter, tyre cabinets and consoles have depth.
             Front(Navy,U,23.71,2.,2.5,1.95);
@@ -141,6 +191,7 @@ namespace ShanghaiPitShell
                 Shelf(Pearl,U+V,22.82,1.467,.811,.84,Z);
                 Shelf(Pearl,U+V,20.42,3.851,.114,2.74,-Z);
             }
+            #include "ShanghaiWorkshopFitout.inl"
             for(double Side:{-1.,1.}) {
                 const double Edge=U+Side*2.446;
                 Pearl.Quad(Pt(Edge,22.81,.17),Pt(Edge,23.62,.17),

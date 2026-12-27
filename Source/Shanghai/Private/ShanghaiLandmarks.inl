@@ -3,6 +3,7 @@
 #include "ShanghaiPaddock.inl"
 #include "ShanghaiTribune.inl"
 #include "ShanghaiPitShell.inl"
+#include "ShanghaiPeriphery.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                   FSurface& Teal, FSurface& Graphite, FSurface& Glass)
@@ -243,58 +244,8 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Red.Box(At(Line,Lamp*.95,Height)+Front*.34,{.045,.21,.215},Line.yaw);
     }
 
-    // Low skyline clusters at the far end of both straights. Ground extends
-    // down to the background plane so gaps cannot show beneath the towers.
-    for (int32 I=0; I<89; ++I)
-    {
-        FVector Base = I<33
-            ? FVector(890.+(I*79)%421,-820.+I*49.,0.)
-            : FVector(-1160.+(I-33)*54.,-720.-(I*103)%389,0.);
-        if(I>=59 && I<75) Base=FVector(-932.-(I*53)%270,-474.+(I-59)*87.,0.);
-        if(I>=75) Base=FVector(-278.+(I-75)*76.,1180.+(I*103)%260,0.);
-        if (FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<69.) continue;
-        // Clustered mid-rise housing, office slabs and lower industrial halls.
-        // Only the two inward elevations get glazing, parapets and floor bands.
-        const int32 Floors=I%4 ? 6+(I*23)%13 : 3;
-        const double Height=Floors*3.35;
-        const double W=I%4 ? 9.+(I*7)%11 : 24.;
-        const double D=I%4 ? 8.+(I*11)%10 : 18.;
-        Graphite.Box(Base+FVector(0.,0.,-3.58),{W+2.9,D+2.9,4.45});
-        FSurface& Frame=I%3 ? White : Graphite;
-        Frame.Box(Base+FVector(0,0,Height*.5-3.9),{W,D,Height*.5+3.9});
-        White.Box(Base+FVector(0,0,Height),{W+.59,D+.59,.39});
-        Graphite.Box(Base+FVector(-W*.207,0.,Height+1.15),{W*.617,D*.37,1.42});
-        for(int32 Face=0;Face<2;++Face)
-        {
-            const FVector ToTrack=Face==0 ? FVector(Base.X<0.?1.:-1.,0.,0.)
-                                          : FVector(0.,Base.Y<200.?1.:-1.,0.);
-            const FVector Tangent(-ToTrack.Y,ToTrack.X,0.);
-            const FVector Skin=Base+ToTrack*((Face==0 ? W : D)+.088);
-            const FVector Along=Tangent*((Face==0 ? D : W)-.61);
-            for(int32 Floor=1;Floor<Floors;++Floor)
-            {
-                const FVector Low=Skin+FVector::UpVector*(Floor*3.35+.37);
-                const FVector High=Low+FVector::UpVector*(I%3 ? 2.31 : 2.68);
-                Glass.Quad(Low-Along,Low+Along,High+Along,High-Along,ToTrack);
-            }
-            for(int32 Bay=-2;Bay<=2;++Bay)
-            {
-                const FVector Mullion=Skin+ToTrack*.12+Along*(Bay*.336)+FVector::UpVector*3.;
-                const FVector Tip=Mullion+FVector::UpVector*(Height-3.);
-                const FVector Half=Tangent*(Bay==0 ? 1.12 : .267);
-                Frame.Quad(Mullion-Half,Mullion+Half,Tip+Half,Tip-Half,ToTrack);
-            }
-        }
-        if(I%4==1)
-        {
-            for(double Sign : {-1.,1.})
-            {
-                const FVector Mast=Base+FVector(Sign*4.,0.,Height+2.);
-                VenueBrace(Graphite,Mast,Mast+FVector(0.,0.,6.),.153);
-                Red.Box(Mast+FVector(0.,0.,6.),{.24,.24,.24});
-            }
-        }
-    }
+    for(const auto& Plot:ShanghaiPeriphery::Plan(Circuit))
+        ShanghaiPeriphery::Build(Plot,White,Graphite,Glass,Red);
 }
 
 // Smooth shared rings with scalloped silhouettes. The foliage material is
@@ -423,7 +374,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
         const FVector Elbow=Base+Branch*.17+FVector(0.,0.,H*.32);
         const double Stub=.135+.052*FMath::Cos(P*.67);
-        Sapwood(Bark,{Base.X,Base.Y,-7.},Elbow,Stub*1.98,Stub,P,7);
+        Sapwood(Bark,{Base.X,Base.Y,-7.31},Elbow,Stub*1.98,Stub,P,7);
         Sapwood(Bark,Elbow,Base+FVector(0,0,H*.72),Stub,Stub*.35,P,7);
         if(D<90.)for(double Side:{-1.,1.}){
             const FVector Limb=Elbow+Branch*(Side*.72)+FVector(0.,0.,H*.193);
@@ -466,7 +417,12 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         }
         if (Planted%2==0 || D<72.)
         {
-            const FVector Hedge=Base+Branch+FVector(0,0,1.4);
+            // A roadside tree is placed at the track elevation. In the
+            // swale between berm and distant terrain the understory grows
+            // lower, or its buried skirt reads as a rectangular tree trunk.
+            FVector Hedge=Base+Branch+FVector(0,0,1.13);
+            const double Swale=FMath::SmoothStep(32.,53.,D)*(1.-FMath::SmoothStep(53.,76.,D));
+            Hedge.Z-=Swale*3.68;
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Hedge,
                          {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
             if(D<70.)

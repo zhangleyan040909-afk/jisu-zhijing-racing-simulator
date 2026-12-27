@@ -6,6 +6,7 @@
 #include "ShanghaiGalleries.inl"
 #include "ShanghaiStraight.inl"
 #include "ShanghaiLotus.inl"
+#include "ShanghaiOperations.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint)
 {
@@ -13,6 +14,9 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     FSurface Aluminium, Amber, Crystal, Water;
     TrackDetail::Grid(Circuit,Pearl,Amber,Navy);
     ShanghaiPavilions::Garden(Water,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
+    ShanghaiOperations::FBatches Ops{Navy,Pearl,Cherry,Aluminium,Crystal,Amber};
+    for(const auto& Pole:ShanghaiOperations::Cameras) Ops.CameraPole(Circuit,Pole.S,Pole.Side);
+    for(const auto& Site:ShanghaiOperations::Sites) Ops.Compound(Circuit,Site);
     Trackside::Facilities(Circuit,Navy,Pearl,Cherry,Jade,Ochre,Aluminium,Amber,Crystal);
     AddSkyGalleries(Circuit,Aluminium,Cherry,Navy,Crystal,Amber);
     AddGrandstandRoof(Circuit,Aluminium,Navy,Cherry,Amber,Crystal);

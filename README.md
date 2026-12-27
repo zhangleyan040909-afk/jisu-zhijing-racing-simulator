@@ -2,13 +2,17 @@
 
 《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
 
-**UE v7.0.1** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.1) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v8.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v8.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+
+**[8.0 赛场实机与验收](Docs/v8.0.md)**　[7.0.1 与 8.0 滑动对照](Docs/Compare80.html) · [集成审查 #18](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/18)
+
+进入车库后按 F3，再按 F8 查看赛道救援点。继续按 F8，依次切换保障车与遮棚、赛道全景和看台防护网。F7 可以近看重新布置的维修间。按 F3 或 Esc 返回。
 
 **[沉浸视野 · 7.0.1 实机截图](Docs/Immersive.md)**　[离线图集](Docs/Immersive.html) · [驾驶手册](Docs/FirstDrive.md) · [集成审查 #17](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/17)
 
 车库按 Tab 选择模式。正赛默认显示名次、圈数和过线圈速差，H 展开四轮遥测与三个计时段。按 Esc 暂停后可用方向键选择继续、设置、重开或回车库。进站按 M 选胎、P 确认或取消、L 切换限速器。驾驶中按 R 回正，暂停时按 R 重开，在设置页按 R 恢复默认值。
 
-**键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 再按 Enter 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。S 制动会随轴荷和抓地逐步调压。F3 进入摄影模式，F4 切换围场、水上会所、主直道和本车，F5 查看左前制动、左后制动和整车，F6 轮换侧箱、主看台外墙、顶棚与前排，F7 近看接地、座舱与维修楼，F9 保存，F3 或 Esc 返回。
+**键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 再按 Enter 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。S 制动会随轴荷和抓地逐步调压。F3 进入摄影模式，F4 切换围场、水上会所、主直道和本车，F5 查看左前制动、左后制动和整车，F6 轮换侧箱、主看台外墙、顶棚与前排，F7 近看接地、座舱与维修楼，F8 切换赛道周边，F9 保存，F3 或 Esc 返回。
 
 **[7.0 实机图与验收](Docs/v7.0.md)** · [6.0 与 7.0 滑动对照](Docs/Compare70.html) · [轮胎试验台](Docs/TyreLab.html) · [车身与 Blender 影棚](Docs/CarStudio.md) · [场馆构造](Docs/Venue70.md)
 

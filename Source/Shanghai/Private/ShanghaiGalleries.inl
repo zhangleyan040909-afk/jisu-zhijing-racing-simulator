@@ -45,17 +45,44 @@ namespace ShanghaiGalleries
             for(int32 I=0;I<68;++I)
             {
                 const double T0=(I-34)/34., T1=(I-33)/34.;
+                // Flush, recessed maintenance run along the soffit. The
+                // downturned edges follow the varying cross section between
+                // the two banks of lights rather than cutting across them.
+                const FVector L0=Rib(T0,0.,25.748),R0=Rib(T1,0.,25.748);
+                const FVector Half=X*.617;
+                Navy.Quad(L0-Half,R0-Half,R0+Half,L0+Half,-Z);
                 for(double S:{-1.,1.})
                 {
                     const FVector Out=X*S;
+                    const FVector LeftHem=L0+Half*S,RightHem=R0+Half*S;
+                    Aluminium.Quad(LeftHem,RightHem,RightHem+Z*.098,LeftHem+Z*.098,Out);
+                    const FVector Step=Out*.158-Z*.037;
+                    Pearl.Quad(LeftHem,RightHem,RightHem+Step,LeftHem+Step,-Z);
+                    // Deep window heads over each two-metre unit. Adjacent
+                    // offices share a few lowered roller shades by daylight.
+                    const int32 Room=(I/4+int32(Sign+1.)*2+int32(S+1.))%7;
+                    const double Drop=Room<3?.32+.263*Room:.182;
+                    const FVector TL=Rib(T0,.982*S,34.09),TR=Rib(T1,.982*S,34.09);
+                    const FVector Fold=Z*Drop+Out*.067*Drop;
+                    (Room==1 ? Aluminium:Navy).Quad(TL,TR,TR-Fold,TL-Fold,Out);
+                    const FVector Lip=Out*.268-Z*.084;
+                    Aluminium.Quad(TL-Fold,TR-Fold,TR-Fold+Lip,TL-Fold+Lip,-Z);
+                    Pearl.Quad(TL-Fold+Lip,TR-Fold+Lip,TR-Fold+Lip+Z*.097,TL-Fold+Lip+Z*.097,Out);
+                    const FVector LowerA=Rib(T0,.955*S,29.682),LowerB=Rib(T1,.955*S,29.682);
+                    Navy.Quad(LowerA,LowerB,LowerB+Z*.259,LowerA+Z*.259,Out);
+                    if(I%2==0) {
+                        const FVector A=Rib(T0,.976*S,31.633),B=TL+Out*.459;
+                        Aluminium.Quad(A,B,B-Out*.463,A-Out*.139,-Y);
+                        Pearl.Quad(A,B,B+Y*.093,A+Y*.093,Out);
+                    }
                     // A continuous folded sill wraps the bridge nose. It is
                     // split under the city mark, keeping the red fascia clear.
                     if(S>0. || I<27 || I>=41) {
                         const FVector L=Rib(T0,.94*S,29.05),R=Rib(T1,.94*S,29.05);
-                        const FVector Lip=Out*.73-Z*.071, Edge=Z*.248;
-                        Navy.Quad(L,R,R+Lip,L+Lip,-Z);
-                        Pearl.Quad(L+Lip,R+Lip,R+Lip+Edge,L+Lip+Edge,Out);
-                        Aluminium.Quad(L+Lip+Edge,R+Lip+Edge,R+Edge,L+Edge,Z);
+                        const FVector Sill=Out*.73-Z*.071, Edge=Z*.248;
+                        Navy.Quad(L,R,R+Sill,L+Sill,-Z);
+                        Pearl.Quad(L+Sill,R+Sill,R+Sill+Edge,L+Sill+Edge,Out);
+                        Aluminium.Quad(L+Sill+Edge,R+Sill+Edge,R+Edge,L+Edge,Z);
                     }
                     // Triangulated spandrels and sloping glass fins anchor the
                     // opening to the changing curvature at both ends.
@@ -88,6 +115,39 @@ namespace ShanghaiGalleries
             for(double S:{-1.,1.})
             {
                 const FVector Core=Centre+Y*(54.*S)-X*Sign*.38;
+                if(S>0.) for(double End:{-1.,1.}){
+                    // A cantilevered vestibule lands on the existing plinth
+                    // between the paired entrance steps. Keep the underside
+                    // open and frame the cylindrical curtain wall directly.
+                    const FVector Axis=X*End;
+                    auto DoorPt=[&](double A,double D,double H){return Core+Y*A+Axis*D+Z*H;};
+                    auto DoorPane=[&](FSurface& Mat,double A,double D,double H,double W,double V){
+                        const FVector C=DoorPt(A,D,H),Span=Y*W,Height=Z*V;
+                        Mat.Quad(C-Span-Height,C+Span-Height,C+Span+Height,C-Span+Height,Axis);
+                    };
+                    Navy.Box(DoorPt(0.,11.268,3.766),{1.686,3.876,.117},P.yaw);
+                    Aluminium.Box(DoorPt(0.,11.367,3.892),{1.619,3.913,.046},P.yaw);
+                    DoorPane(Cherry,0.,12.999,3.724,3.826,.133);
+                    DoorPane(Navy,0.,11.041,1.987,3.026,1.625);
+                    for(int32 J=-2;J<=2;++J){
+                        const double U=J*1.171;
+                        DoorPane(Crystal,U,11.084,1.926,.536,1.441);
+                        DoorPane(Pearl,U,11.119,1.492,.532,.036);
+                        DoorPane(Aluminium,U,11.105,.632,.536,.136);
+                        DoorPane(Pearl,U,11.125,3.175,.536,.036);
+                    }
+                    for(double V:{-1.,1.}){
+                        const FVector Foot=DoorPt(V*3.437,10.671,.377);
+                        VenueBrace(Aluminium,Foot,Foot+Z*3.282,.105);
+                        VenueBrace(Pearl,Foot+Z*2.035,Foot+Z*3.292+Axis*1.951,.067);
+                        const FVector A=DoorPt(3.008*V,9.922,.48),B=A+Axis*1.134;
+                        Navy.Quad(A,B,B+Z*3.173,A+Z*3.173,Y*V);
+                        for(int32 J=0;J<=2;++J){
+                            const FVector Top=DoorPt((.586+1.17*J)*V,11.145,3.606);
+                            VenueBrace(Aluminium,Top,Top-Z*3.148,.045);
+                        }
+                    }
+                }
                 auto Radial=[&](int32 K)
                 {
                     const double A=K*UE_DOUBLE_PI/24.;
@@ -103,6 +163,14 @@ namespace ShanghaiGalleries
                     };
                     if(S>0.)
                     {
+                        // Window blinds grouped into rooms at each floor,
+                        // with the upper mullion passing in front of the seam.
+                        for(int32 Level=1;Level<=4;++Level){
+                            const double H=4.*Level+3.368;
+                            const double Drop=((K/4+Level*5)%9)*.144+.077;
+                            Rim(Navy,10.631,H-Drop,10.631,H,U+V);
+                            Rim(Aluminium,10.759,H-Drop-.074,10.759,H-Drop,U+V);
+                        }
                         // Splayed control room glass, continuous sill, projecting
                         // observation deck with an open handrail on its nosing.
                         VenueBrace(Pearl,Core+U*13.48+Z*22.39,Core+U*14.32+Z*27.46,.075);
