@@ -23,6 +23,7 @@ struct DriverInput {
     bool axisThrottle = false, axisBrake = false;
     bool digitalBrake = false; // True only when a held key supplies brake pressure.
     double pedalFloor = 0.;     // Keep simultaneous analogue pressure available.
+    bool digitalThrottle = false;
     bool counterKey = false;   // An opposing key is physically down while winding off.
 };
 

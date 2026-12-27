@@ -303,7 +303,7 @@ void AShanghaiCar::CaptureDrive()
                     Bot.offset=Other%2==0?-3.3:3.3;
                     ++Other;
                 }
-                MirrorLast=-1.;
+                Mirrors={};
                 ApplyPose();
             }
             if(I==14)

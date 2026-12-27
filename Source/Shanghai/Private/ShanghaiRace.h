@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/MirrorCadence.h"
 #include "Sim/DriverFeedback.h"
 #include "Sim/RaceControl.h"
 #include "ShanghaiWheel.h"
@@ -165,7 +166,7 @@ private:
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RightMirrorFeed;
     UPROPERTY() TObjectPtr<UMaterialInterface> MirrorPaint;
     UPROPERTY() TObjectPtr<UMaterialInterface> CoachPaint;
-    double MirrorLast = -1.;
+    shsim::MirrorCadence Mirrors;
     void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearFlap;

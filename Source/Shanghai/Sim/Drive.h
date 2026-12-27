@@ -283,7 +283,17 @@ private:
         const double rearFilm=.5*(ground.film(2)+ground.film(3));
         const double used=.5*(car.wheels[2].utilization+car.wheels[3].utilization);
         const double feather=keyboard?corner*(.62*rearFilm+.35*paving::smooth((used-.6)/.4)):0.;
-        const double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.)-feather:11.;
+        double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.)-feather:11.;
+        if(demand.digitalThrottle && demand.throttle>input.throttle && car.speed>2.) {
+            // Only feather additional W-key travel. Ignore negative slip
+            // under braking and an unloaded inside wheel crossing a kerb.
+            const auto excess=[](const WheelState& wheel){
+                return paving::smooth((wheel.relaxedRatio-.047)/.113)
+                     * paving::smooth((wheel.load-300.)/1100.);
+            };
+            const double spin=(std::max)(excess(car.wheels[2]),excess(car.wheels[3]));
+            rise*=1.-(.32+.19*rearFilm)*spin*paving::smooth((car.speed-2.)/5.);
+        }
         input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
         double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed
             ? (std::min)(demand.brake,keyBrakeCeiling(ground)) : demand.brake;

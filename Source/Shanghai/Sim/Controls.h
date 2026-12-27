@@ -15,7 +15,8 @@ inline DriverInput combineInput(DriverInput digital,DriverInput pad,DriverInput 
     DriverInput out;
     out.throttle=(std::max)(digital.throttle,gas);
     out.brake=(std::max)(digital.brake,brake);
-    out.axisThrottle=gas>digital.throttle;
+    out.axisThrottle=gas>0. && gas>=digital.throttle;
+    out.digitalThrottle=digital.throttle>0. && !out.axisThrottle;
     out.axisBrake=brake>0. && brake>=digital.brake;
     out.digitalBrake=digital.brake>0. && !out.axisBrake;
     out.pedalFloor=brake;
