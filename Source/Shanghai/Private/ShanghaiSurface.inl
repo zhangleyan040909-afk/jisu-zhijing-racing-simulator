@@ -41,7 +41,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             const double Hill=.76+1.45*FMath::Sin(X*.023+Y*.016)+
                 .65*FMath::Cos(Y*.054-X*.026)+.37*FMath::Cos(Y*.042+X*.039);
             const double Edge=FMath::Min(FMath::Min(Col,96-Col),FMath::Min(Row,96-Row));
-            const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(34.,76.,Range);
+            const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(54.,86.,Range);
             Current[Col]=FVector(X,Y,-7.18+Gain*(7.18+Hill));
             Samples[0][Row%2][Col]=Samples[1][Row%2][Col]=-1;
             if(Col && Row)
