@@ -132,6 +132,7 @@ int main(){
     CheckTribune(circuit);
     CheckPitArchitecture(circuit);
     CheckLotus(circuit);
+    CheckMarshals();
     // Gate all thirteen head turns and both stand orientations independently
     // of the seat occupancy hash in AddVenue.
     {
@@ -325,9 +326,10 @@ int main(){
     constexpr int detailedFans=216000;
     // Recessed workshops, spatial trusses, lantern collars and tower crowns.
     constexpr int architecture=80000;
-    constexpr int branches=63600;
-    require(vertices<1812434+detailedFans+architecture+portraitVertices+branches &&
-            triangles<1306722+183000+architecture/2+portraitTriangles+branches/2,"venue geometry budget exceeded");
+    constexpr int branches=63600,secondaryStands=52000;
+    constexpr int hardscape=architecture+branches+secondaryStands;
+    require(vertices<1812434+detailedFans+portraitVertices+hardscape &&
+            triangles<1306722+183000+portraitTriangles+hardscape/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
