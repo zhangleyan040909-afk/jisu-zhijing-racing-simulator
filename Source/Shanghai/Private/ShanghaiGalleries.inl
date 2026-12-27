@@ -3,7 +3,7 @@
 namespace ShanghaiGalleries
 {
     void Detail(const shsim::Circuit& Circuit,FSurface& Aluminium,FSurface& Navy,
-                FSurface& Cherry,FSurface& Pearl,FSurface& Crystal,FSurface& /*Amber*/)
+                FSurface& Cherry,FSurface& Pearl,FSurface& Crystal,FSurface& Amber)
     {
         const FVector Z=FVector::UpVector;
         for(double Sign:{-1.,1.})
@@ -213,37 +213,17 @@ namespace ShanghaiGalleries
                 }
             }
         }
-        // A swept aluminium visor projects beyond the louvres. Its two
-        // ends recede beside the bridge shoulders. Sample both sides of each
-        // joint on the same track station to follow the main stand's grade.
-        constexpr int32 Panels=54;
-        auto Nose=[&](int32 I,double Run,double Level){
-            const double T=2.*I/Panels-1.;
-            const auto Point=Circuit.at(-201.5+6.5*I);
-            const double Overhang=.94+1.58*(1.-T*T);
-            return At(Point,-13.4+Run*Overhang,27.47+Level-Run*.246*Overhang);
-        };
-        for(int32 I=0;I<Panels;++I){
-            const FVector A=Nose(I,0.,0.),B=Nose(I+1,0.,0.);
-            const FVector Y=FVector::CrossProduct(Z,B-A).GetSafeNormal();
-            auto Fold=[&](FSurface& Mat,double T,double H,double U,double V,FVector N){
-                Mat.Quad(Nose(I,T,H),Nose(I+1,T,H),Nose(I+1,U,V),Nose(I,U,V),N);
-            };
-            Fold(Aluminium,0.,.055,.713,.126,Z);
-            Fold(Aluminium,.713,.126,.942,.091,Z);
-            Fold(Pearl,.942,.091,1.,.035,Z+Y);
-            Fold(Aluminium,1.,.035,1.019,-.058,Y);
-            Fold(Aluminium,1.019,-.058,1.,-.126,Y-Z);
-            Fold(Navy,1.,-.126,.96,-.145,-Z);
-            Fold(Cherry,.96,-.145,.906,-.173,-Z);
-            Fold(Aluminium,.906,-.173,0.,-.216,-Z);
-            const FVector Root=Nose(I,.035,-.242),Tip=Nose(I,.905,-.196);
-            const FVector Gap=(B-A).GetSafeNormal()*.047;
-            Navy.Quad(Root,Tip,Tip+Gap,Root+Gap,-Z);
-            if(I%2==0){
-                const FVector Foot=Nose(I,.015,-1.231);
-                VenueBrace(Aluminium,Foot,Tip,.069);
-            }
+        // The visor draws back at the ends. The overhang, acoustic baffles
+        // and floodlights all share the same curve at bay boundaries.
+        FSurface* RoofFinish[]={&Aluminium,&Navy,&Pearl,&Crystal,&Cherry,&Amber};
+        for(int32 Bay=2;Bay<=28;++Bay){
+            StraightBake::Instance(StraightBake::GrandEaveNodes,StraightBake::GrandEaveFaces,
+                RoofFinish,[&](double U,double D,double H){
+                    const double S=-221.+Bay*13.+U;
+                    const double T=(S+26.)/175.5;
+                    const double Return=D>-13.4?(D+13.4)*.52*T*T:0.;
+                    return At(Circuit.at(S),D-Return,H+Return*.243);
+                });
         }
         // Vierendeel-like roof trusses at the bay boundaries, keeping clear
         // of the lanterns and the glazed rear clerestory.

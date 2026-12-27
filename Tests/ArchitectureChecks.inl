@@ -58,7 +58,8 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
     }
     std::printf("Pit elevation %d clear team modules, %d recessed service rooms, %d closed shutters, %d deck quads\n",
                 workshops,recesses,shutters,deck.emittedQuads);
-    require(deck.emittedQuads>3000 && deck.emittedQuads<=3800,"pit deck detail budget");
+    // Include the 31 gallery modules from the indexed Blender export.
+    require(deck.emittedQuads>3000 && deck.emittedQuads<=15500,"pit deck detail budget");
 }
 
 void CheckMarshals()
