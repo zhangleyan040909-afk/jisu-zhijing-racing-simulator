@@ -6,6 +6,8 @@
 #include "ShanghaiGalleries.inl"
 #include "ShanghaiStraight.inl"
 #include "ShanghaiStartLine.inl"
+#include "ShanghaiPitStudios.inl"
+#include "ShanghaiStandSpan.inl"
 #include "ShanghaiLotus.inl"
 #include "ShanghaiOperations.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
@@ -170,6 +172,10 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
         if(Bay==16) ShanghaiStartLine::Rostrum(P,Navy,Pearl,Aluminium,Crystal,Cherry);
         if(Bay%4==2) ShanghaiStartLine::Platform(P,Navy,Pearl,Aluminium,Crystal,Amber);
+        if(Bay>=ShanghaiStandSpan::First && Bay<=ShanghaiStandSpan::Last)
+            ShanghaiStandSpan::Build(Circuit,Bay,Navy,Pearl,Aluminium,Crystal,Cherry,Amber);
+        if(Bay==ShanghaiPitShell::StudioBay)
+            ShanghaiPitStudios::Pair(P,Navy,Pearl,Aluminium,Crystal,Cherry,Jade,Amber,Pavement);
         ShanghaiPitShell::Deck(P,Bay,Navy,Pearl,Aluminium,Crystal);
         ShanghaiPitShell::Build(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         ShanghaiStraight::Facades(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);

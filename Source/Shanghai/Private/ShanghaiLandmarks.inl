@@ -24,7 +24,10 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         // Use the same datum and recesses for every bay, including the
         // historical first 22 that were built in the renderer only.
         const bool bTeam = Bay >= 8 && Bay <= 10;
-        if(!bTeam) Block(Graphite,0,27.9,3.3,6.45,4.1,3.3);
+        if(Bay==ShanghaiPitShell::StudioBay) {
+            Block(Graphite,0.,27.9,5.269,6.45,4.1,1.339);
+            Block(Graphite,0.,31.851,2.,6.45,.159,2.);
+        } else if(!bTeam) Block(Graphite,0,27.9,3.3,6.45,4.1,3.3);
         Block(White,0,25,7.3,6.45,6.8,1.1);
         Block(Glass,0,18.15,7.3,6.3,.08,.71);
         Block(Red,0,19.9,4.8,6.35,.18,.105);
