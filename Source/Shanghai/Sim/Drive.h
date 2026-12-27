@@ -316,7 +316,12 @@ private:
         }
         if(input.steeringSource==SteeringSource::Keys) {
             const double requested=keyDemand(demand.steer);
-            const double braking=std::clamp(demand.brake*car.speed/14.,0.,1.);
+            // Trail braking with keys: use delivered pedal pressure, not the
+            // S key edge. A tap no longer dumps steering, and releasing S
+            // restores steering as braking actually fades. The progressive
+            // clock and the physical rack still bound the driver's demand.
+            const double rampBrake=paving::smooth(input.brake/.28);
+            const double braking=rampBrake*std::clamp(car.speed/14.,0.,1.);
             const double lean=std::clamp((car.speed-18.)/27.,0.,1.);
             const double reserve=(.42-.17*lean)*TyreSpec::get(car.compound).waterScale(wetness,car.speed);
             const double limit=input.axisBrake ? 1. : 1.-braking*(1.-reserve);
