@@ -2,6 +2,15 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 13.0 · 胎肩受力与车身表面
+
+[Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v13.0.0) · [实机网格与三轮计时](Docs/v13.0.md) · [驾驶手册](Docs/FirstDrive.md)
+
+- 将接地长度、胎肩挠曲、气压和轮载接入同一套计算。键盘带刹转向随制动压力变化。F3 后第五次 J 是贴地机位。
+- 修复清漆接线，分离碳纤维、金属与贴花的水膜响应。更新翼面、排气口、路肩磨损和高窗视差。
+- 60 个 C++ 测试、UE 自动化、四组轮胎实机测量、八种路况、键盘与设置、三次六车三圈回放通过。
+- 待改进项包括对手轮胎变形、非簧载质量、实测轮胎标定、实车几何来源和实体方向盘验证。
+
 ## 12.0 · 胎面、砂石与六车竞逐
 
 [Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v12.0.0) · [驾驶手册](Docs/FirstDrive.md) · [逐车数据与实测](Docs/v12.0.md) · [11.0 接地系统](Docs/v11.0.md)
