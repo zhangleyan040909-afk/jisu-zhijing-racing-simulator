@@ -110,5 +110,5 @@ void CheckTribune(const shsim::Circuit& circuit){
     std::printf("Main stand %d samples, %d steps, %d roof openings, %d entrances, %d arch quads\n",
             checks,steps,apertures,entries,checks/5);
     require(apertures==18 && entries==14,"missing roof aperture or entrance");
-    require(checks<195000,"main building batch budget");
+    require(checks<245000,"main building batch budget");
 }

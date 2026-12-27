@@ -54,11 +54,11 @@ namespace ShanghaiStraight
 
             // Pit-side safety glass in the existing rolling shutters. Set
             // into dark rubber gaskets between the ribs at 1.63 and 2.25 m.
-            for (int32 I=-1;I<=1;++I) {
+            if(!ShanghaiPitShell::Raised(Bay,Sign)) for (int32 I=-1;I<=1;++I) {
                 const double U=Sign*3.+I*1.39;
-                Face(Navy,Point(U,19.783,1.937),1.254,.453,-Y);
-                Face(Crystal,Point(U,19.757,1.937),1.163,.357,-Y);
-                Face(Aluminium,Point(U,19.732,1.761),1.17,.038,-Y);
+                Face(Navy,Point(U,20.383,1.937),1.254,.453,-Y);
+                Face(Crystal,Point(U,20.357,1.937),1.163,.357,-Y);
+                Face(Aluminium,Point(U,20.332,1.761),1.17,.038,-Y);
             }
             // Angled inspection lamps on either side of the door number.
             const FVector Lamp=Point(Sign*4.62,19.55,4.321);

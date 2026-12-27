@@ -240,21 +240,6 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         Graphite.Box(At(Control,Right,3.6),{.34,.34,3.6},Control.yaw);
     Graphite.Box(At(Control,4.5,7.4),{.54,16,.62},Control.yaw);
     Teal.Box(At(Control,4.5,6.8),{.56,16,.065},Control.yaw);
-    for (int32 Bay=0; Bay<22; ++Bay)
-    {
-        const auto Point = Circuit.at(5230+Bay*13.);
-        if (Bay < 8 || Bay > 10) Graphite.Box(At(Point,26,3.3),{6.45,6,3.3},Point.yaw);
-        White.Box(At(Point,25,7.3),{6.45,6.8,1.1},Point.yaw);
-        Glass.Box(At(Point,18.15,7.3),{6.3,.08,.71},Point.yaw);
-        Red.Box(At(Point,19.9,4.8),{6.35,.18,.105},Point.yaw);
-        for (int32 Row=0; Row<7; ++Row)
-        {
-            const double Height = 1+Row*.66;
-            (Row%2 ? White : Graphite).Box(At(Point,-16-Row*1.45,Height),
-                                            {6.4,.72,Height},Point.yaw);
-        }
-    }
-
     FSurface Foliage, LeafShade, LeafLight;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
     FCanopyMesh Crown,Verge;

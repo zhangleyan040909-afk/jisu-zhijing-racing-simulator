@@ -48,6 +48,7 @@ struct FSurface {
         }
     }
 };
+#include "../Source/Shanghai/Private/ShanghaiPitShell.inl"
 #include "../Source/Shanghai/Private/ShanghaiStraight.inl"
 }
 
@@ -60,7 +61,8 @@ int main(){
         ShanghaiStraight::Facades(station,bay,skin,skin,skin,skin,skin,skin);
         check(skin.stand>=120 && skin.courtyard>=85,"missing terrace or service elevation");
         const bool open=bay>=8 && bay<=10;
-        check(open ? skin.shutters==0 : skin.shutters>=150,"unexpected shutter coverage");
+        const int expected=open ? 0 : (bay%2==0 ? 115 : 160);
+        check(skin.shutters==expected,"unexpected shutter coverage");
         samples+=skin.stand+skin.courtyard+skin.shutters;
     }
     check(samples<=13000,"main straight facade budget");
