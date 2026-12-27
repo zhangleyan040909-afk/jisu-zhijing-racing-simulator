@@ -18,6 +18,8 @@ struct Session {
     static constexpr int serviceTicks = 600;
 
     double clock = 0, lapTime = 0, lastLap = 0, bestLap = 0;
+    double lapDelta = 0; // Last valid crossing relative to the best before that crossing.
+    bool hasLapDelta = false;
     double sector[3] = {};  // Latest completed split at each gate, in seconds.
     int lap = 1, completedSectors = 0;
     int compound = 1, selected = 1, stops = 0; // soft, medium, hard, intermediate, wet
@@ -102,6 +104,8 @@ struct Session {
                 sector[2] = lineTime - splitStart_;
                 lastLap = lineTime - lapStart_;
                 lastValid = valid;
+                hasLapDelta = valid && bestLap > 0;
+                lapDelta = hasLapDelta ? lastLap - bestLap : 0;
                 if (valid && (bestLap == 0 || lastLap < bestLap)) bestLap = lastLap;
                 ++lap;
             }
