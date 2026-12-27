@@ -121,14 +121,25 @@ for no,poly in enumerate(P.BASINS):
     centre=sum(pts)/len(pts)
     if sum((b-a).imag*(a+b).real for a,b in zip(pts,pts[1:]+pts[:1]))<0:pts.reverse()
     flat(7,pts,.69)
+    # Cap offset at sharp turns, including the inside of the long inlet.
+    # A centroid ray can point back into the water on a concave shore.
+    offsets={}
+    for j,p in enumerate(pts):
+        inward=unit(p-pts[j-1]);outward=unit(pts[(j+1)%len(pts)]-p)
+        bisector=-1j*(inward+outward)*.5
+        offsets[p]=bisector/max(abs(bisector)**2,abs(bisector)/1.18)
     zone(centre,1.,max(abs(v.real-centre.real) for v in pts)+1,max(abs(v.imag-centre.imag) for v in pts)+1)
     for a,b in zip(pts,pts[1:]+pts[:1]):
         y=-unit(b-a)*1j
         # Include the actual irregular shoreline and concrete edging.
         wall(9,a,b,-.69,.958)
         for pitch,h,t,s,mat in [(0,.958,.53,.966,8),(.53,.966,4.2,1.224,0),(4.2,1.224,9.1,-.85,0),(9.1,-.85,10.,-7.35,0)]:
-            def along(p,d):return p+unit(p-centre)*d
-            face(mat,[V(along(a,pitch),h),V(along(b,pitch),h),V(along(b,t),s),V(along(a,t),s)])
+            def along(p,d):return p+offsets[p]*d
+            shore=[V(along(a,pitch),h),V(along(b,pitch),h),V(along(b,t),s),V(along(a,t),s)]
+            for e,f,g in zip(shore,shore[1:]+shore[:1],shore[2:]+shore[:2]):
+                if (f[0]-e[0])*(g[1]-e[1])<=(f[1]-e[1])*(g[0]-e[0]):
+                    raise ValueError(("Inverted bank at basin",no))
+            face(mat,shore)
         if abs(b-a)>8 and no<13:
             for j in range(2,int(abs(b-a)),5):
                 x=unit(b-a)

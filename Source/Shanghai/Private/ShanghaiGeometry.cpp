@@ -336,11 +336,20 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         const bool OnPlaza=FMath::Square(X-155.)+FMath::Square(Y+387.)<220.*220.;
         const FVector Base(X,Y,OnPlaza?1.62:Soil.Height(X,Y)),Up=FVector::UpVector;
         Sapwood(Bark,Base-Up*.33,Base+Up*(H*.65),.14,.073,Phase,5);
-        AddLeafClump(Seed%3?Foliage:LeafLight,Base+Up*(H*.68),{R*.78,R*.71,H*.29},Phase);
-        for(int32 I=0;I<6;++I){
-            const double A=Phase+I*1.0472;
+        const bool Detail=Y< -80. && Y> -378. && X>-250. && X<370.;
+        AddLeafClump(Seed%3?Foliage:LeafLight,Base+Up*(H*.68),{R*.58,R*.53,H*.213},Phase);
+        if(Detail){
+            for(int32 I=0;I<4;++I){
+                const double A=Phase+I*2.39;
+                const FVector Tip=Base+FVector(FMath::Cos(A),FMath::Sin(A),0.)*(R*.48)+Up*(H*(.54+.051*I));
+                Sapwood(Bark,Base+Up*(H*(.28+.064*I)),Tip,.08,.028,A,4);
+                AddLeafClump(I%2?Foliage:LeafLight,Tip,{R*.38,R*.43,H*.17},A);
+            }
+            Crown.Tree(Base,H,R,Phase,54.);
+        } else for(int32 I=0;I<9;++I){
+            const double A=Phase+I*2.39;
             const FVector Out(FMath::Cos(A),FMath::Sin(A),0.),Side(-Out.Y,Out.X,0.);
-            Crown.Card(Base+Up*(H*.33)+Out*R*.23,Side*(R*.83),Up*(H*.65)+Out*(R*.36),
+            Crown.Card(Base+Up*(H*.33)+Out*R*.145,Side*(R*.55),Up*(H*(.41+.027*I))+Out*(R*(.83-.067*I)),
                 Out*.8+Up*.62,(Seed+I)%3,.1,.82,Phase*.021,.28,.16);
         }
         ++Planted;

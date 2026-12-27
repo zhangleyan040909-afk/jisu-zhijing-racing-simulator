@@ -5,6 +5,11 @@ if (!$Archive) { $Archive=Join-Path $root 'Builds\UE-Shipping\Windows' }
 $binary=Join-Path $Archive 'Shanghai\Binaries\Win64\Shanghai-Win64-Shipping.exe'
 if ($Launcher) { $binary=Join-Path $Archive 'Shanghai.exe' }
 if (!(Test-Path -LiteralPath $binary)) {throw "Missing $binary"}
+foreach ($asset in 'Anting.sic','Attribution.txt'){
+    $inGame=Get-FileHash -LiteralPath "$Archive\Shanghai\Content\Survey\$asset"
+    $source=Get-FileHash -LiteralPath "$root\Content\Survey\$asset"
+    if ($inGame.Hash -ne $source.Hash) {throw "Survey file mismatch $asset"}
+}
 foreach ($i in 0..8) {
     $cue=Get-Item -LiteralPath "$Archive\Shanghai\Builds\radio\$i.wav"
     if ($cue.Length -lt 1024) {throw "Empty radio cue $i in archive"}
