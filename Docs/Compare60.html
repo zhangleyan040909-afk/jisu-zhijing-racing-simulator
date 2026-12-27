@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上海 · 极速之境　5.0 与 6.0 实机对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#c9fd62;--paper:#eef4fa}
+body{margin:0;background:#101418;color:var(--paper);font:15px/1.6 "Segoe UI","Microsoft Yahei",sans-serif}
+main{width:min(94vw,1280px,calc((100vh - 240px)*1.78 + 60px));min-width:min(850px,94vw);margin:24px auto 36px}
+header,.tools,nav,footer{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(22px,2.2vw,30px);letter-spacing:.02em;font-weight:630;margin:0}
+small,output,.tag{font:600 13px/1.6 Consolas,monospace;letter-spacing:.08em}
+small{color:#a5b4c0}
+button,a{cursor:pointer;color:inherit;font:inherit}
+a{text-underline-offset:4px;text-decoration-color:#798791}
+button{background:transparent;border:0;padding:7px 0;color:#c6cdd5;white-space:nowrap;border-bottom:3px solid transparent}
+button:hover,a:hover,output{color:var(--accent)}
+button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+nav{gap:4px 21px;border-bottom:1px solid #3f4a55}
+nav b{font:12px Consolas,monospace;opacity:.7;margin-right:6px}
+figure{position:relative;margin:15px 0 12px;aspect-ratio:16/9;background:#080b0e;--x:40%;overflow:hidden;isolation:isolate}
+img,input,.bar{position:absolute;inset:0;width:100%;height:100%;margin:0}
+img{pointer-events:none}
+#before{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.bar{left:var(--x);width:2px;background:#fff;transform:translateX(-50%);box-shadow:0 0 7px #000b}
+.bar:after{content:'‹  ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--accent);color:#101418;line-height:35px;text-align:center;font-size:26px;font-weight:bold;white-space:pre}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+.tag{position:absolute;top:12px;left:12px;padding:4px 10px;background:#0b1016d9;color:white}
+.tag.new{left:auto;right:12px;color:var(--accent)}
+.tools{font-size:14px;gap:13px}
+.tools button{padding:0}
+output{margin-left:auto;letter-spacing:0}
+#note{margin:9px 0;color:#dfe8ef;min-height:1.6em}
+footer{border-top:1px solid #35404a;margin-top:12px;padding-top:12px;font-size:14px;color:#b7c6cf}
+footer span{margin-right:auto}
+@media(max-width:670px){main{margin-top:14px}nav{gap:2px 14px}nav b{display:none}nav button{padding:3px 0}header{gap:3px}.bar:after{width:30px;height:30px;font-size:20px;line-height:27px}.tag{font-size:11px;padding:1px 5px;top:6px;left:6px}.tag.new{right:6px}.tools{gap:8px 13px}.tools output{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>上海 · 极速之境　实机对照</h1><small>UE 5.9　/　1280 × 720　/　5.0 → 6.0</small></header>
+<nav aria-label="对照镜头"></nav>
+<figure>
+<img id="after" alt="6.0 实机图" src="Images/V60-RB20Day.png">
+<img id="before" alt="5.0 实机图" src="Images/V50-RB20Day.png">
+<div class="tag">5.0</div><div class="tag new">6.0</div>
+<div class="bar" aria-hidden="true"></div>
+<input aria-label="左右滑动查看两个版本" type="range" min="0" max="100" value="40">
+</figure>
+<div class="tools">
+<button type="button" data-x="100">只看 5.0</button>
+<button type="button" data-x="50">对半</button>
+<button type="button" data-x="0">只看 6.0</button>
+<a id="open" target="_blank" rel="noopener">6.0 原图 ↗</a>
+<output aria-live="off"></output>
+</div>
+<p id="note" aria-live="polite"></p>
+<footer><span>按 1 到 8 换镜头。拖动白线，或选中后按左右键微调。</span><a href="Scale.html">三车细节</a><a href="PlatformLab.html">底盘遥测</a><a href="DriveLab.html">转向试验</a></footer>
+</main>
+<script>
+'use strict';
+const shots=[
+ ['RB20Day','RB20','沿鼻锥看到侧箱，比较前翼端板、进气口下切和高肩上方的红黄色图案。'],
+ ['W15Day','W15','注意银色上表面和黑色下缘的过渡，再沿青绿色弧线向后追到机罩星列。'],
+ ['SF24Day','SF-24','比较侧箱上沿的黄白细线和下缘收腰，观察红漆高光随轮廓发生的变化。'],
+ ['TowerView','主看台','沿主看台找顶棚开口和上层通道。两版保持同一机位，便于观察建筑轮廓。'],
+ ['Gantry','主直道','比较出发灯架下的路面、护墙和前排观众，注意阳光与阴影交界处的细节。'],
+ ['StartBoxes','发车格','比较白线与沥青交界处。6.0 标线会跟随局部起伏，表面偏移降至 1.35 毫米。'],
+ ['WetGrid','湿地','对照湿地反光、轮胎行经区域与标线。具体的抓地和制动差异见底盘遥测。'],
+ ['Groves','场边植被','比较树冠边缘、林带间隙以及近处的草丛。不同版本的枝叶摆动相位可能不同。']
+];
+const $=q=>document.querySelector(q), slider=$('input');
+function set(x){
+ slider.value=x;
+ $('figure').style.setProperty('--x',x+'%');
+ $('output').textContent='5.0　'+x+'%　/　6.0　'+(100-x)+'%';
+ slider.setAttribute('aria-valuetext','5.0 占左侧 '+x+'%，6.0 占右侧 '+(100-x)+'%');
+ for(const b of document.querySelectorAll('[data-x]'))b.setAttribute('aria-pressed',Number(b.dataset.x)===x);
+ $('.tag').hidden=x<16; $('.new').hidden=x>84;
+}
+function show(i){
+ const [key,name,caption]=shots[i];
+ for(const [j,el] of [...document.querySelectorAll('nav button')].entries())el.setAttribute('aria-pressed',i===j);
+ for(const [id,v] of [['#before',5],['#after',6]]){
+   $(id).src='Images/V'+v+'0-'+key+'.png';
+   $(id).alt=name+'　'+v+'.0 实机图';
+ }
+ $('#open').href=$('#after').src;
+ $('#note').textContent=caption;
+}
+shots.forEach((s,i)=>{
+ const b=document.createElement('button');
+ const n=document.createElement('b');n.textContent='0'+(i+1);
+ b.append(n,s[1]);b.onclick=()=>show(i);$('nav').append(b);
+});
+slider.oninput=()=>set(+slider.value);
+for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>set(+b.dataset.x);
+document.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&/^[1-8]$/.test(e.key))show(+e.key-1)});
+show(0);set(40);
+</script>
+</body>
+</html>
