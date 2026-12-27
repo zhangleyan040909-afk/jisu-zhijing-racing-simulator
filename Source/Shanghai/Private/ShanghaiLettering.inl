@@ -1,7 +1,7 @@
 // Vehicle identifiers on the underside of the upper rear flap. Stroke paths
 // are original condensed lettering, projected onto the camber of the blade.
-template <typename TProject>
-void TeamWord(FSurface& Ink,int32 Team,TProject Surface,FVector Facing)
+template <typename TLayer,typename TProject>
+void TeamWord(TLayer& Ink,int32 Team,TProject Surface,FVector Facing)
 {
     const char* Words[]={"RED BULL","MERCEDES","FERRARI"};
     const char* Word=Words[Team];
@@ -61,26 +61,4 @@ void RearLettering(FSurface& Ink,const BodyProfile::RearWing& Tail,int32 Team)
         const double Z=Front.z+(Back.z-Front.z)*T+Tail.loft(T,-1.,Tail.skin);
         return FVector(Front.x+(Back.x-Front.x)*T-.002,U*Tail.halfSpan,Z-.002);
     },{-.7,0,-1.});
-}
-
-void SideLettering(FSurface& Ink,const FPod& Pod,int32 Team,double Side)
-{
-    // Match the actual reverse curvature of each pod in model space.
-    // Express height as a linear distance rather than a polar angle.
-    const double High[]={7.96,8.78,9.54},Low[]={10.96,11.39,12.25};
-    const double Length[]={2.53,2.75,2.64};
-    TeamWord(Ink,Team,[&](double A,double B){
-        const double Station=5.015+Side*((A-.5)*Length[Team]+.061*(1.-B*.1));
-        const auto Top=PodAt(Pod,Station,High[Team],Side,.0056);
-        const auto End=PodAt(Pod,Station,Low[Team],Side,.0056);
-        const double Height=FMath::Lerp(Top.Z,End.Z,B*.10);
-        double L=High[Team]-.65,H=Low[Team]+.65;
-        for(int32 J=0;J<11;++J)
-        {
-            const double M=(L+H)*.5;
-            if(PodAt(Pod,Station,M,Side,.0056).Z>Height)L=M;
-            else H=M;
-        }
-        return PodAt(Pod,Station,(L+H)*.5,Side,.0056);
-    },{0.,Side,0.});
 }

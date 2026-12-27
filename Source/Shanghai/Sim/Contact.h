@@ -1,5 +1,5 @@
 #pragma once
-#include "Surface.h"
+#include "Pavement.h"
 #include "Vehicle.h"
 
 namespace shsim {
@@ -125,8 +125,17 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             result.onKerb+=12.5*result.forces.bump[i];
             result.loose+=blend(a.loose,b.loose,c.loose);
         }
+        // Keep the absolute kerb signal separate from signed settlement.
+        if(std::abs(p.offset)<tyre.halfWidth) {
+            const auto finish=paving::sample(p.s,p.offset,tyre.halfWidth,result.forces.wetness);
+            result.forces.friction[i]*=finish.grip;
+            result.forces.bump[i]+=paving::ripple(p.s,p.offset);
+        }
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
-        body[i] = result.wheelZ[i] - car.wheels[i].compression;
+        // The rendered wheel is at the current sample. Suspension travel
+        // belongs to the previous one and may be at a mechanical stop.
+        // Reconstruct from the common body plane to avoid one-tick kerb pops.
+        body[i] = bed[i] - car.body.travel(x,y);
     }
     // Wheel centres stay on the road while the cockpit and floor follow
     // sprung height. These visual angles never feed back into road gravity.

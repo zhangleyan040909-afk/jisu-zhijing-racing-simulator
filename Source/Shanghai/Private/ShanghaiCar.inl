@@ -3,6 +3,7 @@
 #include "Sim/BrakeStudy.h"
 #include "Sim/CockpitFit.h"
 #include "Sim/AeroDetail.h"
+#include "Sim/Livery.h"
 #include <initializer_list>
 #include <vector>
 
@@ -16,7 +17,7 @@ namespace ShanghaiCoachwork
     {
         double X,Y,Z,Width,Height;
         double Round=.72, Taper=0;
-        bool bOpenCockpit=false;
+        bool bOpenCockpit=false,bFlatPanel=false;
         FVector Point(int32 Index) const
         {
             if (bOpenCockpit)
@@ -34,6 +35,11 @@ namespace ShanghaiCoachwork
                 return std::copysign(std::pow(std::abs(Value),Round),Value);
             };
             const double V=Shape(FMath::Cos(A));
+            if(bFlatPanel)
+            {
+                const double Span=shsim::coachwork::FrontWing::panelWidth(Width,Height,V);
+                return {X,Y+std::copysign(Span,FMath::Sin(A)),Z+Height*V};
+            }
             return {X,Y+Shape(FMath::Sin(A))*Width*(1+Taper*V),Z+Height*V};
         }
     };
@@ -161,59 +167,13 @@ namespace ShanghaiCoachwork
         return {R.X, R.Y+S*Power(FMath::Sin(A))*(R.Width*(1+R.Taper*V)+Offset), R.Z+(R.Height+Offset)*V};
     }
 
-    using FPod=shsim::coachwork::PodLoft;
-    FVector PodNode(const FPod& Pod,int32 I,double Arc,double Side,double Offset=0.)
-    {
-        const auto P=Pod.sample(I,Arc,Offset);
-        return {P.x,Side*P.y,P.z};
-    }
-
-    FVector PodAt(const FPod& Pod,double Station,double Arc,double Side,double Offset)
-    {
-        const double Scaled=Station*FPod::divisions;
-        const int32 I=std::clamp(static_cast<int32>(Scaled),0,static_cast<int32>(Pod.rings.size())-2);
-        const double T=std::clamp(Scaled-I,0.,1.);
-        const double A=std::floor(Arc);
-        auto Interpolate=[&](int32 K) {
-            return PodNode(Pod,K,A,Side,Offset)*(1.-Arc+A)+PodNode(Pod,K,A+1.,Side,Offset)*(Arc-A);
-        };
-        return Interpolate(I)*(1.-T)+Interpolate(I+1)*T;
-    }
-
-    void SculptPod(FSurface& Skin,const FPod& Pod,double Side)
-    {
-        const int32 Last=static_cast<int32>(Pod.rings.size())-1;
-        using FLoop=std::array<FVector,40>;
-        std::vector<FLoop> Nodes(Pod.rings.size()),Normals(Pod.rings.size());
-        for(int32 K=0;K<=Last;++K)for(int32 I=0;I<40;++I)
-            Nodes[K][I]=PodNode(Pod,K,I,Side);
-        for(int32 K=0;K<=Last;++K)for(int32 I=0;I<40;++I)
-        {
-            const auto U=Nodes[K==Last?K:K+1][I]-Nodes[K?K-1:K][I];
-            const auto V=Nodes[K][(I+1)%40]-Nodes[K][(I+39)%40];
-            Normals[K][I]=FVector::CrossProduct(U,V).GetSafeNormal(1.e-18)*Side;
-        }
-        for(int32 K=0;K<Last;++K)for(int32 I=0;I<40;++I)
-        {
-            const int32 J=(I+1)%40;
-            const int32 A=Side>0.?I:J,B=Side>0.?J:I;
-            const FVector P=Nodes[K][A],Q=Nodes[K][B],R=Nodes[K+1][B],T=Nodes[K+1][A];
-            Skin.Quad(P,Q,R,T,FVector::CrossProduct(T-P,Q-P));
-            const int32 N=Skin.Normals.Num()-4;
-            Skin.Normals[N]=Normals[K][A]; Skin.Normals[N+1]=Normals[K][B];
-            Skin.Normals[N+2]=Normals[K+1][B]; Skin.Normals[N+3]=Normals[K+1][A];
-        }
-        const auto& R=Pod.rings.front();
-        for(int32 J=0;J<40;J+=2)
-            Skin.Quad({R.x,Side*R.y,R.z},Nodes[0][J],Nodes[0][J+1],Nodes[0][(J+2)%40],{-1,0,0});
-    }
-
+    #include "ShanghaiPodShell.inl"
     #include "ShanghaiLettering.inl"
 
     // Place a drawn race number on arbitrary body panels in surface coordinates.
     // Direction is defined from outside the car, including the far side.
-    template<typename Project>
-    void Numerals(FSurface& White, int32 Number, Project Surface, FVector Facing)
+    template<typename TLayer,typename Project>
+    void Numerals(TLayer& White, int32 Number, Project Surface, FVector Facing)
     {
         const int32 Count=Number>9 ? 2:1;
         for(int32 I=0; I<Count; ++I)
@@ -257,7 +217,8 @@ namespace ShanghaiCoachwork
 
     // Simple 5x7 construction lettering. Horizontal runs share a face.
     // Labels follow the sides of the two rear endplates. No texture atlas.
-    void ModelCode(FSurface& Lettering,int32 Variant,double S,double Offset,double Top)
+    template<typename Paint>
+    void ModelCode(Paint& Lettering,int32 Variant,double S,double Top)
     {
         static constexpr int32 Atlas[][4][7]={
             {{30,17,17,30,20,18,17},{30,17,17,30,17,17,30},{14,17,1,2,4,8,31},{14,17,19,21,25,17,14}},
@@ -267,8 +228,8 @@ namespace ShanghaiCoachwork
         const int32 Count=Variant==1?3:4;
         auto P=[&](double X,double Y)
         {
-            return FVector(-2.441+(X-3.*Count)*.011*S+.014*(1.-Y*.1428), S*(Offset+.016),
-                           Top-.138-.01175*Y);
+            return shsim::coachwork::transfer::XY{-2.448+(X-3.*Count)*.0098*S+.012*(1.-Y*.1428),
+                           Top-.157-.0115*Y};
         };
         for (int32 Letter=0; Letter<Count; ++Letter)
             for (int32 Row=0;Row<7;++Row)
@@ -369,6 +330,7 @@ namespace ShanghaiCoachwork
     #include "ShanghaiBodywork.inl"
     #include "ShanghaiUpperBody.inl"
     #include "ShanghaiAeroDetail.inl"
+    #include "ShanghaiPaintwork.inl"
 
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
                     const BodyProfile& Shape, int32 Variant, double Side, bool bRival)
@@ -531,7 +493,7 @@ void AShanghaiCar::BuildCar(bool bRival)
 {
     using namespace ShanghaiCoachwork;
     FSurface Shell, Carbon, Accent, Alloy, Dark, Helmet, Visor, Halo, Fairings, White, Stop;
-    FSurface HelmetInk,HelmetSeal;
+    FSurface HelmetInk,HelmetSeal,TeamInk;
     const double Front=Drive.car.setup.frontArm;
     const double Rear=-Drive.car.setup.rearArm;
     const int32 Variant=Drive.paint;
@@ -562,6 +524,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     auto& SideColour=bSilver ? Dark : Shell;
     const FRing Hood{1.056,0,BaseZ+.024,Nose.waist+.061,.147,.39};
     const FRing Bulkhead{1.702,0,BaseZ-.007,Nose.waist+.022,.112,.40};
+    const int32 BridgeIndex=Shell.Indices.Num();
     Loft(Shell,{{-2.107,0,.348,.146,.141},{-1.527,0,.358,.255,.186},
                 {-1.219,0,.343,.296,.213},{-.743,0,.371,.367,.268,.5},
                 {-.711,0,.370,.365,.267,.51,0.,!bRival},
@@ -569,17 +532,28 @@ void AShanghaiCar::BuildCar(bool bRival)
                 {.132,0,.386,.331,.25,.48,0.,!bRival},{.154,0,.387,.333,.251,.48},
                 {.261,0,.398,.337,.254,.46},{.532,0,.424,.298,.204,.41},
                 {.833,0,.436,Nose.waist+.091,.166,.44},Hood,Bulkhead},
-                &Accent,bSilver?9:(bScarlet?12:14),true,&Carbon);
-    NoseSkin(Style,Shell,Carbon,Accent,Fairings,Alloy);
-    // The two sets of numbers share one independently hideable mesh section.
-    // The nose number sits on the flat bridge between two real loft stations.
-    Numerals(White,Style.number,[&](double U,double V)
+                bSilver?&Carbon:&Accent,bSilver?12:(bScarlet?14:15),true,&Carbon);
+    // Project the bridge number onto the exact compound curvature. Both
+    // number zones continue to share the hideable section on the grid.
     {
-        const double T=.181+.566*V;
-        return FVector(Hood.X+(Bulkhead.X-Hood.X)*T,
-            (.5-U)*(bBlue?.176:.26),
-            Hood.Z+Hood.Height+T*(Bulkhead.Z+Bulkhead.Height-Hood.Z-Hood.Height)+.005);
-    },{0,0,1});
+        const FCarPanel Bridge(Shell,BridgeIndex,1.,true);
+        FPanelInk Digits{Bridge,White,.95};
+        Numerals(Digits,Style.number,[&](double U,double V)
+        {
+            return FPrintPoint{Hood.X+(Bulkhead.X-Hood.X)*(.181+.566*V),(U-.5)*(bBlue?.176:.26)};
+        },{0,0,1});
+        if(bBlue || bSilver)
+        {
+            for(double Sign:{-1.,1.})
+            {
+                const FPanelInk Keyline{Bridge,Accent,.80};
+                const FPanelInk Return{Bridge,bBlue?Fairings:Carbon,.82};
+                Keyline.Quad({1.155,Sign*.152},{1.641,Sign*.109},{1.638,Sign*.115},{1.161,Sign*.156});
+                Return.Quad({1.161,Sign*.156},{1.638,Sign*.115},{1.652,Sign*.120},{1.184,Sign*.171});
+            }
+        }
+    }
+    NoseSkin(Style,Shell,Carbon,Accent,Fairings,Alloy);
     for (double X : {.495,.705,.827})
     {
         const double H=.651-(X-.476)*.114;
@@ -596,10 +570,32 @@ void AShanghaiCar::BuildCar(bool bRival)
     // inlet and long fin. The W15 version carries a central intake divider.
     const FRing Intake{-.686,0,1.043,bBlue?.137:(bSilver?.165:.120),
                       bScarlet?.105:.095,bBlue?.86:(bSilver?.62:.72),bScarlet?-.46:-.09};
-    EngineCover(Style,Cowl,Carbon,Accent,Fairings,Alloy,Dark,bRival);
+    const int32 DeckIndex=Cowl.Indices.Num();
+    EngineCover(Style,Cowl,Carbon,bBlue?Accent:Cowl,bBlue?Fairings:Cowl,Alloy,Dark,bRival);
+    if(!bBlue)
+    {
+        // The silver cover shares its carbon section with louvre blades.
+        // Stop at the last ring so the pattern only reaches the base skin.
+        const int32 Step=bRival?2:1;
+        const int32 DeckEnd=bSilver?DeckIndex+6*((FDeck::count-1)/Step)*(FDeck::around/Step):-1;
+        for(double Sign:{-1.,1.})
+            DeckMarkings(FCarPanel(Cowl,DeckIndex,Sign,false,DeckEnd),Shell,Accent,Fairings,Alloy,bSilver,bRival);
+    }
+    const int32 FinIndex=Cowl.Indices.Num();
     Loft(Cowl,{{-2.018,0,.591,.009,.081,.41},{-1.786,0,.728,.012,.167,.38},
                {-1.326,0,.858,.014,.185,.46},{-1.034,0,.917,.017,.179,.48},
-               {-.847,0,.968,.019,.153,.55}},&Accent,bBlue?9:1);
+               {-.847,0,.968,.019,.153,.55}},bBlue?nullptr:&Accent,1);
+    {
+        for(double Sign:{-1.,1.})
+        {
+            const FCarPanel Fin(Cowl,FinIndex,Sign);
+            FPanelInk Digits{Fin,White,1.00};
+            Numerals(Digits,Style.number,[&](double U,double V){
+                const double X=-1.607+(U-.5)*Sign*(bBlue?.158:.224)-.042*V;
+                return FPrintPoint{X,.910+.184*(X+1.607)-.136*V};
+            },{0.,Sign,0.});
+        }
+    }
     Loft(bBlue?Accent:(bSilver?Fairings:Shell),{{-1.239,0,.891,.101,.118},
          {-1.043,0,1.003,.129,.104},{-.866,0,1.036,Intake.Width+.016,Intake.Height+.005},
          {-.727,0,1.041,Intake.Width+.01,Intake.Height+.004},Intake},nullptr,0,true);
@@ -619,11 +615,6 @@ void AShanghaiCar::BuildCar(bool bRival)
     for (double S:{-1.,1.})
     {
         Tube(bBlue?Accent:Fairings,{-.799,S*.136,1.182},{-.799,S*.158,1.182},.0225);
-        // Broad race number repeated on the vertical fin.
-        Numerals(White,Style.number,[&](double U,double V)
-        {
-            return FVector(-1.657+(U-.5)*S*(bBlue?.136:.229)-.031*V,.017*S,.891+.063*S*(U-.5)-.154*V);
-        },{0,S,0});
 
         // Upper wishbone nacelle to cockpit padding transition.
         Loft(Carbon,{{-.757,S*.228,.752,.033,.024,.44},
@@ -646,7 +637,14 @@ void AShanghaiCar::BuildCar(bool bRival)
         }
         const auto& D=Pod.rings.back();
         const FRing Mouth{D.x,S*D.y,D.z,D.width,D.height,D.roundness,D.taper};
-        SculptPod(SideColour,Pod,S);
+        const int32 PodIndex=SideColour.Indices.Num();
+        SculptPod(SideColour,Pod,S,bRival);
+        {
+            const FCarPanel Panel(SideColour,PodIndex,S);
+            if(bBlue) BlueFlank(Panel,Accent,Fairings,TeamInk,bRival);
+            else if(bSilver) W15Flank(Panel,Shell,Accent,Alloy,TeamInk,bRival);
+            else SF24Flank(Panel,Accent,Fairings,Carbon,TeamInk,bRival);
+        }
         Duct(bBlue?Shell:(bSilver?Accent:Carbon),Carbon,Dark,Mouth,.092);
         // A set of radiator return vanes inside the inlet, behind the rolled lip.
         if(!bRival)
@@ -659,24 +657,20 @@ void AShanghaiCar::BuildCar(bool bRival)
             Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
                 Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
         }
-        // Lay paint into the same ring tessellation. Clipping the longitudinal
-        // bands at each facet keeps marks flush at very low viewing angles.
-        auto Ribbon=[&](FSurface& Skin, double Arc0,double Arc1, int32 First,int32 Last)
-        {
-            for (int32 I=First*FPod::divisions; I<Last*FPod::divisions; ++I)
-            {
-                auto P=[&](int32 Station,double A){return PodAt(Pod,double(Station)/FPod::divisions,A,S,.003);};
-                Skin.Quad(P(I,Arc0),P(I+1,Arc0),P(I+1,Arc1),P(I,Arc1),{0,S,.2});
-            }
-        };
         if (bBlue)
         {
             // L-shaped inlet: a low upper slot plus a separate vertical
             // throat against the chassis, below the extended overhang.
-            const FRing Slot{.443,S*.391,.363,.048,.147,.49,.02};
-            Loft(Shell,{{-.117,S*.352,.317,.095,.195,.5},{.285,S*.368,.36,.067,.141,.49},Slot},
+            // The lower throat sweeps into the chassis with a tight
+            // inner foot. The narrow upper neck sits behind the visor.
+            const FRing Slot{.441,S*.390,.354,.051,.141,.47,.093};
+            Loft(Shell,{{-.134,S*.347,.334,.076,.161,.71,.13},
+                        {.041,S*.358,.350,.078,.164,.64,.12},
+                        {.174,S*.369,.354,.072,.154,.56,.11},
+                        {.293,S*.379,.355,.062,.145,.50,.10},
+                        {.391,S*.386,.354,.053,.142,.48,.093},Slot},
                  nullptr,0,true);
-            Duct(Carbon,Carbon,Dark,Slot,.062);
+            Duct(Carbon,Carbon,Dark,Slot,.069);
             if(!bRival)
             {
                 Brow(Shell,Carbon,Style,S);
@@ -689,16 +683,7 @@ void AShanghaiCar::BuildCar(bool bRival)
             }
             else Loft(Shell,{{.277,S*.548,.537,.242,.033,.46},{.428,S*.556,.537,.242,.016,.51},
                              {.513,S*.562,.536,.218,.009,.47}});
-            Ribbon(Fairings,8,9,2,8);
-            Ribbon(Fairings,9,10,2,8);
-            Ribbon(Accent,10,10.55,2,8);
-            // The pod shoulder encloses the twin high cooling exits.
-            const FRing Cooling{-1.484,S*.197,.648,.123,.059,.66};
-            Loft(Shell,{Cooling,{-1.258,S*.253,.716,.111,.081,.65},
-                 {-1.064,S*.266,.762,.106,.091,.75},{-.873,S*.251,.79,.099,.111},
-                 {-.681,S*.239,.779,.082,.101},{-.53,S*.236,.705,.061,.061}},&Fairings,5);
-            const FRing Exit{-1.487,S*.197,.648,.107,.048,.7};
-            Loft(Dark,{Exit,{-1.477,S*.197,.648,.103,.05,.7}});
+            SplitCooler(Shell,Carbon,Dark,Fairings,Accent,Alloy,S,bRival);
         }
         else
         {
@@ -710,78 +695,6 @@ void AShanghaiCar::BuildCar(bool bRival)
             else Loft(bSilver?Accent:Shell,{{Mouth.X-.135,S*.524,Z-.016,Mouth.Width+.039,.037,.45},
                  {Mouth.X-.016,S*.559,Z,Mouth.Width+.012,.011,.42},
                  {Mouth.X+(bSilver?.065:.091),S*.557,Z+.006,Mouth.Width-.017,.006,.45}});
-            if (bSilver)
-            {
-                for(int32 N=2;N<7;++N) Ribbon(Shell,N,N+1,2,8);
-                Ribbon(Accent,7,8,1,8);
-                Ribbon(Accent,12,12.45,2,8);
-            }
-            else
-            {
-                Ribbon(Accent,7,8,1,8);
-                Ribbon(Fairings,8,9,1,8);
-                Ribbon(Carbon,13,14,2,8);
-            }
-        }
-        // Diagonal graphic following the tumblehome. The lower section has
-        // enough reverse curvature that each strip needs its own ring sample.
-        if (!bScarlet)
-        {
-            for(int32 I=3;I<=6;++I)
-            {
-                auto OnPod=[&](double T, double Arc)
-                {
-                    return PodAt(Pod,I+T,Arc,S,.004);
-                };
-                if (bBlue)
-                {
-                    const double Start=I==3 ? .26 : .12;
-                    const double W=I==3 ? .29 : .43;
-                    Fairings.Quad(OnPod(Start,12.47),OnPod(Start+W,12.47),
-                        OnPod(Start+W-.14,13.7),OnPod(Start-.11,13.7),{0,S,-.1});
-                }
-                else
-                {
-                    for(int32 K=0;K<3;++K)
-                    {
-                        const double T=.07+.304*K;
-                        Alloy.Quad(OnPod(T,12.61),OnPod(T+.095,12.61),
-                            OnPod(T+.195,13.21),OnPod(T+.061,13.21),{0,S,0});
-                        Accent.Quad(OnPod(T+.077,13.35),OnPod(T+.195,13.35),
-                            OnPod(T+.239,13.78),OnPod(T+.134,13.78),{0,S,0});
-                    }
-                }
-            }
-        }
-        // Forward shoulder graphics register to the actual pod loft. These
-        // narrow bands sit clear of the flank letters and radiator louvres.
-        for(int32 K=0;K<24;++K)
-        {
-            auto Pin=[&](double T,double Arc,double Offset){
-                return PodAt(Pod,5.+T*2.87,Arc,S,Offset);
-            };
-            auto Band=[&](FSurface& Skin,double Low,double High)
-            {
-                const double U=double(K)/24.,V=double(K+1)/24.;
-                auto Path=[&](double T,double Shift)
-                {
-                    const double BaseArc=bBlue?6.3-.98*T:(bSilver?6.6-1.6*T:5.2+.8*T);
-                    const double Thickness=.27+.78*FMath::Sin(UE_DOUBLE_PI*T);
-                    return Pin(T,BaseArc+Thickness*Shift,.0036);
-                };
-                Skin.Quad(Path(U,Low),Path(V,Low),Path(V,High),Path(U,High),{0,S,.4});
-            };
-            if(bBlue) {
-                Band(Accent,.13,.49);
-                Band(Fairings,-.64,.13);
-            } else if(bSilver) {
-                Band(Accent,.16,.53);
-                if(K%3==0)Band(Dark,-.91,-.15);
-            } else {
-                Band(Carbon,.56,1.09);
-                Band(Fairings,-.04,.54);
-                Band(Accent,-.35,-.04);
-            }
         }
         // Upper louvres run tangentially along the pod at the same sampled
         // stations as the body instead of hovering as individual cylinders.
@@ -812,9 +725,12 @@ void AShanghaiCar::BuildCar(bool bRival)
         }
         // Widened cockpit lip, floor front fences, brake ducts and a rolled
         // edge returning beneath the coke-bottle section.
-        Loft(Shell,{{-.816,S*.287,.609,.109,.123},{-.714,S*.301,.641,.092,.115},
-                    {-.341,S*.302,.613,.078,.085},{.127,S*.288,.593,.061,.081},
-                    {.385,S*.247,.557,.056,.076}},&Accent,4);
+        Loft(Shell,{{-.999,S*.235,.615,.048,.065},{-.896,S*.265,.632,.084,.094},
+                    {-.807,S*.283,.644,.099,.108},{-.738,S*.296,.647,.096,.110},
+                    {-.646,S*.304,.644,.090,.104},{-.519,S*.306,.631,.085,.092},
+                    {-.341,S*.302,.613,.078,.085},{-.107,S*.296,.599,.069,.082},
+                    {.127,S*.288,.593,.061,.081},{.247,S*.271,.577,.061,.077},
+                    {.385,S*.247,.557,.056,.076}},bBlue?nullptr:&Accent,4);
         Loft(Carbon,{{-1.102,S*.694,.086,.032,.013},{-.873,S*.784,.119,.054,.014},
                      {-.601,S*.811,.136,.052,.017},{-.138,S*.834,.112,.031,.015},
                      {.241,S*.851,.099,.018,.019}});
@@ -903,7 +819,8 @@ void AShanghaiCar::BuildCar(bool bRival)
             {
                 const double U=K/28.;
                 const auto P=shsim::coachwork::frontFlap(Style,U,J,bTrailing);
-                return FVector(P.x,S*.972*U,P.z);
+                const double Offset=K==28?Wing.flange(P.x)-.001:.972*U;
+                return FVector(P.x,S*Offset,P.z);
             };
             FSurface& Foil=J==Wing.blades-1 ? Shell : Carbon;
             Blade(Foil,Dark,bBlue?Fairings:Accent,28,Edge,J==0?.008:.005,J==0 || J==3);
@@ -931,31 +848,37 @@ void AShanghaiCar::BuildCar(bool bRival)
         const auto End=Wing.sample(1.,Wing.blades-1,true);
         const auto Start=Wing.sample(1.,0,false);
         const double FenceTop=End.z+.036;
-        Loft(Shell,{{End.x-.012,S*.969,FenceTop-.066,.009,.064,.44},
-                {End.x+.035,S*.969,FenceTop-.114,.011,.114,.49},
-                {2.418,S*.972,FenceTop-.136,.011,.128,.47},
-                {2.548,S*.967,Start.z+.049,.012,.105,.52},
-                {Start.x,S*.954,Start.z+.015,.009,.067,.68}},&Accent,4);
+        const int32 FenceIndex=Shell.Indices.Num();
+        auto FenceRing=[&](double X,double Z,double Width,double Height,double Round){
+            return FRing{X,S*Wing.flange(X),Z,Width,Height,Round,0.,false,true};
+        };
+        Loft(Shell,{FenceRing(End.x-.012,FenceTop-.066,.010,.064,.44),
+                FenceRing(End.x+.035,FenceTop-.114,.010,.114,.49),
+                FenceRing(2.418,FenceTop-.136,.010,.128,.47),
+                FenceRing(2.548,Start.z+.049,.010,.105,.52),
+                FenceRing(Start.x+.003,Start.z+.015,.010,.067,.68)},&Accent,4);
         Loft(Carbon,{{End.x-.034,S*.96,.083,.031,.011,.38},{2.471,S*.964,.075,.03,.008,.39},
                      {Start.x,S*.951,.094,.034,.009,.36}});
-        Tube(Carbon,{End.x+.061,S*.941,.243},{End.x+.179,S*.978,.23},.009);
+        Tube(Carbon,{End.x+.061,S*.941,.243},{End.x+.179,S*(Wing.flange(End.x+.179)-.002),.23},.006);
         // Lower endplate return and tapered outwash vane.
         Loft(Carbon,{{End.x+.045,S*.969,.114,.005,.004},
                      {2.429,S*.981,.128,.017,.007},
                      {2.531,S*.984,.152,.014,.007},
                      {2.576,S*.972,.161,.007,.004}});
         if(!bRival)
+        {
+            const FCarPanel Fence(Shell,FenceIndex,S);
             for(int32 K=0;K<3;++K)
             {
-                const auto A=FVector(2.37+.041*K,S*.984,.187-.008*K);
-                const auto W=FVector(.022,0.,-.004);
-                const auto Hinge=FVector(.028,0.,.051);
-                (K==0?Carbon:(bBlue?Fairings:Accent)).Quad(A,A+W,A+W+Hinge,A+Hinge,{0,S,0});
+                const FPrintPoint A{2.37+.041*K,.187-.008*K},W{.022,-.004},Hinge{.028,.051};
+                FPanelInk Mark{Fence,K==0?Carbon:(bBlue?Fairings:Accent),.85};
+                Mark.Quad(A,A+W,A+W+Hinge,A+Hinge);
             }
+        }
         for(int32 K=0;K<Wing.blades;++K)
         {
             const auto P=Wing.sample(1.,K,true);
-            RingBolt(Alloy,Carbon,{P.x+.024,S*.981,P.z-.004},{0,S,0},.006);
+            RingBolt(Alloy,Carbon,{P.x+.024,S*(Wing.flange(P.x+.024)+.010),P.z-.004},{0,S,0},.006);
         }
         // Distinct transition at each outer flap, with a narrow upper adjuster.
         const double U=bSilver?.414:(bBlue?.535:.462);
@@ -981,13 +904,17 @@ void AShanghaiCar::BuildCar(bool bRival)
         // Swept rear wing endplates. Two pillars on SF-24, a central spine
         // below the other two wings. Secondary beam wing below the diffuser.
         const double Top=Tail.height;
-        ModelCode(bSilver?Dark:(bBlue?Accent:Fairings),Variant,S,Tail.halfSpan,Top+.025);
         const std::initializer_list<FRing> BladeTip={{-2.601,S*Tail.halfSpan,Top-.097,.011,.087,.44},
                     {-2.547,S*Tail.halfSpan,Top-.164,.012,.161,.39},
                     {-2.401,S*Tail.halfSpan,Top-.209,.014,.197,.43},
                     {-2.246,S*Tail.halfSpan,Top-.261,.011,.137,.43},
                     {-2.131,S*Tail.halfSpan,Top-.322,.009,.062,.41}};
-        Loft(Shell,BladeTip,&Accent,4);
+        FSurface& Plate=bSilver?Fairings:Shell;
+        const int32 PlateIndex=Plate.Indices.Num();
+        Loft(Plate,BladeTip,&Accent,4);
+        const FCarPanel TipPanel(Plate,PlateIndex,S);
+        FPanelInk Code{TipPanel,bSilver?Shell:(bBlue?Accent:Fairings),1.35};
+        ModelCode(Code,Variant,S,Top+.025);
         if(!bRival)
         {
             // Separate the exposed carbon return from the painted band,
@@ -1112,10 +1039,8 @@ void AShanghaiCar::BuildCar(bool bRival)
     Fairings.Upload(Body,9,CoachPaint,Highlights[Variant],0.f,.31f,.08f);
     White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
     Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
-    FSurface TeamInk;
     RearLettering(bRival?TeamInk:FlapInk,Tail,Variant);
-    const auto InkColour=bSilver?FLinearColor(.015f,.74f,.52f):FLinearColor(.97f,.97f,.96f);
-    for(double S:{-1.,1.}) SideLettering(TeamInk,Pod,Variant,S);
+    const auto InkColour=bSilver?FLinearColor(.72f,.92f,.91f):FLinearColor(.97f,.97f,.96f);
     TeamInk.Upload(Body,12,Paint,InkColour,0.f,.37f,.06f);
     if(!bRival)
     {

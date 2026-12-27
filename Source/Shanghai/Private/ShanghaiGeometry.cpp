@@ -1,7 +1,7 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
 #include "Sim/Canopy.h"
-#include "Sim/Surface.h"
+#include "Sim/Pavement.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -15,6 +15,7 @@ namespace ShanghaiMesh
         TArray<FVector> Positions;
         TArray<FVector> Normals;
         TArray<int32> Indices;
+        TArray<FVector2D> LineUV,SealUV;
 
         void Quad(FVector A, FVector B, FVector C, FVector D, FVector Outward)
         {
@@ -112,7 +113,7 @@ namespace ShanghaiMesh
                 Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);
             }
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
-                UV, UvBlocks, TArray<FVector2D>(), TArray<FVector2D>(),
+                UV, UvBlocks, LineUV, SealUV,
                 TArray<FLinearColor>(), Basis, false, false);
             if (Paint)
             {
@@ -211,10 +212,42 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     FCanopyMesh Crown,Verge;
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,[&](const FVector& Base,double H,double W,double Seed,double Range){
         Crown.Tree(Base,H,W,Seed,Range);
+    },[&](const FVector& Base,double H,double W,double Phase,double Tone){
+        const FVector Face=FVector(-Base.X,303.-Base.Y,0.).GetSafeNormal();
+        const FVector Right(-Face.Y,Face.X,0.);
+        Crown.Card(Base,Right*W,FVector::UpVector*H+Face*1.62,
+            Face*.85+FVector::UpVector*.45,int32(Phase*9.7)%3,.78*FMath::Sin(Phase*.56),
+            Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
     });
     Verge.Grass(Circuit);
     Crown.Upload(Pavement,32,Spray);
     Verge.Upload(Pavement,33,Spray);
+    // Road-local coordinates stay small in half precision. UV2 has lateral
+    // metres and the tyre-line offset, UV3 has the longitudinal phase and
+    // binder coverage. The zero sentinel keeps other mesh sections unmarked.
+    for(FSurface* Layer:{&Road,&TrackLayers.Worn,&TrackLayers.Rubber,&TrackLayers.Scuff})
+    {
+        Layer->LineUV.SetNumZeroed(Layer->Positions.Num());
+        Layer->SealUV.SetNumZeroed(Layer->Positions.Num());
+    }
+    for(const auto& Strip:TrackLayers.Ribbons)
+    {
+        auto Set=[&](int32 I,double T,double D){
+            const double S=shsim::profile::station(Strip.S+T);
+            const double Width=shsim::profile::interpolate(S,shsim::profile::widths).value;
+            const auto State=shsim::paving::sample(S,D,Width,0.);
+            Strip.Layer->LineUV[Strip.First+I]={D+16.,State.offset};
+            // Ninety periods close the lap. Add T after wrapping so that
+            // even a quad across phase zero interpolates in the travel sense.
+            constexpr double Cycle=shsim::Circuit::Length/90.;
+            Strip.Layer->SealUV[Strip.First+I]={FMath::Fmod(Strip.S,Cycle)+T,State.repair};
+        };
+        const bool bReverse=Strip.A1<Strip.A0;
+        Set(0,0.,Strip.A0);
+        Set(bReverse?3:1,0.,Strip.A1);
+        Set(2,Strip.Span,Strip.B1);
+        Set(bReverse?1:3,Strip.Span,Strip.B0);
+    }
     Grass.Upload(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
     Road.Upload(Pavement,1,Paint,{.037f,.042f,.049f},1.f,.79f);
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);

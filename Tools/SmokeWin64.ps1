@@ -32,7 +32,7 @@ $csv=Get-ChildItem -LiteralPath (Join-Path (Split-Path (Split-Path $report)) 'Te
     Where-Object LastWriteTimeUtc -gt $start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
-if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 48){throw "Bad telemetry data"}
+if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 53){throw "Bad telemetry data"}
 $prev=-1.
 foreach ($row in $data) {
     foreach ($field in 'fl_slip','fr_slip','rl_slip','rr_slip','floor_contact','diff_nm','rear_delta_rad_s') {
@@ -43,6 +43,11 @@ foreach ($row in $data) {
             throw "Invalid contact load $field in telemetry"
         }
     }
+    foreach($field in 'heave_mm','dive_deg','lean_deg','aero_front_n','aero_rear_n') {
+        if($row.$field -notmatch '^-?\d+\.\d{2,5}$'){throw "Invalid platform telemetry $field"}
+    }
+    if ([math]::Abs([double]$row.heave_mm) -gt 100 -or [double]$row.aero_front_n -lt 0 -or
+        [double]$row.aero_rear_n -lt 0) {throw 'Out of bounds platform telemetry'}
     if($row.key_profile -notmatch '^[0-2]$' -or $row.key_hold_ms -notmatch '^\d+\.\d{2}$' -or
         $row.rack_deg -notmatch '^-?\d+\.\d{5}$' -or [math]::Abs([double]$row.rack_deg) -gt 29) {
         throw 'Invalid steering telemetry'

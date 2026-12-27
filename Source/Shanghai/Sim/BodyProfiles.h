@@ -12,6 +12,23 @@ struct FrontWing {
     double sweep, rise, spacing, step, chord, camber;
 
     struct Point { double x, z; };
+    // The fence converges towards its leading edge. Land the tip just
+    // inside its mid-plane at both ends of every flap, instead of running
+    // straight through the thin shell at a constant half-span.
+    // Flat vertical faces, with a rounded shoulder only in the last
+    // few millimetres next to the edge. Keep the existing XZ silhouette.
+    static double panelWidth(double width,double height,double v){
+        const double radius=width*.84;
+        const double drop=std::clamp(1.-height*(1.-std::abs(v))/radius,0.,1.);
+        return width*std::sqrt(1.-drop*drop);
+    }
+    double flange(double x) const {
+        const double root=sample(1.,blades-1,true).x+.035;
+        const double tip=sample(1.,0,false).x;
+        if(x<2.418)return .969+.003*std::clamp((x-root)/(2.418-root),0.,1.);
+        if(x<2.548)return .972-.005*(x-2.418)/.130;
+        return .967-.013*std::clamp((x-2.548)/(tip-2.548),0.,1.);
+    }
 
     Point sample(double span, int blade, bool trailing) const {
         const double flare = span * span;
@@ -64,10 +81,10 @@ inline constexpr std::array<BodyProfile,3> profiles{{
     {{2.676,.058,.152,.049,.155}, {.454,.581,.494,.206,.038,.43,.055},
      {4,.113,.074,.095,.058,.119,.022}, {.548,.960,.051,.310,21.}, 14,.291,.480,1,.256,.804},
     // W15: raised narrow nose, conventional elongated intake, high lower lip.
-    {{2.612,.046,.185,.041,.143}, {.367,.558,.467,.198,.064,.58,.09},
+    {{2.612,.046,.185,.041,.143}, {.367,.558,.467,.198,.064,.49,.15},
      {4,.092,.049,.091,.051,.132,.015}, {.528,.945,.033,.283,23.}, 11,.470,.468,44,.208,.740},
     // SF-24: wide nose, projecting lower edge, long gently falling flank.
-    {{2.706,.103,.145,.052,.184}, {.503,.573,.456,.238,.074,.46,.104},
+    {{2.706,.103,.145,.052,.184}, {.503,.573,.456,.238,.074,.64,.217},
      {4,.087,.079,.097,.056,.125,.029}, {.557,.981,.079,.321,20.}, 10,.492,.278,16,.163,.762}
 }};
 
@@ -170,12 +187,14 @@ inline std::array<PodSection,9> pod(const BodyProfile& p) {
 
 // Preserve the direction of each station interval, avoiding the overshoot of
 // a uniform Catmull-Rom fit near the intake. Sample both paint and mesh from
-// exactly the same 25 rings; longitudinal coordinates run from 0 to 8.
+// exactly the same 49 rings; longitudinal coordinates run from 0 to 8.
 struct PodLoft {
-    static constexpr int divisions=3;
+    static constexpr int divisions=6;
     std::array<PodSection,8*divisions+1> rings{};
     double channel;
-    explicit PodLoft(const BodyProfile& style):channel(style.number==1?.017:style.number==44?.026:.041){
+    int number;
+    explicit PodLoft(const BodyProfile& style):channel(style.number==1?.030:style.number==44?.023:.006),
+                                               number(style.number){
         const auto p=pod(style);
         for(int i=0;i<8;++i)for(int k=0;k<divisions;++k){
             const double t=double(k)/divisions;
@@ -202,7 +221,40 @@ struct PodLoft {
         const double center=(s+.14)/.51;
         const double depth=channel*std::clamp((f-2.)*.45,0.,1.)*std::clamp((8.-f)*.63,0.,1.);
         const double inset=v>0.?depth*std::exp(-center*center)*v:0.;
-        return {p.x,p.y+s*(p.width*(1.+p.taper*v)+offset),p.z+(p.height+offset)*v-inset};
+        double y=p.y+s*(p.width*(1.+p.taper*v)+offset);
+        double z=p.z+(p.height+offset)*v-inset;
+        const double envelope=std::clamp((f-2.)*.46,0.,1.)*std::clamp((8.-f)*.8,0.,1.);
+        const double lower=std::max(0.,-v);
+        if(number==1) {
+            // Fold back the floor-side surface under a high outer shoulder.
+            // The last section meets the duct unchanged. Keep the heel swept
+            // well inboard of the inner edge of the fitted rear tyre.
+            const double throat=envelope*std::exp(-std::pow((f-6.16)*.52,2));
+            y-=throat*(.031+.060*std::max(0.,s))*lower*lower;
+            z+=throat*.057*lower*lower;
+            const double crown=std::max(0.,v)*std::exp(-std::pow((s-.64)*3.42,2));
+            z+=.018*envelope*crown;
+            y+=.011*envelope*crown;
+        } else {
+            // The W15 contracts over a longer distance. On the red car a
+            // tighter scallop opens beneath the flat deck at the lower lip.
+            const bool silver=number==44;
+            const double throat=envelope*std::exp(-std::pow((f-6.2)*(silver?.43:.69),2));
+            y-=throat*((silver?.025:.027)+(silver?.037:.065)*std::max(0.,s))*lower*lower;
+            z+=throat*(silver?.033:.052)*lower*lower;
+            const double fold=std::max(0.,v)*std::exp(-std::pow((s-(silver?.55:.77))*4.,2));
+            z+=envelope*fold*(silver?.015:.006);
+            y+=envelope*fold*(silver?.005:.011);
+        }
+        return {p.x,y,z};
+    }
+    static constexpr int around=80;
+    Point vertex(int i,int j,double offset=0.) const {
+        if((j%2)!=0 && i+1==static_cast<int>(rings.size())){
+            const auto a=sample(i,(j-1)*.5,offset),b=sample(i,(j+1)*.5,offset);
+            return {a.x,(a.y+b.y)*.5,(a.z+b.z)*.5};
+        }
+        return sample(i,j*.5,offset);
     }
 };
 

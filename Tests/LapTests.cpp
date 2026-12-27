@@ -83,6 +83,9 @@ void lap(int setup) {
     const TestDriver driver(d.track);
     double distance = 0, maxOffset = 0, topSpeed = 0;
     int gates = 0;
+    constexpr auto zones=sizeof(paving::settlements)/sizeof(paving::settlements[0]);
+    std::size_t crossed=0;
+    double peakHeave=0., peakRoll=0., peakPitch=0.;
     for (int tick = 0; tick < 240 * 300 && d.run.lap == 1; ++tick) {
         const double oldX = d.car.x, oldY = d.car.y, oldS = d.road.s;
         d.tick(driver.drive(d));
@@ -93,6 +96,20 @@ void lap(int setup) {
         require(d.car.speed >= 0 && d.car.speed < 100, "speed outside envelope", d);
         require(d.run.valid && !d.run.inPit(), "invalid or pit lap", d);
         require(std::abs(d.road.offset) <= surfaceAt(d.road.s).halfWidth, "outside track limits", d);
+        const auto& v=d.car;
+        require(v.frontDownforce>=0. && v.frontDownforce<=v.downforce,
+                "aerodynamic load allocation",d);
+        require(std::abs(v.body.heave)<.055 && std::abs(v.body.lean)<.048 &&
+                std::abs(v.body.dive)<.025,"body reached solver limits",d);
+        if(crossed<zones && d.road.s>=paving::settlements[crossed].centre) {
+            bool excited=false;
+            for(const auto& wheel:v.wheels)excited|=std::abs(wheel.lastBump)>.0004;
+            require(excited,"missing settlement at the wheels",d);
+            ++crossed;
+        }
+        peakHeave=(std::max)(peakHeave,std::abs(v.body.heave));
+        peakRoll=(std::max)(peakRoll,std::abs(v.body.lean));
+        peakPitch=(std::max)(peakPitch,std::abs(v.body.dive));
         distance += ds;
         maxOffset = (std::max)(maxOffset, std::abs(d.road.offset));
         topSpeed = (std::max)(topSpeed, d.car.speed);
@@ -104,6 +121,9 @@ void lap(int setup) {
             ++gates;
         }
     }
+    require(crossed==zones,"missed pavement locations",d);
+    std::printf("setup %d crossed %zu repairs, peak absolute heave %.2f mm pitch %.4f deg roll %.4f deg\n",
+                setup,crossed,peakHeave*1000.,peakPitch*57.295779513,peakRoll*57.295779513);
     const auto& r = d.run;
     require(r.lap == 2 && gates == 2 && r.lastValid && r.bestLap == r.lastLap,
             "no complete valid timed lap", d);

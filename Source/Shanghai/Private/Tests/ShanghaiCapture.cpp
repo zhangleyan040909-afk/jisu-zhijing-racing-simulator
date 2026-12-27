@@ -116,7 +116,20 @@ void AShanghaiCar::CaptureDrive()
             {4570.,0.,0.,TEXT("BackStraight"),false},
             {135.,0.,0.,TEXT("Verge"),false},
             {3688.,-4.,0.,TEXT("DRSBack"),false},
-            {5258.,-4.,0.,TEXT("DRSMain"),false}
+            {5258.,-4.,0.,TEXT("DRSMain"),false},
+            {5428.,0.,0.,TEXT("RB20Shoulder"),false},
+            {5428.,0.,0.,TEXT("W15Shoulder"),false},
+            {5428.,0.,0.,TEXT("SF24Shoulder"),false},
+            {5428.,0.,0.,TEXT("Forecourt"),false},
+            {5428.,0.,0.,TEXT("Vault"),false},
+            {5428.,0.,0.,TEXT("Supporters"),false},
+            {116.,-2.,0.,TEXT("Paving"),false},
+            {116.,-2.,0.,TEXT("WetPaving"),false},
+            {4624.,-4.,0.,TEXT("BrakingLine"),false},
+            {390.,-5.,0.,TEXT("Turf"),false},
+            {5428.,0.,0.,TEXT("Tail"),false},
+            {4310.,0.,0.,TEXT("LotusRow"),false},
+            {4540.,0.,0.,TEXT("LotusAerial"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -137,7 +150,7 @@ void AShanghaiCar::CaptureDrive()
             bSettings=I==13;
             bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I==38?0:I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
+            SelectSetup(I>=44 && I<=46?I-44:I>=47 || I==38?0:I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
             StartDrive(1);
             if(I==12 || I==14)Drive.run.compound=4;
             Drive.place(View.S,View.Right,I==38 ? 0. : I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
@@ -148,7 +161,7 @@ void AShanghaiCar::CaptureDrive()
                 WheelMenu=2.f;
             }
             if(I==15){Drive.run.selected=2;Drive.run.requestPit();}
-            if(I==37){Drive.wetness=.87;Drive.run.compound=4;}
+            if(I==37 || I==51){Drive.wetness=.87;Drive.run.compound=4;}
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
@@ -174,6 +187,25 @@ void AShanghaiCar::CaptureDrive()
                 else if(I>=33 && I<=36) {
                     SetInspection(I==36?2:0);
                     SetPhotoView(0.,120.,1.);
+                }
+                else if(I>=44 && I<=49) {
+                    PhotoSite=I<=46?-1:I-43;
+                    SetPhotoView(0.,120.,1.);
+                }
+                else if(I==55 || I==56) {
+                    const FVector Eye=I==55?FVector(-1760.,223.,400.):FVector(-3600.,600.,2700.);
+                    const FVector Aim=I==55?FVector(1830.,-2210.,1210.):FVector(800.,-2500.,1800.);
+                    Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
+                    Camera->SetFieldOfView(I==55?72.f:77.f);
+                }
+                else if(I>=50) {
+                    Raceway->SetWeather(I==51?.87:0.);
+                    const FVector Eye=I==54?FVector(-520.,-268.,135.):I==53?FVector(-550.,-436.,35.):
+                        I==52?FVector(-840.,284.,206.):FVector(-845.,-163.,82.);
+                    const FVector Aim=I==54?FVector(-65.,0.,62.):I==53?FVector(477.,-345.,81.):
+                        I==52?FVector(805.,-247.,32.):FVector(290.,103.,-24.);
+                    Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
+                    Camera->SetFieldOfView(I==54?39.f:68.f);
                 }
                 else if(I>=37) {
                     Raceway->SetWeather(I==37?.87:0.);

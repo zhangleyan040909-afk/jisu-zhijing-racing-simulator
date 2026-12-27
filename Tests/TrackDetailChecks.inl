@@ -9,14 +9,14 @@ void CheckTrackDetail(const shsim::Circuit& track)
     int paints=0, cells=0;
     for(const auto* layer:{&white,&amber,&cuts,&rubber,&scuff})
     {
-        const double height=(layer==&rubber || layer==&scuff)?.007:.012;
+        const double height=(layer==&rubber || layer==&scuff)?.001:.00135;
         for(int j=0;j<layer->Positions.Num();++j)
         {
             const auto point=layer->Positions[j]*.01;
             const auto p=track.project(point.X,point.Y);
             const auto surface=shsim::surfaceAt(p.s,p.offset);
             require(std::abs(p.offset)<surface.halfWidth-.18,"grid outside lane");
-            require(std::abs(point.Z-surface.z-height)<.0001,"grid paint relief");
+            require(std::abs(point.Z-surface.z-shsim::paving::ripple(p.s,p.offset)-height)<.0001,"grid paint relief");
             ++paints;
         }
     }

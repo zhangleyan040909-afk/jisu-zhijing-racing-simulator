@@ -1,6 +1,7 @@
 // Included inside ShanghaiMesh. All geometry is batched by the road materials.
 // Dimensions in metres are an architectural approximation, not survey data.
 #include "ShanghaiPaddock.inl"
+#include "ShanghaiTribune.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                   FSurface& Teal, FSurface& Graphite, FSurface& Glass)
@@ -119,9 +120,9 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             const double Y = -26.15-Row*1.48;
             const FVector Up=FVector::UpVector;
             const FVector Facing(-Along.Y,Along.X,0.);
-            auto Rake=[&](FSurface& Skin, double D, double Top, double Rise, double Width, double Run)
+            auto Rake=[&](FSurface& Skin, double D, double Top, double Rise, double Width, double Run, double Shift)
             {
-                const FVector Edge=At(Point,D,Top), L=Edge-Along*Width, R=Edge+Along*Width;
+                const FVector Edge=At(Point,D,Top)+Along*Shift, L=Edge-Along*Width, R=Edge+Along*Width;
                 Skin.Quad(L-Up*Rise,R-Up*Rise,R,L,Facing);
                 Skin.Quad(L,R,R-Facing*Run,L-Facing*Run,Up);
                 if(Run<1.)
@@ -131,8 +132,16 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                         Skin.Quad(Cap,Cap-Up*Rise,Cap-Up*Rise-Facing*Run,Cap-Facing*Run,Along*Sign);
                     }
             };
-            Rake(White,Y+.742,H,Row ? 1.148 : H,6.5,1.484);
-            Rake((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+.48,.48,5.8,.76);
+            const bool Hole=ShanghaiTribune::Passage(Bay,Row);
+            const bool Gap=Hole || (ShanghaiTribune::Entrance(Bay) && Row==4);
+            auto Tier=[&](FSurface& Skin,double D,double Top,double Rise,double Width,double Run,bool Open) {
+                if(!Open) {Rake(Skin,D,Top,Rise,Width,Run,0.);return;}
+                const double Half=(Width-ShanghaiTribune::HalfDoor)*.5;
+                for(double Side:{-1.,1.})
+                    Rake(Skin,D,Top,Rise,Half,Run,Side*(Width-Half));
+            };
+            Tier(White,Y+.742,H,Row ? 1.148 : H,6.5,1.484,Hole);
+            Tier((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+.48,.48,5.8,.76,Gap);
         }
         Block(Glass,0,-25.38,10.23,6.45,.15,1.15);
         Block(Graphite,0,-25.09,11.36,6.5,.25,.13);
@@ -366,9 +375,9 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
 }
 
 struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
-template<class Emit=FNoBranches>
+template<class Emit=FNoBranches,class EmitCrown=FNoBranches>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
-              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{})
+              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -391,8 +400,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const double Radius=Size*((Narrow?.19:.31)+.047*FMath::Cos(P*1.71));
         Decorate(Base,Size,Radius,P,D);
         // Recess the opaque leaf mass behind the individually cut branches.
-        const double H=Size*.84;
-        const double Spread=Radius*.60;
+        const double H=Size*(Narrow?.822:.784);
+        const double Spread=Radius*(Narrow?.54:.503);
         const double Top = Base.Z+H*.67;
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
@@ -455,8 +464,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             const double T=(2.*UE_DOUBLE_PI/Count)*(K%Count)+.142*Belt;
             const double Depth=1.+.033*FMath::Sin(23.*T)+.019*FMath::Cos(11.*T)+
                 .009*FMath::Sin(103.*T)+Belt*.158+Level*.01;
-            const double Height=12.+Belt*3.+2.7*FMath::Sin(57.*T)+2.38*FMath::Cos(137.*T)+
-                1.42*FMath::Cos(331.*T)+2.06*FMath::Sin(9.*T);
+            const double Height=9.4+Belt*2.4+2.1*FMath::Sin(57.*T)+1.38*FMath::Cos(137.*T)+
+                .58*FMath::Cos(331.*T)+1.66*FMath::Sin(9.*T);
             return FVector(810.*Depth*FMath::Cos(T),303.+828.*Depth*FMath::Sin(T),
                            -7.72+(Height+7.72)*Level);
         };
@@ -465,6 +474,15 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             const FVector L=TreeLine(K,0.),R=TreeLine(K+1,0.);
             const FVector A=TreeLine(K,.81),B=TreeLine(K+1,.81);
             const FVector Towards=FVector(-L.X,303.-L.Y,0.);
+            // Keep the opaque core below the leaf skyline. Small clusters
+            // use the same masked atlas and batch as the foreground trees.
+            for(int32 J=0;J<(Belt?2:3);++J){
+                const double T=K*2.39996+J*1.71+32.13*Belt;
+                const double F=(J+.52+.19*FMath::Cos(T))/(Belt?2.:3.);
+                const FVector Base=A+(B-A)*F+Towards.GetSafeNormal()*(4.2+1.3*FMath::Cos(3.14*T));
+                Skyline(Base,5.86+1.72*FMath::Sin(T*.81),3.64+1.11*FMath::Sin(T),T,
+                        .59+.106*FMath::Cos(T)+.083*Belt);
+            }
             (Belt ? Foliage : LeafShade).Quad(L,R,B,A,Towards);
             (K%5 && !Belt ? Foliage : LeafLight).Quad(A,B,TreeLine(K+1,1.),
                                                      TreeLine(K,1.),Towards);

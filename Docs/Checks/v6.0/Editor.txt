@@ -1,0 +1,15 @@
+PASS Shanghai.Simulation.FixedStepAndPit
+Shanghai foliage section 32 cards 49667
+Shanghai foliage section 33 cards 52612
+Shanghai capture result PASS | stops=1 tyre=2 station=5350.50
+PASS cars=6 racing_s=10.07 wet=0.12 vsc=12.40 station=181.37 frames=241 p50_ms=7.88 p95_ms=8.99
+T1 road and verge samples 330/330
+T6 road and verge samples 330/330
+T11 road and verge samples 330/330
+T13 road and verge samples 327/330
+Hairpin road and verge samples 330/330
+Lotus road and verge samples 330/330
+Side views RB20Profile W15Profile mean delta 14.99
+Side views W15Profile SF24Profile mean delta 12.21
+Side views SF24Profile RB20Profile mean delta 11.27
+UE capture passed. Inspect 68 images

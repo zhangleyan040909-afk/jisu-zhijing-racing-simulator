@@ -85,6 +85,39 @@ if(Layer>.5 && Layer<1.5)
     r = lerp(r+.15*stone+.09*fine+.12*patch-.09*polish-.13*tar,.165+.24*(1.-puddles)+.12*pebbles,wet);
     r = lerp(r,.083+.019*rainGrain,standing);
     c *= 1.-.17*standing;
+    // Signed racing-line distance, not a world-space noise mask. A common
+    // pigment removes hard colour breaks at the old quad boundaries.
+    if(RoadFrame.x>6. && RoadFrame.x<26. && RoadSeal.y>0.) {
+        float lane=RoadFrame.x-16.;
+        float phase=RoadSeal.x*(6.28318530718*90./5451.);
+        float seal=saturate(RoadSeal.y);
+        float wander=.047*sin(phase*3.)+.031*cos(phase*7.)+.07*patch;
+        float across=abs(RoadFrame.y+wander);
+        float edge=abs(across-.82);
+        float laneMask=1.-smoothstep(.96,1.84,across+.15*coarse+.06*seams);
+        float wheelMask=1.-smoothstep(.16,.63,edge+.044*patch);
+        float wash=.47*laneMask+.53*wheelMask;
+        // Exposed aggregate down the centre, torn bitumen near the edges
+        // and narrow longitudinal strands of rubber under the tread.
+        float strands=n.Grain(float2(across*33.,p.x*.004+p.y*.006));
+        float dragging=n.Grain(float2(across*10.,p.x*.0027-p.y*.0024));
+        float abrasion=wheelMask*(.17+.28*dragging+.33*strands*saturate(1.24-px*.22));
+        float filmEdge=smoothstep(.34,.62,.52*coarse+.5*seal+.38*patch+.26*seams);
+        float unsealed=saturate(wash*.83+filmEdge*.29+.089*pebbles);
+        float jointDist=abs(abs(lane+.022*seams+.035*patch)-3.46);
+        float joint=(1.-smoothstep(.008,.026+.006*px,jointDist))*saturate(1.3-.043*px);
+        float roller=saturate(.66*seal+.48*coarse+.31*patch-.12);
+        float pools=saturate(puddles*.72+roller*.26+wheelMask*.23);
+        float waterFilm=saturate(RainAmount*(.53+.86*pools));
+        float glint=smoothstep(.59,.975,waterFilm+.14*rainGrain)*smoothstep(.37,.94,pools);
+        float3 asphalt=lerp(float3(.033,.037,.043),float3(.052,.054,.055),unsealed);
+        asphalt*=max(.35,tint)*(1.-.166*roller-.36*joint-abrasion);
+        asphalt+=float3(.009,.008,.006)*grit*(.72+.45*wash);
+        float scuffed=step(1.21,Layer)*smoothstep(.04,.24,wheelMask);
+        c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.20*scuffed);
+        float baseR=.79-.09*wash+.09*patch+.15*stone+.11*fine-.12*roller-.085*joint-.072*scuffed;
+        r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
+    }
 } else if(Layer>1.5 && Layer<2.5) {
     float2 tow=float2(p.x+p.y,p.x-p.y)*2.2;
     float parity=step(.5,frac((floor(tow.x)+floor(tow.y))*.5));
@@ -199,13 +232,23 @@ if u.EditorAssetLibrary.does_asset_exist(surface_path):
     nodes=[e for e in nodes if e.get_editor_property('desc')!='Shanghai material detail']
     if len(nodes)!=1:
         raise RuntimeError("Surface graph changed, expected one custom node")
-    nodes[0].set_editor_property("code",code)
+    base=nodes[0]
+    for channel,name in [(2,'RoadFrame'),(3,'RoadSeal')]:
+        inputs=list(base.get_editor_property('inputs'))
+        if not any(str(x.get_editor_property('input_name'))==name for x in inputs):
+            pin=u.CustomInput()
+            pin.set_editor_property('input_name',name)
+            base.set_editor_property('inputs',inputs+[pin])
+            assert m.connect_material_expressions(node('TextureCoordinate',-1650,-1040-channel*210,coordinate_index=channel),'',base,name)
+    base.set_editor_property("code",code)
     save()
 else:
     create('M_Surface',u.MaterialShadingModel.MSM_DEFAULT_LIT)
     inputs = {
         'Tint':node('VectorParameter',-1100,-500,parameter_name='Color',default_value=u.LinearColor(.15,.15,.15,1)),
         'Coords':node('TextureCoordinate',-1100,-180),
+        'RoadFrame':node('TextureCoordinate',-1650,-1460,coordinate_index=2),
+        'RoadSeal':node('TextureCoordinate',-1650,-1670,coordinate_index=3),
         'Layer':scalar('Layer',0,0), 'RainAmount':scalar('RainAmount',0,190),
         'BaseRough':scalar('Roughness',.55,370)
     }
@@ -399,15 +442,22 @@ float2 lattice=xy*4.2;
 float3 v=frac(floor(lattice).xyx*float3(.1231,.1793,.1317));
 v+=dot(v,v.yzx+32.13);
 float2 seed=frac((v.xx+v.yz)*v.zy);
-float speckle=(seed.x-.5)*saturate(1.18-3.1*footprint);
+float speckle=(seed.x-.5)*saturate(1.18-2.4*footprint);
 float2 d=frac(lattice)-lerp(.18,.82,seed);
 float flake=(1.-smoothstep(.008,.077,dot(d,d)))*smoothstep(.5,.98,seed.y)*saturate(1.12-4.*footprint);
 float peel=sin(xy.x*4.1+sin(xy.y*1.53))*sin(xy.y*5.14+sin(xy.x*2.2))*saturate(1.23-footprint*2.2);
 float film=saturate(RainFilm);
 float3 pigment=Pigment.rgb*(1.+.055*peel+(.075+.23*MetalLevel)*speckle);
-pigment+=float3(.135,.148,.158)*flake*(.31+MetalLevel);
+// A secondary cluster of fine aluminium flakes under one continuous coat.
+float2 cell2=xy*2.13+float2(xy.y*.47,-xy.x*.47);
+float3 b2=frac(floor(cell2).xyx*float3(.1371,.1179,.1763));
+b2+=dot(b2,b2.yzx+39.31);
+float grain2=frac((b2.x+b2.y)*b2.z)-.5;
+float metallicFleck=grain2*saturate(1.55-1.5*footprint)*(.068+.16*MetalLevel);
+pigment*=1.+metallicFleck;
+pigment+=float3(.085,.094,.113)*flake*(.29+MetalLevel);
 // Smooth the flake lobe at the point where it becomes subpixel.
-float rough=Finish+.017*peel+.065*speckle-.073*flake+.035*smoothstep(.1,.52,footprint);
+float rough=Finish+.017*peel+.042*speckle-.047*flake-.14*metallicFleck+.026*smoothstep(.1,.52,footprint);
 float2 kid=floor(xy*1.4);
 float3 key=frac(float3(kid.xyx)*float3(.1031,.1030,.0973));
 key+=dot(key,key.yzx+33.33);

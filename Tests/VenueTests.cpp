@@ -106,11 +106,15 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
 #include "../Source/Shanghai/Private/ShanghaiSurface.inl"
 #include "../Source/Shanghai/Private/ShanghaiVenue.inl"
 #include "TrackDetailChecks.inl"
+#include "TribuneChecks.inl"
+#include "LotusChecks.inl"
 }
 
 int main(){
     const shsim::Circuit circuit;
     CheckTrackDetail(circuit);
+    CheckTribune(circuit);
+    CheckLotus(circuit);
     // Gate all thirteen head turns and both stand orientations independently
     // of the seat occupancy hash in AddVenue.
     {
@@ -124,6 +128,24 @@ int main(){
             for(auto v:person.Positions)require(v.Z>=0. && v.Z<85. && std::abs(v.X)<26.,"spectator limits");
             for(int index:person.Indices)require(index>=0 && index<42,"spectator index");
         }
+    }
+    // Exercise every pose and orientation separately. These probes are
+    // outside the emitted venue and must not consume its mesh budget.
+    {
+        const int before=quads;
+        for(int style=0;style<613;++style)for(double side:{-1.,1.}){
+            FSurface m;
+            const double rise=style%13==3 || style%11==5?.327:0.;
+            ShanghaiSpectators::Fan(m,m,m,m,m,{0,0,0},{0,0,rise},{0,0,.40+rise},
+                {0,.065*side,.464+rise},{0,.07*side,.671+rise},{.22*side,0,0},{0,side,0},style);
+            require(m.emittedQuads>=16 && m.emittedQuads<=27 && m.Indices.size()==360,"fan detail budget");
+            for(int index:m.Indices)require(index>=0 && index<m.Positions.Num(),"sleeve index");
+            for(auto v:m.Positions) require(v.Z> -55. && v.Z<156. && std::abs(v.X)<38.,
+                "arm or foot beyond seat envelope");
+            for(auto n:m.Normals)require(std::abs(n.Size()-1.)<1.e-6,"invalid fan face");
+        }
+        std::printf("Checked 1226 spectator poses, %d probe quads\n",quads-before);
+        quads=before;
     }
     // Inspect all gantry and marshal stand triangles, including interpolated
     // centres. Low structures stay behind barriers and cross-track beams clear cars.
@@ -182,6 +204,34 @@ int main(){
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
     FTrackLayers layers;
     AddTrackBed(circuit,grass,road,white,red,teal,layers);
+    // The sink records A,B,C,D before the renderer flips the winding.
+    // Recover the settlement term of each emitted corner, interpolate
+    // on the A-C diagonal and compare to the exact four-wheel surface.
+    double maxDifference=0.;
+    int probes=0;
+    for(const auto& r:layers.Ribbons){
+        const double d[]={r.A0,r.A1,r.B1,r.B0};
+        require((d[1]-d[0])*(d[2]-d[3])>0. && std::abs(d[1]-d[0])>.009,
+                "folded or empty road band");
+        double dz[4];
+        for(int j=0;j<4;++j){
+            const double s=r.S+(j>=2?r.Span:0.);
+            dz[j]=r.Layer->Positions[r.First+j].Z*.01-shsim::surfaceAt(s,d[j]).z;
+        }
+        for(int k=0;k<=8;++k)for(int h=0;h<=12;++h){
+            const double u=k/8.,v=h/12.;
+            const auto blend=[&](const double* a){
+                return u<v ? a[0]*(1.-v)+a[1]*(v-u)+a[2]*u :
+                             a[0]*(1.-u)+a[2]*v+a[3]*(u-v);
+            };
+            const double error=std::abs(blend(dz)-shsim::paving::ripple(r.S+u*r.Span,blend(d)));
+            require(std::isfinite(error),"invalid pavement height");
+            maxDifference=(std::max)(maxDifference,error);
+            ++probes;
+        }
+    }
+    std::printf("Pavement %d triangle samples, maximum settlement error %.4f mm\n",probes,maxDifference*1000.);
+    require(probes>1900000 && maxDifference<.00024,"mesh does not follow settlement");
     // Before trees and banks are added the field grid is shared between
     // the two grass layers. Every corner near the ribbons must be below grade.
     int groundCorners=0,groundVertices=0,groundTriangles=0;
@@ -246,7 +296,12 @@ int main(){
     // 3.4/3.7 add the garden, gallery and near-field spectator shells.
     // No added per-guest draw calls. The lake has its own material.
     // 4.4/4.7 add 51,668 vertices and 25,834 triangles in existing batches.
-    require(vertices<1722000 && triangles<1246000,"venue geometry budget exceeded");
+    // 5.2 adds 16 staircases, 14 recessed portals and folded lantern curbs.
+    // 5.6 adds PTFE surface meshes, radial steelwork and return aisles.
+    // Rear concourse, curtain wall and stair footings, at most 28k vertices.
+    // Front-row spectator anatomy uses indexed limbs in the stand batches.
+    constexpr int detailedFans=216000;
+    require(vertices<1812434+detailedFans && triangles<1306722+183000,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }

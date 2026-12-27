@@ -4,35 +4,17 @@
 struct FTrackLayers
 {
     FSurface Worn, Rubber, Scuff, Apron, Runoff, Gravel, Rail, Turf;
+    struct FRibbon {
+        FSurface* Layer;
+        int32 First;
+        double S, Span, A0, A1, B0, B1;
+    };
+    std::vector<FRibbon> Ribbons;
 };
 
-// A visual rubber line, independent of driving aids. Each knot gives an
-// estimated racing line as a signed fraction of the local half-width.
 double GrooveAt(double Station)
 {
-    struct FKnot { double S, Lateral; };
-    static constexpr FKnot Line[] = {
-        {0.,0.},{365.,-.63},{463.,-.67},{569.,.58},{690.,-.33},
-        {794.,.69},{894.,-.68},{975.,-.32},{1020.,-.52},{1165.,.52},
-        {1350.,.37},{1460.,-.66},{1530.,-.69},{1581.,.70},{1648.,-.57},
-        {1770.,.35},{2023.,-.62},{2180.,.23},{2338.,.55},{2480.,.66},
-        {2548.,-.68},{2600.,.28},{2655.,-.60},{2820.,.48},{3096.,.65},
-        {3142.,-.70},{3214.,.65},{3310.,.17},{3455.,.61},{3580.,-.60},
-        {3920.,-.20},{4515.,-.62},{4748.,-.68},{4795.,.70},{4838.,-.43},
-        {4874.,.30},{4970.,.55},{5118.,.60},{5164.,-.64},{5285.,.36},
-        {5451.,0.}
-    };
-    const FKnot* Last = &Line[0];
-    for (const FKnot& Key : Line)
-    {
-        if (Station < Key.S)
-        {
-            const double T = (Station-Last->S)/(Key.S-Last->S);
-            return Last->Lateral+(Key.Lateral-Last->Lateral)*T*T*(3.-2.*T);
-        }
-        Last = &Key;
-    }
-    return 0.;
+    return shsim::paving::lineFraction(Station);
 }
 
 void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
@@ -146,12 +128,32 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
         auto Strip = [&](FSurface& Skin, double A0, double A1, double B0, double B1)
         {
             const double T0 = (S-Cell)/3., T1 = (S+Step-Cell)/3.;
-            Skin.Quad(Vertex(A,A0,T0),Vertex(A,A1,T0),Vertex(B,B1,T1),Vertex(B,B0,T1),FVector::UpVector);
+            const bool bRacing=(&Skin==&Layers.Rubber || &Skin==&Layers.Scuff ||
+                &Skin==&Layers.Worn || (&Skin==&Road && FMath::Abs(A0)<WA-.16 && FMath::Abs(A1)<WA-.16));
+            if(bRacing)Layers.Ribbons.push_back({&Skin,Skin.Positions.Num(),S,double(Step),A0,A1,B0,B1});
+            auto SkinPoint=[&](const shsim::TrackPoint& P,double D,double Alpha) {
+                FVector V=Vertex(P,D,Alpha);
+                if(bRacing)V.Z+=shsim::paving::ripple(P.station,D);
+                return V;
+            };
+            Skin.Quad(SkinPoint(A,A0,T0),SkinPoint(A,A1,T0),SkinPoint(B,B1,T1),SkinPoint(B,B0,T1),FVector::UpVector);
         };
         const bool bPit = shsim::pitPavement(S);
         const bool bBraking = (S>=395. && S<500.) || (S>=1430. && S<1565.) ||
                               (S>=2999. && S<3124.) || (S>=4610. && S<4780.);
-        Strip(Layers.Worn,LineA-.63,LineA+.63,LineB-.63,LineB+.63);
+        bool bSettlement=false;
+        for(const auto& Zone:shsim::paving::settlements)
+        {
+            if(S+Step<Zone.centre-Zone.halfSpan-4.)break;
+            if(S<=Zone.centre+Zone.halfSpan+4.){ bSettlement=true; break; }
+        }
+        // On corner exit the centre band can also cross the falloff.
+        if(bSettlement){
+            for(int32 Part=-1;Part<=1;++Part){
+                const double D=Part*.42;
+                Strip(Layers.Worn,LineA+D-.21,LineA+D+.21,LineB+D-.21,LineB+D+.21);
+            }
+        } else Strip(Layers.Worn,LineA-.63,LineA+.63,LineB-.63,LineB+.63);
         for (int32 Side : {-1,1})
         {
             const double DA = Side*WA, DB = Side*WB;
@@ -160,7 +162,23 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             Strip(bBraking ? Layers.Scuff : Layers.Rubber,
                   LineA+Side*.63,LineA+Side*Tyre,LineB+Side*.63,LineB+Side*NextTyre);
             Strip(Layers.Worn,LineA+Side*Tyre,LineA+Side*1.6,LineB+Side*NextTyre,LineB+Side*1.6);
-            Strip(Road,LineA+Side*1.6,DA-Side*.17,LineB+Side*1.6,DB-Side*.17);
+            // A wide strip would bridge the entire 5-7 m falloff of a
+            // settlement. Add cross-sections only where the road deforms.
+            // Start and stop in flat cells so the end vertices stay coplanar.
+            double InnerA=LineA+Side*1.6, InnerB=LineB+Side*1.6;
+            if(bSettlement)
+            {
+                // As the line runs out to the white stripe, preserve a
+                // positive width even when an endpoint passes a cut.
+                for(double D:{5.,5.5,6.,6.5,6.8}) {
+                    const double NextA=Side*(std::max)(D,Side*InnerA+.024);
+                    const double NextB=Side*(std::max)(D,Side*InnerB+.024);
+                    Strip(Road,InnerA,NextA,InnerB,NextB);
+                    InnerA=NextA;
+                    InnerB=NextB;
+                }
+            }
+            Strip(Road,InnerA,DA-Side*.17,InnerB,DB-Side*.17);
             const bool bLane = bPit && Side>0;
             const bool bDashed = bLane && S>=150. && S<5160. && I%3!=0;
             Strip(bDashed ? Road : White,DA-Side*.17,DA,DB-Side*.17,DB);

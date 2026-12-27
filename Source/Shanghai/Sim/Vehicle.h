@@ -37,7 +37,11 @@ struct VehicleSetup {
         return track-2.*coachwork::TyreProfile::fitted(front).dish;
     }
     double cgHeight = 0.30;
-    double frontRollShare = 0.52;
+    double pitchInertia = 1120.;  // kg m^2 about body Y
+    double rollInertia = 186.;    // kg m^2 about body X
+    double pitchBypass = .26;     // geometric part of braking/drive transfer
+    double rollBypass = .21;      // geometric part of lateral transfer
+    double frontRollShare = 0.52; // front share of geometric roll transfer
     double frontBrakeShare = 0.58;
     double frontAeroShare = 0.420;
     double aeroLift = 2.50;        // downforce = coefficient * speed^2, SI
@@ -48,7 +52,17 @@ struct VehicleSetup {
     double wheelPower = 725000;    // W
     double maxBrakeForce = 42200;
     double spring = 235000;        // N/m per corner
-    double damper = 8300;          // N s/m
+    double damper = 8300;          // N s/m, near zero speed
+    double rearRate = 1.;          // rear-to-front wheel spring rate
+    double reboundBias = .14;      // damper force asymmetry on extension
+    double damping(double rate) const {
+        // A digressive valve keeps the damper dissipative in both
+        // directions without giving sharp kerb edges a linear impulse.
+        const double fast=rate/.24;
+        const double valve=.64+.36/(1.+fast*fast);
+        const double direction=rate/std::sqrt(rate*rate+.03*.03);
+        return damper*rate*valve*(1.-reboundBias*direction);
+    }
     double frontInertia = 1.06, rearInertia = 1.29; // kg m^2 rotating mass
     double staticFloor = .044;     // m
     double battery = 4.e6;         // J
@@ -73,6 +87,15 @@ struct GroundForces {
     std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
 
+// Small-angle sprung motion relative to the local road plane. Each corner
+// sees the SAME mass, pitch and roll state. No diagonal twist mode exists.
+struct BodyMotion {
+    double heave=0., dive=0., lean=0.;       // m down, rad nose down, rad right down
+    double heaveRate=0., diveRate=0., leanRate=0.;
+    double travel(double x,double y) const {return heave+x*dive+y*lean;}
+    double velocity(double x,double y) const {return heaveRate+x*diveRate+y*leanRate;}
+};
+
 struct Vehicle {
     static constexpr double dt = 1.0 / 240.0;
     static constexpr double pitSpeed = 80.0 / 3.6;
@@ -82,9 +105,11 @@ struct Vehicle {
     int gear = 1;
     double lateralSpeed = 0, yawRate = 0, steering = 0;
     double longitudinalAccel = 0, lateralAccel = 0, downforce = 0;
+    double frontDownforce = 0.; // N, rear contribution is downforce-frontDownforce
     double contactAccel = 0.; // longitudinal force below CG divided by mass
     std::array<WheelState, 4> wheels{};   // FL, FR, RL, RR
     VehicleSetup setup{};
+    BodyMotion body{};
     int compound = 1;
     double ersCharge = .70;         // 0..1
     double ersPower = 0;            // kW at the axle, negative on regeneration
@@ -148,6 +173,124 @@ struct Vehicle {
         return std::clamp(gain*delta,-capacity,capacity);
     }
 
+    // Coupled heave, pitch and roll at physics rate. The effective sprung
+    // mass includes the wheels. There is no unsprung inertia or flight mode.
+    void suspension(double weight,double totalLoad,double frontLoad,const GroundForces& road,
+                    double aeroMoment=0.) {
+        const auto& cfg=setup;
+        const double length=cfg.frontArm+cfg.rearArm;
+        const double brakeTransfer=-cfg.mass*contactAccel*cfg.cgHeight/length;
+        const double overturn=-cfg.mass*lateralAccel*cfg.cgHeight;
+        double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
+        double sum=0.;
+        for(int axle=0;axle<2;++axle) {
+            const bool front=axle==0;
+            const double offsetX=front?cfg.frontArm:-cfg.rearArm;
+            const double half=.5*cfg.contactTrack(front);
+            const double staticLoad=.5*weight*(front?cfg.rearArm:cfg.frontArm)/length;
+            const double directPitch=.5*brakeTransfer*cfg.pitchBypass*(front?1.:-1.);
+            const double directRoll=overturn*cfg.rollBypass*
+                (front?cfg.frontRollShare:1.-cfg.frontRollShare)/(2.*half);
+            const int left=2*axle;
+            const double twist=road.bump[left]-road.bump[left+1]-2.*half*body.lean;
+            const double bar=twist*(front?cfg.frontBar:cfg.rearBar);
+            for(int k=0;k<2;++k) {
+                const int i=left+k;
+                const double side=k==0?-1.:1., offsetY=side*half;
+                auto& wheel=wheels[i];
+                // Vertical geometry transfers a fraction of the moment
+                // directly at the hub. The rest passes through the springs.
+                const double base=staticLoad+directPitch+side*(directRoll-bar);
+                const double travel=body.travel(offsetX,offsetY)+road.bump[i];
+                const double slew=(road.bump[i]-wheel.lastBump)/dt;
+                const double rate=body.velocity(offsetX,offsetY)+std::clamp(slew,-.85,.85);
+                const double stop=(std::max)(0.,travel-.032);
+                const double spring=cfg.spring*(front?1.:cfg.rearRate)*(travel+66.*stop*stop);
+                wheel.load=(std::max)(0.,base+spring+cfg.damping(rate));
+                wheel.lastBump=road.bump[i];
+            }
+            const double axleLoad=wheels[left].load+wheels[left+1].load;
+            sum+=axleLoad;
+            vertical-=axleLoad;
+            pitch-=offsetX*axleLoad;
+            roll-=half*(wheels[left+1].load-wheels[left].load);
+        }
+        // Semi-implicit Euler. Mechanical limits bound motion even if terrain
+        // is reset while unloaded. Preserve the rebound velocity at a stop.
+        const auto integrate=[](double& position,double& rate,double force,double inertia,double limit) {
+            rate+=dt*force/inertia;
+            position+=dt*rate;
+            if(std::abs(position)>limit) {
+                if(rate*position>0.)rate=0.;
+                position=std::clamp(position,-limit,limit);
+            }
+        };
+        integrate(body.heave,body.heaveRate,vertical,cfg.mass,.055);
+        integrate(body.dive,body.diveRate,pitch,cfg.pitchInertia,.025);
+        integrate(body.lean,body.leanRate,roll,cfg.rollInertia,.048);
+        for(int i=0;i<4;++i) {
+            const double offsetX=i<2?cfg.frontArm:-cfg.rearArm;
+            const double offsetY=(i%2==0?-.5:.5)*cfg.contactTrack(i<2);
+            auto& wheel=wheels[i];
+            wheel.bodyRate=body.velocity(offsetX,offsetY);
+            wheel.compression=std::clamp(body.travel(offsetX,offsetY)+road.bump[i],-.023,.042);
+            // Preserve vertical force budget used by the planar tyre solver.
+            // Redistribute the budget in proportion to compressive reactions.
+            wheel.load=sum>1. ? wheel.load*totalLoad/sum :
+                .5*(i<2?frontLoad:totalLoad-frontLoad);
+        }
+    }
+
+    // Four effective pressure samples. Downforce is apportioned to front
+    // and rear axle equivalents. Their left/right imbalance acts in roll.
+    // Heights use the body state at the start of this tick, not last tick's
+    // compressed wheel travel. DRS removes load only from the rear.
+    double groundEffect(const GroundForces& road) {
+        // Short, one-sided kerbs rarely pass under the central skid strip.
+        // Use the full mean for mild paired resurfacing and taper a split
+        // kerb's influence as the across-track height difference increases.
+        const auto roadCentre=[](double a,double b) {
+            const double split=std::clamp((std::abs(a-b)-.004)/.020,0.,1.);
+            return .5*(a+b)*(1.-.85*split*split*(3.-2.*split));
+        };
+        const double frontRise=roadCentre(road.bump[0],road.bump[1]);
+        const double rearRise=roadCentre(road.bump[2],road.bump[3]);
+        const auto centreGap=[&](double station) {
+            const double t=(station+setup.rearArm)/(setup.frontArm+setup.rearArm);
+            return setup.staticFloor-body.travel(station,0.)-(rearRise+t*(frontRise-rearRise));
+        };
+        const double nose=centreGap(1.26),tail=centreGap(-1.07);
+        const double low=(std::min)(nose,tail);
+        floorHeight=(std::max)(0.,.5*(nose+tail));
+        floorContact=std::clamp((.011-low)/.009,0.,1.);
+        floorDrag=550.*floorContact*floorContact*std::clamp(speed/5.,0.,1.);
+
+        // Extra suction as the gap closes. Below 15 mm flow restriction
+        // reduces suction. Map values are design parameters, not team CFD.
+        const auto factor=[](double gap) {
+            return 1.+.075*std::clamp((.035-gap)/.018,-1.,1.)
+                     -.34*std::clamp((.015-gap)/.012,0.,1.);
+        };
+        constexpr double arm=.49;
+        const double base=setup.aeroLift*speed*speed;
+        double torque=0.;
+        const auto pair=[&](double height,double split) {
+            // Equal gaps share one pressure value. Subtract pressure
+            // factors before scaling to avoid a one-sided contracted
+            // multiply leaking a fictitious roll moment into a straight.
+            const double halfLoad=.5*base*split;
+            const double left=factor(height+arm*body.lean);
+            if(body.lean==0.)return 2.*halfLoad*left;
+            const double right=factor(height-arm*body.lean);
+            torque+=arm*halfLoad*(right-left);
+            return halfLoad*(left+right);
+        };
+        frontDownforce=pair(nose,setup.frontAeroShare);
+        const double rear=pair(tail,1.-setup.frontAeroShare);
+        downforce=frontDownforce+rear-(drsOpen?.10*base:0.);
+        return torque;
+    }
+
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
     void step(const DriverInput& input, double grip = 1.0, const GroundForces& ground = {}) {
         const auto& cfg = setup;
@@ -172,54 +315,18 @@ struct Vehicle {
         const double water = std::clamp(ground.wetness, 0., 1.);
         const double wetGrip = TyreSpec::get(compound).waterScale(water,speed);
 
-        // The floor gains suction as the car settles. Choking the inlet
-        // below the operating window costs downforce rather than adding it.
-        double drop = 0.;
-        for (const auto& wheel : wheels) drop += .25*wheel.compression;
-        floorHeight = (std::max)(0., cfg.staticFloor - drop);
-        // The central skid strip follows chassis heave and pitch. Kerbs
-        // close to one tyre affect the floor less than a full-width crest.
-        const double nose=.5*(wheels[0].compression+wheels[1].compression);
-        const double tail=.5*(wheels[2].compression+wheels[3].compression);
-        const double crest=.25*(ground.bump[0]+ground.bump[1]+ground.bump[2]+ground.bump[3]);
-        const double gap=cfg.staticFloor-(std::max)(nose,tail)-.50*crest;
-        floorContact=std::clamp((.011-gap)/.009,0.,1.);
-        floorDrag=550.*floorContact*floorContact*std::clamp(speed/5.,0.,1.);
-        const double floorFactor = 1. + .075*std::clamp((.035-floorHeight)/.018, -1., 1.)
-            - .34*std::clamp((.015-floorHeight)/.012, 0., 1.);
         drsOpen = input.drs && !input.limiter && brake < .001 && water <= .10;
-        const double closedLift = cfg.aeroLift * v2 * floorFactor;
-        downforce = closedLift * (drsOpen ? .90 : 1.);
+        const double aeroMoment=groundEffect(ground);
         const double weight = cfg.mass * 9.81 / std::sqrt(1. + ground.uphill*ground.uphill
             + ground.riseRight*ground.riseRight);
         const double wheelbase = cfg.frontArm + cfg.rearArm;
         const double support=weight+cfg.mass*ground.normalAccel;
         const double totalLoad = (std::max)(0.,support+downforce);
         const double frontLoad = std::clamp(support * cfg.rearArm / wheelbase
-            + closedLift * cfg.frontAeroShare
+            + frontDownforce
             - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
-        const double rollMoment = cfg.mass * lateralAccel * cfg.cgHeight;
-        // Predict both ends before integrating either one. Equal and
-        // opposite bar forces act only in roll, never in pure heave.
-        const auto travel=[&](int i) {
-            return wheels[i].compression+ground.bump[i]-wheels[i].lastBump;
-        };
-        const double bars[]={cfg.frontBar*(travel(0)-travel(1)),cfg.rearBar*(travel(2)-travel(3))};
-        double totalReaction = 0.;
-        for (int i = 0; i < 4; ++i) {
-            const bool front = i < 2;
-            const double side = (i % 2 == 0) ? -1.0 : 1.0;
-            const double axleLoad = front ? frontLoad : totalLoad - frontLoad;
-            const double rollShare = front ? cfg.frontRollShare : 1.0 - cfg.frontRollShare;
-            const double targetLoad = std::clamp(axleLoad*.5 - side*rollMoment*rollShare/cfg.contactTrack(front), 0., axleLoad);
-            const double share = .5 * (front ? cfg.rearArm : cfg.frontArm) / wheelbase;
-            wheels[i].suspend(weight*share, targetLoad, ground.bump[i], cfg.mass*share,
-                              cfg.spring, cfg.damper, dt, -side*bars[i/2]);
-            totalReaction += wheels[i].load;
-        }
+        suspension(weight,totalLoad,frontLoad,ground,aeroMoment);
 
-        // Constrain the four transient reactions to the available normal
-        // force. Vertical motion is visual, there is no ballistic chassis DOF.
         const double drag = cfg.aeroDrag * v2 * (drsOpen ? .83 : 1.);
         const double wetDrag = water * v2 * .027;
         const double coast = (140.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
@@ -239,7 +346,6 @@ struct Vehicle {
             const double offsetX = front ? cfg.frontArm : -cfg.rearArm;
             const double offsetY = side * cfg.contactTrack(front) * 0.5;
             WheelState& wheel = wheels[i];
-            wheel.load = totalReaction > 1. ? wheel.load * totalLoad / totalReaction : .25*totalLoad;
 
             const double angle = roadWheelAngle(i);
             const double c = std::cos(angle), s = std::sin(angle);

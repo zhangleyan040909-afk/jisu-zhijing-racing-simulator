@@ -45,17 +45,28 @@ struct Drive {
         auto& cfg=car.setup;
         if(paint==0) { // Responsive turn-in
             cfg.yawInertia=1070; cfg.frontAeroShare=.432;
+            cfg.pitchInertia=1080.; cfg.rollInertia=179.;
+            cfg.rearRate=1.065; cfg.pitchBypass=.32; cfg.rollBypass=.22;
+            cfg.reboundBias=.12;
             cfg.frontRollShare=.50; cfg.rackResponse=.040;
             cfg.steeringGain=1.035; cfg.diffDrive=.145; cfg.diffCoast=.042;
         } else if(paint==1) { // Low drag and steady on centre
             cfg.aeroDrag=.83; cfg.aeroLift=2.32;
             cfg.yawInertia=1180; cfg.frontAeroShare=.410;
+            cfg.pitchInertia=1180.; cfg.rollInertia=198.;
+            cfg.spring=224000.; cfg.damper=8570.; cfg.rearRate=1.035;
+            cfg.pitchBypass=.25; cfg.rollBypass=.18; cfg.reboundBias=.16;
+            cfg.frontBar=41000.; cfg.rearBar=27000.;
             cfg.frontRollShare=.54; cfg.rackResponse=.052;
             cfg.steeringGain=.955; cfg.frontBrakeShare=.586;
             cfg.diffDrive=.165; cfg.diffCoast=.058; cfg.diffViscosity=31.;
         } else { // Larger aero load, less front brake bias
             cfg.aeroLift=2.72; cfg.aeroDrag=.93;
             cfg.yawInertia=1110; cfg.frontAeroShare=.425;
+            cfg.pitchInertia=1130.; cfg.rollInertia=188.;
+            cfg.spring=244000.; cfg.damper=8360.; cfg.rearRate=1.085;
+            cfg.pitchBypass=.29; cfg.rollBypass=.20;
+            cfg.frontBar=35500.; cfg.rearBar=33700.;
             cfg.frontBrakeShare=.574; cfg.diffDrive=.128; cfg.diffCoast=.051;
         }
         car.x=a.x-right*std::sin(a.yaw);
@@ -203,9 +214,10 @@ private:
 
     // A binary pedal cannot ease off as aero load falls. Estimate one
     // common straight-line pressure from the preceding axle reactions and
-    // the fitted tyres. Do not inspect wheel slip or sample grip ahead.
+    // the fitted tyres, using the less grippy strip currently under each
+    // axle. Do not inspect wheel slip or sample grip ahead.
     // A wet kerb or an unloaded inside tyre can still lock independently.
-    double keyBrakeCeiling() const {
+    double keyBrakeCeiling(const GroundForces& ground) const {
         const auto& setup=car.setup;
         const double water=TyreSpec::get(car.compound).waterScale(wetness,car.speed);
         double pressure=1.;
@@ -216,15 +228,17 @@ private:
                 const auto& w=car.wheels[i];
                 capacity+=w.load*w.loadSensitivity()*w.tyreGrip(car.compound);
             }
-            const double peak=capacity*setup.peakMu*water;
-            pressure=(std::min)(pressure,.975*peak/(setup.maxBrakeForce*bias));
+            const double surface=(std::min)(ground.friction[2*axle],ground.friction[2*axle+1]);
+            const double peak=capacity*setup.peakMu*water*surface;
+            // With local grip in the estimate, keep a 1.5 percent reserve.
+            pressure=(std::min)(pressure,.985*peak/(setup.maxBrakeForce*bias));
         }
         // Keep positive holding pressure at walking pace. Release the
         // estimator below the slip solver's regularisation speed.
         return 1.-(1.-pressure)*std::clamp((car.speed-1.)/2.5,0.,1.);
     }
 
-    void conditionInput(const DriverInput& demand) {
+    void conditionInput(const DriverInput& demand,const GroundForces& ground) {
         auto slew=[](double current,double target,double rate){
             return current+std::clamp(target-current,-rate*Vehicle::dt,rate*Vehicle::dt);
         };
@@ -244,7 +258,7 @@ private:
         const double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.):11.;
         input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
         double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed
-            ? (std::min)(demand.brake,keyBrakeCeiling()) : demand.brake;
+            ? (std::min)(demand.brake,keyBrakeCeiling(ground)) : demand.brake;
         if(keyboard && !input.axisBrake && car.speed>1. && corner>0.) {
             const double air=std::clamp(car.speed*car.speed/4900.,0.,1.);
             const double traction=TyreSpec::get(car.compound).waterScale(wetness,car.speed);
@@ -298,8 +312,10 @@ private:
 public:
     void tick(DriverInput demand) {
         if(prologue.waiting())return;
-        conditionInput(demand);
-        if(!running && demand.throttle<=.01) {
+        const bool moving=running || demand.throttle>.01;
+        const auto patches=moving && !run.servicing() ? contactAt(track,car,wetness) : Contact{};
+        conditionInput(demand,patches.forces);
+        if(!moving) {
             // Parked steering is visible before launch; lap clock and
             // wheel temperatures remain untouched until the car moves.
             car.advanceRack(input);
@@ -316,7 +332,6 @@ public:
             pit.wetness=wetness;
             car.step(input,1.,pit);
         }else{
-            const auto patches=contactAt(track,car,wetness);
             // Catch short contacts between audio blocks at low render rates.
             kerbSound=(std::max)(patches.onKerb,kerbSound*.91);
             looseSound=(std::max)(patches.loose,looseSound*.93);
