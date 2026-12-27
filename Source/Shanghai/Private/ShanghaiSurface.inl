@@ -235,7 +235,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
 }
 
 void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
-                   FSurface& Graphite, FSurface& Rail)
+                   FSurface& Graphite, FSurface& Rail, FSurface& Net)
 {
     for (const auto& Wall : shsim::wallsFor(Circuit))
     {
@@ -322,11 +322,16 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         const FVector Foot = Back*.43+Top;
         const FVector Tip = Foot+FVector(0,0,2.50);
         const FVector Lip = Tip+Inward*.43+FVector(0,0,.44);
+        // Two fabric strips follow the same wall chord as the cables.
+        // Recess the mesh slightly so that it never flickers against the posts.
+        const FVector Setback=Inward*.018;
+        Net.Quad(A+Foot-Setback,B+Foot-Setback,B+Tip-Setback,A+Tip-Setback,Inward);
+        Net.Quad(A+Tip-Setback,B+Tip-Setback,B+Lip-Setback,A+Lip-Setback,Inward);
         for (double H : {.51,1.17,1.83,2.49})
         {
             const FVector Shift = Foot+FVector(0,0,H);
             // Bundle the tension wires so distant spans survive sub-pixel sampling.
-            const FVector Width(0,0,.048);
+            const FVector Width(0,0,.028);
             Rail.Quad(A+Shift,B+Shift,B+Shift+Width,A+Shift+Width,Inward);
         }
         Rail.Quad(A+Lip,B+Lip,B+Lip+FVector(0,0,.056),A+Lip+FVector(0,0,.056),Inward);
@@ -334,7 +339,7 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         {
             // Diagonal bracing only where catch fencing is close enough to
             // resolve. Staggered panels share a single projected cable edge.
-            const FVector Delta(0.,0.,.033);
+            const FVector Delta(0.,0.,.018);
             for(int32 K=0;K<3;++K)
             {
                 const FVector L=A+Foot+Span*(K/3.)+Inward*.056;

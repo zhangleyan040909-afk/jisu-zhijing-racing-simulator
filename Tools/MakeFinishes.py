@@ -132,6 +132,30 @@ if(Layer>.5 && Layer<1.5)
     r+=binder*(1.-wet);
     // Signed racing-line distance, not a world-space noise mask. A common
     // pigment removes hard colour breaks at the old quad boundaries.
+    if(RoadFrame.x<-.5) {
+        // Negative U denotes a track-facing precast panel. U and V are
+        // measured from the lower corner even when the barrier climbs.
+        float2 face=float2(-1.-RoadFrame.x,RoadFrame.y);
+        float rain=n.Grain(face*float2(11.,1.43)+.65*coarse);
+        float streaks=n.Grain(face*float2(38.,2.2)+.09*rain)*saturate(1.2-px*.068);
+        float base=1.-smoothstep(.10,.54,face.y+.09*coarse+.042*rain);
+        float grime=smoothstep(-.22,.34,rain*.56+streaks*.24+coarse*.65+patch*.53);
+        float rake=face.y+.024*sin(face.x*3.2)+.065*coarse;
+        float scrub=n.Grain(face*float2(.72,43.)+.74*rake);
+        float rub=(1.-smoothstep(.025,.124,abs(rake-.43)))*
+            smoothstep(.12,.43,scrub+seams*.24+coarse+.24*rain)*saturate(1.56-px*.12);
+        float jointD=min(face.x,abs(3.-face.x));
+        float af=min(.06,.006+.45*fwidth(face.x));
+        float gap=(1.-smoothstep(.003,.012+af,jointD))*saturate(.024/af);
+        float pin=length(float2(jointD-.154,abs(face.y-.585)-.311));
+        float hole=(1.-smoothstep(.014,.022+af,pin))*saturate(.023/af);
+        float bevel=smoothstep(.018,.042,jointD)*(1.-smoothstep(.042,.073,jointD));
+        c*=float3(.91,.88,.824)*(.89+.16*patch+.13*coarse+.105*rain+.12*streaks+.18*stone+.21*clasts);
+        c*=1.-.19*grime-(.21+.28*grime)*base;
+        c*=1.-.72*rub-.51*gap-.73*hole+.085*bevel;
+        c=max(.005,c)*(1.-.22*wet);
+        r=lerp(.71+.086*rain-.13*rub,.39,wet);
+    }
     if(RoadFrame.x>5. && RoadFrame.x<27.) {
         float lane=RoadFrame.x-16.;
         float phase=RoadSeal.x*(6.28318530718*90./5451.);
@@ -164,8 +188,17 @@ if(Layer>.5 && Layer<1.5)
         asphalt+=float3(.019,.015,.011)*smoothstep(.24,.48,clasts)*(.87-.55*joint);
         asphalt+=float3(.009,.008,.006)*grit*(.72+.45*wash);
         float scuffed=step(1.21,Layer)*smoothstep(.04,.24,wheelMask);
+        // Faint wheel paths are visible at mid-distance. Tiny chips and
+        // rubber outside the line resolve only within their pixel footprint.
+        float grainLane=n.Grain(float2(lane*4.2,phase*1.25+coarse));
+        float dust=smoothstep(3.2,7.7,abs(lane)+patch*1.1);
+        float ribbon=wheelMask*(.10+.12*grainLane+.055*dragging);
+        float chip=smoothstep(.29,.49,pebbles+stone*.58+patch*.39);
+        float marbles=chip*smoothstep(1.4,3.8,across)*smoothstep(.03,.27,coarse+patch)*saturate(1.21-.15*px);
+        asphalt*=1.-ribbon+.133*grainLane*saturate(1.26-.034*px)-.61*marbles;
+        asphalt+=float3(.012,.009,.006)*dust*saturate(.84+coarse+seams);
         c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.20*scuffed);
-        float baseR=.79-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
+        float baseR=.79-.55*ribbon+.06*marbles-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
     }
 } else if(Layer>1.5 && Layer<2.5) {
@@ -230,7 +263,17 @@ if(Layer>.5 && Layer<1.5)
             float sage=n.Grain(float2(p.x*.003,p.y*.0017)+.47*regrowth);
             c*=float3(.93,.952,1.09)*(1.+.38*stem+.22*sage);
             c+=float3(.024,.022,.009)*smoothstep(.27,.56,stem+.47*blades+.17*tufts);
-            r+=.036*swath-.07*patches+.08*stem;
+            // Fine, broken thatch, patches of darker wet soil and broader
+            // bands that follow the mower direction at oblique angles.
+            float2 stubble=float2(q.x*.51,q.y*.21);
+            float tufty=n.Grain(stubble+tufts*.35)*saturate(1.5-px*.38);
+            float straw=smoothstep(.263,.47,tufty+.24*stem+.16*blades);
+            float soil=smoothstep(.27,.58,-.61*regrowth+.74*bank+.28*tufts+.34*stem);
+            float lanes=sin(.68*cut+sage*.4)*saturate(1.43-.023*px);
+            c=lerp(c*float3(.83,.969,.91),float3(.070,.048,.026),.68*soil);
+            c*=max(.21,.96+.14*lanes+.69*tufty+.18*tufts);
+            c+=float3(.121,.096,.037)*straw;
+            r+=.036*swath-.07*patches+.08*stem-.094*soil;
         }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.
@@ -297,7 +340,24 @@ if(Layer>.5 && Layer<1.5)
         float chalk=1.-step(.15,Layer);
         float run=smoothstep(.18,.42,streak+.25*patina);
         float pit=smoothstep(.28,.46,pitting+.31*patina);
-        c*=1.-chalk*(.107*run+.077*streak+.32*pit+.14*variation);
+        float ground=1.-smoothstep(.1,2.3,wall.y+.11*variation);
+        float rainTrail=n.Grain(wall*float2(6.2,.75)+.26*patina);
+        float soot=smoothstep(.15,.45,rainTrail+.34*streak+.36*variation);
+        float sill=1.-smoothstep(.0,.09,frac(wall.y/3.51));
+        c*=1.-chalk*(.145*run+.12*streak+.32*pit+.17*variation+.27*soot+.20*ground);
+        // Cool canopy reflections over individual bays with different
+        // blind positions, hot spots on the mullions and a recessed sill.
+        float2 bay=frac(wall*float2(.52,.285));
+        float blind=step(.26,band)*smoothstep(.48-band,.52-band,bay.y);
+        float louvers=.5+.5*cos(bay.y*108.);
+        float wipe=saturate(1.21-px*.045);
+        float tinted=saturate(.51+.73*band-.39*variation);
+        float sheen=.89+.41*tinted-.30*sill-.12*soot+
+            .15*sin(17.*ViewDir.x+wall.x*.26+.91*variation);
+        c*=lerp(1.,sheen*lerp(.74,1.,edge),glazing);
+        c+=float3(.040,.032,.022)*glazing*blind*(.46+.54*louvers*wipe);
+        c*=1.-.157*anodised*soot-.14*ground*anodised;
+        r+=glazing*(.034*soot+.037*sill)+anodised*.084*soot;
         r+=chalk*(.072*streak+.17*pit);
         c*=1.+anodised*(.13*band+.09*streak);
         c*=1.-.23*RainAmount;
@@ -690,3 +750,39 @@ return float3(sin(p)+.16*cos(2.6*p),.33*cos(p*1.32),.05*sin(2.*p))*Sway.y;""")
     save()
 
 blade_shader()
+
+# Thin welded wire is filtered analytically. At distance its subpixel wires
+# converge to open-area coverage, without thousands of individual cylinders.
+def safety_net():
+    global mat
+    wire="""
+float2 cell=UV*float2(8.,6.);
+float2 footprint=max(fwidth(cell),.001);
+float2 width=float2(.036,.031);
+float2 d=abs(frac(cell+.5)-.5);
+float2 lo=max(d-footprint*.5,-width*.5);
+float2 hi=min(d+footprint*.5,width*.5);
+float2 edge=saturate((hi-lo)/footprint);
+edge=lerp(edge,width,smoothstep(.43,1.,footprint));
+float coverage=edge.x+edge.y-edge.x*edge.y;
+return .83*coverage*(1.-.78*smoothstep(.8,3.5,min(footprint.x,footprint.y)));
+"""
+    path=directory+'/M_SafetyNet'
+    if u.EditorAssetLibrary.does_asset_exist(path):
+        mat=u.load_asset(path)
+        codes=[e for e in m.get_material_expressions(mat) if isinstance(e,u.MaterialExpressionCustom)]
+        assert len(codes)==1
+        codes[0].set_editor_property('code',wire)
+    else:
+        create('M_SafetyNet',u.MaterialShadingModel.MSM_UNLIT)
+        mat.set_editor_property('blend_mode',u.BlendMode.BLEND_TRANSLUCENT)
+        mat.set_editor_property('two_sided',True)
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name','UV')
+        expr=node('Custom',-570,100,inputs=[pin],code=wire,output_type=u.CustomMaterialOutputType.CMOT_FLOAT1)
+        assert m.connect_material_expressions(node('TextureCoordinate',-1090,80),'',expr,'UV')
+        output(expr,'OPACITY')
+        output(node('Constant3Vector',-580,-230,constant=u.LinearColor(.036,.044,.049,1.)),'EMISSIVE_COLOR')
+    save()
+
+safety_net()

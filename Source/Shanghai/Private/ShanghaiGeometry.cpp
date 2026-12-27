@@ -202,7 +202,32 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     FTrackLayers TrackLayers;
     AddTrackBed(Circuit,Grass,Road,White,Red,Teal,TrackLayers);
     AddTyreMarks(Circuit,TrackLayers.Rubber,TrackLayers.Scuff);
-    AddTrackWalls(Circuit,White,Red,Graphite,TrackLayers.Rail);
+    // Give only barrier faces a negative longitudinal UV. Paint on the
+    // racing surface and vertical garage facades share the colour batches.
+    const int32 WhiteStart=White.QuadStarts.Num(), RedStart=Red.QuadStarts.Num();
+    FSurface Net;
+    AddTrackWalls(Circuit,White,Red,Graphite,TrackLayers.Rail,Net);
+    const int32 WhiteEnd=White.QuadStarts.Num(), RedEnd=Red.QuadStarts.Num();
+    if(auto* Wire=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_SafetyNet.M_SafetyNet")))
+    {
+        TArray<FVector2D> Weave;
+        Weave.SetNumZeroed(Net.Positions.Num());
+        for(int32 I:Net.QuadStarts)
+        {
+            // Quad may reverse the winding. Opposite strip endpoints
+            // always differ in Z by the climb of the net, not the chord.
+            const bool AlongFirst=FMath::Abs(Net.Positions[I+1].Z-Net.Positions[I].Z)<30.;
+            const int32 U=I+(AlongFirst?1:3), V=I+(AlongFirst?3:1);
+            const double Height=(Net.Positions[V]-Net.Positions[I]).Size()*.01;
+            const double Width=(Net.Positions[U]-Net.Positions[I]).Size()*.01;
+            Weave[U]={Width,0.};
+            Weave[V]={0.,Height};
+            Weave[I+2]={Width,Height};
+        }
+        Pavement->CreateMeshSection_LinearColor(37,Net.Positions,Net.Indices,Net.Normals,
+            Weave,{}, {},false,false);
+        Pavement->SetMaterial(37,Wire);
+    }
     AddDistanceBoards(Circuit,White,Red,Graphite);
     AddBanks(Circuit,Grass,TrackLayers.Turf);
 
@@ -283,6 +308,25 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         Set(2,Strip.Span,Strip.B1);
         Set(bReverse?1:3,Strip.Span,Strip.B0);
     }
+    auto PanelUV=[](FSurface& Skin,int32 First,int32 End){
+        Skin.LineUV.SetNumZeroed(Skin.Positions.Num());
+        for(int32 Q=First;Q<End;++Q){
+            const int32 I=Skin.QuadStarts[Q];
+            if(FMath::Abs(Skin.Normals[I].Z)>.09) continue;
+            const FVector A=Skin.Positions[I];
+            const bool AlongFirst=FMath::Abs(Skin.Positions[I+1].Z-A.Z)<25.;
+            const int32 U=I+(AlongFirst?1:3), V=I+(AlongFirst?3:1);
+            const double Width=(Skin.Positions[U]-A).Size()*.01;
+            const double Height=(Skin.Positions[V].Z-A.Z)*.01;
+            if(Width<.82 || Height<.6) continue;
+            Skin.LineUV[I]={-1.,0.};
+            Skin.LineUV[U]={-1.-Width,0.};
+            Skin.LineUV[V]={-1.,Height};
+            Skin.LineUV[I+2]={-1.-Width,Height};
+        }
+    };
+    PanelUV(White,WhiteStart,WhiteEnd);
+    PanelUV(Red,RedStart,RedEnd);
     Grass.Upload(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
     Road.Upload(Pavement,1,Paint,{.037f,.042f,.049f},1.f,.79f);
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);

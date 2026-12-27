@@ -284,7 +284,19 @@ int main(){
     const int priorScuff=layers.Scuff.Positions.Num();
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
     require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or rubber fragments");
-    AddTrackWalls(circuit,white,red,steel,layers.Rail);
+    FSurface net;
+    AddTrackWalls(circuit,white,red,steel,layers.Rail,net);
+    int expectedPanels=0;
+    for(const auto& wall:shsim::wallsFor(circuit))
+        if(wall.kind==shsim::WallKind::Outer)expectedPanels+=2;
+    require(net.emittedQuads==expectedPanels && expectedPanels>6500,"missing catch fence span");
+    for(int i=0;i<net.Positions.Num();i+=8){
+        const auto& p=net.Positions;
+        require((p[i+3]-p[i+4]).Size()<1.e-6 && (p[i+2]-p[i+5]).Size()<1.e-6,"fence cant gap");
+        require(std::abs((p[i+3]-p[i]).Size()-250.)<.001,"fence height");
+        require((p[i+7]-p[i+4]).Size()>60. && (p[i+7]-p[i+4]).Size()<63.,"fence lip");
+    }
+    std::printf("Safety net: %d linked fence panels\n",expectedPanels);
     AddDistanceBoards(circuit,white,red,steel);
     AddBanks(circuit,grass,layers.Turf);
     AddLandmarks(circuit,white,red,teal,steel,glass);
