@@ -34,14 +34,38 @@ inline Sample interpolate(double s, const Knot (&points)[N]) {
     return {points[N-1].value, 0.};
 }
 
-// See Docs/Circuit.md. Only total relief, extrema neighbourhoods and maximum
-// gradients are public constraints. These control points are authored estimates.
-inline constexpr Knot elevation[] = {
-    {0,0}, {240,0}, {590,.4}, {790,4.4}, {880,-.4}, {1090,-1.1},
-    {1490,.8}, {1700,-.65}, {2060,.6}, {2340,1.2}, {2610,-.85},
-    {3005,.35}, {3170,-1.15}, {3440,2.1}, {3710,-.5}, {4280,-3.},
-    {4750,-1.05}, {4930,.25}, {5050,0}, {Circuit::Length,0}
+// Relative metres and dz/ds. The grade-constrained fit uses the vertical
+// trends of the 2024 Shanghai qualifying position stream. The control line
+// and pit lane share a level datum. See Docs/Circuit.md for exclusions.
+struct Vertical {double s,z,g;};
+inline constexpr Vertical elevation[] = {
+    {0,0,0},{440,0,0},{470,0,0},{500,.45,.030},{690,6.15,.030},
+    {750,7.05,0},{797,6.204,-.036},{824,4.638,-.080},{854,2.238,-.080},
+    {905,.198,0},{980,.12,0},{1100,.085,0},{1210,.31,.0075},
+    {1310,1.77,.008},{1390,2.06,0},{1510,1.15,-.012},
+    {1620,.22,0},{1680,.26,.003},{1790,1.59,0},{1920,.55,-.011},
+    {2010,.083,0},{2100,.125,0},{2190,.884,.016},{2320,2.58,0},
+    {2380,2.45,-.0065},{2470,.91,-.019},{2550,.21,0},
+    {2760,.182,0},{2940,.146,0},{3050,.22,.0018},{3110,.61,.013},
+    {3210,2.91,.009},{3260,3.33,0},{3340,2.81,-.0084},
+    {3460,1.88,-.0067},{3560,1.21,-.0051},{3680,.76,-.004},
+    {3860,.094,-.0019},{3990,-.145,-.0015},{4280,-.35,0},
+    {4550,-.115,.0018},{4770,.286,0},{4900,.20,0},{4990,.13,-.0008},
+    {5050,0,0},{Circuit::Length,0,0}
 };
+inline Sample centreline(double s){
+    s=station(s);
+    int lo=0,hi=int(sizeof(elevation)/sizeof(Vertical))-1;
+    while(hi-lo>1){
+        const int mid=(lo+hi)/2;
+        if(elevation[mid].s<=s)lo=mid;
+        else hi=mid;
+    }
+    const auto a=elevation[lo],b=elevation[hi];
+    const double l=b.s-a.s, t=(s-a.s)/l, d=(b.z-a.z)/l;
+    const double p=3.*d-2.*a.g-b.g,q=a.g+b.g-2.*d;
+    return {a.z+l*t*(a.g+t*(p+t*q)),a.g+t*(2.*p+3.*t*q)};
+}
 inline constexpr Knot camber[] = {
     {0,0}, {340,0}, {580,-.046}, {748,-.058}, {810,-.031}, {908,.036},
     {1040,.015}, {1150,0}, {1346,-.014}, {1430,0}, {1580,-.026},
@@ -92,7 +116,7 @@ inline bool hasRunoff(double s, int side) {
 
 inline Surface surfaceAt(double station, double d = 0.) {
     const double s = profile::station(station);
-    const auto h = profile::interpolate(s,profile::elevation);
+    const auto h = profile::centreline(s);
     const auto tilt = profile::interpolate(s,profile::camber);
     const double width = profile::interpolate(s,profile::widths).value;
     const double t = (std::abs(d)-width)/1.10;

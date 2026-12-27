@@ -116,8 +116,8 @@ inline double pavementGrip(double s,double offset,double width,double water,
 // Camber, kerb relief and tread oscillations do not contribute here.
 inline double verticalCurvature(double s) {
     constexpr double span=8.;
-    const auto before=profile::interpolate(profile::station(s-span),profile::elevation).slope;
-    const auto after=profile::interpolate(profile::station(s+span),profile::elevation).slope;
+    const auto before=profile::centreline(s-span).slope;
+    const auto after=profile::centreline(s+span).slope;
     return (after-before)/(2.*span);
 }
 
