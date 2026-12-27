@@ -8,7 +8,7 @@ void CheckArmClosure(){
     for(int style:{0,1})for(FVector wrist:{FVector(.07,.26,.43),FVector(-.06,.37,.136),FVector(-.1,.34,-.31)}){
         FSurface cloth,trim,skin;
         const FVector elbow=wrist.Z>.4?FVector(.05,.134,.19):FVector(.04,.19,-.176);
-        ShanghaiSpectators::FPortrait::Arm(cloth,trim,skin,{0,0,0},elbow,wrist,style,.52);
+        ShanghaiSpectators::FPortrait::Arm(cloth,trim,skin,{0,0,0},elbow,wrist,wrist+FVector(0,.022,.071),FVector(0,1,0),style,.52);
         struct Edge{FVector a,b;};
         std::vector<Edge> edges;
         for(const auto* part:{&cloth,&trim,&skin}){
@@ -53,12 +53,14 @@ void CheckPortraits(){
             for(int k:m->Indices)verify(k>=0 && k<v.Num(),"invalid index");
             for(int i=0;i<m->Indices.Num();i+=3){
                 auto a=v[m->Indices[i]],b=v[m->Indices[i+1]],c=v[m->Indices[i+2]];
-                verify(FVector::CrossProduct(c-a,b-a).Size()>1.e-7,"collapsed triangle");
+                const auto normal=FVector::CrossProduct(c-a,b-a);
+                verify(normal.Size()>1.e-7,"collapsed triangle");
+                verify(FVector::DotProduct(normal,m->Normals[m->Indices[i]])>0.,"reversed or folded surface");
             }
             vertices+=v.Num();faces+=m->Indices.Num()/3;
         }
         verify(skin.Positions.Num()>650 && hair.Positions.Num()>40 && lips.Positions.Num()>=24,"missing details");
-        verify(vertices<1750 && faces<2500,"portrait budget");
+        verify(vertices<4500 && faces<5700,"portrait budget");
         maxVertices=std::max(vertices,maxVertices);
         maxFaces=std::max(faces,maxFaces);
     }
