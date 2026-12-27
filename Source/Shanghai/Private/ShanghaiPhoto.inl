@@ -62,6 +62,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
             {1592.,-1.,{6.,-3.,3.},{-66.,-49.,42.},76.},
             {4532.,-1.,{36.,16.,3.6},{0.,17.65,2.2},63.}
         };
+        static_assert(UE_ARRAY_COUNT(Stops)==4);
         const auto& Site=Stops[PhotoSite-9];
         const auto Axis=Drive.track.at(Site.S);
         const FVector X=FVector(FMath::Cos(Axis.yaw),FMath::Sin(Axis.yaw),0.)*Site.Side;
@@ -76,7 +77,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(Site.Lens/PhotoZoom));
         return;
     }
-    if(PhotoSite>0) {
+    if(PhotoSite>0 && PhotoSite<=8) {
         // Paddock landmarks in world metres. Orbit around a fixed architectural
         // feature independent of the frozen car's orientation or session mode.
         struct FLocation { FVector Eye,Focus; double Lens; };
@@ -90,6 +91,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
             {{-40.4,13.9,2.28},{-35.8,21.1,2.47},69.},
             {{-84.,8.2,11.8},{-20.,21.1,8.9},66.}
         };
+        static_assert(UE_ARRAY_COUNT(Sites)==8);
         const FLocation& Place=Sites[PhotoSite-1];
         const FVector Ray=Place.Eye-Place.Focus;
         FVector Station=Place.Focus+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),

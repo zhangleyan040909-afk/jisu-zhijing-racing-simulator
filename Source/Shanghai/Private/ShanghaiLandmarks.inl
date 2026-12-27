@@ -374,7 +374,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
         const FVector Elbow=Base+Branch*.17+FVector(0.,0.,H*.32);
         const double Stub=.135+.052*FMath::Cos(P*.67);
-        Sapwood(Bark,{Base.X,Base.Y,-7.},Elbow,Stub*1.98,Stub,P,7);
+        Sapwood(Bark,{Base.X,Base.Y,-7.31},Elbow,Stub*1.98,Stub,P,7);
         Sapwood(Bark,Elbow,Base+FVector(0,0,H*.72),Stub,Stub*.35,P,7);
         if(D<90.)for(double Side:{-1.,1.}){
             const FVector Limb=Elbow+Branch*(Side*.72)+FVector(0.,0.,H*.193);
@@ -417,7 +417,12 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         }
         if (Planted%2==0 || D<72.)
         {
-            const FVector Hedge=Base+Branch+FVector(0,0,1.4);
+            // A roadside tree is placed at the track elevation. In the
+            // swale between berm and distant terrain the understory grows
+            // lower, or its buried skirt reads as a rectangular tree trunk.
+            FVector Hedge=Base+Branch+FVector(0,0,1.13);
+            const double Swale=FMath::SmoothStep(32.,53.,D)*(1.-FMath::SmoothStep(53.,76.,D));
+            Hedge.Z-=Swale*3.68;
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Hedge,
                          {Spread*1.52,Spread*1.21,2.74+.72*FMath::Cos(P)},P*.65,true);
             if(D<70.)

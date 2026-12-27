@@ -201,7 +201,7 @@ void AShanghaiCar::CaptureDrive()
                 bPhoto=true;
                 AdjustCamera();
                 Raceway->SetDaylight(I==25?1:0);
-                if(I>=62){
+                if(I>=62 && I<66){
                     Raceway->SetWeather(0.);
                     PhotoSite=9+I-62;
                     SetPhotoView(0.,120.,1.);
