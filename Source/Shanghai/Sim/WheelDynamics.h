@@ -32,6 +32,7 @@ struct WheelState {
     double brakeTemp = 160;        // deg C
     double tyreTemp = 72, gasTemp = 72; // deg C, blanket start
     double pressure = 22;          // gauge psi
+    double gravelCover=0., grassCover=0., waterFilm=0.; // instantaneous footprint fractions
     double wear = 0;               // 0..1
 
     void fitTyre() {
@@ -43,6 +44,7 @@ struct WheelState {
         spinPrimed = false;
         tyreTemp = gasTemp = 72;
         pressure = 22;
+        gravelCover=grassCover=waterFilm=0.;
         wear = 0;
     }
 
