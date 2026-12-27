@@ -223,20 +223,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         }
     }
 
-    // Staggered grid slots and five signal heads below the timing gantry.
-    for (int32 Slot=0; Slot<20; ++Slot)
-    {
-        const double S = shsim::RaceControl::gridStation(Slot+1)+2.45;
-        const double Y = shsim::RaceControl::gridLane(Slot+1);
-        // Thin painted lines follow local camber at all four corners.
-        auto Stroke=[&](double From,double To,double L,double R) {
-            const auto A=Circuit.at(S+From), B=Circuit.at(S+To);
-            White.Quad(At(A,Y+L,.003),At(A,Y+R,.003),At(B,Y+R,.003),At(B,Y+L,.003),FVector::UpVector);
-        };
-        Stroke(.48,.62,-1.21,1.21);
-        for (double Sign : {-1.,1.})
-            Stroke(-1.28,.48,1.15*Sign-.06,1.15*Sign+.06);
-    }
+    // TrackDetail::Grid paints the slots using the venue colour batches.
     const auto Line = Circuit.at(0.);
     const FVector Front(-FMath::Cos(Line.yaw),-FMath::Sin(Line.yaw),0);
     for (int32 Lamp=-2; Lamp<=2; ++Lamp)

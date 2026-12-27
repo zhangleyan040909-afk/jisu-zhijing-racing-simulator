@@ -138,8 +138,8 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const float Amount=Level*.01f;
     const int32 Hour=bDawn?1:Daylight;
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
-    const float Flux[]={7.1f,8.75f,8.26f};
-    const float Haze[]={.0097f,.015f,.018f};
+    const float Flux[]={6.54f,8.14f,7.96f};
+    const float Haze[]={.0112f,.0165f,.0205f};
     // Warm low direct sun, cool soft sky and neutral distant air. Preserve
     // the regular time-of-day presets when leaving the prologue.
     const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
@@ -148,12 +148,16 @@ void AShanghaiCircuit::SetWeather(double Wetness)
         Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f);
     KeyLight->SetLightColor(FMath::Lerp(SunTint,FLinearColor(.78f,.845f,1.f),Amount));
     KeyLight->SetIntensity((bDawn?8.16f:Flux[Hour])*(1.f-.844f*Amount));
-    KeyLight->SetLightSourceAngle((bDawn?1.55f:1.14f)+Amount*3.6f);
-    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.64f:1.31f)+.32f*Amount);
+    // Soften shadows and lift the ambient lobe as overcast replaces direct sun.
+    const float Penumbra[]={.76f,1.11f,1.39f};
+    KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*4.35f);
+    Skylight->SetLowerHemisphereColor(FMath::Lerp(
+        FLinearColor(.065f,.064f,.060f),FLinearColor(.042f,.048f,.057f),Amount));
+    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.64f:1.43f)+.41f*Amount);
     Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
     Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.047f*Amount);
     Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
-    for (int32 Index : {0,1,2,3,4,7,8,9,10,11,12,13,15,16,17})
+    for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
 }
@@ -500,10 +504,16 @@ void AShanghaiCar::ApplyPose()
         auto Finish=[this,Film](UProceduralMeshComponent* Part,int32 Slot){
             if(auto* Surface=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(Slot))) {
                 Surface->SetScalarParameterValue(TEXT("RainFilm"),Film*.02f);
-                Surface->SetScalarParameterValue(TEXT("Coat"),Drive.paint==0?.56f:.94f);
-                Surface->SetScalarParameterValue(TEXT("Polish"),Drive.paint==0?.255f:.136f);
+                constexpr float Intensity[]={.56f,.99f,.90f};
+                constexpr float Gloss[]={.255f,.117f,.151f};
+                const int32 PaintIndex=FMath::Clamp(int32(Drive.paint),0,2);
+                Surface->SetScalarParameterValue(TEXT("Coat"),FMath::Lerp(Intensity[PaintIndex],1.f,Film*.02f));
+                Surface->SetScalarParameterValue(TEXT("Polish"),FMath::Lerp(Gloss[PaintIndex],.073f,Film*.02f));
             }
         };
+        for(const auto& Wheel:Wheels)
+            if(auto* Tread=Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(0)))
+                Tread->SetScalarParameterValue(TEXT("RainAmount"),Film*.02f);
         for(int32 Slot : {0,2,9}) Finish(Body,Slot);
         for(int32 Slot : {0,2}) Finish(RearFlap,Slot);
     }

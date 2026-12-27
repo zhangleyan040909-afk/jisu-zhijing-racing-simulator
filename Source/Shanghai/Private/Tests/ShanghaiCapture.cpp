@@ -105,11 +105,23 @@ void AShanghaiCar::CaptureDrive()
             {5428.,0.,0.,TEXT("SF24Profile"),false},
             {4300.,0.,0.,TEXT("Helmet"),false},
             {3100.,0.,0.,TEXT("Groves"),false},
-            {5428.,0.,0.,TEXT("Floor"),false}
+            {5428.,0.,0.,TEXT("Floor"),false},
+            {5428.,0.,0.,TEXT("RB20Brake"),false},
+            {5428.,0.,0.,TEXT("W15Brake"),false},
+            {5428.,0.,0.,TEXT("SF24Brake"),false},
+            {5428.,0.,0.,TEXT("RearBrake"),false},
+            {5428.,0.,0.,TEXT("WetGrid"),false},
+            {shsim::RaceControl::gridStation(3),shsim::RaceControl::gridLane(3),0.,TEXT("StartBoxes"),false},
+            {5390.,0.,0.,TEXT("Gantry"),false},
+            {4570.,0.,0.,TEXT("BackStraight"),false},
+            {135.,0.,0.,TEXT("Verge"),false},
+            {3688.,-4.,0.,TEXT("DRSBack"),false},
+            {5258.,-4.,0.,TEXT("DRSMain"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
         {
+            SetInspection(INDEX_NONE);
             bSettings=bPhoto=false;
             PhotoSite=0;
             Raceway->SetDaylight(SessionLight);
@@ -119,15 +131,16 @@ void AShanghaiCar::CaptureDrive()
         const auto& View = Views[I];
         if (SurveyFrame%18==1)
         {
+            SetInspection(INDEX_NONE);
             bPhoto=false;
             PhotoSite=0;
             bSettings=I==13;
             bTelemetry=I==15;
             bCockpit=View.Cockpit;
-            SelectSetup(I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
+            SelectSetup(I==38?0:I>=27?(I-27)%3:I>=16?(I-16)%3:I==11?1:I==14?0:I%3);
             StartDrive(1);
             if(I==12 || I==14)Drive.run.compound=4;
-            Drive.place(View.S,View.Right,I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
+            Drive.place(View.S,View.Right,I==38 ? 0. : I==9 ? 12. : (I==10 || I==11) ? 65. : 31.);
             if(I==12 || I==14)
             {
                 Drive.wetness=.94;
@@ -135,6 +148,7 @@ void AShanghaiCar::CaptureDrive()
                 WheelMenu=2.f;
             }
             if(I==15){Drive.run.selected=2;Drive.run.requestPit();}
+            if(I==37){Drive.wetness=.87;Drive.run.compound=4;}
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
@@ -156,6 +170,27 @@ void AShanghaiCar::CaptureDrive()
                 if(I<27) {
                     PhotoSite=I-23;
                     SetPhotoView(0.,120.,1.);
+                }
+                else if(I>=33 && I<=36) {
+                    SetInspection(I==36?2:0);
+                    SetPhotoView(0.,120.,1.);
+                }
+                else if(I>=37) {
+                    Raceway->SetWeather(I==37?.87:0.);
+                    if(I==37)SetPhotoView(-36.,92.,1.08);
+                    else if(I==42 || I==43) {
+                        const FVector Eye(-710.,-225.,215.), Target(1580.,I==42?-695.:-459.,207.);
+                        Camera->SetRelativeLocationAndRotation(Eye,(Target-Eye).Rotation());
+                        Camera->SetFieldOfView(62.f);
+                    }
+                    else {
+                        const FVector Eye=I==38?FVector(-1750.,35.,815.):I==39?FVector(-1050.,366.,118.):
+                            I==40?FVector(-1330.,-327.,157.):FVector(-978.,-584.,71.);
+                        const FVector Subject=I==38?FVector(540.,255.,20.):I==39?FVector(760.,-305.,352.):
+                            I==40?FVector(520.,70.,134.):FVector(30.,-218.,84.);
+                        Camera->SetRelativeLocationAndRotation(Eye,(Subject-Eye).Rotation());
+                        Camera->SetFieldOfView(I==38?61.f:I==39?84.f:64.f);
+                    }
                 }
                 else if(I<30) {
                     // Identical side-on framing. Keep the lens inside the 13 m barrier.

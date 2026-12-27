@@ -1,3 +1,19 @@
+// Hide only the selected wheel skin during a paused mechanical inspection.
+// Do not detach it, alter suspension state, or override a pit crew's visibility.
+void AShanghaiCar::SetInspection(int32 Index)
+{
+    if(InspectWheel==Index)return;
+    if(Wheels.IsValidIndex(InspectWheel))
+        Wheels[InspectWheel]->SetVisibility(bInspectVisible);
+    InspectWheel=INDEX_NONE;
+    if((Index==0 || Index==2) && Wheels.IsValidIndex(Index) && bPhoto)
+    {
+        InspectWheel=Index;
+        bInspectVisible=Wheels[Index]->IsVisible();
+        Wheels[Index]->SetVisibility(false);
+    }
+}
+
 // A still shot uses the real game camera, not a second scene or a UI overlay.
 void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
 {
@@ -5,6 +21,16 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
     PhotoLift=FMath::Clamp(Lift,29.,510.);
     PhotoZoom=FMath::Clamp(Magnification,.54,1.65);
     const double A=FMath::DegreesToRadians(PhotoYaw);
+    if(Wheels.IsValidIndex(InspectWheel))
+    {
+        const FVector Hub=Calipers[InspectWheel]->GetRelativeLocation();
+        const double B=FMath::DegreesToRadians(FMath::Clamp(PhotoYaw,-76.,40.)+33.);
+        const FVector Aim=Hub+FVector(0.,1.,0.);
+        const FVector Eye=Aim+FVector(84.*FMath::Sin(B),-84.*FMath::Cos(B),12.+(PhotoLift-120.)*.115);
+        Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
+        Camera->SetFieldOfView(float(52./PhotoZoom));
+        return;
+    }
     if(PhotoSite!=0) {
         // Paddock landmarks in world metres. Orbit around a fixed architectural
         // feature independent of the frozen car's orientation or session mode.
@@ -34,6 +60,7 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     if(bSettings || (Screen!=EDriveScreen::Racing && Screen!=EDriveScreen::Select))return false;
     const auto Press=[PC](const FKey& K){return PC->WasInputKeyJustPressed(K);};
     if(Press(EKeys::F3) || (bPhoto && Press(EKeys::Escape))) {
+        SetInspection(INDEX_NONE);
         bPhoto=!bPhoto;
         PhotoSite=0;
         ReleaseControls();
@@ -42,7 +69,14 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
         return true;
     }
     if(!bPhoto)return false;
+    if(Press(EKeys::F5)) {
+        PhotoSite=0;
+        SetInspection(InspectWheel==0?2:InspectWheel==2?INDEX_NONE:0);
+        SetPhotoView(InspectWheel==INDEX_NONE?(bGarage?42.:145.):0.,120.,1.);
+        return true;
+    }
     if(Press(EKeys::F4)) {
+        SetInspection(INDEX_NONE);
         PhotoSite=(PhotoSite+1)%4;
         SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
@@ -52,7 +86,8 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     const double Orbit=Rate*60.*(Down(EKeys::E)-Down(EKeys::Q));
     const double Rise=Rate*155.*(Down(EKeys::Up)-Down(EKeys::Down));
     const int Step=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
-    SetPhotoView(PhotoYaw+Orbit,PhotoLift+Rise,PhotoZoom+.065*Step);
+    const double AimYaw=InspectWheel==INDEX_NONE?PhotoYaw+Orbit:FMath::Clamp(PhotoYaw+Orbit,-76.,40.);
+    SetPhotoView(AimYaw,PhotoLift+Rise,PhotoZoom+.065*Step);
     if(Press(EKeys::F9) && !FScreenshotRequest::IsScreenshotRequested()) {
         const FString Dir=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Photos"));
         IFileManager::Get().MakeDirectory(*Dir,true);

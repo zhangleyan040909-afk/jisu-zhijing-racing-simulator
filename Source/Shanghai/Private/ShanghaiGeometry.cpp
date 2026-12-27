@@ -57,9 +57,19 @@ namespace ShanghaiMesh
         {
             TArray<FVector2D> UV, UvBlocks;
             UV.Reserve(Positions.Num());
-            if(bTyre)
+            const bool bRotor=Layer>.39f && Layer<.49f;
+            if(bRotor)
+            {
+                for(const FVector& P:Positions)UV.Emplace(P.X,P.Z);
+            }
+            else if(bTyre)
             {
                 // Each quad carries its own unwrapped angle to avoid a seam at pi.
+                // The rear casing is dished inboard. Derive the tread's centre
+                // from its actual mesh, rather than the hub mounting plane.
+                double YMin=0., YMax=0.;
+                for (const FVector& V:Positions){YMin=FMath::Min(YMin,V.Y);YMax=FMath::Max(YMax,V.Y);}
+                const double Centre=(YMin+YMax)*.5;
                 double Reference=0.;
                 for(int32 I=0;I<Positions.Num();++I)
                 {
@@ -68,7 +78,7 @@ namespace ShanghaiMesh
                     if(I%4==0) Reference=T;
                     if(T-Reference>.5) T-=1.;
                     if(T-Reference<-.5) T+=1.;
-                    UV.Emplace(P.Y,T);
+                    UV.Emplace(P.Y-Centre,T);
                 }
             }
             else
@@ -87,9 +97,23 @@ namespace ShanghaiMesh
                     UV.Add(Position-Block*512.);
                 }
             }
+            // Orthogonalise the material's local U axis against the actual
+            // smoothed normal. The default +X tangent degenerates on end caps.
+            TArray<FProcMeshTangent> Basis;
+            Basis.Reserve(Normals.Num());
+            const FVector U=bTyre?FVector::RightVector:bRotor?FVector::ForwardVector:FVector(1.,0.,.57);
+            for(int32 I=0; I<Normals.Num(); ++I)
+            {
+                const FVector N=Normals[I];
+                FVector T=U-N*FVector::DotProduct(U,N);
+                const FVector V=bTyre?FVector(-Positions[I].Z,0.,Positions[I].X):bRotor?FVector::UpVector:FVector(0.,1.,.71);
+                if(T.SizeSquared()<.0001) T=FVector::CrossProduct(V,N);
+                if(T.SizeSquared()<.0001) T=FVector::ForwardVector;
+                Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);
+            }
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
                 UV, UvBlocks, TArray<FVector2D>(), TArray<FVector2D>(),
-                TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false, false);
+                TArray<FLinearColor>(), Basis, false, false);
             if (Paint)
             {
                 auto* Instance = UMaterialInstanceDynamic::Create(Paint, Component);
@@ -196,8 +220,8 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     White.Upload(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
     Red.Upload(Pavement,3,Paint,{.81f,.026f,.021f},1.f,.54f);
     Teal.Upload(Pavement,4,Paint,{.012f,.76f,.57f},1.f,.53f);
-    Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f},0.f,.52f,.18f);
-    Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f},0.f,.15f,.58f);
+    Graphite.Upload(Pavement,5,Paint,{.03f,.046f,.069f},.2f,.52f,.18f);
+    Glass.Upload(Pavement,6,Paint,{.046f,.151f,.225f},.3f,.15f,.58f);
     Foliage.Upload(Pavement,7,Paint,{.030f,.066f,.020f},4.32f,.76f);
     TrackLayers.Worn.Upload(Pavement,8,Paint,{.040f,.045f,.052f},1.04f,.74f);
     TrackLayers.Rubber.Upload(Pavement,9,Paint,{.038f,.043f,.050f},1.15f,.69f);
@@ -205,7 +229,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     TrackLayers.Apron.Upload(Pavement,11,Paint,{.118f,.128f,.139f},1.f,.8f);
     TrackLayers.Runoff.Upload(Pavement,12,Paint,{.015f,.265f,.157f},1.f,.58f);
     TrackLayers.Gravel.Upload(Pavement,13,Paint,{.248f,.205f,.154f},5.f,.93f);
-    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f},0.f,.36f,.61f);
+    TrackLayers.Rail.Upload(Pavement,14,Paint,{.117f,.143f,.162f},.2f,.36f,.61f);
     TrackLayers.Turf.Upload(Pavement,15,Paint,{.048f,.098f,.024f},4.f,.9f);
     LeafShade.Upload(Pavement,16,Paint,{.013f,.036f,.017f},4.32f,.81f);
     LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);

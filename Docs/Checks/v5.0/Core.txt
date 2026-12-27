@@ -1,0 +1,159 @@
+AcousticTests.cpp
+mix 0 stereo RMS 0.1042 peak 0.457
+mix 1 stereo RMS 0.1081 peak 0.484
+mix 2 stereo RMS 0.1030 peak 0.550
+wall return lateral 0.0 sample L 3638 R 2267
+wall return lateral -3.0 sample L 2798 R 3106
+wall return lateral 13.0 sample L 1371 R 1679
+PASS: three exhaust profiles, stereo reflections, directional opponents, isolated radio
+AeroDetailTests.cpp
+Aero detail PASS  567 lip points, 843 flap stations, 48 lock segments
+BarrierTests.cpp
+PASS: pit divider both sides, end cap, garage, outer barriers and lap invalidation
+BodyProfilesTests.cpp
+PASS: 99 sculpted nose rings, 41 halo stations
+PASS: 3 bodies, 1212 wing checks, 1080 flank samples, inlet, wheel and rod layouts
+PASS: 3000 loft samples and 2583 DRS samples; vertical gaps 10.33 to 81.76 mm, brake envelopes
+BrakeInputTests.cpp
+keyboard stop 0 film 0.00 pressure 0.567 to 0.317 distance 84.04 m severe lock 0.000 s
+keyboard stop 0 film 0.70 pressure 0.380 to 0.241 distance 112.32 m severe lock 0.000 s
+keyboard stop 1 film 0.00 pressure 0.533 to 0.319 distance 86.34 m severe lock 0.000 s
+keyboard stop 1 film 0.70 pressure 0.356 to 0.237 distance 117.34 m severe lock 0.000 s
+keyboard stop 2 film 0.00 pressure 0.589 to 0.315 distance 82.22 m severe lock 0.000 s
+keyboard stop 2 film 0.70 pressure 0.396 to 0.245 distance 108.65 m severe lock 0.000 s
+PASS: digital brake taper, analogue lock and drag line of action
+CanopyTests.cpp
+PASS canopy 57850 independent branch samples, primary near-tier planes 109200 vertices
+CircuitTests.cpp
+Circuit OK: lap 5450.9614 m, yaw 6.283185 rad, 16353 projections, max ds 0.00000000 m
+CockpitFitTests.cpp
+Cockpit PASS  insert clearance 114.1 mm   peak approach 29.7 cm/s
+ContactAudioTests.cpp
+wheel 0 near/far 3.57
+wheel 1 near/far 3.57
+wheel 2 near/far 3.57
+wheel 3 near/far 3.57
+PASS independent slip, lift-off, stationary spray and spline transient
+ControlsTests.cpp
+PASS: input deadzones, saturation, monotonic pedal and keyboard priority
+CrownShapeTests.cpp
+PASS 511832 branch samples. Spire/fork/fan 906/1305/1525. Max 63 cards per tree.
+DifferentialTests.cpp
+isolated axle momentum 270.90 Nms friction loss 806.25 J
+split rear 0 off/on speed 42.546/42.508 m/s shaft gap 9.39/6.98 rad/s yaw -19.307/-15.435 deg/s
+split rear 1 off/on speed 42.564/42.533 m/s shaft gap 9.71/7.01 rad/s yaw -18.010/-14.741 deg/s
+split rear 2 off/on speed 42.587/42.541 m/s shaft gap 8.74/6.69 rad/s yaw -16.657/-13.700 deg/s
+PASS: rear coupling energy, split grip, stationary braking and frame grouping
+DriveTests.cpp
+pit s=5349.88 offset=14.00 stops=1
+PASS: drive integration
+DynamicsTests.cpp
+Dive 9.63 mm, pitch -0.060 deg, floor 34.2 mm
+FL after braking 395.7 C disc, 74.6 C tyre, 22.01 psi
+64 m/s stopping distance 80.7 m dry, 95.0 m damp, 121.3 m wet
+PASS: sprung contact, per-corner thermal dynamics, water, pit service
+FeedbackTests.cpp
+PASS: matched 30/120 Hz driver view, trail direction, lock fade and device ranges
+GrandstandClearanceTests.cpp
+PASS: 12655 facade corner and centre samples, 31 bays, three clear garage openings
+HandlingTests.cpp
+12 m/s 100ms tap: peak 1.230 deg, heading at 500ms 0.312 deg, reversal 91.7 ms
+75 m/s 100ms tap: peak 0.050 deg, heading at 500ms 0.060 deg, reversal 70.8 ms
+setup 0 pad yaw response at 350ms 29.152 deg/s, key stop 84.04 m
+setup 1 pad yaw response at 350ms 25.199 deg/s, key stop 86.34 m
+setup 2 pad yaw response at 350ms 27.640 deg/s, key stop 82.22 m
+Brake release key 66.7 ms, trigger 45.8 ms
+Front axle estimated trail moment -269.64 N m
+PASS: key, trigger, physical rim, progressive side force and fixed-step device replay
+HybridTests.cpp
+1 s assisted: 130.43 kJ from battery, 1 s braking: 87.60 kJ recovered
+PASS: energy balance, active wing, inhibits, replay
+IngressTests.cpp
+PASS two boot arcs, rail clearance, fixed lengths and column seating
+KeySteeringTests.cpp
+key 12 m/s  33.3 ms demand 0.0151 rack 0.1073 deg heading 0.0185 deg offset 0.0019 m
+key 12 m/s 100.0 ms demand 0.1078 rack 1.2173 deg heading 0.3124 deg offset 0.0269 m
+key 12 m/s 200.0 ms demand 0.4396 rack 6.6062 deg heading 2.8129 deg offset 0.1901 m
+key 12 m/s 300.0 ms demand 0.8148 rack 14.5731 deg heading 9.0026 deg offset 0.4471 m
+key 12 m/s 500.0 ms demand 1.0000 rack 21.5241 deg heading 15.3335 deg offset 0.5766 m
+key 45 m/s  33.3 ms demand 0.0084 rack 0.0146 deg heading 0.0087 deg offset 0.0036 m
+key 45 m/s 100.0 ms demand 0.0444 rack 0.1239 deg heading 0.1040 deg offset 0.0188 m
+key 45 m/s 200.0 ms demand 0.1805 rack 0.6289 deg heading 0.7944 deg offset 0.0911 m
+key 45 m/s 300.0 ms demand 0.4076 rack 1.6207 deg heading 2.7269 deg offset 0.1991 m
+key 45 m/s 500.0 ms demand 0.8700 rack 4.0904 deg heading 5.8443 deg offset 0.2745 m
+key 75 m/s  33.3 ms demand 0.0075 rack 0.0062 deg heading 0.0052 deg offset 0.0080 m
+key 75 m/s 100.0 ms demand 0.0371 rack 0.0497 deg heading 0.0600 deg offset 0.0231 m
+key 75 m/s 200.0 ms demand 0.1474 rack 0.2439 deg heading 0.4469 deg offset 0.0910 m
+key 75 m/s 300.0 ms demand 0.3384 rack 0.6358 deg heading 1.5799 deg offset 0.1896 m
+key 75 m/s 500.0 ms demand 0.7849 rack 1.7322 deg heading 3.6879 deg offset 0.2553 m
+PASS: progressive keys, symmetric taps, rack return, elapsed hold, devices and frame grouping
+LapTests.cpp
+setup 0  S1 44.619  S2 48.302  S3 61.149  valid lap 154.070s  distance 5452.7 m  max offset 1.40 m  top 260.2 km/h
+setup 1  S1 44.703  S2 48.386  S3 61.242  valid lap 154.331s  distance 5459.6 m  max offset 1.78 m  top 260.6 km/h
+setup 2  S1 44.644  S2 48.323  S3 61.220  valid lap 154.188s  distance 5455.4 m  max offset 1.48 m  top 259.7 km/h
+PASS: continuous interactive opening 497.09s, timed lap 150.290s, 1 medium stop, rejoin s=174.71 m
+PASS: full laps driven using ordinary controls
+OpeningAudioTests.cpp
+opening peak 0.311 bay 0.0125 latch 0.0321 seat 0.0567 idle 0.0416
+PASS: stereo opening, synchronized foley, controls and headset activity
+OpeningBlanketTests.cpp
+PASS boarding: inertial lag, release under gravity, damping, skips, reach, clearance and topology
+RaceControlTests.cpp
+PASS: qualifying 173.323 P4, 3 laps 516.738 P4, 0 contacts, VSC, weather and AI passing
+RecoveryTests.cpp
+PASS: standing, pit-side recovery, wall ends and tyre service
+RoadLoadTests.cpp
+s 807 m at 35 m/s vertical -2.690 m/s2 change -2152.3 N total 8630.0 N
+s 864 m at 35 m/s vertical 2.803 m/s2 change +2242.2 N total 13029.2 N
+s 4300 m at 35 m/s vertical 0.059 m/s2 change +47.5 N total 10843.1 N
+single bump 8 mm load 5020.06 to 5158.47 N opposite 841.91 to 703.49 N
+left verge initial yaw rate -0.00663 rad/s steering moment -9.351 Nm
+runoff crossing right front mu 0.5597 resistance 0.5614 light 0.4700 loaded 0.5019
+PASS: crest and compression, paired springs, verge yaw, loaded footprint
+SessionTests.cpp
+PASS: 5 session scenarios (splits, integrity, service, pit faults, tyres)
+SoundTests.cpp
+PASS: introduction sound and tyre service
+PASS: surface sound RMS asphalt 0.0687, kerb 0.1008, gravel 0.0886
+PASS: sound RMS idle 0.0475, load 0.1156, speed 0.1184, skid 0.1457; PCM and radio OK
+SurfaceTests.cpp
+shoulder edge FR 0.7151 RR 0.7744 rolling loss 0.1713
+PASS: 54,510 samples, relief 7.40m, grade -8.0..3.0%, 40 m/s brake uphill 40.53 flat 41.13 downhill 42.97 m
+TransientTests.cpp
+load 1500 N pressure 22 psi contact 50.0 mm step Fy 259.4 N Fx -218.9 N settled trail -35.56 Nm
+load 4500 N pressure 22 psi contact 97.3 mm step Fy 673.9 N Fx -1261.3 N settled trail -122.51 Nm
+load 8000 N pressure 22 psi contact 172.9 mm step Fy 986.5 N Fx -2747.4 N settled trail -262.80 Nm
+load 4500 N pressure 27 psi contact 79.3 mm step Fy 710.2 N Fx -1296.9 N settled trail -116.48 Nm
+opposite key setup 0 12 m/s rack 91.7 ms yaw 125.0 ms
+opposite key setup 0 45 m/s rack 70.8 ms yaw 166.7 ms
+opposite key setup 0 75 m/s rack 70.8 ms yaw 154.2 ms
+opposite key setup 1 12 m/s rack 91.7 ms yaw 133.3 ms
+opposite key setup 1 45 m/s rack 83.3 ms yaw 179.2 ms
+opposite key setup 1 75 m/s rack 83.3 ms yaw 162.5 ms
+opposite key setup 2 12 m/s rack 91.7 ms yaw 129.2 ms
+opposite key setup 2 45 m/s rack 75.0 ms yaw 170.8 ms
+opposite key setup 2 75 m/s rack 75.0 ms yaw 150.0 ms
+PASS: tyre compliance, slip saturation, contact release and countersteer
+TyreDynamicsTests.cpp
+split grip after 179 ms FL 0.00 FR 122.36 rad/s, slip -1.000 / -0.071
+water 0.00 dry tyre 80.73 inter 88.74 wet 106.22 m
+water 0.45 dry tyre 94.97 inter 93.65 wet 107.68 m
+water 1.00 dry tyre 121.26 inter 116.18 wet 110.05 m
+turning brake key 0.206 / analogue 1.000, yaw 0.330 / 0.018
+PASS: independent wheel speed, slip, floor, wet tyre service, trail braking and replay
+UpperBodyTests.cpp
+PASS: rear pod 14.23 mm, front wing 20.72 mm minimum sampled gap
+PASS: 350/440 mm tyre casing, 305/405 mm tread, 7872 cowl and 1600 helmet nodes, 8880 wheel clearance samples
+VehicleTests.cpp
+Terminal speed 336.685 km/h
+64 m/s braking 80.7334 m dry, 160.627 m reduced grip
+Vehicle tests passed (240 Hz, 30/60/120 render tick groups)
+VenueTests.cpp
+Checked 204 grates (56 on curves), 22032 vertices, 2 DRS transitions and control wrap
+Checked 20 grid boxes, 2012 paint and 2912 pit drain vertices
+Checked 44830 venue points for clearance
+Checked 41340 garden and 34230 gallery samples for clearance
+Venue geometry: 1705988 vertices, 1230740 triangles, 160904 shared vegetation vertices, 11868 ground vertices, 44954 rail quads
+PASS: venue generation, material slots, trackside clearance and budget
+WheelStudyTests.cpp
+PASS: 3880 recessed rotor bores, 77600 vent triangles, mirrored winding, spindle caps, caliper and bead clearances

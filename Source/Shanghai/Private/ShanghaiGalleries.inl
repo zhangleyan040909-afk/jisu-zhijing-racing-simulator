@@ -27,6 +27,19 @@ namespace ShanghaiGalleries
                 const double R=5.6+12.8*FMath::Sqrt(1.001-T*T);
                 return Centre+X*(Sign*(3.6-6.4*T*T)+U*R)+Y*(69.*T)+Z*(H+2.6*T*T);
             };
+            // Crown joints continue the spindle across the opaque roof.
+            // Keep the two pitches distinct to follow the folded aluminium.
+            for(int32 I=-27;I<=27;I+=3) {
+                const double T=I/34.;
+                const FVector Lift=Z*.037, Flange=Y*.092;
+                for(double S:{-1.,1.}) {
+                    const FVector A=Rib(T,.946*S,35.63)+Lift;
+                    const FVector B=Rib(T,.73*S,36.27)+Lift;
+                    const FVector C=Rib(T,0.,36.9)+Lift;
+                    Navy.Quad(A,B,B+Flange,A+Flange,Z);
+                    Navy.Quad(B,C,C+Flange,B+Flange,Z);
+                }
+            }
             // Flush sunshades cant out over the two bands of glazing. Retain
             // the spindle silhouette and a continuous rolled lower edge.
             for(int32 I=0;I<68;++I)
@@ -49,7 +62,8 @@ namespace ShanghaiGalleries
                     {
                         const FVector C=Rib(T0,.292*S,25.894);
                         Navy.Box(C,{.54,.46,.116},P.yaw);
-                        Pearl.Box(C-Z*.127,{.464,.385,.047},P.yaw);
+                        const FVector Lens=C-Z*.144, U=X*.464, V=Y*.385;
+                        Pearl.Quad(Lens-U-V,Lens+U-V,Lens+U+V,Lens-U+V,-Z);
                     }
                 }
             }
@@ -81,6 +95,10 @@ namespace ShanghaiGalleries
                         VenueBrace(Navy,Core+U*15.14+Z*22.41,Core+U*15.14+Z*23.5,.043);
                         Rim(Aluminium,15.14,23.45,15.14,23.54,U+V);
                         Rim(Crystal,15.12,22.56,15.12,23.12,U+V);
+                        // The upper drum has a parapet with a stepped lip.
+                        Rim(Navy,15.67,39.45,15.67,39.84,U+V);
+                        Rim(Aluminium,15.67,39.84,15.36,39.84,Z);
+                        Rim(Aluminium,15.36,39.84,15.36,39.47,-U-V);
                         if(K%3==0)
                             VenueBrace(Navy,Core+U*10.55+Z*17.,Core+U*15.04+Z*22.09,.19);
                     }

@@ -98,6 +98,9 @@ private:
     bool bSettings=false;
     bool bPhoto=false;
     int32 PhotoSite=0;
+    int32 InspectWheel=INDEX_NONE;
+    bool bInspectVisible=true;
+    void SetInspection(int32 Index);
     double PhotoYaw=36., PhotoLift=124., PhotoZoom=1.;
     bool PhotoInput(APlayerController* PC,float Dt);
     void SetPhotoView(double Yaw,double Lift,double Magnification);

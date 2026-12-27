@@ -75,7 +75,7 @@ if(Car->HasTelemetry()){
         if(FMath::Abs(Axis)>.0001f) Box(640+FMath::Min(0.f,Axis)*170,651,FMath::Abs(Axis)*170,4,Mint);
         Box(639,647,2,12,Soft);
     }
-    Box(936,221,311,219,Base);Box(936,221,4,30,Red);
+    Box(936,221,311,234,Base);Box(936,221,4,30,Red);
     Text(TEXT("实时遥测     /     CSV"),950,228,16,White);
     Text(TEXT("胎温     盘温      PSI      磨损     滑移"),995,258,14,Soft);
     const TCHAR* Axle[]={TEXT("FL"),TEXT("FR"),TEXT("RL"),TEXT("RR")};
@@ -89,7 +89,10 @@ if(Car->HasTelemetry()){
         Text(FString::Printf(TEXT("%.0f%%"),Tyre.wear*100.),1170,Y,14,White,1,true);
         Text(FString::Printf(TEXT("%+.0f%%"),Tyre.slipRatio*100.),1231,Y,14,Tyre.brakeLock>.55?Warm:White,1,true);
     }
-    Text(FString::Printf(TEXT("底板  %.0f mm      触底  %.0f%%"),V.floorHeight*1000.,V.floorContact*100.),951,401,16,Mint);
+    Text(FString::Printf(TEXT("底板  %.0f mm      触底  %.0f%%"),V.floorHeight*1000.,V.floorContact*100.),951,391,15,Mint);
+    Box(951,416,279,1,Muted);
+    Text(FString::Printf(TEXT("限滑  %+.0f Nm"),V.diffTorque),951,424,14,Soft);
+    Text(FString::Printf(TEXT("轮速差  %+.1f rad/s"),V.wheels[3].angularSpeed-V.wheels[2].angularSpeed),1231,424,14,White,1);
 }
 if(!Grid && !InPit && Car->WheelMenu<=0.f && !Car->bHolding && Sim.wetness>.31 && Run.compound<3){
     const float WetY=Seated?263.f:236.f;

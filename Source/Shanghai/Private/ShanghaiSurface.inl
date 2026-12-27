@@ -1,3 +1,5 @@
+#include "ShanghaiTrackDetail.inl"
+
 // Included inside ShanghaiMesh. Parameters and all local vertices are in metres.
 struct FTrackLayers
 {
@@ -36,6 +38,8 @@ double GrooveAt(double Station)
 void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                  FSurface& White, FSurface& Red, FSurface& Teal, FTrackLayers& Layers)
 {
+    TrackDetail::Surrounds(Circuit,Layers.Rail);
+    TrackDetail::PitDrain(Circuit,Layers.Rail,Layers.Scuff,Layers.Apron);
     // A shallow continuous landscape, with a depressed corridor wide enough
     // for a complete cell diagonal, a wall and a safety margin at hairpins.
     // Keep these vertices below every physical road sample in that corridor.
@@ -182,6 +186,16 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 const double D0 = Side*1.10*Rib/Divisions;
                 const double D1 = Side*1.10*(Rib+1)/Divisions;
                 Strip(Shoulder,DA+D0,DA+D1,DB+D0,DB+D1);
+                // Seal only full-height paired blocks. Interpolate the actual
+                // ribbon chords so paint never bridges over a tight radius.
+                if(bKerb && Metre-Step==I*3 && I%2==0 &&
+                    shsim::kerbZone(S,Side)>.99 && shsim::kerbZone(S+Step,Side)>.99)
+                {
+                    const FVector U=At(A,DA+D0,.008),V=At(A,DA+D1,.008);
+                    const double Fraction=.038/Step;
+                    Layers.Scuff.Quad(U,V,V+(At(B,DB+D1,.008)-V)*Fraction,
+                        U+(At(B,DB+D0,.008)-U)*Fraction,FVector::UpVector);
+                }
             }
             const bool bOutside = shsim::hasRunoff(S,Side);
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
@@ -225,9 +239,11 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         if (bDivider)
         {
             const double HalfLength = Span.Size()*.5;
-            White.Box(Center+FVector(0,0,.50),{HalfLength,Wall.radius-1.,.55},Angle);
+            TrackDetail::Divider(Rail,Graphite,Center,Span.GetSafeNormal(),
+                FVector(-FMath::Sin(Angle),FMath::Cos(Angle),0.));
+            White.Box(Center+FVector(0,0,.50),{HalfLength,Wall.radius-1.006,.55},Angle);
             (Wall.station%40<10 ? Red : Graphite).Box(Center+FVector(0,0,.80),
-                {HalfLength,.346,.16},Angle);
+                {HalfLength,Wall.radius-1.,.16},Angle);
             Graphite.Box(Center+FVector(0,0,2.),{.045,.045,1.},Angle);
             Graphite.Box(Center+FVector(0,0,2.95),{HalfLength,.055,.055},Angle);
             continue;
@@ -313,6 +329,9 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         if (Wall.station%6==0)
         {
             Rail.Box(A+Foot+FVector(0,0,1.24),{.047,.047,1.27},Angle);
+            if(bMain || Wall.station%48==0 || (bHeavy && Wall.station%12==0))
+                TrackDetail::Bracket(Rail,Graphite,A+Foot,A+Tip,A+Lip,Inward,
+                Span.GetSafeNormal());
             const FVector W = Span.GetSafeNormal()*.05;
             Rail.Quad(A+Tip-W,A+Tip+W,A+Lip+W,A+Lip-W,Inward);
         }
@@ -322,6 +341,7 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
 void AddDistanceBoards(const shsim::Circuit& Circuit, FSurface& White,
                        FSurface& Red, FSurface& Graphite)
 {
+    TrackDetail::WingBoards(Circuit,White,Graphite);
     // Boards are attached to the catch fence, outside the collision envelope.
     for (int32 Turn : {1,6,11,14})
     {
@@ -417,22 +437,10 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
                 At(Q,D+W*.6+Skew,.011),At(Q,D-W*.4+Skew,.011),FVector::UpVector);
         }
     }
-    // Recessed drain grates sit beyond the white edge and clear the curb.
-    for(int32 Index=0;Index<146;++Index)
+    TrackDetail::ForGrates([&](double S,double D)
     {
-        const double S=Index*37.+11.;
-        const double D=-(shsim::surfaceAt(S,0.).halfWidth+.68);
-        if(shsim::kerbZone(S,-1)>.01 || shsim::kerbZone(S+1.,-1)>.01)continue;
-        const auto P=Circuit.at(S), Q=Circuit.at(S+1.);
-        Rubber.Quad(At(P,D-.165,.008),At(P,D+.165,.008),
-                    At(Q,D+.165,.008),At(Q,D-.165,.008),FVector::UpVector);
-        for(int32 J=0;J<8;++J)
-        {
-            const auto A=Circuit.at(S+.02+J*.122), B=Circuit.at(S+.081+J*.122);
-            Scuff.Quad(At(A,D-.134,.014),At(A,D+.134,.014),
-                       At(B,D+.134,.014),At(B,D-.134,.014),FVector::UpVector);
-        }
-    }
+        TrackDetail::Drain(Circuit,Rubber,Scuff,S,D);
+    });
 
     // Small broken streaks where tyres clip the painted kerb. Sample the
     // same parabolic ridge as the tyre solver, including entry and exit ramps.
@@ -455,17 +463,7 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
         }
     }
 
-    for (int32 Slot=0; Slot<20; ++Slot)
-    {
-        const double Start = shsim::RaceControl::gridStation(Slot+1)+2.45;
-        const double Y = shsim::RaceControl::gridLane(Slot+1);
-        const auto A = Circuit.at(Start-3.5), B = Circuit.at(Start+.7+Slot%4);
-        for (double Tyre : {-.8,.8})
-        {
-            Rubber.Quad(At(A,Y+Tyre-.15,.008),At(A,Y+Tyre+.15,.008),
-                        At(B,Y+Tyre+.035,.008),At(B,Y+Tyre-.035,.008),FVector::UpVector);
-        }
-    }
+    TrackDetail::Launch(Circuit,Rubber,Scuff);
 }
 
 void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
