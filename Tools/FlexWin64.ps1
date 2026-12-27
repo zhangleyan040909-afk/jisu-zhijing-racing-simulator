@@ -41,4 +41,8 @@ foreach($i in 0..3){
     }
 }
 if([double]$data[3].bulge_mm -le [double]$data[2].bulge_mm){throw 'Missing sideways shear'}
+$template=Get-Content -LiteralPath "$PSScriptRoot\FlexGallery.html" -Raw -Encoding utf8
+$lines=Get-Content -LiteralPath "$folder\Flex.csv" -Raw -Encoding utf8
+if($lines -match '[^a-zA-Z0-9.,\r\n-]'){throw 'Bad numeric capture'}
+[IO.File]::WriteAllText("$folder\index.html",$template.Replace('@@FLEX@@',$lines),[Text.UTF8Encoding]::new($false))
 Write-Host 'PASS: four measured mesh contacts, three body finishes, rain and straight'
