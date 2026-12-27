@@ -43,6 +43,28 @@ DriverInput pilot(const Drive& d) {
     return {std::clamp(.07+.2*error,0.,1.),std::clamp(-.11*error,0.,.65),std::clamp(steer,-1.,1.)};
 }
 
+// Direct SF-24 start, matching the packaged long-run driver's input cadence.
+// This run has no UE renderer, no pawn, and no pre-race qualifying session.
+void directGridReference() {
+    Drive d;d.reset(0,2);
+    RaceControl race;race.grid(d);
+    for(int i=0;i<900*60 && race.phase!=RacePhase::Finished;++i){
+        race.advance(d,1./60.,pilot(d));
+        if(i%15==0)positions(race);
+    }
+    check(race.phase==RacePhase::Finished && race.lap==3,"direct start three laps");
+    positions(race);
+    int ahead=0;
+    for(const auto& b:race.bots){
+        check(b.distance>2.*Circuit::Length && b.speed>0.,"all opponents still running or finished");
+        check((b.finishTime>0.)==(b.distance>=3.*Circuit::Length),"opponent crossing record");
+        if(b.finishTime>0.)++ahead;
+        std::printf("GRID car=%d distance_m=%.3f finish_s=%.3f\n",b.color,b.distance,b.finishTime);
+    }
+    check(race.position==1+ahead,"direct start classification");
+    std::printf("GRID place=%d race_s=%.3f\n",race.position,race.elapsed);
+}
+
 void green(RaceControl& race,Drive& d) {
     const double start=d.road.s;
     // A qualifying frame at 60 Hz can spend up to three of its four physics
@@ -165,4 +187,5 @@ int main() {
     controls();
     invalidQualifyingAndContact();
     weekend();
+    directGridReference();
 }

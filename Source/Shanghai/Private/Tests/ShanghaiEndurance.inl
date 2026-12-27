@@ -60,6 +60,15 @@ void AShanghaiCar::CaptureEndurance()
             static_cast<unsigned long long>(PeakProcess>>20));
         const FString Folder=FPaths::ProjectSavedDir()/TEXT("ShanghaiCapture");
         IFileManager::Get().MakeDirectory(*Folder,true);
+        FString Opponents=TEXT("car,distance_m,finish_s,offset_m,speed_ms,wear,mean_temp_c,load_N\n");
+        for(const auto& B:Race.bots)
+        {
+            double Wear=0.,Temp=0.,Load=0.;
+            for(const auto& W:B.car.wheels){Wear+=.25*W.wear;Temp+=.25*W.tyreTemp;Load+=W.load;}
+            Opponents+=FString::Printf(TEXT("%d,%.3f,%.3f,%.3f,%.3f,%.6f,%.2f,%.2f\n"),
+                B.color,B.distance,B.finishTime,B.offset,B.speed,Wear,Temp,Load);
+        }
+        FFileHelper::SaveStringToFile(Opponents,*(Folder/TEXT("Opponents.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         FFileHelper::SaveStringToFile(Line,*(Folder/TEXT("Endurance.txt")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         FPlatformMisc::RequestExit(false);
     }

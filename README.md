@@ -2,7 +2,9 @@
 
 《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
 
-**UE v11.0.0 · 本地构建**　双击 [StartRace.cmd](StartRace.cmd)。[轮胎与路面实测](Docs/v11.0.md) · [驾驶手册](Docs/FirstDrive.md) · [此前的 10.0.0 公开发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v10.0.0)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v12.0.0 · 本地构建**　双击 [StartRace.cmd](StartRace.cmd)。[12.0 胎面、砂石与对手实测](Docs/v12.0.md) · [11.0 接地实测](Docs/v11.0.md) · [驾驶手册](Docs/FirstDrive.md) · [此前的 10.0.0 公开发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v10.0.0)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+
+驾驶时按 **F3** 暂停，连续按 **J** 查看左前胎面、刹车区、底板拖尾和后轮飞石，再按一次回到整车。按 **H** 打开遥测。摄影模式下的机位只改变观察角度，烟雾、火星和飞石都取自暂停那一刻的接地状态。
 
 **[10.0 上赛起伏 · 实机与验收](Docs/v10.0.md)**　[全圈高程与四轮接地](Docs/Profile100.html) · [9.0 与 10.0 滑动对照](Docs/Compare100.html) · [卫星叠图](Docs/Site90.html) · [集成审查 #20](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/20)
 

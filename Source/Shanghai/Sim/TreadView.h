@@ -26,6 +26,27 @@ inline Sector sector(double angle,int count) {
     const auto bin=static_cast<int>(std::floor(u));
     return {(bin%count+count)%count,u-bin};
 }
+// Mix side-specific crown and shoulder samples in tyre-local coordinates.
+// Quantise only the optical channels. Radial loss uses the original value.
+struct Scar {
+    double wear,flat,blister;
+    double lossCM()const{return .16*wear+.26*flat+.041*blister;}
+    static unsigned char channel(double value) {
+        return static_cast<unsigned char>(.5+255.*std::clamp(value,0.,1.));
+    }
+};
+template<class Tyre>
+inline Scar scars(const Tyre& tyre,int cell,double blend,double band) {
+    const int next=(cell+1)%Tyre::sectors;
+    const auto mix=[&](const auto& ring) {
+        return ring[cell]+(ring[next]-ring[cell])*blend;
+    };
+    const auto across=[&](const auto& grid) {
+        const double centre=mix(grid[1]);
+        return centre+(mix(grid[band<0.?0:2])-centre)*std::abs(band);
+    };
+    return {across(tyre.wearPatch),mix(tyre.flatDepth),across(tyre.blisterPatch)};
+}
 inline double bulge(double depth) {
     const double t=std::clamp((depth-25.)/8.,0.,1.);
     return t*t*(3.-2.*t);

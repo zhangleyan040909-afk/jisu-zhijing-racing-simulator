@@ -25,7 +25,7 @@ try {
         if ($LASTEXITCODE) { throw "ShanghaiEditor build failed. See $report\build.log" }
     }
     if (!$BuildOnly) {
-        $params = @($project,'-unattended','-nosplash','-nosound','-nop4','-nullrhi','-NoEnginePlugins','-EnablePlugins=ProceduralMeshComponent',
+        $params = @($project,'-unattended','-nosplash','-nosound','-nop4','-nullrhi','-NoEnginePlugins','-EnablePlugins=ProceduralMeshComponent,Niagara,Cascade',
                     "-ExecCmds=Automation SetFilter Product;RunTest $expected;Quit", "-ReportExportPath=$report",
                     "-abslog=$report\editor.log",'-NoLiveCoding','-corelimit=4')
         & $cmd @params *> "$report\console.log"

@@ -10,13 +10,18 @@ namespace shsim {
 
 enum class RacePhase { Idle, Qualifying, Grid, Racing, Finished };
 
-// Opponents follow a sampled speed envelope and a lateral driving line. They
-// share the centreline and timing gates with the player's four-wheel model.
+// Opponents use the same four-contact integrator as the player. The line
+// planner supplies only steering and pedal inputs, never a prescribed speed.
 struct Rival {
     double s=0, offset=0, speed=0, yawOffset=0, distance=0;
     double qualifyingTime=0, finishTime=0;
     int color=0, position=0;
-    double passLine=0, passUntil=0;
+    double passLine=0., passUntil=0., aim=0.;
+    int team=0;
+    Vehicle car{};
+    Contact contact{};
+    DriverInput command{};
+    bool touchingPlayer=false;
 };
 
 struct RaceControl {
@@ -27,7 +32,9 @@ struct RaceControl {
     static constexpr double gridLane(int place) { return place%2 ? -2.55 : 2.55; }
     static constexpr double vscLimit=80./3.6;
     RacePhase phase=RacePhase::Idle;
-    std::array<Rival,fieldSize-1> bots{};
+    // Tread cells live off the pawn. UHT stores reflected property offsets
+    // in 16 bits and five complete tyre sets outgrow the inline budget.
+    std::vector<Rival> bots=std::vector<Rival>(fieldSize-1);
     int position=fieldSize, gridPosition=fieldSize, lap=1, lights=0, contacts=0;
     double elapsed=0, qualifyingTime=0, safetyLeft=0, wetness=0, finishTime=0;
     bool showField() const {
@@ -46,6 +53,9 @@ struct RaceControl {
     void grid(Drive& d) {
         if (plan.empty()) buildPlan(d.track);
         phase=RacePhase::Grid;
+        // Mirror UpdateField's two seats per constructor, skipping the player's
+        // own seat. Reuse the drive's setup calibration only during grid build.
+        Drive seed;
         position=1;
         for (int i=0; i<fieldSize-1; ++i) {
             auto& b=bots[i];
@@ -57,7 +67,13 @@ struct RaceControl {
             b.position=i+(ahead?1:2);
             b.distance=gridStation(b.position);
             b.s=Circuit::Length+b.distance;
-            b.offset=gridLane(b.position);
+            b.aim=b.offset=gridLane(b.position);
+            b.team=(i+(i>=d.paint*2?1:0))/2;
+            seed.paint=b.team;
+            seed.place(b.s,b.offset);
+            b.car=seed.car;
+            b.car.fitTyres(b.color%3);
+            b.contact=contactAt(d.track,b.car,wetness);
         }
         gridPosition=position;
         d.reset(0,d.paint);
@@ -69,7 +85,7 @@ struct RaceControl {
         previousStation=d.road.s;
         lap=1;
         contacts=lights=gridTicks=0;
-        safetyLeft=elapsed=finishTime=buffer=contactLock=0.;
+        safetyLeft=elapsed=finishTime=buffer=0.;
         if (!manualWeather) wetness=rainTarget=0.;
     }
 
@@ -129,7 +145,7 @@ private:
     static constexpr double pace[fieldSize-1]={1.025,.933,.985,.81,.755};
     std::vector<Sample> plan;
     int gridTicks=0;
-    double buffer=0, playerDistance=0, previousStation=0, contactLock=0, rainTarget=0;
+    double buffer=0, playerDistance=0, previousStation=0, rainTarget=0;
     bool manualWeather=false;
 
     static double gap(double a,double b) {
@@ -164,29 +180,44 @@ private:
             u=(std::min)(u,std::sqrt(v*v+2.*8.4*step));
         }
     }
-    void moveRival(Rival& b,const Drive& d) {
+    struct Traffic {double s,offset,speed;};
+    using Pack=std::array<Traffic,fieldSize-1>;
+    void moveRival(Rival& b,const Drive& d,const Pack& traffic) {
+        auto& v=b.car;
+        const auto reference=d.track.at(b.s);
+        v.x=reference.x-b.offset*std::sin(reference.yaw);
+        v.y=reference.y+b.offset*std::cos(reference.yaw);
+        v.yaw=reference.yaw+b.yawOffset;
+        v.speed=b.speed;
+        b.contact=contactAt(d.track,v,wetness);
+        d.history.apply(b.contact);
         const double f=b.s/step;
         const int index=static_cast<int>(f)%count;
         const auto& a=plan[index];
         const auto& next=plan[(index+1)%count];
         const double blend=f-std::floor(f);
         double limit=(a.speed+(next.speed-a.speed)*blend)*pace[b.color]*(1.-.27*wetness);
+        double tyre=0.;
+        for(const auto& wheel:v.wheels)tyre+=wheel.tyreGrip(v.compound)*.25;
+        limit*=std::sqrt(std::clamp(tyre,.55,1.));
         if (b.finishTime>0.) limit*=.78; // clear the timing line on a cooldown lap
         if (safetyLeft>0.) limit=(std::min)(limit,vscLimit);
         double line=a.line+(next.line-a.line)*blend;
         if (b.distance<72.) line=gridLane(b.position);
         double closest=100., leadSpeed=0., leadOffset=0.;
         bool leftFree=true,rightFree=true;
-        double minLine=-4.8,maxLine=4.8;
+        constexpr double edge=3.22;
+        double minLine=-edge,maxLine=edge;
         auto observe=[&](double s,double offset,double speed) {
             const double ahead=gap(s,b.s);
             if (ahead>-12. && ahead<20.) {
                 if (offset<-.7) leftFree=false;
                 if (offset>.7) rightFree=false;
             }
-            if (std::abs(ahead)<8.) {
-                if (offset>b.offset) maxLine=(std::min)(maxLine,offset-2.45);
-                else minLine=(std::max)(minLine,offset+2.45);
+            const bool defending=ahead<0. && speed>b.speed+1. && ahead> -8.-1.7*(speed-b.speed);
+            if ((std::abs(ahead)<12. && (std::abs(offset-b.offset)>.85 || std::abs(ahead)<6.)) || defending) {
+                if (offset>b.offset) maxLine=(std::min)(maxLine,offset-3.55);
+                else minLine=(std::max)(minLine,offset+3.55);
             }
             if (ahead>0. && ahead<closest && std::abs(offset-b.offset)<2.65) {
                 closest=ahead;
@@ -194,12 +225,12 @@ private:
                 leadOffset=offset;
             }
         };
-        for (const auto& other:bots)
-            if (other.color!=b.color) observe(other.s,other.offset,other.speed);
+        for(int i=0;i<fieldSize-1;++i)if(i!=b.color)
+            observe(traffic[i].s,traffic[i].offset,traffic[i].speed);
         observe(d.road.s,d.road.offset,d.car.speed);
         if (b.passUntil<elapsed && closest<8.+.7*b.speed && limit>leadSpeed+.6 &&
             safetyLeft<=0. && b.distance>60.) {
-            const double target=leadOffset>0. ? -3.65 : 3.65;
+            const double target=leadOffset>0. ? -3.45 : 3.45;
             if (target<0.?leftFree:rightFree) {
                 b.passLine=target;
                 b.passUntil=elapsed+3.8;
@@ -207,45 +238,142 @@ private:
         }
         if (elapsed<b.passUntil && safetyLeft<=0.) line=b.passLine;
         if (minLine<=maxLine) line=std::clamp(line,minLine,maxLine);
-        else line=b.offset;
-        // Limit lateral velocity and model yaw relative to the local tangent.
-        const double lateral=std::clamp((line-b.offset)*2.4,-3.5,3.5);
-        b.offset+=lateral*Vehicle::dt;
-        b.yawOffset=std::atan2(lateral,(std::max)(b.speed,16.));
+        else line=minLine>edge?edge:maxLine< -edge?-edge:b.offset;
         if (closest<90.) {
-            const double headway=6.4+b.speed*(safetyLeft>0.?.48:.18);
-            limit=(std::min)(limit,(std::max)(0.,leadSpeed+(closest-headway)*1.65));
+            const double headway=6.5+b.speed*(safetyLeft>0.?.48:.19);
+            const double brakePath=(std::max)(0.,closest-headway);
+            const double follow=leadSpeed+1.6*(closest-headway);
+            const double safe=std::sqrt(leadSpeed*leadSpeed+2.*8.*brakePath);
+            limit=(std::min)(limit,(std::max)(0.,(std::min)(follow,safe)));
         }
-        if (elapsed<.12+.032*(b.color%3)) limit=0.;
-        const double accel=(b.speed<38.?10.3:6.4)*(1.-wetness*.33);
-        b.speed+=std::clamp(limit-b.speed,-14.*Vehicle::dt,accel*Vehicle::dt);
-        if (closest<6.25) b.speed=(std::min)(b.speed,leadSpeed);
+        if (elapsed<.12+.032*(b.color%3))limit=0.;
+        // A rate-limited preview target keeps the driver in formation during
+        // a pass. Only the car's forces can turn the actual tyres and chassis.
+        b.aim+=std::clamp(line-b.aim,-3.0*Vehicle::dt,3.0*Vehicle::dt);
+        const double lateral=v.speed*std::sin(b.yawOffset)+v.lateralSpeed*std::cos(b.yawOffset);
+        const double future=b.offset+.34*lateral;
+        const double escape=std::clamp(future,-3.8,3.8)-future;
+        const double aim=b.aim+escape;
+        const double preview=4.4+.45*v.speed;
+        const auto sight=d.track.at(b.s+preview);
+        const double dx=sight.x-aim*std::sin(sight.yaw)-v.x;
+        const double dy=sight.y+aim*std::cos(sight.yaw)-v.y;
+        const double turn=2.*(dy*std::cos(v.yaw)-dx*std::sin(v.yaw))/(std::max)(dx*dx+dy*dy,.01);
+        const auto& cfg=v.setup;
+        const double rack=std::atan((cfg.frontArm+cfg.rearArm)*turn);
+        DriverInput control;
+        control.steer=std::clamp(rack/v.steeringRange(control.steeringSource),-1.,1.);
+        const double wind=cfg.aeroDrag*v.speed*v.speed+140.+cfg.mass*9.81*b.contact.forces.uphill;
+        const double accel=std::clamp(3.35*(limit-v.speed),-13.,10.8);
+        const double demand=cfg.mass*accel+wind;
+        const double engine=(std::min)(cfg.maxDriveForce,cfg.wheelPower/(std::max)(v.speed,1.));
+        control.throttle=limit>0.?std::clamp(demand/engine,0.,1.):0.;
+        control.brake=std::clamp((-demand-440.)/cfg.maxBrakeForce,0.,.36);
+        if(limit==0. && v.speed<1.)control.brake=.13;
+        b.command=control;
+        v.step(control,1.,b.contact.forces);
+
+        // Race distance follows the integrated chassis pose, including
+        // corner cutting, braking, understeer and time spent side by side.
+        auto nextRoad=d.track.project(v.x,v.y);
+        if(resolveWalls(d.track,v,nextRoad.offset))nextRoad=d.track.project(v.x,v.y);
+        const double travel=gap(nextRoad.s,b.s);
         const double previous=b.distance;
-        b.distance+=b.speed*Vehicle::dt;
-        b.s=std::fmod(b.distance+Circuit::Length,Circuit::Length);
-        if (previous<finish && b.distance>=finish)
-            b.finishTime=elapsed-(b.distance-finish)/(std::max)(b.speed,.001);
+        b.distance+=travel;
+        b.speed=v.speed;
+        b.offset=nextRoad.offset;
+        b.s=nextRoad.s;
+        b.yawOffset=std::remainder(v.yaw-d.track.at(b.s).yaw,6.283185307179586);
+        if (previous<finish && b.distance>=finish && b.finishTime==0.)
+            b.finishTime=elapsed-(b.distance-finish)/travel*Vehicle::dt;
     }
 
-    // Rear contact in the player's lane dissipates closing speed and shifts
-    // the rival forward. Do not pull the player across a timing or pit gate.
-    void playerContact(Drive& d) {
-        contactLock=(std::max)(0.,contactLock-Vehicle::dt);
-        if (d.lane() || d.run.servicing()) return;
-        for (auto& b:bots) {
-            const double ahead=gap(b.s,d.road.s);
-            if (std::abs(ahead)>=5.4 || std::abs(b.offset-d.road.offset)>2.05) continue;
-            if (contactLock<=0.) {
-                ++contacts;
-                contactLock=.65;
+    static void layTracks(const Rival& b,TrackHistory& history) {
+        const double velocity=std::hypot(b.speed,b.car.lateralSpeed);
+        for(int i=0;i<4;++i) {
+            const auto& w=b.car.wheels[i];
+            if(w.load<=1.)continue;
+            RoadEvent::Foot strip;
+            RoadEvent::classify(strip,w,velocity);
+            if(w.gravelCover>0.) {
+                const double arm=i<2?b.car.setup.frontArm:-b.car.setup.rearArm;
+                const double side=b.car.setup.contactTrack(i<2)*(i%2==0?-.5:.5);
+                const double travel=std::hypot(b.car.speed-b.car.yawRate*side,b.car.lateralSpeed+b.car.yawRate*arm);
+                history.gravel.press(b.contact.wheelS[i],b.contact.wheelOffset[i],travel*Vehicle::dt,w,i);
             }
-            if (ahead>=0.) {
-                const double closing=(std::max)(0.,d.car.speed-b.speed);
-                d.car.speed-=.74*closing;
-                b.speed+=.3*closing;
-            } else b.speed=(std::min)(d.car.speed*.94,b.speed);
-            const double sign=b.offset>=d.road.offset ? 1. : -1.;
-            b.offset=std::clamp(b.offset+sign*5.2*Vehicle::dt,-5.0,5.0);
+            history.deposit(b.contact.wheelS[i],b.contact.wheelOffset[i],velocity*Vehicle::dt,
+                w.waterFilm,strip.mark,strip.shed);
+        }
+    }
+
+    // World-space box contact also handles spins and offset lines on a bend.
+    // A small hysteresis band counts a sustained rub as a single incident.
+    enum class Separation { Clear, Near, Touch };
+    static Separation impact(Vehicle& left,Vehicle& right) {
+        const double dx=right.x-left.x,dy=right.y-left.y;
+        constexpr double length=2.7,width=1.025,margin=.30;
+        if(dx*dx+dy*dy>6.3*6.3)return Separation::Clear;
+        struct Axis {double x,y;};
+        const Axis a{std::cos(left.yaw),std::sin(left.yaw)};
+        const Axis b{std::cos(right.yaw),std::sin(right.yaw)};
+        const auto extent=[](Axis f,Axis n) {
+            return length*std::abs(f.x*n.x+f.y*n.y)+width*std::abs(f.x*n.y-f.y*n.x);
+        };
+        double depth=10.;
+        Axis normal{};
+        for(Axis axis:{a,Axis{-a.y,a.x},b,Axis{-b.y,b.x}}) {
+            const double distance=dx*axis.x+dy*axis.y;
+            const double overlap=extent(a,axis)+extent(b,axis)-std::abs(distance);
+            if(overlap< -margin)return Separation::Clear;
+            if(overlap<depth) {
+                depth=overlap;
+                normal=distance>=0.?axis:Axis{-axis.x,-axis.y};
+            }
+        }
+        if(depth<=0.)return Separation::Near;
+        // The centre of the common span along the contact tangent supplies
+        // distinct moment arms, even for a nose striking a sideways chassis.
+        const Axis tangent{-normal.y,normal.x};
+        const double spanA=extent(a,tangent),spanB=extent(b,tangent);
+        const double delta=dx*tangent.x+dy*tangent.y;
+        const double point=.5*((std::max)(-spanA,delta-spanB)+(std::min)(spanA,delta+spanB));
+        const double armA=-point,armB=delta-point;
+        const auto normalSpeed=[&](const Vehicle& v,Axis f,double arm) {
+            return v.speed*(f.x*normal.x+f.y*normal.y)+v.lateralSpeed*(f.x*normal.y-f.y*normal.x)+v.yawRate*arm;
+        };
+        const double closing=normalSpeed(left,a,armA)-normalSpeed(right,b,armB);
+        const double bias=(std::min)(.85,7.*depth);
+        if(closing+bias<=0.)return Separation::Touch;
+        const double inverse=1./left.setup.mass+1./right.setup.mass+
+            armA*armA/left.setup.yawInertia+armB*armB/right.setup.yawInertia;
+        const double impulse=(closing+bias+.06*(std::max)(0.,closing))/inverse;
+        const auto apply=[&](Vehicle& v,Axis f,double arm,double force) {
+            const double change=force/v.setup.mass;
+            v.speed=(std::max)(0.,v.speed+change*(f.x*normal.x+f.y*normal.y));
+            v.lateralSpeed+=change*(f.x*normal.y-f.y*normal.x);
+            v.yawRate+=arm*force/v.setup.yawInertia;
+        };
+        apply(left,a,armA,-impulse);
+        apply(right,b,armB,impulse);
+        return Separation::Touch;
+    }
+
+    void resolveContacts(Drive& d) {
+        for(int i=0;i<fieldSize-1;++i) {
+            auto& b=bots[i];
+            for(int j=0;j<i;++j) {
+                auto& a=bots[j];
+                if(impact(a.car,b.car)==Separation::Touch) {
+                    a.speed=a.car.speed;
+                    b.speed=b.car.speed;
+                }
+            }
+            if(d.lane() || d.run.servicing()){b.touchingPlayer=false;continue;}
+            const auto result=impact(d.car,b.car);
+            if(result==Separation::Clear)b.touchingPlayer=false;
+            if(result!=Separation::Touch)continue;
+            if(!b.touchingPlayer){++contacts;b.touchingPlayer=true;}
+            b.speed=b.car.speed;
         }
     }
 
@@ -296,14 +424,11 @@ private:
             phase=RacePhase::Finished;
         }
         lap=std::clamp(1+static_cast<int>(playerDistance/Circuit::Length),1,laps);
-        for (auto& b:bots) {
-            moveRival(b,d);
-            // Envelope opponents displace water and gently rubber in two
-            // tracks. They have no independent wheel locks or plank loads.
-            for(double side:{-.79,.79})
-                d.history.deposit(b.s,b.offset+side,b.speed*Vehicle::dt*2.,wetness,0.,0.);
-        }
-        playerContact(d);
+        Pack traffic;
+        for(const auto& b:bots)traffic[b.color]={b.s,b.offset,b.speed};
+        for(auto& b:bots)moveRival(b,d,traffic);
+        for(const auto& b:bots)layTracks(b,d.history);
+        resolveContacts(d);
         rankField();
         safetyLeft=(std::max)(0.,safetyLeft-Vehicle::dt);
         if (phase==RacePhase::Finished) {

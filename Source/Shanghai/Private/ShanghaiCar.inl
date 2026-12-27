@@ -345,7 +345,7 @@ namespace ShanghaiCoachwork
         {
             const FVector A=Radial(J*2.*UE_DOUBLE_PI/Segments);
             const FVector B=Radial((J+1)*2.*UE_DOUBLE_PI/Segments);
-            // Rivals are baked as one mesh. The player streams the crown
+            // Rivals use a rigid crown per wheel. The player streams the crown
             // and both shoulders independently in FShanghaiCasing.
             if(bRival)
             {

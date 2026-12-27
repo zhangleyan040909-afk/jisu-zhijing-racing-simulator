@@ -44,10 +44,22 @@ $csv=Get-ChildItem -LiteralPath (Join-Path (Split-Path (Split-Path $report)) 'Te
     Where-Object LastWriteTimeUtc -gt $start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
-if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 69){throw "Bad telemetry data"}
+if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 105){throw "Bad telemetry data"}
 $prev=-1.
 $loaded=@{}; $working=$false
 foreach ($row in $data) {
+    foreach($corner in 'fl','fr','rl','rr'){
+        foreach($band in 'inner','mid','outer','blister','heat_age','packing','rut_mm'){
+            $value=$row.($corner+'_'+$band)
+            $high=if($band -eq 'rut_mm'){18.001}else{1.00001}
+            if($value -notmatch '^\d+\.\d+$' -or [double]$value -gt $high){throw "Bad $corner $band"}
+        }
+        if($row.($corner+'_cycles') -notmatch '^\d+$'){throw 'Missing thermal cycles'}
+    }
+    foreach($key in 'grains','ground_hits','body_hits'){
+        if($row.$key -notmatch '^\d+$'){throw 'Invalid fragment counts'}
+    }
+    if($row.skid_w -notmatch '^\d+\.\d+$'){throw 'Invalid plank power'}
     foreach ($field in 'fl_slip','fr_slip','rl_slip','rr_slip','floor_contact','diff_nm','rear_delta_rad_s') {
         if($row.$field -notmatch '^-?\d+\.\d{4}$'){throw "Missing or non-finite $field in telemetry"}
     }
@@ -85,7 +97,7 @@ foreach ($row in $data) {
     $prev=[double]$row.world_s
 }
 if ($loaded.Count -ne 4 -or !$working) { throw "Wheel capacity, force and work were never observed" }
-Write-Host "Verified all 18 UE radio clips, 69 channels and four loaded contact patches"
+Write-Host "Verified all 18 UE radio clips, 105 channels and four loaded contact patches"
 Write-Host "$Width x $Height. Win64 Shipping, $([IO.Path]::GetFileName($binary)), exit 0, telemetry rows $($data.Count)"
 Write-Host "Report $report"
 Get-Content -LiteralPath $report

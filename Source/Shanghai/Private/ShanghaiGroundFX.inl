@@ -1,15 +1,17 @@
 #include "ShanghaiLooseStone.inl"
+#include "ShanghaiSprays.inl"
 // Included by ShanghaiStage.inl. World-space, SI units until mesh upload.
 // All transient effects consume the same fixed-step samples, independently
 // of render frequency. No actors or collision bodies per stone or spark.
 struct FShanghaiGroundFX
 {
     FShanghaiLooseStone Aggregate;
+    FShanghaiSprays Sprays;
     using FEvent=shsim::RoadEvent;
     static constexpr int32 CloudCount=ShanghaiStage::ParticleCount;
     static constexpr int32 ChipCount=176;
     static constexpr double H=shsim::Vehicle::dt;
-    enum ELayer { Rubber, Rut, Damp, Stone, Hot, Ember, LayerCount };
+    enum ELayer { Rubber, Rut, Damp, Stone, StoneLight, StoneDark, Hot, Ember, LayerCount };
     struct FBatch
     {
         UProceduralMeshComponent* Mesh=nullptr; // owned by the circuit, retained by GroundParts
@@ -79,12 +81,11 @@ struct FShanghaiGroundFX
     {
         FVector At,Velocity;
         double Age=0.,Life=0.,Floor=0.,Slope=0.,Size=0.,Exposure=0.;
-        bool Metal=false;
         int32 Bounces=0;
     } Chips[ChipCount]{};
     struct FContact
     {
-        double Haze=0.,Grit=0.;
+        double Haze=0.;
         int32 Prev=INDEX_NONE;
         FVector Left=FVector::ZeroVector,Right=FVector::ZeroVector;
     } Path[4]{};
@@ -102,16 +103,21 @@ struct FShanghaiGroundFX
             Parts.Add(Piece);
             Batch[L].Init(Piece,L>=Hot?Light:Paint,C,Count,R);
         };
+        Sprays.Init(Owner);
         Aggregate.Init(Owner,Paint,Parts);
         Add(Rubber,{.026f,.026f,.025f},1024,.76f);
         Add(Rut,{.175f,.124f,.081f},768,.91f);
         Add(Damp,{.068f,.070f,.071f},384,.48f);
-        Add(Stone,{.31f,.217f,.142f},ChipCount*4,.89f);
+        constexpr int32 GrainFaces=shsim::GravelFlight::capacity*4;
+        Add(Stone,{.31f,.217f,.142f},GrainFaces,.89f);
+        Add(StoneLight,{.45f,.402f,.326f},GrainFaces,.83f);
+        Add(StoneDark,{.11f,.086f,.065f},GrainFaces,.94f);
         Add(Hot,{38.f,12.5f,1.82f},ChipCount,.4f);
         Add(Ember,{8.7f,1.21f,.058f},ChipCount,.4f);
     }
     void Reset(bool bRoad)
     {
+        Sprays.Clear();
         for(auto& P:Path)P=FContact{};
         for(auto& C:Clouds)C.Life=0.;
         for(auto& S:Chips)S.Life=0.;
@@ -126,7 +132,7 @@ struct FShanghaiGroundFX
         if(L==INDEX_NONE){F.Prev=INDEX_NONE;return;}
         const double Strength=L==Rubber?P.mark:L==Rut?P.rut:P.damp;
         const double Half=shsim::coachwork::TyreProfile::fitted(Wheel<2).halfTread;
-        const FVector At(P.x,P.y,P.z+(L==Rut?.015:.006));
+        const FVector At(P.x,P.y,P.z+(L==Rut?-.020:.006));
         const FVector Side=FVector(-FMath::Sin(P.heading),FMath::Cos(P.heading),P.slope)
             *(Half*(.52+.40*Strength)*(.94+.08*Rand()));
         const FVector A=At-Side,B=At+Side;
@@ -148,42 +154,40 @@ struct FShanghaiGroundFX
         }
         F.Prev=L;F.Left=A;F.Right=B;
     }
-    void EmitChip(FVector Point,FVector Velocity,FVector Side,double Grade,bool bHot)
+    void EmitEmber(FVector Point,FVector Velocity,FVector Side,double Grade)
     {
         auto& S=Chips[ChipIndex];
         ChipIndex=(ChipIndex+1)%ChipCount;
         S.At=Point;S.Floor=Point.Z;S.Slope=Grade;
-        S.At.Z+=.015;S.Metal=bHot;S.Age=0.;S.Bounces=0;
-        S.Life=bHot?.12+.28*Rand():.38+.55*Rand();
-        S.Size=bHot?.0028+.0054*Rand():.006+.014*Rand();
+        S.At.Z+=.015;S.Age=0.;S.Bounces=0;
+        S.Life=.12+.28*Rand();
+        S.Size=.0028+.0054*Rand();
         S.Exposure=.0014+.0051*Rand();
-        S.Velocity=Velocity*(bHot?.40+.46*Rand():.04+.24*Rand())
-            +Side*((Rand()-.5)*(bHot?5.8:6.4));
-        S.Velocity.Z=.44+(bHot?4.8:4.9)*Rand();
+        S.Velocity=Velocity*(.40+.46*Rand())
+            +Side*((Rand()-.5)*5.8);
+        S.Velocity.Z=.44+4.8*Rand();
     }
     void Emit(const FEvent& E)
     {
         const FVector Velocity(E.vx,E.vy,0.);
         const FVector Side=FVector(-E.vy,E.vx,0.).GetSafeNormal();
-        SparkDebt+=E.spark*H*455.;
+        Sprays.Player(E);
+        static const bool bIsolate=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiContactReview")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("ShanghaiNiagaraOnly"));
+        if(!bIsolate)SparkDebt+=E.spark*H*(Sprays.Ready(FShanghaiSprays::Metal)?176.:455.);
         while(SparkDebt>=1.)
         {
             --SparkDebt;
-            EmitChip(FVector(E.x,E.y,E.z)+Side*((Rand()-.5)*.16),Velocity,Side,E.slope,true);
+            EmitEmber(FVector(E.x,E.y,E.z)+Side*((Rand()-.5)*.16),Velocity,Side,E.slope);
         }
         for(int32 I=0;I<4;++I)
         {
             const auto& P=E.tyre[I];auto& F=Path[I];
             Mark(P,I);
             const FVector At(P.x,P.y,P.z);
-            F.Grit+=H*(P.stones*81.+P.shed*11.);
-            while(F.Grit>=1.)
-            {
-                --F.Grit;
-                EmitChip(At+Side*((Rand()-.5)*.22),Velocity,Side,E.slope,false);
-            }
             const double Peak=FMath::Max3(P.dust,P.smoke,P.spray);
             const int32 K=Peak==P.smoke?0:Peak==P.dust?1:2;
+            if(bIsolate && K==0)continue;
             F.Haze+=H*Peak*(K==0?84.:K==1?41.:62.);
             if(F.Haze>=1.)
             {
@@ -215,7 +219,7 @@ struct FShanghaiGroundFX
             S.Velocity.Z-=9.81*H;
             S.At+=S.Velocity*H;
             S.Floor+=S.Slope*S.Velocity.Size2D()*H;
-            S.Velocity*=1.-H*(S.Metal?2.6:1.34);
+            S.Velocity*=1.-H*2.6;
             if(S.At.Z<S.Floor+S.Size)
             {
                 S.At.Z=S.Floor+S.Size;
@@ -225,10 +229,9 @@ struct FShanghaiGroundFX
             }
         }
     }
-    void RenderChips(const FVector& Eye,int32 Quality)
+    void RenderChips(const FVector& Eye,int32 Quality,const shsim::GravelFlight& Fragments)
     {
         for(int32 L=Stone;L<LayerCount;++L)Batch[L].Clear();
-        const FVector Up=FVector::UpVector;
         for(int32 I=0;I<ChipCount;++I)
         {
             const auto& S=Chips[I];
@@ -236,29 +239,13 @@ struct FShanghaiGroundFX
             const FVector View=Eye-S.At;
             if(View.SizeSquared()>19600.)continue;
             const double Size=S.Size*(1.-.72*S.Age/S.Life);
-            if(S.Metal)
-            {
-                const FVector Dir=S.Velocity.GetSafeNormal();
-                const FVector W=FVector::CrossProduct(Dir,View).GetSafeNormal()*Size;
-                const FVector Tail=S.At-S.Velocity*S.Exposure;
-                auto& Glow=Batch[S.Age<S.Life*.36?Hot:Ember];
-                Glow.Quad(Tail-W*.18,Tail+W*.18,S.At+W,S.At-W,View);
-            }
-            else
-            {
-                // Four faceted sides. Twist as each fragment tumbles.
-                const double A=I*2.417+S.Age*18.;
-                const FVector X=FVector(FMath::Cos(A),FMath::Sin(A),0.)*(1.23*Size);
-                const FVector Y=FVector::CrossProduct(Up,X)*.68;
-                const FVector T=S.At+Up*Size;
-                const FVector B=S.At-Up*Size*.74;
-                auto& Rock=Batch[Stone];
-                Rock.Quad(T,S.At+X,B,S.At+Y,X+Y);
-                Rock.Quad(T,S.At-X,B,S.At+Y,-X+Y);
-                Rock.Quad(T,S.At-X,B,S.At-Y,-X-Y);
-                Rock.Quad(T,S.At+X,B,S.At-Y,X-Y);
-            }
+            const FVector Dir=S.Velocity.GetSafeNormal();
+            const FVector W=FVector::CrossProduct(Dir,View).GetSafeNormal()*Size;
+            const FVector Tail=S.At-S.Velocity*S.Exposure;
+            auto& Glow=Batch[S.Age<S.Life*.36?Hot:Ember];
+            Glow.Quad(Tail-W*.18,Tail+W*.18,S.At+W,S.At-W,View);
         }
+        Aggregate.RenderFragments(Fragments,Eye,Quality,Batch[Stone],Batch[StoneLight],Batch[StoneDark]);
         for(auto& B:Batch)B.Flush();
     }
     void RenderClouds(const FVector& Eye,const TArray<TObjectPtr<UProceduralMeshComponent>>& Parts,int32 Quality)
@@ -281,7 +268,7 @@ struct FShanghaiGroundFX
             const FVector Centre=C.At+FVector(0.,0.,.17*R);
             Puff->SetWorldTransform(FTransform(Facing,Centre*100.,FVector(1.,Width,R*.75)));
             const float Fade=float((1.-T)*(1.-T)*(.35+.65*C.Amount));
-            FLinearColor Tone=C.Kind==0?FLinearColor(.57f,.61f,.649f,.48f*Fade):
+            FLinearColor Tone=C.Kind==0?FLinearColor(.57f,.61f,.649f,(Sprays.Ready(FShanghaiSprays::Tyre)?.255f:.48f)*Fade):
                  C.Kind==1?FLinearColor(.52f,.389f,.263f,.54f*Fade):FLinearColor(.53f,.61f,.702f,.30f*Fade);
             if(auto* M=Cast<UMaterialInstanceDynamic>(Puff->GetMaterial(0)))
                 M->SetVectorParameterValue(TEXT("TintColorAndOpacity"),Tone);
@@ -289,12 +276,34 @@ struct FShanghaiGroundFX
     }
     void RivalSpray(const shsim::Drive& Drive,const shsim::RaceControl& Race,double Elapsed)
     {
-        if(Drive.wetness<.12 || !Race.showField() || Elapsed<=0.)return;
+        if(!Race.showField() || Elapsed<=0.)return;
         for(const auto& Car:Race.bots)
         {
             const double Gap=FMath::Abs(std::remainder(Car.s-Drive.road.s,shsim::Circuit::Length));
-            if(Gap>86. || Car.speed<8.)continue;
-            const double Strength=FEvent::unit((Drive.wetness-.12)*1.6)*FEvent::unit((Car.speed-8.)/38.);
+            if(Gap>86.)continue;
+            const auto& V=Car.car;
+            const FVector Heading(FMath::Cos(V.yaw),FMath::Sin(V.yaw),0.);
+            const FVector Side(-Heading.Y,Heading.X,0.);
+            double Strength=0.;
+            for(int32 I=0;I<4;++I)
+            {
+                FEvent::Foot Foot;
+                FEvent::classify(Foot,V.wheels[I],V.speed);
+                if(I>=2)Strength+=Foot.spray*.5;
+                const double X=I<2?V.setup.frontArm:-V.setup.rearArm;
+                const double Y=V.setup.contactTrack(I<2)*(I%2? .5:-.5);
+                Sprays.Feed(1+Car.color,I,Foot.smoke,Elapsed,
+                    FVector(V.x,V.y,Car.contact.wheelZ[I]+.033)+Heading*X+Side*Y,Heading);
+            }
+            double Spark=0.,Z=0.;
+            for(int32 K=0;K<3;++K)
+                if(Car.contact.solidSkid[K] && V.skidX==shsim::GroundForces::skidStations[K])
+                {
+                    Spark=FMath::Sqrt(FEvent::unit(V.skidWatts/28500.));
+                    Z=Car.contact.skidZ[K];
+                }
+            Sprays.Feed(1+Car.color,4,Spark,Elapsed,FVector(V.x,V.y,Z+.012)+Heading*V.skidX,Heading);
+            if(Strength<=0.)continue;
             auto& Debt=SprayDebt[Car.color];
             Debt+=Strength*Elapsed*22.;
             while(Debt>=1.)
@@ -316,6 +325,7 @@ struct FShanghaiGroundFX
     void Tick(const shsim::Drive& Drive,const shsim::RaceControl& Race,const FVector& Eye,
               const TArray<TObjectPtr<UProceduralMeshComponent>>& Parts,bool Garage,int32 Quality)
     {
+        Sprays.Poll(Quality);
         const auto& History=Drive.history;
         if(Garage || Generation!=History.generation || Seen>History.serial)
         {
@@ -336,7 +346,7 @@ struct FShanghaiGroundFX
         }
         Aggregate.Update(Drive,Eye,!Garage && Quality>0);
         RivalSpray(Drive,Race,Elapsed);
-        RenderChips(Eye,Quality);
+        RenderChips(Eye,Quality,History.fragments);
         RenderClouds(Eye,Parts,Quality);
     }
 };

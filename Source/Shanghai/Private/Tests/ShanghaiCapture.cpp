@@ -11,6 +11,7 @@
 #include "UnrealClient.h"
 #include "HAL/PlatformMemory.h"
 #include "Misc/CommandLine.h"
+#include "Sim/TyreConditioning.h"
 #include "ShanghaiEndurance.inl"
 
 // Opt-in offscreen integration run. Exercise the real pawn, camera, HUD,
@@ -32,6 +33,7 @@ void AShanghaiCar::CaptureDrive()
         IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
         FScreenshotRequest::RequestScreenshot(File, false, false);
     };
+#include "ShanghaiContactReview.inl"
 #include "ShanghaiGroundReview.inl"
     if(RaceFrame>0)
     {

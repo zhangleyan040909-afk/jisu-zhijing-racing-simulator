@@ -37,11 +37,13 @@ struct FShanghaiCasing
     struct FLayer {
         TArray<FPoint> Rest;
         TArray<FVector> Position,Normal;
+        TArray<FColor> Scars; // raw linear RGB masks, no display gamma
         bool bShown=false;
     };
     FLayer Layers[3];
     double LastAngle=-100.,LastCrush=-1.,LastDamage=-1.;
-    int32 Film=-1;
+    int32 Film=-1,LastGrain=-1,LastCure=-1,LastDebris=-1;
+    float LastPattern=-1.f;
     void Build(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,int32 Id);
     double Update(UProceduralMeshComponent* Mesh,int32 Id,const shsim::WheelState& Tyre);
 };
@@ -110,6 +112,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> GroundParts;
     TSharedPtr<struct FShanghaiGroundFX> GroundFX;
     int32 LastBlanketFrame[4] = {};
+    void FreezeSprays(bool bFrozen);
+    void SprayReport(int32& Smoke,int32& Spark,int32& Finished,int32& Alive) const;
     void BuildStage();
     void AnimateStage(float DeltaSeconds,float BoardingSeconds);
     EDriveScreen Screen = EDriveScreen::Opening;
@@ -170,6 +174,7 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> PitCrew;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> RivalWheels;
     int32 RivalPaint = INDEX_NONE;
     FShanghaiWheel WheelController;
     int32 LastCrewFrame = INDEX_NONE;

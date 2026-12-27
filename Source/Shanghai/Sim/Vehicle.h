@@ -90,6 +90,7 @@ struct GroundForces {
     std::array<double,3> skidRise{}; // m above the bed plane at the sliders
     bool hasSkidSamples=false;
     double normalAccel = 0.; // upward road-bed acceleration, m/s^2
+    std::array<double,4> gravelYield{}; // fractional change in bulldozing resistance
     std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
 
@@ -191,7 +192,19 @@ struct Vehicle {
         const double overturn=-cfg.mass*lateralAccel*cfg.cgHeight;
         double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
         auto bump=road.bump;
-        for(int i=0;i<4;++i)bump[i]-=.0014*wheels[i].flatAt(wheels[i].rollingAngle);
+        for(int i=0;i<4;++i) {
+            const auto& w=wheels[i];
+            bump[i]-=.0014*w.flatAt(w.rollingAngle);
+            // The bed itself yields under the loaded tyre. Feeding each 4 ms
+            // cut straight into the damper as a rigid step unloads the wheel,
+            // followed by a rebound on the next step. Let the tyre and loose
+            // layer follow that relief over a finite settling time. No delay
+            // is applied to hard pavement, kerbs, or the contact geometry.
+            if(road.gravelCover[i]>0.) {
+                const double response=dt/(dt+.024*road.gravelCover[i]);
+                bump[i]=w.lastBump+response*(bump[i]-w.lastBump);
+            }
+        }
         double sum=0.;
         for(int axle=0;axle<2;++axle) {
             const bool front=axle==0;
@@ -429,7 +442,7 @@ struct Vehicle {
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.
             const double resistance=ground.rollingLoss[i];
-            const double cap=.40*wheel.load;
+            const double cap=.40*wheel.load*(1.+std::clamp(ground.gravelYield[i],-.30,.18));
             const double loss=resistance>0. && totalLoad>1. ?
                 cap*std::tanh(cfg.mass*vx*resistance/(.40*totalLoad)) : 0.;
             // Split braking and soft shoulders pull on the steering pivots.

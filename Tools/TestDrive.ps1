@@ -18,7 +18,11 @@ try {
         $file=Join-Path $out $test.BaseName
         & cl.exe /nologo /utf-8 /std:c++17 /Zc:lambda /O2 /EHsc /I. /ISource/Shanghai/Sim "/Fo$file.obj" "/Fe$file.exe" $test.FullName
         if ($LASTEXITCODE) { throw "Compilation failed for $test" }
-        & "$file.exe"
+        if($test.BaseName -eq 'RaceControlTests'){
+            & "$file.exe" | Tee-Object -FilePath "$out\GridReference.txt"
+        }else{
+            & "$file.exe"
+        }
         if ($LASTEXITCODE) { throw "Test failed in $test" }
     }
 } finally { Pop-Location }
