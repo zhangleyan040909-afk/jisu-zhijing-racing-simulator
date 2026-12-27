@@ -120,7 +120,6 @@ AShanghaiCircuit::AShanghaiCircuit()
 
 void AShanghaiCircuit::SetDetail(int32 Level)
 {
-    Pavement->SetMeshSectionVisible(33,Level>0);
     KeyLight->SetDynamicShadowCascades(Level==0?3:4);
     KeyLight->SetDynamicShadowDistanceMovableLight(Level==0?12500.f:Level==1?19300.f:25400.f);
 }

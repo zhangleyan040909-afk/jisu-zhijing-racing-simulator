@@ -17,6 +17,7 @@ namespace ShanghaiMesh
         TArray<int32> Indices;
         TArray<FVector2D> LineUV,SealUV;
         TArray<FLinearColor> Swatches;
+        TArray<int32> QuadStarts;
 
         void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone)
         {
@@ -51,6 +52,7 @@ namespace ShanghaiMesh
                 N = -N;
             }
             const int32 Start = Positions.Num();
+            QuadStarts.Add(Start);
             for (const FVector& V : {A,B,C,D})
             {
                 Positions.Add(V*100.0);
@@ -140,16 +142,18 @@ namespace ShanghaiMesh
             // Limit magnitudes for the half floats used by the mesh proxy.
             if (Layer>.03f && Layer<.39f)
             {
-                FacadeUV.Reserve(Positions.Num());
-                for(int32 I=0; I<Positions.Num(); ++I)
+                // Mixed batches also contain six-sided crowd shells. Each
+                // real quad owns its origin, even after non-quad geometry.
+                FacadeUV.SetNumZeroed(Positions.Num());
+                for(const int32 Start:QuadStarts)
+                for(int32 I=Start; I<Start+4; ++I)
                 {
                     const FVector& P=Positions[I];
                     const FVector& N=Normals[I];
                     const double Span=FMath::Abs(N.X)>FMath::Abs(N.Y)?P.Y:P.X;
-                    const int32 Start=I-I%4;
                     const FVector& A=Positions[Start];
                     const double Origin=FMath::Abs(N.X)>FMath::Abs(N.Y)?A.Y:A.X;
-                    FacadeUV.Emplace(Span*.01-FMath::FloorToDouble(Origin*.01/100.)*100.,P.Z*.01);
+                    FacadeUV[I]={Span*.01-FMath::FloorToDouble(Origin*.01/100.)*100.,P.Z*.01};
                 }
             }
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
@@ -242,7 +246,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     Teal.Box(At(Control,4.5,6.8),{.56,16,.065},Control.yaw);
     FSurface Foliage, LeafShade, LeafLight, Bark;
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
-    FCanopyMesh Crown,Verge;
+    FCanopyMesh Crown;
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,Bark,[&](const FVector& Base,double H,double W,double Seed,double Range){
         Crown.Tree(Base,H,W,Seed,Range);
     },[&](const FVector& Base,double H,double W,double Phase,double Tone){
@@ -252,9 +256,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             Face*.85+FVector::UpVector*.45,int32(Phase*9.7)%3,.78*FMath::Sin(Phase*.56),
             Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
     });
-    Verge.Grass(Circuit);
     Crown.Upload(Pavement,32,Spray);
-    Verge.Upload(Pavement,33,Spray);
     // Road-local coordinates stay small in half precision. UV2 has lateral
     // metres and the tyre-line offset, UV3 has the longitudinal phase and
     // binder coverage. The zero sentinel keeps other mesh sections unmarked.
@@ -301,6 +303,20 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
     Bark.Upload(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
     AddVenue(Circuit,Pavement,Paint);
+}
+
+void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
+{
+    // Generate only on first demand, after the much larger temporary
+    // road and venue arrays have been released.
+    if(Level>0 && !bHasVerge)
+    {
+        ShanghaiMesh::FCanopyMesh Verge;
+        Verge.Grass(Circuit);
+        Verge.Upload(Pavement,33,Spray);
+        bHasVerge=true;
+    }
+    if(bHasVerge) Pavement->SetMeshSectionVisible(33,Level>0);
 }
 
 void AShanghaiCircuit::SetLights(int32 Count)

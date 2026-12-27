@@ -46,12 +46,14 @@ public:
     void SetDaylight(int32 Preset);
     void SetLights(int32 Count);
     void SetDetail(int32 Level);
+    void SetVerge(int32 Level,const shsim::Circuit& Circuit);
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
     UPROPERTY() TObjectPtr<USkyLightComponent> Skylight;
     int32 Daylight = 0;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
     bool bDawn = false;
+    bool bHasVerge = false;
     int32 Moisture = INDEX_NONE;
     int32 Lit = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;

@@ -327,7 +327,8 @@ int main(){
     // Recessed workshops, spatial trusses, lantern collars and tower crowns.
     constexpr int architecture=80000;
     constexpr int branches=63600,secondaryStands=52000;
-    constexpr int hardscape=architecture+branches+secondaryStands;
+    constexpr int seatPans=31*7*19*4;
+    constexpr int hardscape=architecture+branches+secondaryStands+seatPans;
     require(vertices<1812434+detailedFans+portraitVertices+hardscape &&
             triangles<1306722+183000+portraitTriangles+hardscape/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");

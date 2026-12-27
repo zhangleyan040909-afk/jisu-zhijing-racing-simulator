@@ -28,6 +28,13 @@ try {
             throw "Regenerate the radio pack. Invalid cue $i"
         }
     }
+    # UE opens these eighteen non-UFS files, independently of preview radio.
+    foreach ($i in 0..17) {
+        $clip="$root\Content\Radio\$i.wav"
+        if (!(Test-Path -LiteralPath $clip) -or (Get-Item -LiteralPath $clip).Length -lt 1024) {
+            throw "Missing Unreal radio cue $i. Restore Content/Radio or run Tools/Radio.ps1 -ReleaseOnly."
+        }
+    }
     if (!$SkipEditor) { & "$PSScriptRoot\VerifyUE.ps1" -EngineRoot $EngineRoot -Jobs 1 -BuildOnly }
     if (!$SkipValidation) {
         & $bin $project -run=DataValidation -nullrhi -nop4 -unattended -NoLiveCoding -nosound -corelimit=4 "-abslog=$out\validate.log" *> "$out\validation-console.log"

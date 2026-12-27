@@ -30,7 +30,10 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         {
             const int32 Style = (Seed*197+K*97+K*K*41+K*Seed*3)%613;
             if (Style%7==0) continue;
-            const FVector Root = Seat+Along*((K-(Count-1)*.5)*.601+.015*(Style%7-3));
+            // Root is the pelvis, not the concrete surface. The balcony
+            // datum already includes 113 mm above its finished floor.
+            const double SeatHeight=Count==12?.317:Count==19?.43:0.;
+            const FVector Root = Seat+Up*SeatHeight+Along*((K-(Count-1)*.5)*.601+.015*(Style%7-3));
             const double Rise=(Style%13==3 || Style%11==5) ? .327 : 0.;
             const FVector Neck = Root+Up*(.427+Rise+.017*(Style%9))+Along*(.029*(Style%5-2))
                 +Forward*(.035*(Style%6));
@@ -224,7 +227,10 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             for(int32 K=-9;K<=9;++K)
             {
                 const FVector Foot=Point(K*.601,D-.33,H+.013);
-                const FVector Top=Foot+Up*.46-Facing*.143;
+                const FVector Top=Foot+Up*.855-Facing*.132;
+                const FVector Rear=Foot+Up*.409;
+                const FVector Edge=Rear+Facing*.526;
+                Seat.Quad(Rear-Along*.251,Rear+Along*.251,Edge+Along*.247,Edge-Along*.247,Up);
                 Seat.Quad(Foot-Along*.264,Foot+Along*.264,Top+Along*.242,Top-Along*.242,Facing);
             }
             if(Row==6)continue;

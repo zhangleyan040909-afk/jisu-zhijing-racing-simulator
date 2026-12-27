@@ -17,7 +17,7 @@ void AShanghaiCar::Preferences(bool bSave)
     Value(TEXT("Motion"),Motion,0,1);
     Value(TEXT("KeyResponse"),Drive.keyResponse,0,2);
     Value(TEXT("SessionLight"),SessionLight,0,2);
-    if(Raceway){Raceway->SetDetail(Quality);Raceway->SetDaylight(SessionLight);}
+    if(Raceway){Raceway->SetDetail(Quality);Raceway->SetVerge(Quality,Drive.track);Raceway->SetDaylight(SessionLight);}
     if(bSave) GConfig->Flush(false,GGameUserSettingsIni);
     if(!bSave && FParse::Param(FCommandLine::Get(),TEXT("FixedCamera")))Motion=0;
     bFixedView=Motion==0;

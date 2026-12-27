@@ -92,7 +92,7 @@ struct FCanopyMesh {
             const FVector Along(FMath::Cos(Frame.yaw),FMath::Sin(Frame.yaw),0.);
             const FVector Right(-Along.Y,Along.X,0.);
             const double Density=.5+.28*FMath::Sin(I*.33+Side)+.19*FMath::Cos(I*.093);
-            const int32 Groups=5+int32(Density*6.);
+            const int32 Groups=3+int32(Density*5.);
             for(int32 K=0; K<Groups; ++K){
                 const double T=I*5.093+Side*1.873+K*2.399963;
                 const double U=(K+.51+.416*FMath::Sin(1.27*T))/Groups;

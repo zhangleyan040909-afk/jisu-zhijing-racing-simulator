@@ -9,6 +9,13 @@ foreach ($i in 0..8) {
     $cue=Get-Item -LiteralPath "$Archive\Shanghai\Builds\radio\$i.wav"
     if ($cue.Length -lt 1024) {throw "Empty radio cue $i in archive"}
 }
+foreach ($i in 0..17) {
+    $clip=Get-Item -LiteralPath "$Archive\Shanghai\Content\Radio\$i.wav"
+    if ($clip.Length -lt 1024 -or $clip.Length -gt 3MB -or
+        (Get-FileHash -LiteralPath $clip.FullName).Hash -ne (Get-FileHash -LiteralPath "$root\Content\Radio\$i.wav").Hash) {
+        throw "Invalid runtime radio clip $i"
+    }
+}
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $check=Join-Path $root ".local\ship-checks\$stamp"
 New-Item -ItemType Directory -Path $check -Force | Out-Null
@@ -34,6 +41,7 @@ if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
 if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 69){throw "Bad telemetry data"}
 $prev=-1.
+$loaded=@{}; $working=$false
 foreach ($row in $data) {
     foreach ($field in 'fl_slip','fr_slip','rl_slip','rr_slip','floor_contact','diff_nm','rear_delta_rad_s') {
         if($row.$field -notmatch '^-?\d+\.\d{4}$'){throw "Missing or non-finite $field in telemetry"}
@@ -63,12 +71,16 @@ foreach ($row in $data) {
             $key=$tyre+'_'+$field
             if($row.$key -notmatch '^\d+\.\d{5}$') {throw "Invalid tyre channel $key"}
         }
+        if ([double]$row.($tyre+'_limit_n') -gt 10) { $loaded[$tyre]=$true }
+        if ([double]$row.($tyre+'_usage') -gt 0 -and [double]$row.($tyre+'_scrub_w') -gt 0) { $working=$true }
         if ([double]$row.($tyre+'_usage') -gt 1.00001 -or [double]$row.($tyre+'_road_grip') -le 0) {
             throw "Contact outside friction circle $tyre"
         }
     }
     $prev=[double]$row.world_s
 }
+if ($loaded.Count -ne 4 -or !$working) { throw "Wheel capacity, force and work were never observed" }
+Write-Host "Verified all 18 UE radio clips, 69 channels and four loaded contact patches"
 Write-Host "$Width x $Height. Win64 Shipping, $([IO.Path]::GetFileName($binary)), exit 0, telemetry rows $($data.Count)"
 Write-Host "Report $report"
 Get-Content -LiteralPath $report
