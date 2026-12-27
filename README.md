@@ -2,7 +2,11 @@
 
 《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
 
-**UE v7.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v7.0.1** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.1) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+
+**[沉浸视野 · 7.0.1 实机截图](Docs/Immersive.md)**　[离线图集](Docs/Immersive.html) · [驾驶手册](Docs/FirstDrive.md) · [集成审查 #17](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/17)
+
+车库按 Tab 选择模式。正赛默认显示名次、圈数和过线圈速差，H 展开四轮遥测与三个计时段。按 Esc 暂停后可用方向键选择继续、设置、重开或回车库。进站按 M 选胎、P 确认或取消、L 切换限速器。驾驶中按 R 回正，暂停时按 R 重开，在设置页按 R 恢复默认值。
 
 **键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 再按 Enter 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。S 制动会随轴荷和抓地逐步调压。F3 进入摄影模式，F4 切换围场、水上会所、主直道和本车，F5 查看左前制动、左后制动和整车，F6 轮换侧箱、主看台外墙、顶棚与前排，F7 近看接地、座舱与维修楼，F9 保存，F3 或 Esc 返回。
 
@@ -12,7 +16,7 @@
 
 [6.0 实机图与验收](Docs/v6.0.md) · [5.0 与 6.0 滑动对照](Docs/Compare60.html) · [底盘遥测](Docs/PlatformLab.html) · [看台复核](Docs/Tribune.md) · [5.0 记录](Docs/v5.0.md) · [三车分屏对照](Docs/Scale.html) · [车库今昔对照](Docs/FirstLight.html) · [转向和反打数据](Docs/DriveLab.html) · [4.0 赛道和驾驶验收](Docs/v4.0.md) · [3.0 三车实机画面和短按前后对比](Docs/v3.0.md) · [2.0 验收](Docs/v2.0.md) · [开场与发行提案](Docs/Opening/README.md) · [版本、空间管理与恢复](Docs/Releases.md) · [驾驶手册](Docs/FirstDrive.md)
 
-[4.1 晨印片头与切线赛事界面](Docs/v4.1.md)　首次完整观看后，下次改为短版。车库按 **Tab** 或手柄 **Y** 展开驾驶模式和按键。片头播放至车库后，默认选择 **6 序章 · 第一圈**。按 Enter 上车，等工程师呼叫后按 **T** 回答，W 起步。空格跳过当前片段，G 回车库，车库按 0 重播片头。也可以直接选 1 到 5 进入原有驾驶模式。
+[4.1 晨印片头与切线赛事界面](Docs/v4.1.md)　首次完整观看后，下次改为短版。车库按 **Tab** 或手柄 **Y** 展开驾驶模式。片头播放至车库后，默认选择 **6 序章 · 第一圈**。按 Enter 上车，等工程师呼叫后按 **T** 回答，W 起步。空格跳过当前片段，G 回车库，车库按 0 重播片头。也可以直接选 1 到 5 进入原有驾驶模式。
 
 在车库用 A / D 在红牛 RB20、梅赛德斯 W15 和法拉利 SF-24 之间切换，B 查看白模，Q / E 环绕。外形参考 2024 年发布车，调校为游戏模拟值。按 **4** 参加排位和三圈正赛，按 **5** 直接从末位发车，Enter 确认。1、2、3 分别为计时圈、后直道和换胎练习。W 加速，S 制动，A / D 转向，C 切换座舱，F 开关镜头惯性，H 开关遥测，G 返回车库。F2 打开设置。按 M 在软、中、硬、半雨和全雨胎间选择，P 请求或取消进站，L 开关限速。更多操作见 [中文驾驶手册](Docs/FirstDrive.md)。
 
