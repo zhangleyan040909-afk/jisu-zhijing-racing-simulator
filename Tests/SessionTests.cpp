@@ -35,12 +35,22 @@ void splits() {
     check(near(state.sector[2], 2452 / speed), "interpolate S3");
     check(near(state.lastLap, 5451 / speed) && near(state.bestLap, state.lastLap), "lap time");
     check(near(state.clock, state.lapTime + state.lastLap), "carry sub-tick remainder");
+    check(!state.hasLapDelta, "first lap has no prior best");
     const double best = state.bestLap;
     drive(state, 1, 1700, 90);
     state.step(1700, -8.1, 0);
     drive(state, 1700, 5451, 90);
     check(state.lastLap < best && !state.lastValid && state.valid, "invalid fast lap");
-    check(state.bestLap == best, "best ignores invalid lap");
+    check(state.bestLap == best && !state.hasLapDelta, "invalid laps do not supply a comparison");
+    drive(state, 0, 5451, 90);
+    check(state.hasLapDelta && state.lapDelta < 0 && near(state.lapDelta, state.lastLap - best),
+          "compare against best before improvement");
+    const double improved = state.bestLap;
+    drive(state, 0, 5451, 60);
+    check(state.hasLapDelta && state.lapDelta > 0 && near(state.lapDelta, state.lastLap - improved),
+          "compare slower lap against new best");
+    drive(state, 0, 5451, 60, -9);
+    check(!state.hasLapDelta && !state.lapDelta, "invalid lap clears stale delta");
 }
 
 void integrity() {

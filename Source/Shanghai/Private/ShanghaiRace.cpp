@@ -616,6 +616,26 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             || Press(EKeys::Gamepad_FaceButton_Right) || Press(EKeys::LeftMouseButton));
         return;
     }
+    if(!bGarage && (Press(EKeys::Escape)||Press(EKeys::Gamepad_Special_Right))) {
+        bHolding=!bHolding;
+        PauseChoice=0;
+        ReleaseControls();
+        return;
+    }
+    if(bHolding) {
+        const int32 Prev=Press(EKeys::Up)||Press(EKeys::Gamepad_DPad_Up);
+        const int32 Next=Press(EKeys::Down)||Press(EKeys::Gamepad_DPad_Down);
+        PauseChoice=(PauseChoice+4+Next-Prev)%4;
+        if(Press(EKeys::Gamepad_FaceButton_Right)) bHolding=false;
+        else if(Press(EKeys::R) || (Accept && PauseChoice==2)) {
+            if(Practice==5){ Garage(false); Practice=5; BeginBoarding(); }
+            else StartDrive(Practice);
+        }
+        else if(Accept && PauseChoice==3) Garage(false);
+        else if(Accept && PauseChoice==1) bSettings=true;
+        else if(Accept) bHolding=false;
+        return;
+    }
     int32 ChosenMode = INDEX_NONE;
     if (PC->WasInputKeyJustPressed(EKeys::One)) ChosenMode = 0;
     if (PC->WasInputKeyJustPressed(EKeys::Two)) ChosenMode = 1;
@@ -629,10 +649,10 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         if(bModeList && (Press(EKeys::Escape)||Press(EKeys::Gamepad_FaceButton_Right))) { bModeList=false; return; }
         if (Press(EKeys::Escape)) { UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return; }
         if (Press(EKeys::B)||Press(EKeys::Gamepad_FaceButton_Left)) ShowClay(!bClay);
-        if (Press(EKeys::Gamepad_DPad_Up)) Practice=(Practice+5)%6;
-        if (Press(EKeys::Gamepad_DPad_Down)) Practice=(Practice+1)%6;
+        if (Press(EKeys::Gamepad_DPad_Up) || (bModeList && Press(EKeys::Up))) Practice=(Practice+5)%6;
+        if (Press(EKeys::Gamepad_DPad_Down) || (bModeList && Press(EKeys::Down))) Practice=(Practice+1)%6;
         const int32 Orbit = int32(PC->IsInputKeyDown(EKeys::E)) - int32(PC->IsInputKeyDown(EKeys::Q));
-        const int32 Lift = int32(PC->IsInputKeyDown(EKeys::Up)) - int32(PC->IsInputKeyDown(EKeys::Down));
+        const int32 Lift = bModeList ? 0 : int32(PC->IsInputKeyDown(EKeys::Up)) - int32(PC->IsInputKeyDown(EKeys::Down));
         const int32 Scroll=int32(Press(EKeys::MouseScrollUp))-int32(Press(EKeys::MouseScrollDown));
         if (Orbit || Lift || Scroll)
         {
@@ -659,13 +679,6 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     }
     if (ChosenMode==5) {Garage(false);Practice=5;BeginBoarding();return;}
     if (ChosenMode != INDEX_NONE) StartDrive(ChosenMode);
-    if (Press(EKeys::Escape)||Press(EKeys::Gamepad_Special_Right))
-    {
-        bHolding=!bHolding;
-        ReleaseControls();
-        // Paused frames stop feeding the short PCM queue. Preserve the current radio exchange.
-    }
-    if (bHolding) return;
     if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
     if (Press(EKeys::F)) { bFixedView=!bFixedView; Motion=bFixedView?0:1; AdjustCamera(); }
     const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
@@ -693,7 +706,8 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         AdjustCamera();
     }
     if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
-    if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(true); WheelMenu=3.5f;}
+    if (Drive.run.servicing()) WheelMenu=0.f;
+    else if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(true); WheelMenu=3.5f;}
     if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
     if (Press(EKeys::K)) Race.deploySafety();
     if (Press(EKeys::N))

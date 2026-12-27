@@ -14,6 +14,7 @@ struct Drive {
     Prologue prologue;
     Projection road{};
     DriverInput input{};
+    double brakeDemand=0.; // Before vehicle conditioning and immobilisation in the box.
     double remainder=0, spin=0;
     double kerbSound=0, looseSound=0;
     int paint=0;
@@ -75,6 +76,7 @@ struct Drive {
         car.speed=speed;
         road=track.project(car.x,car.y);
         input={};
+        brakeDemand=0.;
         clearHold();
         remainder=0;
         kerbSound=looseSound=0;
@@ -321,6 +323,7 @@ private:
 public:
     void tick(DriverInput demand) {
         if(prologue.waiting())return;
+        brakeDemand=std::clamp(demand.brake,0.,1.);
         const bool moving=running || demand.throttle>.01;
         const auto patches=moving && !run.servicing() ? contactAt(track,car,wetness) : Contact{};
         conditionInput(demand,patches.forces);

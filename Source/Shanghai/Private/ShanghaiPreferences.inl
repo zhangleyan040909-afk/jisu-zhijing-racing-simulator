@@ -56,6 +56,16 @@ bool AShanghaiCar::SettingsInput(APlayerController* PC)
         bSettings=false;
         return true;
     }
+    if(Hit(EKeys::R)) {
+        Drive.keyResponse=1;
+        SessionLight=0;
+        Quality=1;
+        CockpitFov=94;
+        Motion=Hands=1;
+        EngineLevel=RadioLevel=10;
+        AmbientLevel=9;
+        return true;
+    }
     const int32 Up=int32(Hit(EKeys::Up)||Hit(EKeys::Gamepad_DPad_Up));
     const int32 Down=int32(Hit(EKeys::Down)||Hit(EKeys::Gamepad_DPad_Down));
     SettingRow=(SettingRow+9+Down-Up)%9;

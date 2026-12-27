@@ -2,6 +2,12 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 7.0.1 · 沉浸视野
+
+[实机画面与验收](Docs/Immersive.md) · [集成审查 #17](../../pull/17) · [发行包](../../releases/tag/v7.0.1) · [驾驶手册](Docs/FirstDrive.md)
+
+选定的 B 版界面通过车库、驾驶、暂停设置三个工作分支接入 UE。集成分支负责圈速差、停车策略、换胎和操作。复核后修正自动驻车期间的制动显示、实时超速告警及放行后误弹的选胎菜单。
+
 ## 7.0.0 · 轮胎接地、Blender 车身与主直道
 
 [验收记录](Docs/v7.0.md) · [集成审查 #16](../../pull/16) · [发行包](../../releases/tag/v7.0.0) · [新旧实机](Docs/Compare70.html) · [轮胎试验台](Docs/TyreLab.html) · [三车影棚](Docs/CarStudio.md) · [场馆结构](Docs/Venue70.md)

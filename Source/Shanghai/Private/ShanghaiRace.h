@@ -163,6 +163,7 @@ private:
     double WetTarget = 0.;
     FString TelemetryFile;
     bool bHolding = false;
+    int32 PauseChoice = 0;
     bool bTelemetry = false;
     uint64 FeedbackHandle = 0;
     shsim::RaceControl Race;
@@ -226,4 +227,5 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> TopFade;
     UPROPERTY(Transient) TObjectPtr<UFont> Han;
     UPROPERTY(Transient) TObjectPtr<UFont> Latin;
+    UPROPERTY(Transient) TObjectPtr<UFont> Digits;
 };

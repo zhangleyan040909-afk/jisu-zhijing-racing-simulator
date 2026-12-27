@@ -41,6 +41,18 @@ void AShanghaiCar::CaptureDrive()
         if(RaceFrame==184) Race.toggleWeather();
         if(RaceFrame==315) Race.deploySafety();
         if(RaceFrame==355) bTelemetry=true;
+        // Render the live pause menu after the timed window and Rain shot.
+        // Stay on this simulation step until the screenshot request clears.
+        if(RaceFrame==470)
+        {
+            if(!bHolding)
+            {
+                bHolding=true;
+                Shot(TEXT("PauseMenu"));
+                return;
+            }
+            bHolding=false;
+        }
         RunSession(1./30.,{RaceFrame<300?1.:.18,0.,0.},true,false);
         if(RaceFrame==155) Shot(TEXT("Grid"));
         if(RaceFrame==242) Shot(TEXT("Field"));
@@ -317,8 +329,14 @@ void AShanghaiCar::CaptureDrive()
         return;
     }
     if (CaptureFrame==48) Shot(TEXT("Garage"));
+    if (CaptureFrame==49)
+    {
+        bModeList=true;
+        Shot(TEXT("ModeList"));
+    }
     if (CaptureFrame==50)
     {
+        bModeList=false;
         OrbitAngle = 132.;
         SelectSetup(1);
     }

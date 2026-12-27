@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>急速之境 · 沉浸视野　7.0.1 实机图集</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#0d0f12;color:#f7f5ed;font:16px/1.6 'Segoe UI','Microsoft YaHei',sans-serif}
+body{margin:0}main{width:min(94vw,1280px,max(820px,calc((100vh - 230px)*1.78)));margin:3vh auto}
+header,footer,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(20px,2.3vw,29px);margin:0 0 0 4px;font-weight:700}
+h1::before{content:'';display:inline-block;width:7px;height:.83em;background:#ed3025;transform:skew(-18deg);margin-right:.62em}
+small,output{margin-left:auto;font:600 14px/1.5 Consolas,monospace;color:#bdc5cc}
+nav{gap:0;margin-top:17px;border-top:1px solid #373a3e}
+a{color:inherit;text-decoration:none}nav a{flex:1;padding:11px 7px 9px;color:#c1c4c8;border-bottom:3px solid transparent;text-align:center;white-space:nowrap;font-size:15px}
+nav a:hover{color:white;background:#181a1e}nav a[aria-current]{background:#26292d;color:white;border-color:#ed3025;font-weight:700}
+a:focus-visible{outline:2px solid white;outline-offset:-3px}
+figure{margin:0}img{width:100%;display:block;aspect-ratio:16/9}figcaption{padding:12px 0;color:#e4e6e9;min-height:4.8em}
+footer{color:#a9b1bb;border-top:1px solid #373a3e;padding-top:11px;font-size:14px}
+footer a{color:#faf7f0;margin-left:auto;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:760px){nav a{flex-basis:33.3%;font-size:14px;padding:7px}small{font-size:12px}figcaption{font-size:14px}footer{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>急速之境　/　沉浸视野</h1><small>SHANGHAI　7.0.1</small></header>
+<nav aria-label="实机画面">
+<a href="#Weekend" data-note="A / D 换车，Q / E 环绕，B 查看白模。按数字 5 选择快速正赛，回车出发。">车库选车</a>
+<a href="#Field" data-note="正赛左上显示名次和圈数。右上在过线后显示相对此前最快圈的差值，缺少可比成绩时显示短横线。按 C 切到座舱。">驾驶视野</a>
+<a href="#PauseMenu" data-note="按 Esc 暂停。上下选择，回车确认。按 R 重开当前模式，按 G 返回车库。">暂停</a>
+<a href="#Preferences" data-note="按 F2 打开。第一项用左右键切换转向响应，红线表示当前选择。R 恢复九项默认值，Enter 或 Esc 保存并返回。">驾驶设置</a>
+<a href="#WetTyres" data-note="按 M 轮换五种胎，P 预约或取消。左上是正在使用的轮胎，浅色行是下一套轮胎。预约后仍可更改。">进站策略</a>
+<a href="#Service" data-note="按 L 开启 80 km/h 限速，驶到车位停稳。技师开始作业后锁定选胎。右下显示实际制动输入，倒计时来自换胎进度。">停车换胎</a>
+<a href="#ModeList" data-note="按 Tab 展开。上下选择，回车开始。1 到 6 可直接选择，Esc 收起。">驾驶模式</a>
+<a href="#Rain" data-note="按 H 查看各轮胎温、刹车盘温度、胎压、磨损、滑移率和路面抓地倍率。下方为三个计时段和车手位置。">四轮遥测</a>
+<a href="#CockpitData" data-note="切入驾驶舱后，直接从方向盘读取车速和挡位。选择轮胎时左侧优先显示策略。">驾驶舱</a>
+</nav>
+<figure>
+<a id="original" href="Images/B701-Weekend.png"><img src="Images/B701-Weekend.png" width="1280" height="720" style="height:auto" alt="车库选车"></a>
+<figcaption aria-live="polite"></figcaption>
+</figure>
+<footer><span>UE 5.9 实机截帧　/　左右键切换，点击画面查看原图</span><a href="FirstDrive.md">驾驶手册</a><output></output></footer>
+</main>
+<script>
+const links=Array.from(document.querySelectorAll('nav a'));
+function current(){return Math.max(0,links.findIndex(a=>a.hash===location.hash))}
+function render(){
+  const i=current(), link=links[i], img=document.querySelector('img');
+  links.forEach((a,k)=>{if(i===k)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  img.alt=link.textContent;
+  img.src=document.getElementById('original').href='Images/B701-'+link.hash.slice(1)+'.png';
+  document.querySelector('figcaption').textContent=link.dataset.note;
+  document.querySelector('output').textContent=String(i+1).padStart(2,'0')+' / 09';
+}
+addEventListener('hashchange',render);
+addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();
+  const next=links[(current()+links.length+(e.key==='ArrowLeft'?-1:1))%links.length];
+  if(links.includes(document.activeElement))next.focus();
+  location.hash=next.hash;
+});
+render();
+</script>
+</body>
+</html>
