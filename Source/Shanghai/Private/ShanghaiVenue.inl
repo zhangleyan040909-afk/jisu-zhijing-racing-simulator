@@ -26,6 +26,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     ShanghaiGalleries::Detail(Circuit,Aluminium,Navy,Cherry,Pearl,Crystal,Amber);
     const FVector Up = FVector::UpVector;
     FSurface Supporters, Tee, Face, Cap, Jeans, Binding, Sunglasses;
+    FSurface Locks, Lips, Ivory;
+    ShanghaiSpectators::FPortrait Portrait{Locks,Lips,Ivory};
     // Distant rows share the facade batches. A staggered row has empty
     // seats, contrasting shirts, faces and team caps visible from the track.
     auto Crowd = [&](FVector Seat, FVector Along, FVector Forward, int32 Count, int32 Seed, bool bNear=false)
@@ -56,9 +58,13 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             {
                 // One vertex-coloured section for the front rows and pit balcony.
                 if((Count==19 && (Seat.Z<2.7 || (Seat.Z<4.9 && Seat.X> -55. && Seat.X<14.))) || Count==12){
-                    ShanghaiSpectators::Person(Tee,Face,Cap,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,true);
+                    // The rail beside the starting grid is accessible from
+                    // the gallery camera. Limit finger and facial loops to it.
+                    const bool Close=Count==19 && Seat.Z<2.7 && Seat.X>=-42. && Seat.X<-10.;
+                    ShanghaiSpectators::Person(Tee,Face,Cap,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,
+                        true,Close?&Portrait:nullptr,&Sunglasses);
                     ShanghaiSpectators::Fan(Tee,Face,Jeans,Binding,Sunglasses,
-                        Root,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
+                        Root,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,Close);
                     const FLinearColor Cloth[]={{.022f,.029f,.063f,.86f},{.017f,.226f,.193f,.81f},
                         {.21f,.241f,.30f,.76f},{.47f,.023f,.018f,.78f},{.066f,.132f,.216f,.82f},
                         {.64f,.228f,.025f,.8f},{.031f,.038f,.049f,.91f},{.62f,.586f,.54f,.79f}};
@@ -68,6 +74,11 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     Supporters.Dress(Tee,Waist,Style,Cloth[Style%8]);
                     Supporters.Dress(Face,Waist,Style,Skin[Style%5]);
                     Supporters.Dress(Cap,Waist,Style,Style%5<2?Hair[Style%3]:Cloth[(Style/3)%8]);
+                    if(Close){
+                        Supporters.Dress(Locks,Waist,Style,Hair[(Style/5)%3]);
+                        Supporters.Dress(Lips,Waist,Style,{.184f,.048f,.035f,.62f});
+                        Supporters.Dress(Ivory,Waist,Style,{.649f,.655f,.63f,.56f});
+                    }
                     Supporters.Dress(Jeans,Waist,Style,{.018f,.026f,.043f,.88f});
                     Supporters.Dress(Binding,Waist,Style,Cloth[Style%3==0?5:7]);
                     Supporters.Dress(Sunglasses,Waist,Style,{.012f,.021f,.026f,.185f});

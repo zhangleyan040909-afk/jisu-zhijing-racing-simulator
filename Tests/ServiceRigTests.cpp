@@ -72,9 +72,11 @@ namespace ShanghaiMesh {
 void check(bool ok,int frame,int section,const char* message){
     if(!ok){std::fprintf(stderr,"Crew pose %d section %d: %s\n",frame,section,message);std::exit(1);}
 }
+#include "PortraitChecks.inl"
 }
 
 int main(){
+    CheckPortraits();
     using namespace ShanghaiService;
     std::array<std::vector<int>,NumParts> topology;
     int total=0,faces=0;
