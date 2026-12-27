@@ -128,29 +128,6 @@ struct WheelState {
         return driveScale;
     }
 
-    // Quarter-car spring and damper. The chassis is excited by load transfer
-    // and by kerb height relative to the smooth road. Limit the rate seen by
-    // the damper to represent tyre compliance on abrupt edges.
-    void suspend(double staticLoad, double targetLoad, double bump, double mass,
-                 double spring, double damper, double dt, double antiRoll=0.) {
-        const double rise = bump - lastBump;
-        lastBump = bump;
-        compression += rise;
-        const double rate = bodyRate + std::clamp(rise / dt, -0.85, 0.85);
-        // A short progressive bump rubber starts before the hard travel stop.
-        const double stop=(std::max)(0.,compression-.032);
-        const double reaction = staticLoad + spring * (compression+66.*stop*stop) + damper * rate + antiRoll;
-        bodyRate += (targetLoad - reaction) * dt / mass;
-        compression += bodyRate * dt;
-        // Mechanical bump and droop stops.
-        if (compression > .042 || compression < -.023) {
-            compression = std::clamp(compression, -.023, .042);
-            bodyRate = 0;
-        }
-        load = (std::max)(0., reaction);
-        slipAngle = slip = brakeLock = longitudinalForce = lateralForce = aligningMoment = 0;
-    }
-
     // Ratio and lateral demand are measured relative to the same tyre
     // budget. Join the linear and capped responses with matching slopes.
     static double forceScale(double ratio, double lateralDemand) {
