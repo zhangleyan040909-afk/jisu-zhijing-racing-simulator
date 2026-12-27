@@ -59,10 +59,18 @@ namespace ShanghaiSpectators
             const FVector Axis=(B-A).GetSafeNormal();
             const FVector U=FVector::CrossProduct(Axis,FMath::Abs(Axis.Z)>.81?Front:Z).GetSafeNormal();
             const FVector V=FVector::CrossProduct(Axis,U);
-            const FVector Section[]={U,V,-U,-V};
-            for(int32 J=0;J<4;++J){
-                const FVector L=Section[J],R=Section[(J+1)%4];
-                Fabric.Quad(A+L*R0,A+R*R0,B+R*R1,B+L*R1,L+R);
+            const int32 Base=Fabric.Positions.Num();
+            const double Taper=(R0-R1)/(B-A).Size();
+            for(int32 J=0;J<6;++J){
+                const double T=J*UE_DOUBLE_PI/3.;
+                const FVector Radial=U*FMath::Cos(T)+V*FMath::Sin(T);
+                const FVector Normal=(Radial+Axis*Taper).GetSafeNormal();
+                Fabric.Positions.Add((A+Radial*R0)*100.);
+                Fabric.Positions.Add((B+Radial*R1)*100.);
+                Fabric.Normals.Add(Normal);
+                Fabric.Normals.Add(Normal);
+                const int32 I=Base+J*2,K=Base+((J+1)%6)*2;
+                Fabric.Indices.Append({I,I+1,K+1,I,K+1,K});
             }
         };
         const double Angle=(Style%13-6)*.135;
@@ -80,6 +88,10 @@ namespace ShanghaiSpectators
             const FVector Outer=Brow+Look*.054+Side*.093-Z*.019;
             FSurface& Lens=Style%4==0?Shades:Trousers;
             Lens.Quad(Inner,Outer,Outer-Z*.037,Inner-Z*.043,Look+Side*.3);
+            const FVector Temple=Outer-Side*.005;
+            const FVector Ear=Brow+Side*.089-Look*.008-Z*.027;
+            Lens.Quad(Temple,Temple-Z*.014,Ear-Z*.012,Ear,Side);
+            Skin.Quad(Ear+Look*.013,Ear-Look*.014,Ear-Look*.014-Z*.052,Ear+Look*.018-Z*.049,Side);
             Skin.Quad(Bridge,Bridge-Z*.017,Chin+Side*.024,Nose+Side*.016,Look+Side*.5);
             const FVector Arm=Half*S;
             const FVector Joint=Shoulder+Arm*.87-Front*.065;
@@ -109,6 +121,8 @@ namespace ShanghaiSpectators
             Trim.Quad(Foot-Right*.065,Foot+Right*.065,Toe+Right*.057-Z*.045,Toe-Right*.057-Z*.045,Z);
             Trim.Quad(Toe-Right*.057,Toe+Right*.057,Toe+Right*.057-Z*.057,Toe-Right*.057-Z*.057,Front);
         }
+        const FVector Lip=Jaw+Look*.096+Z*.029;
+        Trousers.Quad(Lip-Lateral*.026,Lip+Lateral*.026,Lip+Lateral*.017-Z*.005,Lip-Lateral*.017-Z*.005,Look);
         if(bPhone){
             const FVector C=Neck+Front*.312+Z*.123,R=Right*.081,H=Z*.043;
             Trousers.Quad(C-R-H,C+R-H,C+R+H,C-R+H,Front);

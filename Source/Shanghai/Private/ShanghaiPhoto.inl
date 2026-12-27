@@ -50,7 +50,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
             {{-169.,-5.,21.},{-21.,1.4,8.},72.},
             {{35.,-102.,24.},{-15.,-53.,14.},73.},
             {{-72.,7.,6.},{-14.,-27.,22.},79.},
-            {{-33.,-13.7,3.45},{-30.,-16.5,3.52},66.}
+            {{-36.,-13.65,3.26},{-29.,-15.98,2.95},55.}
         };
         const FLocation& Place=Sites[PhotoSite-1];
         const FVector Ray=Place.Eye-Place.Focus;
