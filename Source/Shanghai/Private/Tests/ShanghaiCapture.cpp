@@ -1,4 +1,5 @@
 #include "ShanghaiRace.h"
+#include "Sim/ControlLine.h"
 #include "Camera/CameraComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Misc/FileHelper.h"
@@ -33,6 +34,7 @@ void AShanghaiCar::CaptureDrive()
         IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
         FScreenshotRequest::RequestScreenshot(File, false, false);
     };
+#include "ShanghaiStraightReview.inl"
 #include "ShanghaiFlexReview.inl"
 #include "ShanghaiContactReview.inl"
 #include "ShanghaiGroundReview.inl"
