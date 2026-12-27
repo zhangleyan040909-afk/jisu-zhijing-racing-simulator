@@ -14,6 +14,10 @@ inline constexpr Band sidewall[]={
     {.242,.00274}, {.240,.00420}, {.235,.0085}, {.231,.011}
 };
 
+// Last land on the flexible shoulder. Its edge and the rigid lower
+// sidewall share one radius at all wheel angles.
+inline constexpr int flexibleBands=3;
+
 inline constexpr double pi=3.14159265358979323846;
 struct Point { double x, y, z; };
 struct Vent {
