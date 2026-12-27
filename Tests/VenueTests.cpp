@@ -437,6 +437,23 @@ int main(){
         }
     }
     require(groundCorners>=97*97 && groundTriangles==96*96*2,"incomplete distant ground");
+    int ribsLeft=0,ribsRight=0;
+    for(const auto& rib:layers.Shoulders){
+        require((rib.Layer==&white || rib.Layer==&red) && rib.First>=0 &&
+                rib.First+3<rib.Layer->Positions.Num(),"kerb material and vertex range");
+        require((rib.Side==1 || rib.Side==-1) && rib.S%3+rib.Step<=3 &&
+                rib.Rib>=0 && rib.Rib<4,"kerb metadata");
+        for(int k=0;k<4;++k){
+            const auto v=rib.Layer->Positions[rib.First+k]*.01;
+            const int station=rib.S+(k>=2?rib.Step:0);
+            const int edge=rib.Rib+(k==1 || k==2?1:0);
+            const double d=rib.Side*(shsim::surfaceAt(station).halfWidth+.275*edge);
+            require((At(circuit.at(station),d,0.)-v).Size()<1.e-6,"kerb colour floats over surface");
+        }
+        (rib.Side<0?ribsLeft:ribsRight)++;
+    }
+    require(ribsLeft>1200 && ribsRight>1200,"painted kerb coverage");
+    std::printf("Kerb shading: %d left, %d right, four corners checked per quad\n",ribsLeft,ribsRight);
     const int priorScuff=layers.Scuff.Positions.Num();
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
     require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or tyre scuffs");
