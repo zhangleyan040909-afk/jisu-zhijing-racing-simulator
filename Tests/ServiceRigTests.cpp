@@ -78,6 +78,21 @@ void check(bool ok,int frame,int section,const char* message){
 int main(){
     CheckPortraits();
     using namespace ShanghaiService;
+    // With the worker facing X, the two boot soles are either side of
+    // Y=0. A stride must lift only the free boot, never the support foot.
+    for(int step=-1;step<=1;++step){
+        FSurface worker[NumParts];
+        Mechanic(worker,{0,0,0},{.71,0,.6},.9,.95,.207,false,.6,step);
+        double ground[2]={200.,200.};
+        for(const FVector& v:worker[Carbon].Positions){
+            const int side=v.Y>0.?1:0;
+            ground[side]=std::min(ground[side],v.Z);
+        }
+        for(int side=0;side<2;++side){
+            const bool raised=(side*2-1)==step;
+            check(std::abs(ground[side]-(raised?7.6:.2))<.1,step,Carbon,"boot contact");
+        }
+    }
     std::array<std::vector<int>,NumParts> topology;
     int total=0,faces=0;
     for(int frame=0;frame<=75;++frame){

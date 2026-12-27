@@ -17,6 +17,9 @@ namespace ShanghaiService
     {
         double T, Width, Depth;
         EPart Material; // from this station to the following station
+        // Bias tilts a crease across a limb. Ripple deforms its contour,
+        // including the adjacent normal derivatives, in metres.
+        double Bias=0.,Ripple=0.;
     };
 
     template<int Steps=10,int Count>
@@ -45,9 +48,25 @@ namespace ShanghaiService
                 const FVector Centre=FMath::Lerp(A,B,Ring.T);
                 for(int32 I=0;I<Steps;++I){
                     const double X=C[I]*Ring.Depth,Y=S[I]*Ring.Width;
-                    const double D=(X*C[I]*(Lo.Width-Hi.Width)+Y*S[I]*(Lo.Depth-Hi.Depth))/Dist;
-                    Mesh.Positions.Add((Centre+U*(C[I]*Ring.Width)+V*(S[I]*Ring.Depth))*100.);
-                    Mesh.Normals.Add((U*X+V*Y+Axis*D).GetSafeNormal(1.e-24));
+                    if(Ring.Bias!=0. || Ring.Ripple!=0. || Lo.Ripple!=0. || Hi.Ripple!=0.){
+                        // Three shallow longitudinal folds crossing a diagonal
+                        // compression seam. Keep duplicated material edges welded.
+                        const double C3=C[I]*(4.*C[I]*C[I]-3.),S3=S[I]*(3.-4.*S[I]*S[I]);
+                        const double Ripple=Ring.Ripple*S3,Delta=3.*Ring.Ripple*C3;
+                        const FVector P=Centre+U*(C[I]*(Ring.Width+Ripple))+V*(S[I]*(Ring.Depth+Ripple))
+                            +Axis*(Ring.Bias*C[I]);
+                        const FVector Circ=U*(-S[I]*(Ring.Width+Ripple)+C[I]*Delta)
+                            +V*(C[I]*(Ring.Depth+Ripple)+S[I]*Delta)-Axis*(Ring.Bias*S[I]);
+                        const double Change=(Hi.Ripple-Lo.Ripple)*S3;
+                        const FVector Along=Axis*(Dist+(Hi.Bias-Lo.Bias)*C[I])
+                            +U*(C[I]*(Hi.Width-Lo.Width+Change))+V*(S[I]*(Hi.Depth-Lo.Depth+Change));
+                        Mesh.Positions.Add(P*100.);
+                        Mesh.Normals.Add(FVector::CrossProduct(Circ,Along).GetSafeNormal(1.e-24));
+                    }else{
+                        const double D=(X*C[I]*(Lo.Width-Hi.Width)+Y*S[I]*(Lo.Depth-Hi.Depth))/Dist;
+                        Mesh.Positions.Add((Centre+U*(C[I]*Ring.Width)+V*(S[I]*Ring.Depth))*100.);
+                        Mesh.Normals.Add((U*X+V*Y+Axis*D).GetSafeNormal(1.e-24));
+                    }
                 }
             }
             for(int32 I=0;I<Steps;++I){
@@ -116,6 +135,24 @@ namespace ShanghaiService
             Profile(Part,Ear-Across*(.012*Sign),Ear+Across*(.028*Sign),Crown,Headset);
             const FVector Pivot=Head+Across*(.136*Sign)+Eye*.053;
             Sleeve(Part[Metal],Pivot-Across*(.009*Sign),Pivot+Across*(.005*Sign),.013,.004);
+            // Recessed paired intakes above the visor, a wraparound lower
+            // grille and an air deflector that stands proud of the shell.
+            const FVector Out=Across*Sign;
+            const FVector Vent=Head+Eye*.143+Crown*.061+Out*.027;
+            Part[Carbon].Quad(Vent,Vent+Out*.031-Eye*.013,Vent+Out*.029+Crown*.013-Eye*.017,
+                Vent+Crown*.014-Eye*.006,Eye+Crown);
+            Part[Metal].Quad(Vent,Vent+Out*.031-Eye*.013,Vent+Out*.033-Eye*.009-Crown*.003,
+                Vent+Eye*.003-Crown*.003,Eye);
+            for(int32 I=0;I<3;++I){
+                const FVector P=Head+Eye*(.164-.005*I)+Out*.009-Crown*(.078+.01*I);
+                Part[Carbon].Quad(P,P+Out*.054-Eye*.015,P+Out*.051-Eye*.017-Crown*.006,
+                    P-Eye*.003-Crown*.006,Eye);
+            }
+            const FVector Spoiler=Head-Eye*.121+Crown*.096;
+            Part[Carbon].Quad(Spoiler,Spoiler+Out*.077+Eye*.031,Spoiler+Out*.073+Eye*.015-Crown*.011,
+                Spoiler-Eye*.021-Crown*.011,Crown);
+            Part[Band].Quad(Spoiler-Eye*.021-Crown*.011,Spoiler+Out*.073+Eye*.015-Crown*.011,
+                Spoiler+Out*.073+Eye*.021-Crown*.022,Spoiler-Eye*.015-Crown*.022,-Eye);
         }
         // Rear exhaust fin and a reflective rectangle facing the jack camera.
         const FVector Back=Head-Eye*.158;
@@ -131,25 +168,32 @@ namespace ShanghaiService
     // The worker faces the tool. Knees follow planted feet and elbows follow
     // the gripped part, independently of the wheel transfer or jack height.
     void Mechanic(FSurface* Part, FVector Feet, FVector Grip, double Crouch,
-                  double Reach, double HandGap, bool bJack)
+                  double Reach, double HandGap, bool bJack, double Load, double Step)
     {
         const FVector Up=FVector::UpVector;
         const FVector Forward=FVector(Grip.X-Feet.X,Grip.Y-Feet.Y,0).GetSafeNormal();
         const FVector Across(-Forward.Y,Forward.X,0);
-        const double Lead=Feet.Y<0.?-1.:1.;
-        const FVector Hip=Feet+Up*(.873-.298*Crouch)-Forward*.074+Across*(Lead*.027*Crouch);
-        const FVector Chest=Hip+Up*(.457-.088*Crouch)+Forward*(.108+.21*Reach);
+        const double Lead=(bJack?Feet.X:Feet.Y)<0.?-1.:1.;
+        const double Compression=.62+.38*Crouch;
+        const FVector Hip=Feet+Up*(.873-.298*Crouch-.021*FMath::Abs(Load))
+            -Forward*.074+Across*(Lead*.027*Crouch+.043*Load-.018*Step);
+        const FVector Chest=Hip+Up*(.457-.088*Crouch)+Forward*(.108+.21*Reach)+Across*(.039*Load);
         const FVector Spine=(Chest-Hip).GetSafeNormal();
-        const FVector Front=FVector::CrossProduct(Across,Spine).GetSafeNormal();
+        const FVector Shoulders=Across-Forward*(.22*Load);
+        const FVector Front=FVector::CrossProduct(Shoulders,Spine).GetSafeNormal();
         const FVector Width=FVector::CrossProduct(Spine,Front);
         const FSection Jacket[]={
             {-.21,.062,.066,Carbon},{-.16,.158,.132,Carbon},{-.05,.181,.137,Suit},
             {.06,.172,.132,Carbon},{.15,.165,.116,Band},{.167,.169,.12,Suit},
-            {.214,.177,.139,Suit},{.27,.156,.117,Suit},{.34,.163,.123,Suit},
-            {.42,.151,.12,Suit},{.69,.186,.144,Suit},{.79,.197,.152,Band},
+            {.207,.174,.132,Suit,.007,.003},{.239,.179,.138,Suit,.013,.006},
+            {.264,.16,.117,Suit,.013,.003},{.302,.167,.126,Suit,.008,.005},
+            {.326,.164,.121,Suit,.006,.004},{.356,.169,.129,Suit,.001,.007},
+            {.398,.154,.117,Suit,-.008,.005},{.46,.161,.122,Suit,-.013,.004},
+            {.526,.169,.133,Suit,-.017,.006},{.568,.167,.129,Suit,-.014,.004},
+            {.69,.186,.144,Suit,-.008,.003},{.79,.197,.152,Band},
             {.852,.207,.152,Suit},{.946,.216,.144,Suit},{1.,.207,.128,Carbon},
             {1.094,.112,.098,Band},{1.118,.099,.094,Carbon},{1.24,.081,.079,Carbon}};
-        Profile<16>(Part,Hip,Chest,Width,Jacket);
+        Profile<20>(Part,Hip,Chest,Width,Jacket);
         // Contrasting shoulder yoke, piping and segmented reflective tab.
         for(double Side:{-1.,1.}){
             const FVector Out=Width*Side;
@@ -166,8 +210,11 @@ namespace ShanghaiService
             Part[Ivory].Quad(E-Front*.003-Spine*.016,E+Out*.064-Spine*.016,
                 E+Out*.055-Spine*.038+Front*.001,E-Front*.003-Spine*.038,-Front);
 
-            const FVector Foot=Feet+Across*(Side*.216)+Forward*(Side*.106)+Up*.078;
-            const FVector Leg=Hip+Width*(Side*.097);
+            // Swing only one boot clear of the concrete during a transfer.
+            const double Swing=FMath::Max(0.,Step*Side);
+            const FVector Foot=Feet+Across*(Side*.216)+Forward*(Side*.106+.047*Swing)+Up*(.078+.074*Swing);
+            const FVector Leg=Hip+Across*(Side*.097);
+            const double Drape=Side*Compression;
             const FVector Knee=Joint(Leg,Foot,Forward+Across*(Side*.53),.42);
             const FSection Sole[]={{0.,.055,.022,Carbon},{.092,.068,.046,Carbon},
                 {.311,.073,.068,Carbon},{.67,.069,.045,Lacquer},{.84,.069,.044,Carbon},
@@ -179,12 +226,17 @@ namespace ShanghaiService
                 {.78,.073,.147,Carbon},{1.,.063,.142,Carbon}};
             Profile<12>(Part,Heel,Heel+Up*.028,Across,Tread);
             const FSection Shin[]={{-.042,.06,.057,Carbon},{.14,.071,.066,Band},
-                {.177,.074,.068,Suit},{.24,.082,.081,Suit},{.325,.076,.076,Suit},
-                {.54,.102,.091,Suit},{.76,.093,.092,Carbon},{.96,.098,.093,Carbon},{1.13,.058,.057,Carbon}};
+                {.177,.074,.068,Suit},{.218,.081,.077,Suit,.006*Drape,.004},
+                {.247,.078,.074,Suit,.008*Drape,.005},{.28,.083,.081,Suit,.006*Drape,.004},
+                {.325,.076,.076,Suit,-.003*Drape,.002},{.54,.102,.091,Suit,-.012*Drape,.003},
+                {.684,.098,.093,Suit,-.008*Drape,.005},{.76,.093,.092,Carbon},{.96,.098,.093,Carbon},{1.13,.058,.057,Carbon}};
             Profile(Part,Foot,Knee,Across,Shin);
             const FSection Thigh[]={{-.171,.036,.033,Carbon},{-.116,.09,.081,Carbon},
                 {.056,.103,.093,Carbon},{.144,.104,.105,Suit},{.205,.101,.102,Suit},
-                {.305,.115,.113,Suit},{.71,.119,.127,Suit},{.93,.115,.127,Suit},{1.106,.063,.064,Suit}};
+                {.273,.112,.113,Suit,-.013*Drape,.004},{.305,.108,.109,Suit,-.014*Drape,.003},
+                {.367,.115,.117,Suit,-.009*Drape,.004},{.71,.119,.127,Suit,.011*Drape,.003},
+                {.76,.122,.13,Suit,.014*Drape,.005},{.796,.112,.122,Suit,.011*Drape,.005},
+                {.85,.119,.129,Suit,.005*Drape,.003},{.93,.115,.127,Suit},{1.106,.063,.064,Suit}};
             Profile(Part,Knee,Leg,Across,Thigh);
             const FSection Pad[]={{0.,.056,.046,Carbon},{.34,.081,.066,Carbon},
                 {.64,.081,.066,Lacquer},{.69,.079,.061,Carbon},{1.,.048,.038,Carbon}};
@@ -195,24 +247,37 @@ namespace ShanghaiService
             const FVector Elbow=Joint(Arm,Hand,Across*(Side*.81)-Up*.56,.341);
             const FSection Bicep[]={{-.21,.032,.038,Suit},{-.122,.079,.075,Suit},{.018,.096,.087,Suit},
                 {.16,.089,.086,Band},{.238,.086,.083,Ivory},{.266,.084,.082,Suit},
-                {.472,.08,.08,Suit},{.677,.071,.066,Suit},{.75,.078,.073,Suit},
+                {.472,.08,.08,Suit,.006*Drape,.003},{.604,.076,.071,Suit,.012*Drape,.004},
+                {.641,.08,.075,Suit,.011*Drape,.005},{.677,.071,.066,Suit,.009*Drape,.003},
+                {.75,.078,.073,Suit,.004*Drape,.005},
                 {.823,.069,.061,Carbon},{1.,.063,.067,Carbon},{1.146,.035,.034,Carbon}};
             Profile(Part,Arm,Elbow,Front,Bicep);
             const FSection Forearm[]={{-.19,.019,.021,Carbon},{-.113,.059,.055,Carbon},
-                {.105,.069,.062,Suit},{.193,.074,.069,Suit},{.285,.067,.065,Suit},
+                {.105,.069,.062,Suit},{.169,.075,.068,Suit,-.008*Drape,.004},
+                {.198,.071,.064,Suit,-.009*Drape,.002},{.228,.074,.069,Suit,-.01*Drape,.004},
+                {.285,.067,.065,Suit,-.014*Drape,.003},
                 {.445,.066,.063,Suit},{.612,.053,.053,Band},{.678,.054,.052,Suit},
                 {.74,.051,.05,Carbon},{.862,.051,.046,Ivory},{.89,.047,.042,Carbon},{1.055,.045,.038,Carbon}};
             Profile(Part,Elbow,Hand,Across,Forearm);
             const FSection Glove[]={{0.,.041,.036,Carbon},{.45,.053,.044,Lacquer},
                 {.67,.052,.044,Carbon},{.86,.048,.037,Carbon},{1.,.016,.013,Carbon}};
             Profile<8>(Part,Hand-Forward*.02+Up*.014,Hand+Forward*.073-Up*.045,Across,Glove);
+            const FSection Fingers[]={{0.,.012,.014,Carbon},{.48,.013,.015,Carbon},
+                {.83,.012,.012,Carbon},{1.,.006,.007,Carbon}};
+            for(int32 I=0;I<4;++I){
+                const FVector Knuckle=Hand+Across*((I-1.5)*.022)+Forward*.059-Up*.016;
+                Profile<6>(Part,Knuckle,Knuckle+Forward*.009-Up*(.061-.004*I),Across,Fingers);
+            }
             const FVector Thumb=Hand-Across*(.042*Side);
             Sleeve(Part[Carbon],Thumb+Up*.018,Thumb+Forward*.058-Up*.004,.022,.011);
         }
         const FVector Head=Chest+Up*.177+Forward*(.077+.035*Crouch)+Across*(.012*Lead);
-        const double Angle=.19+.34*Reach;
-        Helmet(Part,Head,Forward*FMath::Cos(Angle)-Up*FMath::Sin(Angle),Across,
-               Forward*FMath::Sin(Angle)+Up*FMath::Cos(Angle),bJack);
+        const double Angle=.19+.34*Reach+.084*FMath::Abs(Load);
+        const double Turn=-.31*Load+.061*Lead*(1.-Crouch);
+        const FVector Gaze=Forward*FMath::Cos(Turn)+Across*FMath::Sin(Turn);
+        const FVector Ears=Across*FMath::Cos(Turn)-Forward*FMath::Sin(Turn);
+        Helmet(Part,Head,Gaze*FMath::Cos(Angle)-Up*FMath::Sin(Angle),Ears,
+               Gaze*FMath::Sin(Angle)+Up*FMath::Cos(Angle),bJack);
     }
 
     void FreshWheel(FSurface* Part, FVector Hub, double Width)
@@ -281,8 +346,16 @@ namespace ShanghaiService
             const FVector FitFeet(Fresh.X-End*(.33+.42*Release),Side*(2.02+.24*Retreat-.18*Fit),0);
             const FVector TakeGrip = Old+Out*(.24+.24*(1.-Approach))+Up*(.17+.24*(1.-Approach));
             const FVector FitGrip = Fresh+Out*(.24+.55*Release)+Up*(.17+.25*Release);
-            Mechanic(Part,Take,TakeGrip,Work,Work,.207,false);
-            Mechanic(Part,FitFeet,FitGrip,Work,Work,.207,false);
+            // The outgoing carrier loads the outside leg before the fitter
+            // moves in. Grip targets remain locked to the actual hub path.
+            const double Extract=Phase(T,.245,.368)-Phase(T,.39,.568);
+            const double Insert=Phase(T,.401,.547)-Phase(T,.572,.729);
+            const double CarryStep=FMath::Sin(2.*UE_DOUBLE_PI*Phase(T,.33,.552));
+            const double FitStep=FMath::Sin(2.*UE_DOUBLE_PI*Phase(T,.401,.621));
+            Mechanic(Part,Take,TakeGrip,Work-.105*Extract,Work,.207,false,
+                Side*End*Extract,End*Side*CarryStep);
+            Mechanic(Part,FitFeet,FitGrip,Work-.079*Insert,Work,.207,false,
+                -Side*End*Insert,-End*Side*FitStep);
             // Gun retracts with the outgoing tyre. Second gun seats the new nut.
             const FVector Tool = Old+Out*(.17+.41*(1.-Approach)+.13*Phase(T,.28,.36));
             Sleeve(Part[Metal],Tool,Tool+Out*.17,.044,.05);
@@ -309,7 +382,8 @@ namespace ShanghaiService
             for (double Side : {-1.,1.})
                 Part[Carbon].Box(Pivot+FVector(0,Side*.18,.027),{.077,.044,.071});
             const FVector Feet(Grip.X+End*.48,Grip.Y-End*.44,0.);
-            Mechanic(Part,Feet,Grip,.48+.36*Work,.8,.165,true);
+            Mechanic(Part,Feet,Grip,.48+.36*Work,.8,.165,true,
+                End*(.66*Lift/.079-.22*Work),End*FMath::Sin(2.*UE_DOUBLE_PI*Retreat));
         }
     };
 }
