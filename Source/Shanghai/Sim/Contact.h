@@ -6,6 +6,8 @@ namespace shsim {
 struct Contact {
     GroundForces forces;
     std::array<double,4> wheelZ{}, wheelS{}, wheelOffset{};
+    std::array<double,3> skidZ{};
+    std::array<bool,3> solidSkid{};
     double onKerb = 0., loose = 0.;
     double z = 0., pitch = 0., roll = 0.; // m and radians, UE pitch / roll signs
 };
@@ -213,7 +215,12 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         const double d=(wy-at.y)*std::cos(at.yaw)-(wx-at.x)*std::sin(at.yaw);
         const auto sample=surfaceAt(at.station,d);
         const double plane=.5*((1.-t)*(bed[2]+bed[3])+t*(bed[0]+bed[1]));
-        result.forces.skidRise[i]=sample.z-plane+paving::ripple(at.station,d);
+        const bool pavedPit=pitPavement(at.station) && d>0. && d<=18.5;
+        const double width=hasRunoff(at.station,d<0.?-1:1)?14.:
+            (kerbZone(at.station,d<0.?-1:1)>.06?10.:sample.halfWidth+1.1);
+        result.solidSkid[i]=std::abs(d)<width || pavedPit;
+        result.skidZ[i]=sample.z+(std::abs(d)<sample.halfWidth?paving::ripple(at.station,d):0.);
+        result.forces.skidRise[i]=result.skidZ[i]-plane;
     }
     result.pitch = std::atan2(front-rear,length);
     result.roll = std::atan2(h[0]-h[1]+h[2]-h[3],widthSum);

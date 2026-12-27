@@ -540,5 +540,5 @@ void AShanghaiCar::AnimateStage(float DeltaSeconds,float BoardingSeconds)
         }
     }
 
-    if(GroundFX)GroundFX->Tick(Drive,Camera->GetComponentLocation()*.01,StageParts,bGarage,Quality);
+    if(GroundFX)GroundFX->Tick(Drive,Race,Camera->GetComponentLocation()*.01,StageParts,bGarage,Quality);
 }

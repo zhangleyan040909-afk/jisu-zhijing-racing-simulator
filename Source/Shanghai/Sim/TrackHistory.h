@@ -13,7 +13,7 @@ struct RoadEvent {
         double smoke=0.,dust=0.,spray=0.,stones=0.,mark=0.,rut=0.,damp=0.,shed=0.;
     };
     Foot tyre[4]{};
-    double x=0.,y=0.,z=0.,vx=0.,vy=0.,slope=0.,spark=0.;
+    double x=0.,y=0.,z=0.,vx=0.,vy=0.,slope=0.,spark=0.,scrubJoules=0.;
     static double unit(double v){return std::clamp(v,0.,1.);}
     static void classify(Foot& p,const WheelState& w,double speed) {
         if(w.load<=1. || speed<.25)return;
@@ -107,9 +107,13 @@ public:
         e.vx=c*car.speed-d*car.lateralSpeed;e.vy=d*car.speed+c*car.lateralSpeed;
         e.x=x+c*car.skidX;e.y=y+d*car.skidX;
         e.slope=contact.forces.uphill;
-        e.z=(contact.wheelZ[0]+contact.wheelZ[1])*.5+e.slope*(car.skidX-car.setup.frontArm);
-        // No optical speed trigger. Only loaded sliding skid blocks emit.
-        e.spark=RoadEvent::unit(car.skidWatts/18000.);
+        // Only loaded metal sliding on hard pavement produces a shower.
+        // Dominant block height includes centreline kerb relief, even when
+        // neither tyre touches the kerb.
+        for(int k=0;k<3;++k)if(car.skidX==GroundForces::skidStations[k]) {
+            e.z=contact.skidZ[k];
+            if(contact.solidSkid[k])e.spark=std::sqrt(RoadEvent::unit(car.skidWatts/28500.));
+        }
         for(int i=0;i<4;++i) {
             auto& p=e.tyre[i];const auto& w=car.wheels[i];
             const double a=i<2?car.setup.frontArm:-car.setup.rearArm;
@@ -121,6 +125,7 @@ public:
             p.z=contact.wheelZ[i]-e.slope*patch;
             p.slope=contact.forces.riseRight;
             RoadEvent::classify(p,w,speed);
+            e.scrubJoules+=w.scrubWatts*Vehicle::dt;
             if(w.load>1.)deposit(contact.wheelS[i],contact.wheelOffset[i],speed*Vehicle::dt,
                 w.waterFilm,p.mark,p.shed);
         }

@@ -296,7 +296,13 @@ private:
             phase=RacePhase::Finished;
         }
         lap=std::clamp(1+static_cast<int>(playerDistance/Circuit::Length),1,laps);
-        for (auto& b:bots) moveRival(b,d);
+        for (auto& b:bots) {
+            moveRival(b,d);
+            // Envelope opponents displace water and gently rubber in two
+            // tracks. They have no independent wheel locks or plank loads.
+            for(double side:{-.79,.79})
+                d.history.deposit(b.s,b.offset+side,b.speed*Vehicle::dt*2.,wetness,0.,0.);
+        }
         playerContact(d);
         rankField();
         safetyLeft=(std::max)(0.,safetyLeft-Vehicle::dt);

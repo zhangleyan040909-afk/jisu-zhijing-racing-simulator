@@ -89,7 +89,7 @@ struct FShanghaiGroundFX
     FRandomStream Stream{18275};
     uint64 Seen=0,Generation=0,Session=0;
     int32 ChipIndex=0,CloudIndex=0;
-    double SparkDebt=0.;
+    double SparkDebt=0.,SprayDebt[shsim::RaceControl::fieldSize-1]{};
     double Rand(){return Stream.FRand();}
     void Init(TArray<TObjectPtr<UProceduralMeshComponent>>& Parts,AActor* Owner,
               UMaterialInterface* Paint,UMaterialInterface* Light)
@@ -113,12 +113,13 @@ struct FShanghaiGroundFX
         for(auto& C:Clouds)C.Life=0.;
         for(auto& S:Chips)S.Life=0.;
         SparkDebt=0.;
+        for(auto& Debt:SprayDebt)Debt=0.;
         for(int32 L=bRoad?0:Stone;L<LayerCount;++L)Batch[L].Clear();
     }
-    void Mark(const FEvent::Foot& P,int32 Wheel,double Film)
+    void Mark(const FEvent::Foot& P,int32 Wheel)
     {
         auto& F=Path[Wheel];
-        const int32 L=P.rut>.16?Rut:P.mark>.075?Rubber:P.damp>.24 && Film>.12?Damp:INDEX_NONE;
+        const int32 L=P.rut>.16?Rut:P.mark>.075?Rubber:P.damp>.24?Damp:INDEX_NONE;
         if(L==INDEX_NONE){F.Prev=INDEX_NONE;return;}
         const double Strength=L==Rubber?P.mark:L==Rut?P.rut:P.damp;
         const double Half=shsim::coachwork::TyreProfile::fitted(Wheel<2).halfTread;
@@ -169,7 +170,7 @@ struct FShanghaiGroundFX
         for(int32 I=0;I<4;++I)
         {
             const auto& P=E.tyre[I];auto& F=Path[I];
-            Mark(P,I,P.damp);
+            Mark(P,I);
             const FVector At(P.x,P.y,P.z);
             F.Grit+=H*(P.stones*81.+P.shed*11.);
             while(F.Grit>=1.)
@@ -274,7 +275,32 @@ struct FShanghaiGroundFX
                 M->SetVectorParameterValue(TEXT("TintColorAndOpacity"),Tone);
         }
     }
-    void Tick(const shsim::Drive& Drive,const FVector& Eye,
+    void RivalSpray(const shsim::Drive& Drive,const shsim::RaceControl& Race,double Elapsed)
+    {
+        if(Drive.wetness<.12 || !Race.showField() || Elapsed<=0.)return;
+        for(const auto& Car:Race.bots)
+        {
+            const double Gap=FMath::Abs(std::remainder(Car.s-Drive.road.s,shsim::Circuit::Length));
+            if(Gap>86. || Car.speed<8.)continue;
+            const double Strength=FEvent::unit((Drive.wetness-.12)*1.6)*FEvent::unit((Car.speed-8.)/38.);
+            auto& Debt=SprayDebt[Car.color];
+            Debt+=Strength*Elapsed*22.;
+            while(Debt>=1.)
+            {
+                --Debt;
+                const auto Line=Drive.track.at(Car.s-1.56-Car.speed*(Debt/22.));
+                const double Right=Car.offset+(Rand()<.5?-.82:.82);
+                const FVector Forward(FMath::Cos(Line.yaw),FMath::Sin(Line.yaw),0.);
+                const FVector Across(-Forward.Y,Forward.X,0.);
+                auto& C=Clouds[CloudIndex];
+                CloudIndex=(CloudIndex+1)%CloudCount;
+                C.At=FVector(Line.x,Line.y,shsim::surfaceAt(Line.station,Right).z+.06)+Across*Right;
+                C.Velocity=Forward*(Car.speed*.15)+Across*(Rand()*2.-1.)+FVector(0.,0.,1.6+Rand());
+                C.Age=0.;C.Life=.56;C.Kind=2;C.Amount=Strength*.85;
+            }
+        }
+    }
+    void Tick(const shsim::Drive& Drive,const shsim::RaceControl& Race,const FVector& Eye,
               const TArray<TObjectPtr<UProceduralMeshComponent>>& Parts,bool Garage,int32 Quality)
     {
         const auto& History=Drive.history;
@@ -289,11 +315,13 @@ struct FShanghaiGroundFX
             Reset(false);
             Seen=History.serial-History.Count;
         }
+        const double Elapsed=double(History.serial-Seen)*H;
         while(Seen<History.serial)
         {
             Advect();
             Emit(History.event(++Seen));
         }
+        RivalSpray(Drive,Race,Elapsed);
         RenderChips(Eye,Quality);
         RenderClouds(Eye,Parts,Quality);
     }

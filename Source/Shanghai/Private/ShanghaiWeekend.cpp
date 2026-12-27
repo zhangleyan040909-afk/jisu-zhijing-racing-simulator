@@ -60,6 +60,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     if(bTelemetry) WriteTelemetry();
     const auto& Vehicle=Drive.car;
     const double FrontLock=FMath::Max(Vehicle.wheels[0].brakeLock,Vehicle.wheels[1].brakeLock);
+    DriverView.contact(Vehicle);
     DriverView.advance(Delta,Vehicle.speed,Vehicle.longitudinalAccel,Vehicle.lateralAccel,
         Vehicle.yawRate,Drive.kerbSound,Drive.looseSound,Vehicle.slip,FrontLock,Vehicle.frontTrailTorque());
     const float Vibration=static_cast<float>(FMath::Min(.55,DriverView.buzz));

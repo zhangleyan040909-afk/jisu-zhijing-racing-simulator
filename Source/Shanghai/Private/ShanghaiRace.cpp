@@ -734,7 +734,6 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     auto WheelInput=WheelController.Poll(bFree?DriverView.trail:0.);
     WheelInput.steer=shsim::wheelTravel(WheelInput.steer,WheelRange,WheelLock);
     Demand=shsim::combineInput(Demand,Pad,WheelInput);
-    DriverView.contact(Drive.car);
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
