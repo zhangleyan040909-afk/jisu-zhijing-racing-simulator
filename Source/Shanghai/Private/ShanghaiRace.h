@@ -227,4 +227,5 @@ private:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> TopFade;
     UPROPERTY(Transient) TObjectPtr<UFont> Han;
     UPROPERTY(Transient) TObjectPtr<UFont> Latin;
+    UPROPERTY(Transient) TObjectPtr<UFont> Digits;
 };

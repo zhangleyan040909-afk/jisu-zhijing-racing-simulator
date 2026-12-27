@@ -60,12 +60,12 @@
         }
 
         if(!Car->InCockpit() && !Run.servicing()){
-            Skew(987,624,74,66,Fade(InkBlue,.36f),8);
-            Skew(986,621,74,66,FLinearColor(.92f,.90f,.86f),8);
-            Text(FString::FromInt(V.gear),1022,620,57,InkBlue,.5f,true);
+            Skew(977,624,70,66,Fade(InkBlue,.36f),8);
+            Skew(976,621,70,66,FLinearColor(.92f,.90f,.86f),8);
+            Text(FString::FromInt(V.gear),1014,618,57,InkBlue,.5f,true);
             const FString Speed=FString::Printf(TEXT("%.0f"),V.speed*3.6);
-            Text(Speed,1184,614,67,Fade(InkBlue,.7f),1,true);
-            Text(Speed,1182,611,67,White,1,true);
+            Text(Speed,1184,616,65,Fade(InkBlue,.7f),1,true);
+            Text(Speed,1182,613,65,White,1,true);
             Text(TEXT("KM/H"),1222,672,12,InkBlue,1,true);
             Text(TEXT("KM/H"),1221,670,12,White,1,true);
         }

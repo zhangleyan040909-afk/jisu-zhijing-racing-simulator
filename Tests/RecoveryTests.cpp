@@ -38,6 +38,16 @@ void standingAndService() {
     d.recover();
     check(d.car.x == x && d.car.y == y && d.run.serviceLeft == remaining,
           "recovery interrupted service", d);
+    DriverInput pedal{0,.43,0};
+    pedal.axisBrake = true;
+    d.tick(pedal);
+    check(d.brakeDemand == .43 && !d.input.brake && d.run.servicing(), "pedal survives pit interlock", d);
+    d.tick({});
+    check(!d.brakeDemand && d.run.servicing() && d.run.serviceLeft < remaining, "release under automatic hold", d);
+    DriverInput key{0,1,0};
+    key.digitalBrake = true;
+    d.tick(key);
+    check(d.brakeDemand == 1 && !d.input.brake && d.run.servicing(), "key survives pit interlock", d);
     for (int i = 0; i < Session::serviceTicks; ++i) d.tick({0,1,0});
     check(d.run.stops == 1 && d.run.compound == 2 && !d.run.requested, "finish service once", d);
 }

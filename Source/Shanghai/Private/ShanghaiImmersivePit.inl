@@ -22,7 +22,8 @@ if(Run.servicing()){
     Box(390,33,500,90,Base);
     Box(390,33,500,4,Yellow);
     LimitSign(428,77);
-    Label(TEXT("保持制动"),463,48,23,White);
+    const double Brake=Sim.brakeDemand;
+    Label(Brake>.02?TEXT("保持制动"):TEXT("自动驻车"),463,48,23,White);
     Text(TEXT("换胎中，轮胎选择已锁定"),463,83,15,Soft);
     Text(FString::Printf(TEXT("%.1f s"),Run.serviceLeft),870,43,42,White,1,true);
     Box(390,116,500,7,Muted);
@@ -33,10 +34,9 @@ if(Run.servicing()){
     Label(Tyres[Run.selected],115,631,20,White);
     Box(44,668,164,37,Fade(InkBlue,.67f));
     Text(FString::Printf(TEXT("换胎时间    %.1f s"),Duration),59,678,15,White);
-    const double Brake=FMath::Clamp(Sim.input.brake,0.,1.);
     Box(1042,609,194,57,Base);
     Keycap(TEXT("S"),1061,623,26,1);
-    Label(Brake>.02?TEXT("制动中"):TEXT("请制动"),1099,625,16,White);
+    Label(Brake>.02?TEXT("制动中"):TEXT("已松开"),1099,625,16,White);
     Text(FString::Printf(TEXT("%.0f%%"),100*Brake),1217,623,18,White,1,true);
     Box(1042,662,194,4,Muted);
     Box(1042,662,194*Brake,4,Signal);
@@ -84,13 +84,15 @@ if(Run.servicing()){
         Text(Sim.limiter?TEXT("限速已开启"):TEXT("开启限速"),147,634,16,Sim.limiter?Mint:White);
     }
     FString Goal;
-    if(Run.missedBox && Sim.lane()) Goal=TEXT("错过停车位     P   重新请求进站");
+    const bool TooFast=Run.inLimitZone() && Sim.car.speed>shsim::Session::pitLimit+.01;
+    if(TooFast) Goal=Sim.limiter?TEXT("维修区超速     S   立即减速"):TEXT("维修区超速     S   立即减速     L   开启限速器");
+    else if(Run.missedBox && Sim.lane()) Goal=TEXT("错过停车位     P   重新请求进站");
     else if(Run.requested && Sim.lane() && Sim.road.s>5000 && Sim.road.s<=shsim::Session::boxS+4.) {
         Goal=FString::Printf(TEXT("距车位  %+.1f m     横向偏差  %+.1f m    /    S   制动"),
             shsim::Session::boxS-Sim.road.s,Sim.road.offset-shsim::Session::boxOffset);
     }
     else if(Sim.lane() && Sim.road.s>=150. && Sim.road.s<240) Goal=TEXT("向左并线     L   解除限速器");
-    else if(Sim.lane()) Goal=Run.speeding?TEXT("维修区超速     S   立即减速"):Sim.limiter?TEXT("维修区限速 80 km/h     W   加速     S   制动"):TEXT("维修区限速 80 km/h     L   开启限速器");
+    else if(Sim.lane()) Goal=Sim.limiter?TEXT("维修区限速 80 km/h     W   加速     S   制动"):TEXT("维修区限速 80 km/h     L   开启限速器");
     else if(Sim.limiter) Goal=TEXT("L    解除维修区限速器");
     else if(Run.requested) Goal=TEXT("进站已确认    赛道右侧驶入     L   限速     S   停车");
     else if(Step==Phase::Box) Goal=TEXT("轮胎策略     M   选择中性胎     P   请求进站");
@@ -100,6 +102,6 @@ if(Run.servicing()){
     else if(!Sim.running) Goal=TEXT("W   加速     S   制动     A / D   转向     C   视角");
     if(!Goal.IsEmpty() && (Tutorial || Sim.lane() || Sim.limiter || Run.requested || Run.missedBox)){
         Box(359,34,562,45,Base);
-        Text(Goal,640,45,18,Run.speeding&&Sim.lane()?Warm:White,.5f);
+        Text(Goal,640,45,18,TooFast?Warm:White,.5f);
     }
 }

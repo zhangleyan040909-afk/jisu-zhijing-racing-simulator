@@ -6,10 +6,10 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     const auto& Sim=Car->Drive;
     const auto& Run=Sim.run;
     if(!Han) {
-        auto NewFace=[this](const TCHAR* Face){
+        auto NewFace=[this](const TCHAR* Face,int32 PointSize=28){
             UFont* Font=NewObject<UFont>(this);
             Font->FontCacheType=EFontCacheType::Runtime;
-            Font->LegacyFontSize=28;
+            Font->LegacyFontSize=PointSize;
             Font->LegacyFontName=FName(TEXT("Regular"));
             FString Dir=FPaths::EngineContentDir()/TEXT("Slate/Fonts");
             auto& Family=Font->GetMutableInternalCompositeFont();
@@ -19,6 +19,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         };
         Han=NewFace(TEXT("Roboto-Medium.ttf"));
         Latin=NewFace(TEXT("Roboto-BlackItalic.ttf"));
+        Digits=NewFace(TEXT("Roboto-BlackItalic.ttf"),72);
         auto Brand=[this](const TCHAR* Name){
             return UKismetRenderingLibrary::ImportFileAsTexture2D(this,FPaths::ProjectContentDir()/TEXT("Brand")/Name);
         };
@@ -42,8 +43,9 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         DrawRect(Color,X*K+OX,Y*K+OY,Width*K,Height*K);
     };
     auto Text=[&](const FString& Str,float X,float Y,float Size,FLinearColor Ink,float Align=0.f,bool Bold=false) {
-        UFont* Font=Bold?Latin.Get():Han.Get();
-        float Scale=Size*K/37.f;
+        const bool Large=Bold && Size*K>=41.f;
+        UFont* Font=Large?Digits.Get():Bold?Latin.Get():Han.Get();
+        float Scale=Size*K/(Large?96.f:37.f);
         float Wid=0,Hei=0;
         if(Align>0.f) GetTextSize(Str,Wid,Hei,Font,Scale);
         DrawText(Str,Ink,OX+X*K-Wid*Align,OY+Y*K,Font,Scale);
@@ -198,11 +200,13 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     }
     const int32 Cue=Waiting?-1:Car->GetRadioCue();
     if(Cue>=0 && SessionRace.phase!=shsim::RacePhase::Grid) {
-        const float RadioY=Run.servicing()?140.f:94.f;
-        Box(354,RadioY,572,73,Base);
-        Box(354,RadioY,4,73,Red);
-        Text(UShanghaiAudio::Caption(Cue,false),640,RadioY+10,18,White,.5f);
-        Text(UShanghaiAudio::Caption(Cue,true),640,RadioY+39,17,Soft,.5f);
+        const bool Reserved=Tutorial || Run.requested || Sim.lane() || Sim.limiter ||
+            SessionRace.phase==shsim::RacePhase::Qualifying;
+        const float RadioY=Run.servicing()?132.f:Reserved?92.f:31.f;
+        Box(375,RadioY,530,56,Base);
+        Box(375,RadioY,3,56,Red);
+        Text(UShanghaiAudio::Caption(Cue,false),640,RadioY+6,16,White,.5f);
+        Text(UShanghaiAudio::Caption(Cue,true),640,RadioY+30,15,Soft,.5f);
     }
     if(!Waiting && Tutorial && !Run.servicing()) Text(TEXT("C   视角     M   轮胎     P   进站     L   限速     ESC   暂停"),640,679,14,White,.5f);
 }

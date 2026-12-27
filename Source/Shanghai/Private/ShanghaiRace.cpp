@@ -706,7 +706,8 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         AdjustCamera();
     }
     if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
-    if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(true); WheelMenu=3.5f;}
+    if (Drive.run.servicing()) WheelMenu=0.f;
+    else if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(true); WheelMenu=3.5f;}
     if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
     if (Press(EKeys::K)) Race.deploySafety();
     if (Press(EKeys::N))

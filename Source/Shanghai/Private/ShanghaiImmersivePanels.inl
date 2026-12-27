@@ -33,6 +33,13 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
             Text(TEXT("确认"),215,683,15,White);
             Keycap(TEXT("ESC"),267,680,42,1);
             Text(TEXT("继续驾驶"),319,683,15,White);
+            Text(TEXT("驾驶时"),878,683,15,Soft,1);
+            Keycap(TEXT("H"),911,680,27,1);
+            Text(TEXT("遥测"),947,683,15,Soft);
+            Keycap(TEXT("M"),1015,680,27,1);
+            Text(TEXT("选胎"),1051,683,15,Soft);
+            Keycap(TEXT("P"),1119,680,27,1);
+            Text(TEXT("请求进站"),1155,683,15,Soft);
         }
     };
     if(Car->bSettings)
