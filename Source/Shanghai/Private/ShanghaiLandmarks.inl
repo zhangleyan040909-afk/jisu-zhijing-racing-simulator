@@ -2,6 +2,7 @@
 // Dimensions in metres are an architectural approximation, not survey data.
 #include "ShanghaiPaddock.inl"
 #include "ShanghaiTribune.inl"
+#include "ShanghaiPitShell.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                   FSurface& Teal, FSurface& Graphite, FSurface& Glass)
@@ -17,23 +18,22 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             Surface.Box(At(Point,Y,Z)+Along*X,{DX,DY,DZ},Point.yaw);
         };
-        if (Bay>=22)
+        // Use the same datum and recesses for every bay, including the
+        // historical first 22 that were built in the renderer only.
+        const bool bTeam = Bay >= 8 && Bay <= 10;
+        if(!bTeam) Block(Graphite,0,27.9,3.3,6.45,4.1,3.3);
+        Block(White,0,25,7.3,6.45,6.8,1.1);
+        Block(Glass,0,18.15,7.3,6.3,.08,.71);
+        Block(Red,0,19.9,4.8,6.35,.18,.105);
+        for (int32 Row=0; Row<7; ++Row)
         {
-            Block(Graphite,0,26,3.3,6.45,6,3.3);
-            Block(White,0,25,7.3,6.45,6.8,1.1);
-            Block(Glass,0,18.15,7.3,6.3,.08,.71);
-            Block(Red,0,19.9,4.8,6.35,.18,.105);
-            for (int32 Row=0; Row<7; ++Row)
-            {
-                const double Height = 1+Row*.66;
-                Block(Row%2 ? White : Graphite,0,-16-Row*1.45,Height,6.4,.72,Height);
-            }
+            const double Height = 1+Row*.66;
+            Block(Row%2 ? White : Graphite,0,-16-Row*1.45,Height,6.4,.72,Height);
         }
         Block(Glass,0,26.,10.25,6.47,5.85,1.85);
         Block(White,0,25.1,12.2,6.5,7.4,.19);
         Block(Graphite,0,18.05,8.34,6.5,.3,.09);
         Block(White,0,19.68,5.83,6.5,.48,.16);
-        const bool bTeam = Bay >= 8 && Bay <= 10;
         for (double X : {-6.,0.,6.})
         {
             if (!bTeam) Block(White,X,19.87,2.8,.22,.25,2.85);
@@ -43,7 +43,8 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             if (!bTeam)
             {
-                Block(Glass,X,19.94,2.1,2.66,.09,1.86);
+                if(!ShanghaiPitShell::Raised(Bay,X))
+                    Block(Glass,X,20.54,2.1,2.66,.09,1.86);
                 Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
             }
             Block(White,X,19.17,5.5,1.56,.14,.085);

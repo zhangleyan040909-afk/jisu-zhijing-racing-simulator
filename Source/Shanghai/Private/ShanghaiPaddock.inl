@@ -32,6 +32,8 @@ void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Re
             return Origin+Along*(Sweep+Chord*Width)+Across*(69.*T)+Up*(H+2.6*T*T);
         };
         constexpr int32 Slabs = 68;
+        constexpr double RibChord[]={0.,.21,.43,.59,.73,.847,.92};
+        constexpr double Keel[]={25.8,25.88,26.15,26.51,27.04,27.71,28.56};
         for (int32 Segment=0; Segment<Slabs; ++Segment)
         {
             const double L = -1.+2.*Segment/Slabs, R = -1.+2.*(Segment+1)/Slabs;
@@ -48,9 +50,10 @@ void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Re
                     Strip(Mat,X0*Side,H0,X1*Side,H1,Out+Up*((X0-X1)*9.));
                 };
                 // Rounded aluminium soffit, double window band, projecting lip.
-                Strip(Skin,0.,25.8,Side*.43,26.15,-Up);
-                Strip(Skin,Side*.43,26.15,Side*.73,27.04,-Up);
-                Strip(Skin,Side*.73,27.04,Side*.92,28.56,-Up);
+                // Cambered wing section. Preserve the three original
+                // transverse rib landings while rounding the shoulder.
+                for(int32 K=0;K<6;++K)
+                    Strip(Skin,Side*RibChord[K],Keel[K],Side*RibChord[K+1],Keel[K+1],-Up);
                 Panel(Steel,.92,28.56,.94,28.91);
                 Panel(Skin,.94,28.91,.95,29.65);
                 Panel(Glass,.95,29.65,.968,31.38);
@@ -65,16 +68,43 @@ void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Re
                 if (Segment%3==0)
                 {
                     VenueBrace(Skin,Gallery(L,.97*Side,31.58),Gallery(L,.989*Side,34.2),.103);
-                    VenueBrace(Steel,Gallery(L,0.,25.75),Gallery(L,.43*Side,26.1),.039);
-                    VenueBrace(Steel,Gallery(L,.43*Side,26.1),Gallery(L,.73*Side,26.99),.039);
-                    VenueBrace(Steel,Gallery(L,.73*Side,26.99),Gallery(L,.92*Side,28.53),.039);
+                    for(int32 K=0;K<6;++K) {
+                        const FVector A=Gallery(L,RibChord[K]*Side,Keel[K]-.041);
+                        const FVector B=Gallery(L,RibChord[K+1]*Side,Keel[K+1]-.041);
+                        Steel.Quad(A,B,B+Across*.068,A+Across*.068,-Up);
+                    }
                 }
                 // End caps face along the span, out past the support towers.
                 if (Segment==0 || Segment==Slabs-1)
                 {
                     const double T = Segment==0 ? -1. : 1.;
-                    Skin.Quad(Gallery(T,0.,25.8),Gallery(T,.92*Side,28.56),
-                              Gallery(T,.946*Side,35.63),Gallery(T,0.,36.9),Across*T);
+                    // Match both sides of every shoulder exactly, including
+                    // the tapered belly. Alternate glass and opaque parapets.
+                    auto End=[&](FSurface& Mat,double D0,double H0,double D1,double H1){
+                        Mat.Quad(Gallery(T,0.,H0),Gallery(T,Side*D0,H0),
+                                 Gallery(T,Side*D1,H1),Gallery(T,0.,H1),Across*T);
+                    };
+                    // A horizontal fan going from the actual keel to the
+                    // 28.56 m springline avoids a diagonal hole in the end.
+                    for(int32 K=0;K<6;++K) {
+                        const double A=Side*RibChord[K],B=Side*RibChord[K+1];
+                        Skin.Quad(Gallery(T,A,Keel[K]),Gallery(T,B,Keel[K+1]),
+                                  Gallery(T,B*(.94/.92),28.91),Gallery(T,A*(.94/.92),28.91),Across*T);
+                    }
+                    End(Skin,.94,28.91,.95,29.65);
+                    End(Glass,.95,29.65,.968,31.38);
+                    End(Steel,.968,31.38,.969,31.64);
+                    End(Glass,.969,31.64,.98,34.1);
+                    End(Skin,.98,34.1,1.,34.85);
+                    End(Steel,1.,34.85,1.,35.14);
+                    End(Skin,1.,35.14,.946,35.63);
+                    Skin.Quad(Gallery(T,0.,35.63),Gallery(T,Side*.946,35.63),
+                              Gallery(T,Side*.73,36.27),Gallery(T,0.,36.9),Across*T);
+                    for(int32 K=0;K<3;++K) {
+                        if(K==0 && Side<0.)continue;
+                        const FVector Foot=Gallery(T,Side*K*.32,29.55)+Across*(.052*T);
+                        VenueBrace(Steel,Foot,Foot+Up*4.72,.074);
+                    }
                 }
             }
         }
@@ -206,6 +236,12 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
                 Ring(Enamel,.124,1.12,.335,1.12,Up);
                 Ring(Steel,.335,1.12,.392,.984,-Inside);
                 Ring(Enamel,0.,-.36,.124,-.641,Inside);
+                // Three raised beading courses turn the inner casing out
+                // towards daylight without spanning the lantern bore.
+                for(double V:{-.213,.286,.785}) {
+                    Ring(Skin,0.,V,-.053,V+.035,Inside-Up);
+                    Ring(Enamel,-.053,V+.035,0.,V+.077,Inside+Up);
+                }
                 Ring(Skin,.124,-.641,.208,-.685,-Up);
                 Ring(Enamel,.208,-.685,.454,-.685,-Up);
                 Ring(Steel,.454,-.685,.454,-.593,-Inside);
@@ -281,9 +317,32 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
         } else VenueBrace(Skin,Rear-Up*6.2,Roof(0.,18.,0.),.31);
         VenueBrace(Steel,Roof(-6.5,.1,-.08),Roof(-6.5,40.6,-.04),.182);
         VenueBrace(Steel,Roof(-6.5,40.56,0.),Roof(6.5,40.56,0.),.24);
+        // Fork each rear pier into the lower truss chords at both
+        // boundaries. Stiffened knuckles transfer load into the back wall.
+        const FVector Knee=Rear-Up*6.29;
+        Steel.Box(Knee,{.886,.887,.243},Axis.yaw);
+        Skin.Box(Knee+Up*.331,{.826,.823,.107},Axis.yaw);
+        for(double Side:{-1.,1.}) {
+            const FVector Tip=Roof(6.5*Side,37.71,0.)-Up*2.094;
+            VenueBrace(Skin,Knee,Tip,.197);
+            VenueBrace(Steel,Tip,Tip+Up*2.14,.156);
+            VenueBrace(Skin,Tip,Roof(6.5*Side,33.12,0.)-Up*.127,.154);
+        }
         // Back wall below the roof forms a band of clerestory glazing.
         Glass.Quad(Roof(-6.5,38.2,0.)-Up*10.9,Roof(6.5,38.2,0.)-Up*10.9,
             Roof(6.5,38.2,0.),Roof(-6.5,38.2,0.),Out);
+        // Back faces are culled. Add the outward glass leaf and a drip
+        // flashing at the head so that the rear has a real facade too.
+        const FVector Left=Roof(-6.5,38.2,0.)-Out*.059;
+        const FVector Right=Roof(6.5,38.2,0.)-Out*.059;
+        Glass.Quad(Left,Right,Right-Up*10.91,Left-Up*10.91,-Out);
+        for(double Drop:{.46,2.94,5.88,8.82,10.78}) {
+            const FVector L=Left-Up*Drop,R=Right-Up*Drop;
+            const FVector Lip=Out*.516+Up*.113;
+            Skin.Quad(L,R,R-Lip,L-Lip,Up);
+            Steel.Quad(L-Lip,R-Lip,R-Lip-Up*.118,L-Lip-Up*.118,-Out);
+            Skin.Quad(L-Lip-Up*.118,R-Lip-Up*.118,R,L,-Up);
+        }
         for(int32 I=0;I<6;++I) {
             const FVector Top=Roof(-6.5+I*(13./6.),38.2,0.);
             VenueBrace(Skin,Top,Top-Up*10.88,.092);

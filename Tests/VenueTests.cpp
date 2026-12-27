@@ -107,6 +107,7 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
 #include "../Source/Shanghai/Private/ShanghaiVenue.inl"
 #include "TrackDetailChecks.inl"
 #include "TribuneChecks.inl"
+#include "ArchitectureChecks.inl"
 #include "LotusChecks.inl"
 }
 
@@ -114,6 +115,7 @@ int main(){
     const shsim::Circuit circuit;
     CheckTrackDetail(circuit);
     CheckTribune(circuit);
+    CheckPitArchitecture(circuit);
     CheckLotus(circuit);
     // Gate all thirteen head turns and both stand orientations independently
     // of the seat occupancy hash in AddVenue.
@@ -301,7 +303,9 @@ int main(){
     // Rear concourse, curtain wall and stair footings, at most 28k vertices.
     // Front-row spectator anatomy uses indexed limbs in the stand batches.
     constexpr int detailedFans=216000;
-    require(vertices<1812434+detailedFans && triangles<1306722+183000,"venue geometry budget exceeded");
+    // Recessed workshops, spatial trusses, lantern collars and tower crowns.
+    constexpr int architecture=80000;
+    require(vertices<1812434+detailedFans+architecture && triangles<1306722+183000+architecture/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }

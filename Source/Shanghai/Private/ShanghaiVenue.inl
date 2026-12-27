@@ -136,6 +136,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Facing(-Along.Y,Along.X,0);
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
+        ShanghaiPitShell::Deck(P,Bay,Navy,Pearl,Aluminium,Crystal);
+        ShanghaiPitShell::Build(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         ShanghaiStraight::Facades(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         // Repeating fascia, recessed lettering and a thin steel return. Keep
         // the original wall and its collision plane at exactly 13 metres.
@@ -238,8 +240,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             // Full-height bay mullions, sliding panel joints and overhead light strips.
             const double X=Side*3.;
             Navy.Box(Point(X,19.675,4.31),{1.01,.10,.275},P.yaw);
-            for (int32 K=0; K<6; ++K)
-                Mark(Navy,X,19.797,.39+K*.62,2.6,.014);
+            if(!ShanghaiPitShell::Raised(Bay,Side)) for (int32 K=0; K<6; ++K)
+                Mark(Navy,X,20.397,.39+K*.62,2.6,.014);
             for (double Edge : {-1.,1.})
             {
                 ShanghaiStraight::Cap(Pearl,Point(X+Edge*2.54,19.71,2.07),Along*.053,Up*1.88,Facing*.14);

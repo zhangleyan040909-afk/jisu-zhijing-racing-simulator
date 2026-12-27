@@ -118,6 +118,36 @@ namespace ShanghaiGalleries
                         Rim(Aluminium,15.36,39.84,15.36,39.47,-U-V);
                         if(K%3==0)
                             VenueBrace(Navy,Core+U*10.55+Z*17.,Core+U*15.04+Z*22.09,.19);
+
+                        // Floating eaves project beyond the splayed glass.
+                        // Keep a clear quadrant where the bridge enters.
+                        if(K<16 || K>=32) {
+                            for(double H:{30.,34.,38.}) {
+                                Rim(Navy,15.,H,15.87,H-.115,-Z);
+                                Rim(Pearl,15.87,H-.115,15.87,H+.136,U+V);
+                                Rim(Aluminium,15.87,H+.136,15.,H+.22,Z);
+                            }
+                            Rim(Navy,14.19,27.36,16.52,27.61,-Z);
+                            Rim(Pearl,16.52,27.61,16.4,27.94,U+V);
+                            Rim(Aluminium,16.4,27.94,15.,28.39,Z);
+                            if(K%2==0)
+                                VenueBrace(Pearl,Core+U*15.72+Z*27.85,Core+U*15.19+Z*30.,.085);
+                        }
+                        // A stepped rooftop plant penthouse screens the base
+                        // of the broadcast aerials, with a bevelled cap.
+                        Rim(Navy,7.41,39.58,7.41,40.49,U+V);
+                        for(double H:{39.87,40.15}) Rim(Aluminium,7.49,H,7.49,H+.065,U+V);
+                        Rim(Pearl,7.41,40.49,6.83,40.71,U+V+Z);
+                        Rim(Aluminium,6.83,40.71,.07,40.71,Z);
+                        if(K%4==0)
+                            VenueBrace(Aluminium,Core+U*7.52+Z*39.56,Core+U*7.52+Z*40.52,.091);
+                        // Horizontal spandrels retain the circular plan at
+                        // each floor, with an angled metallic drip edge.
+                        for(double H:{4.,8.,12.,16.}) {
+                            Rim(Navy,10.74,H-.48,10.74,H-.06,U+V);
+                            Rim(Aluminium,10.76,H-.076,10.96,H+.012,-Z);
+                            Rim(Pearl,10.96,H+.012,10.96,H+.142,U+V);
+                        }
                     }
                     else
                     {
@@ -126,6 +156,16 @@ namespace ShanghaiGalleries
                         Rim(Cherry,8.91,38.79,8.91,39.65,U+V);
                         Rim(Amber,8.91,39.65,8.33,40.08,U+V);
                         if(K%2==1) VenueBrace(Cherry,Core+U*8.46+Z*.45,Core+U*8.46+Z*25.72,.109);
+                        // Recessed vertical glazing between the red flutes
+                        // faces the forecourt, away from the stand roof.
+                        if(K>=16 && K<32) {
+                            for(double H:{5.,11.,17.,23.}) {
+                                Rim(Navy,8.42,H-4.49,8.42,H-.07,U+V);
+                                if(K%4!=0)Rim(Crystal,8.45,H-4.32,8.45,H-.23,U+V);
+                                Rim(Aluminium,8.4,H-.42,8.96,H-.268,-Z);
+                                Rim(Cherry,8.96,H-.268,8.48,H,U+V+Z);
+                            }
+                        }
                     }
                 }
             }
@@ -143,12 +183,25 @@ namespace ShanghaiGalleries
                 const double D=.27+K*3.12;
                 return Soffit(D)-Z*(.11+Down*(.21+.047*D));
             };
-            VenueBrace(Pearl,Beam(0,1.),Beam(12,1.),.105);
-            for(int32 I=0;I<12;++I)
-            {
-                VenueBrace(Aluminium,Beam(I,I%2),Beam(I+1,(I+1)%2),.069);
-                if(I%3==0) VenueBrace(Aluminium,Beam(I,0.),Beam(I,1.),.081);
+            // A triangular space frame is readable from either end of the
+            // straight. The truss splits at its heel, beneath the two
+            // balustrades, staying inside the spare edges of a 13 m bay.
+            auto Chord=[&](int32 I,double Side) {
+                return Beam(I,1.)+X*(Side*(.156+.031*I));
+            };
+            for(double S:{-1.,1.}) {
+                VenueBrace(Pearl,Chord(0,S),Chord(12,S),.103);
+                for(int32 I=0;I<12;I+=2) {
+                    const FVector A=Chord(I+1,S);
+                    VenueBrace(Aluminium,Beam(I,0.),A,.069);
+                    VenueBrace(Aluminium,A,Beam(I+2,0.),.069);
+                }
             }
+            for(int32 I=1;I<=12;I+=2) {
+                VenueBrace(Navy,Chord(I,-1.),Chord(I,1.),.064);
+                VenueBrace(Aluminium,Chord(I,-1.),Chord(I-1,1.),.059);
+            }
+            VenueBrace(Navy,Chord(12,-1.),Chord(12,1.),.094);
             if(Bay%3==2)
             {
                 const FVector Mast=Beam(0,1.)-Z*.31;
