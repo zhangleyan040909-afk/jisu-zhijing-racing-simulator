@@ -18,6 +18,7 @@ struct FCellGrid
     FCellGrid(const BodyProfile& Style,const FRing& Hood,const FRing& Bulkhead)
     {
         const double Waist=Style.nose.waist;
+        const bool Silver=Style.number==44,Red=Style.number==16;
         const FRing Guide[Keys]={
             {-2.107,0,.348,.146,.141},{-1.527,0,.358,.255,.186},
             {-1.219,0,.343,.296,.213},{-.993,0,.352,.329,.238,.60},
@@ -47,7 +48,22 @@ struct FCellGrid
                 FVector P=G.Point(I)*(1.-(T-I))+G.Point(I+1)*(T-I);
                 if(K>=3 && K<=13 && J<15)
                 {
-                    const auto& A=Rail[K-3];
+                    auto A=Rail[K-3];
+                    // The silver shoulder pulls in behind the halo. The red
+                    // one has a broader low bridge ahead of the seat. Both
+                    // still fit the unmodified seat and the front scuttle.
+                    const double Rear=std::clamp((.04-G.X)/.74,0.,1.);
+                    const double Forward=1.-Rear;
+                    if(Silver)
+                    {
+                        A.Outside-=.006+.007*Rear;
+                        A.Top+=.004*Forward-.007*Rear;
+                    }
+                    if(Red)
+                    {
+                        A.Outside+=.008*Forward-.003*Rear;
+                        A.Top+=.006*Rear-.004*Forward;
+                    }
                     if(J<5 && !G.bOpenCockpit)
                     {
                         const double W=P.Y/G.Point(5).Y;
@@ -129,7 +145,8 @@ struct FCellGrid
         const int32 J=Side>0.?9:Count-9;
         return Skin[Row[Key]][J]+Normals[Row[Key]][J]*.0009;
     }
-    void Emit(FSurface& Body,FSurface& Stripe,FSurface& Interior,FSurface& Seal,int32 Band) const
+    void Emit(FSurface& Body,FSurface& Stripe,FSurface& Interior,FSurface& Seal,int32 Band,
+              FSurface* Trim=nullptr) const
     {
         const ShanghaiPanel::FChart Chart(Body.Layout.Enabled,Row.back()+1,Count,Skin);
         for(int32 K=0;K<Row.back();++K)for(int32 J=0;J<Count;++J)
@@ -153,6 +170,14 @@ struct FCellGrid
                 return Skin[I][J]*(1.-T)+Skin[I][J+S]*T+Normals[I][J]*.00085;
             };
             Seal.Quad(Edge(K,0.),Edge(K,.172),Edge(K+1,.172),Edge(K+1,0.),Normals[K][J]);
+            if(Trim)
+            {
+                const int32 P=J+S*(Band==12?4:5);
+                auto Rim=[&](int32 I,double T){
+                    return Skin[I][P]*(1.-T)+Skin[I][P+S]*T+Normals[I][P]*.00088;
+                };
+                Trim->Quad(Rim(K,0.),Rim(K,.19),Rim(K+1,.19),Rim(K+1,0.),Normals[K][P]);
+            }
         }
         const auto Mid=(Skin[0][0]+Skin[0][Count/2])*.5;
         for(int32 J=0;J<Count;J+=2)

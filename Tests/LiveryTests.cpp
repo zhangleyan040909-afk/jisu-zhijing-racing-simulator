@@ -144,15 +144,36 @@ int checkMap(const FSurface& mesh){
     }
     return covered;
 }
-void inspectCell(){
-    const auto& car=profiles[0];
-    const double z=.398;
+void inspectElbows(){
+    constexpr double radians=3.141592653589793/180.;
+    double maxLateral=0.;
+    for(double side:{-1.,1.})for(int degree=-450;degree<=450;++degree){
+        const double angle=degree*radians,h=-side*.162*std::sin(angle)-.022*std::cos(angle);
+        const FVector wrist(-.115-.06*std::cos(15.*radians)+h*std::sin(15.*radians),
+            side*.162*std::cos(angle)-.022*std::sin(angle),.82+.06*std::sin(15.*radians)+h*std::cos(15.*radians));
+        const FVector shoulder(-.51,side*.185,.76);
+        const auto axis=(wrist-shoulder).GetSafeNormal(1.e-18);
+        const double distance=(wrist-shoulder).size(),reach=(distance*distance+.31*.31-.29*.29)/(2.*distance);
+        const FVector pole(0.,side*shsim::cockpit::elbowPole(side*wrist.Y*100.),-1.);
+        const auto out=(pole-axis*FVector::dot(axis,pole)).GetSafeNormal(1.e-18);
+        const auto elbow=shoulder+axis*reach+out*std::sqrt(.31*.31-reach*reach);
+        require(std::abs((elbow-wrist).size()-.29)<1.e-7,"grip stretch");
+        maxLateral=std::max(maxLateral,std::abs(elbow.Y));
+    }
+    require(maxLateral<.274,"sleeve clearance at coaming");
+    std::printf("PASS 1802 steering poses, max lateral elbow %.4f m\n",maxLateral);
+}
+void inspectCell(int team){
+    const auto& car=profiles[team];
+    const double z=team==0?.398:team==1?.421:.386;
     const FRing hood{1.056,0,z+.024,car.nose.waist+.061,.147,.39};
     const FRing end{1.702,0,z-.007,car.nose.waist+.022,.112,.40};
     const FCellGrid grid(car,hood,end);
     FSurface body,accent,lining,joint;
     for(auto* s:{&body,&accent,&lining})s->Layout.Enabled=true;
-    grid.Emit(body,accent,lining,joint,15);
+    FSurface piping;
+    grid.Emit(body,accent,lining,joint,team==0?15:team==1?12:14,team?&piping:nullptr);
+    require((piping.Indices.Num()>0)==(team>0),"team coaming trim");
     require(checkMap(body)+checkMap(accent)+checkMap(lining)==grid.Row.back()*FCellGrid::Count*4,
             "unmapped cell surface");
     for(int i=0;i<FCellGrid::Count;++i){
@@ -263,7 +284,8 @@ void inspectAnchors(){
     }
 }
 void run(){
-    inspectCell();
+    inspectElbows();
+    for(int i=0;i<3;++i)inspectCell(i);
     inspectTop();
     inspectAnchors();
     // Clip a square onto two triangles with opposite windings. The projected
