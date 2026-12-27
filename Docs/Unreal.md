@@ -1,6 +1,6 @@
 # UE 5.9 本地运行与验证
 
-## 9.0.0 片头和比赛回归
+## 10.0.0 片头和比赛回归
 
 片头以车辆状态和场景时间驱动。默认首次完整播放，完整看完后写入当前用户的 FirstLightSeen 标记。再次启动播放约 10 秒，按 0 随时重播完整片头。命令行参数 `-FullIntro` 强制完整版，`-ShortIntro` 强制短版，`-SkipIntro` 直接进入车库。
 
@@ -28,11 +28,26 @@ g++ -std=c++17 -O2 -ISource/Shanghai/Sim Tools/Blender/Centreline.cpp -o .local/
 python Tools/Blender/Locate.py .local/world90/axes.dat
 ```
 
+### 10.0 地形和主直道
+
+场地平面继续使用 9.0 的测绘参照。更新地形时在项目根目录运行以下命令，需要 C++17、Python 与 NumPy。首次读取会从 Copernicus 公开库请求覆盖场地的压缩块，脚本检查响应和散列。
+
+```powershell
+New-Item -ItemType Directory -Path .local/world100 -Force | Out-Null
+g++ -std=c++17 -O2 -ISource/Shanghai/Sim Tools/Blender/Centreline.cpp -o .local/world100/axis.exe
+.\.local\world100\axis.exe --bed | Set-Content -Encoding Ascii .local/world100/axes.dat
+python Tools/Blender/GroundSurvey.py .local/world100/axes.dat
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/Blender/Relief.py
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/Blender/StraightArchitecture.py -- --check
+```
+
+最后一行去掉 `-- --check` 可重新导出建筑。复核 `AntingGround.inl` 和 `ShanghaiStraightBake.inl` 后，将 .local/world100 中生成的两个 .blend 复制到 Art/World100。建筑底稿与地形的坐标和参考资料见 [10.0 验收](v10.0.md)。
+
 ### 车辆和赛道检查
 
-整合版测试覆盖 46 组独立程序、UE 进站自动化与 87 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
+整合版测试覆盖 49 组独立程序、UE 进站自动化与 91 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
 
-已提交 Content/Finishes 下的材质与贴图，通常直接构建。8.0 增加 M_SafetyNet，并在 M_Surface 内用单独的坐标范围标记防撞墙。旧材质与新几何混用时，请先同步两个资源。首次从零生成树叶和草丛图集时，先执行 `node Tools/Foliage.cjs` 和 `node Tools/Aggregate.cjs`，再用 UE 的 PythonScript 命令行工具执行 `Tools/MakeFinishes.py`。脚本会复用已有的 T_Bough 贴图和 M_Spray 材质。修改图集后需在编辑器中重新导入 T_Bough 或 T_Aggregate 并保存相应资源。T_Aggregate 使用线性 BC7，红、绿两通道编码坡度，蓝色编码石料明暗，透明通道编码粗糙度。叶冠、草叶和近景人物各用独立材质。车辆曲面和九组车漆参数的重新导出步骤见 [Blender 影棚](CarStudio.md)。
+已提交 Content/Finishes 下的材质与贴图，通常直接构建。8.0 增加 M_SafetyNet，并在 M_Surface 内用单独的坐标范围标记防撞墙。旧材质与新几何混用时，请先同步两个资源。首次从零生成树叶和草丛图集时，先执行 `node Tools/Foliage.cjs` 和 `node Tools/Aggregate.cjs`，再用 UE 的 PythonScript 命令行工具执行 `Tools/MakeFinishes.py`。脚本会复用已有的 T_Bough 贴图和 M_Spray 材质。刷新树冠时可在运行脚本的进程中设定 `SHANGHAI_REFRESH_BOUGH=1`。更新 T_Aggregate 仍需重新导入。10.0 的 M_Surface 与几何代码必须一起更新，UV3 传递纵向相位与周期编号，顶点色传递滞水趋势、横坡和路宽。T_Aggregate 使用线性 BC7，红、绿两通道编码坡度，蓝色编码石料明暗，透明通道编码粗糙度。叶冠、草叶和近景人物各用独立材质。车辆曲面和九组车漆参数的重新导出步骤见 [Blender 影棚](CarStudio.md)。
 
 片头及车库是游戏内的实时场景。默认播放片头，车库按 0 重播，按 6 选序章，1 至 5 仍是原来的周末比赛及练习模式。`-SkipIntro` 能直接进入车库。
 
@@ -41,19 +56,21 @@ python Tools/Blender/Locate.py .local/world90/axes.dat
 ```powershell
 .\Tools\TestDrive.ps1
 .\Tools\VerifyUE.ps1 -Jobs 1
-.\Tools\CaptureUE.ps1 -TestMixer
+# 可选的编辑器混音器与截图检查，需要较大可提交内存
+# .\Tools\CaptureUE.ps1 -TestMixer
 .\Tools\Release.ps1 -SkipEditor -Candidate
 $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
+.\Tools\CaptureUE.ps1 -Archive $arc
 .\Tools\ReviewOpening.ps1 -StageDir $arc
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
 .\Tools\KeyboardWin64.ps1 -Archive $arc
 .\Tools\EnduranceWin64.ps1 -Archive $arc
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\9.0.0"
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\10.0.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
-TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 69 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9 和 F10，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [9.0 验收](v9.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 69 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9 和 F10，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [10.0 验收](v10.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 
