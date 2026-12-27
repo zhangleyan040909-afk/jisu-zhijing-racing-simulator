@@ -47,6 +47,16 @@ int main() {
         require(nose.rings.back().x<wing.sample(0.,0,false).x,"nose stays behind mainplane");
         require(wing.blades==4,"four-element front wing");
         for (int blade=0;blade<wing.blades;++blade) {
+            // The actual renderer interpolates each edge over six chord
+            // segments. Both surfaces should seat within the 9 mm minimum
+            // half-width of the front fence, allowing for the 1 mm inset.
+            const auto leading=wing.sample(1.,blade,false),trailing=wing.sample(1.,blade,true);
+            for(int i=0;i<=60;++i){
+                const double u=i/60.;
+                const double x=leading.x*(1.-u)+trailing.x*u;
+                const double y=wing.flange(leading.x)*(1.-u)+wing.flange(trailing.x)*u-.001;
+                require(std::abs(y-wing.flange(x))<.005,"front tip seats in tapering endplate");
+            }
             for (int n=0;n<=100;++n) {
                 ++wingSamples;
                 const double u=n/100.;
@@ -80,13 +90,17 @@ int main() {
         const PodLoft mesh(style);
         for(int k=0;k<static_cast<int>(mesh.rings.size());++k){
             if(k)require(mesh.rings[k].x>mesh.rings[k-1].x,"interpolated station order");
-            for(int j=0;j<40;++j){
-                const auto p=mesh.sample(k,j);
+            for(int j=0;j<PodLoft::around;++j){
+                const auto p=mesh.vertex(k,j);
                 require(std::isfinite(p.x) && p.z>.085 && p.z<.665 && p.y>.125 && p.y<.899,
                         "actual rendered pod envelope");
                 if(std::abs(p.x+chassis.rearArm)<.36)require(p.y<chassis.track*.5-rearWidth,
                         "smoothed pod clears rear tyre");
-                if(k+1==static_cast<int>(mesh.rings.size()))require(std::abs(p.x-duct.x)<1e-10,"intake registration");
+                if(k+1==static_cast<int>(mesh.rings.size())){
+                    const auto a=mesh.sample(k,j/2),b=mesh.sample(k,(j+1)/2);
+                    require(std::abs(p.x-duct.x)<1e-10 && std::abs(p.y-(a.y+b.y)*.5)<1.e-10 &&
+                            std::abs(p.z-(a.z+b.z)*.5)<1.e-10,"40 intake chords meet 80 shoulder edges");
+                }
                 ++loftSamples;
             }
         }

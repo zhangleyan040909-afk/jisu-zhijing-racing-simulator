@@ -63,8 +63,8 @@ int main(){
         // At every longitudinal slice intersecting the rear wheel, intersect
         // the sidepod with a conservative swept cylinder (including wheel travel).
         const PodLoft flank(style);
-        for(int k=0;k<int(flank.rings.size())-1;++k)for(int j=0;j<40;++j)for(int n=0;n<=13;++n){
-            const auto p=flank.sample(k,j),q=flank.sample(k+1,j);
+        for(int k=0;k<int(flank.rings.size())-1;++k)for(int j=0;j<PodLoft::around;++j)for(int n=0;n<=13;++n){
+            const auto p=flank.vertex(k,j),q=flank.vertex(k+1,j);
             const double tangent=-chassis.rearArm+maxRadius;
             if(n==13 && !(p.x<tangent && q.x>tangent))continue;
             const double t=n==13?(tangent-p.x)/(q.x-p.x):n/12.;
