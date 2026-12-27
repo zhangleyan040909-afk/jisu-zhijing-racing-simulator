@@ -21,7 +21,7 @@ struct CasingShape {
         return {sleeve,flank*(1.-.83*ease((radial-33.55)/2.45))};
     }
     double travel,half,support,wear,shearX,shearY,reach,edgeGap,derivative;
-    double recovery;
+    double recovery,lipBend,inverseLip;
     template<class Wheel>
     static CasingShape fromWheel(const Wheel& w,bool front,bool onJack=false) {
         CasingShape f{};
@@ -50,6 +50,14 @@ struct CasingShape {
         const double edge=std::sqrt(radius*radius-f.reach*f.reach);
         f.edgeGap=radius-f.travel-edge;
         f.derivative=(std::min)(3.*f.edgeGap,f.reach*(f.reach-f.half)/edge);
+        // Near a lightly loaded patch the long Hermite bridge alone leaves
+        // a shelf of almost-flat rubber beyond the physical footprint.
+        // Resolve the shorter local bend of the belt before blending back
+        // to the sidewall. Limit extra curvature for very small loads.
+        const double span=f.reach-f.half;
+        const double bend=(std::max)(0.,(3.*f.edgeGap-f.derivative)/(span*span));
+        f.lipBend=std::clamp(.05-bend,0.,1.95*bend);
+        f.inverseLip=1./(std::min)(3.,.40*span);
         // Downstream of the footprint the belt rolls away before the
         // sidewall has fully recovered. Reverse rotation swaps the flanks;
         // a locked tyre, even while sliding, has a symmetric radial profile.
@@ -60,20 +68,37 @@ struct CasingShape {
     struct Section {
         double indentation=0.,influence=0.,cosine=0.;
         bool active=false;
+        double shift=0.;
     };
-    Section section(double cosine,double sine)const {
-        const double x=std::abs(sine)*radius;
-        if(cosine<=0. || x>=reach || travel<=0.)return {};
+    Section section(double cosine,double sine,double rowPitch=0.)const {
+        const double nominal=std::abs(sine)*radius;
+        if(cosine<=0. || nominal>=reach || travel<=0.)return {};
+        // Redistribute the existing rows smoothly around each departure
+        // point. The minimum mapping derivative is .72, so adjacent rows
+        // cannot invert or snap as the tread rolls past the contact.
+        // Analytical callers leave rowPitch at zero for an exact x query.
+        const double band=(std::min)({1.5*rowPitch,half,reach-half});
+        const double distance=nominal-half;
+        double offset=0.;
+        if(std::abs(distance)<band) {
+            const double t=distance/band;
+            offset=-.28*distance*(1.-t*t)*(1.-t*t);
+        }
+        const double x=nominal+offset;
         // A clamped circle yields a patch too long at light loads,
         // and a sharp kink. Match both height and slope at the flat belt and
         // unloaded circle with a monotone Hermite transition.
         const double u=(std::max)(0.,(x-half)/(reach-half));
-        const double gap=u*u*(edgeGap*(3.-2.*u)-derivative*(1.-u));
+        const double out=(std::max)(0.,x-half);
+        const double lip=(std::min)(1.,out*inverseLip);
+        const double roll=out*(1.-lip*lip);
+        const double gap=u*u*(edgeGap*(3.-2.*u)-derivative*(1.-u))+lipBend*roll*roll;
         // Residual flattening and sidewall bulge decay together on exit.
         // The quartic vanishes with zero slope at both joins and peaks
         // at 1/16 of the loaded travel. It cannot move the contact plane.
         const double trail=sine*recovery<0.?std::abs(recovery)*u*u*(1.-u)*(1.-u):0.;
-        return {radius*cosine-(radius-travel)+gap+travel*trail,1.-ease(u)+trail,cosine,true};
+        return {radius*cosine-(radius-travel)+gap+travel*trail,1.-ease(u)+trail,cosine,true,
+                sine<0.?-offset:offset};
     }
 
     struct Delta { double up,forward,right; };
@@ -85,7 +110,7 @@ struct CasingShape {
         const double follow=s.influence*p.sleeve;
         const double raise=s.indentation*p.sleeve+follow*(wear-loss*s.cosine);
         const double swell=.48*travel*s.influence*p.flank*yFraction*std::abs(yFraction);
-        return {(std::max)(raise,actualDepth-support),shearX*follow,
+        return {(std::max)(raise,actualDepth-support),shearX*follow+s.shift*p.sleeve,
                 shearY*follow+swell};
     }
 };
