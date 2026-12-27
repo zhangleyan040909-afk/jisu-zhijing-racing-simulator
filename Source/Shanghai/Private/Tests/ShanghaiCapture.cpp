@@ -33,6 +33,7 @@ void AShanghaiCar::CaptureDrive()
         IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
         FScreenshotRequest::RequestScreenshot(File, false, false);
     };
+#include "ShanghaiFlexReview.inl"
 #include "ShanghaiContactReview.inl"
 #include "ShanghaiGroundReview.inl"
     if(RaceFrame>0)

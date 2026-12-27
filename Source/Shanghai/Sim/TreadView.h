@@ -1,14 +1,13 @@
 #pragma once
 #include <cmath>
+#include "TyreFootprint.h"
 #include <algorithm>
 
 namespace shsim::treadview {
-// Visual compliance in cm. Limit travel before the bead and wheel fairing
-// intersect. These are game tuning constants, independent of the force solver.
+// The wheel solver owns inflation compliance and footprint length. UE meshes
+// are in centimetres. No second spring or pressure model in the renderer.
 inline double crush(double load,double psi,bool front) {
-    const double stiffness=(front?3450.:3900.)*std::clamp(psi/22.,.72,1.35);
-    const double linear=std::max(load,0.)/stiffness;
-    return linear/(1.+linear/3.3);
+    return 100.*footprint::deflectionM(load,psi,front);
 }
 // Soft maximum of zero and the amount protruding through the road.
 // The quadratic shoulder keeps the normal continuous without allowing

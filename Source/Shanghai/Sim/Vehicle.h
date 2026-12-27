@@ -380,7 +380,9 @@ struct Vehicle {
 
         const double drag = cfg.aeroDrag * v2 * (drsOpen ? .83 : 1.);
         const double wetDrag = water * v2 * .027;
-        const double coast = (140.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
+        // Retain drivetrain losses here. Rolling loss now follows each
+        // contact, including the extra normal force at high downforce.
+        const double coast = (52.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
         // The off-track force is applied at each contact. A legacy uniform
         // resistance remains available for isolated straight-line tests.
         const bool localLoss=ground.rollingLoss[0]+ground.rollingLoss[1]+
@@ -437,7 +439,9 @@ struct Vehicle {
                     frictionWatts -= recovered;
                 }
             }
-            wheel.heat(frictionWatts,wheel.scrubWatts,std::hypot(forward,across),localWater,compound,dt,side);
+            const double rolling=wheel.rollingDrag(forward,front);
+            wheel.heat(frictionWatts,wheel.scrubWatts,std::hypot(forward,across),localWater,compound,dt,side,
+                       rolling*forward);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.
@@ -447,9 +451,9 @@ struct Vehicle {
                 cap*std::tanh(cfg.mass*vx*resistance/(.40*totalLoad)) : 0.;
             // Split braking and soft shoulders pull on the steering pivots.
             // This output goes to the wheel, not back into the yaw integrator.
-            if(front)wheel.aligningMoment-=side*cfg.scrubRadius*(wheel.longitudinalForce-loss*c);
-            const double fx = wheel.longitudinalForce * c - wheel.lateralForce * s - loss;
-            const double fy = wheel.longitudinalForce * s + wheel.lateralForce * c;
+            if(front)wheel.aligningMoment-=side*cfg.scrubRadius*(wheel.longitudinalForce-rolling-loss*c);
+            const double fx = (wheel.longitudinalForce-rolling) * c - wheel.lateralForce * s - loss;
+            const double fy = (wheel.longitudinalForce-rolling) * s + wheel.lateralForce * c;
             forceX += fx;
             forceY += fy;
             yawMoment += offsetX * fy - offsetY * fx;

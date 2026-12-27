@@ -1,3 +1,4 @@
+#include "../Source/Shanghai/Sim/CoachFinish.h"
 #include "../Source/Shanghai/Sim/UpperBody.h"
 #include "../Source/Shanghai/Sim/Vehicle.h"
 #include <cstdio>
@@ -59,7 +60,7 @@ int main() {
             require(last==0.,"front fence top closure");
         }
         for (int blade=0;blade<wing.blades;++blade) {
-            // The actual renderer interpolates each edge over six chord
+            // The actual renderer interpolates each edge over cambered chord
             // segments. Both surfaces should seat within the 9 mm minimum
             // half-width of the front fence, allowing for the 1 mm inset.
             const auto leading=wing.sample(1.,blade,false),trailing=wing.sample(1.,blade,true);
@@ -134,7 +135,7 @@ int main() {
         require(maxOffset>.01 && lowOffset>.01,"Blender contribution missing at either LOD");
         std::printf("Body #%d workshop peaks %.2f/%.2f mm, 37 registered stations\n",
                     style.number,maxOffset*1000.,lowOffset*1000.);
-        // Intersect the actual six-segment flap underside with a vertical
+        // Intersect the rolled flap underside with a vertical
         // line through the fixed mainplane's trailing edge. Sweep each angle.
         const auto& tail=style.tail;
         for(int station=0;station<=40;++station){
@@ -144,12 +145,12 @@ int main() {
             double previous=0.;
             for(int a=0;a<=20;++a){
                 auto point=[&](int j){
-                    const double t=double(j)/tail.chordSteps;
-                    return tail.posed({lead.x+(trail.x-lead.x)*t,
-                        lead.z+(trail.z-lead.z)*t+tail.loft(t,-1.,tail.skin)},a*.05);
+                    const auto p=RolledFoil::sample(j,-1.,tail.skin);
+                    return tail.posed({lead.x+(trail.x-lead.x)*p.u,
+                        lead.z+(trail.z-lead.z)*p.u+p.z},a*.05);
                 };
                 double gap=-1.;
-                for(int j=0;j<tail.chordSteps;++j){
+                for(int j=0;j<RolledFoil::steps;++j){
                     const auto p=point(j),q=point(j+1);
                     require(p.x>q.x,"flap chord after rotation");
                     if(p.x>=fixed.x && q.x<=fixed.x)

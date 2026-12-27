@@ -126,6 +126,19 @@ void sample(bool front,double side) {
         const double y=p.Y*.01*side;
         check(y>=cap.halfWidth-.0111 && y<=cap.halfWidth+1.e-10,"bead width");
     }
+    FSurface land;
+    for(int i=0;i<144;++i)WheelStudy::Bead(land,ray(i),ray(i+1),{0.,side,0.},cap.halfWidth,i,true);
+    const auto seam=Study::sidewall[Study::flexibleBands];
+    int joined=0;
+    for(const auto& p:land.Positions){
+        const double r=std::hypot(p.X,p.Z)*.01;
+        check(r<=seam.radius+1.e-10,"fixed land must not overlap the flexible sidewall");
+        if(std::abs(r-seam.radius)<1.e-10){
+            check(std::abs(p.Y*side*.01-(cap.halfWidth-seam.recess))<1.e-10,"bead seam height");
+            ++joined;
+        }
+    }
+    check(joined==2*144,"both ends of every flexible sidewall slice are stitched");
     FSurface spindle,bore;
     WheelStudy::Spindle(spindle,bore,front,side);
     const double end=rotor.pack.outer-.018;

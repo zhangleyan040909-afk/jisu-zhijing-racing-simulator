@@ -6,6 +6,7 @@
 #include "Misc/Paths.h"
 #include "Misc/CommandLine.h"
 #include "Sim/Pavement.h"
+#include "ShanghaiRoadFinish.h"
 #include "Math/RandomStream.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -142,7 +143,7 @@ namespace ShanghaiMesh
                 if(T.SizeSquared()<.0001) T=FVector::ForwardVector;
                 Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);
             }
-            TArray<FVector2D> FacadeUV;
+            TArray<FVector2D> FacadeUV,GlazingUV;
             // Project the long axis of a vertical face against its height.
             // Limit magnitudes for the half floats used by the mesh proxy.
             if (Layer>.03f && Layer<.39f)
@@ -150,19 +151,29 @@ namespace ShanghaiMesh
                 // Mixed batches also contain six-sided crowd shells. Each
                 // real quad owns its origin, even after non-quad geometry.
                 FacadeUV.SetNumZeroed(Positions.Num());
+                const bool bGlass=Layer>=.25f && SealUV.IsEmpty();
+                if(bGlass)GlazingUV.SetNumZeroed(Positions.Num());
                 for(const int32 Start:QuadStarts)
-                for(int32 I=Start; I<Start+4; ++I)
                 {
-                    const FVector& P=Positions[I];
-                    const FVector& N=Normals[I];
-                    const double Span=FMath::Abs(N.X)>FMath::Abs(N.Y)?P.Y:P.X;
                     const FVector& A=Positions[Start];
-                    const double Origin=FMath::Abs(N.X)>FMath::Abs(N.Y)?A.Y:A.X;
-                    FacadeUV[I]={Span*.01-FMath::FloorToDouble(Origin*.01/100.)*100.,P.Z*.01};
+                    const FVector& N=Normals[Start];
+                    const bool bAlongY=FMath::Abs(N.X)>FMath::Abs(N.Y);
+                    const double Block=FMath::FloorToDouble((bAlongY?A.Y:A.X)/10000.)*100.;
+                    // Glass, glazed signs and spectator clothing share a draw.
+                    // Limit recessed interiors to upright architectural panes.
+                    const FVector Span=Positions[Start+2]-A;
+                    const bool bWindow=bGlass && FMath::Abs(N.Z)<.5 && FMath::Abs(Span.Z)>60.
+                        && Span.X*Span.X+Span.Y*Span.Y>6400.;
+                    for(int32 I=Start; I<Start+4; ++I)
+                    {
+                        const FVector& P=Positions[I];
+                        FacadeUV[I]={(bAlongY?P.Y:P.X)*.01-Block,P.Z*.01};
+                        if(bWindow)GlazingUV[I]={N.X,N.Y};
+                    }
                 }
             }
             Component->CreateMeshSection_LinearColor(Section, Positions, Indices, Normals,
-                UV, UvBlocks, FacadeUV.IsEmpty()?LineUV:FacadeUV, SealUV,
+                UV, UvBlocks, FacadeUV.IsEmpty()?LineUV:FacadeUV, GlazingUV.IsEmpty()?SealUV:GlazingUV,
                 Swatches, Basis, false, false);
             if (Section==34 && !Swatches.IsEmpty())
             {
@@ -425,8 +436,8 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             Strip.Layer->LineUV[Strip.First+I]={D+16.,State.offset};
             // Ninety periods close the lap. Add T after wrapping so that
             // even a quad across phase zero interpolates in the travel sense.
-            constexpr double Cycle=shsim::Circuit::Length/90.;
-            Strip.Layer->SealUV[Strip.First+I]={FMath::Fmod(Strip.S,Cycle)+T,FMath::FloorToDouble(Strip.S/Cycle)};
+            Strip.Layer->SealUV[Strip.First+I]={ShanghaiRoadFinish::localStation(Strip.S,T),
+                ShanghaiRoadFinish::packedPeriod(Strip.S,T)};
         };
         const bool bReverse=Strip.A1<Strip.A0;
         Set(0,0.,Strip.A0);
@@ -453,6 +464,19 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     };
     PanelUV(White,WhiteStart,WhiteEnd);
     PanelUV(Red,RedStart,RedEnd);
+    for(FSurface* Layer:{&White,&Red})Layer->SealUV.SetNumZeroed(Layer->Positions.Num());
+    for(const auto& Rib:TrackLayers.Shoulders)
+    {
+        auto Set=[&](int32 I,int32 T,int32 Edge){
+            Rib.Layer->LineUV[Rib.First+I]={ShanghaiRoadFinish::shoulderTag+.275*(Rib.Rib+Edge),
+                                            double(Rib.S%3+T)};
+            Rib.Layer->SealUV[Rib.First+I]={ShanghaiRoadFinish::kerbWear(Rib.S+T,Rib.Side),0.};
+        };
+        Set(0,0,0);
+        Set(Rib.Side<0?3:1,0,1);
+        Set(2,Rib.Step,1);
+        Set(Rib.Side<0?1:3,Rib.Step,0);
+    }
     Grass.Consume(Pavement,0,Paint,{.059f,.104f,.032f},4.f,.86f);
     Road.Consume(Pavement,1,Paint,{.037f,.042f,.049f},1.f,.79f);
     White.Consume(Pavement,2,Paint,{.85f,.88f,.92f},1.f,.58f);
