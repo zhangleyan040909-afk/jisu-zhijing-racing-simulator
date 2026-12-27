@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$StageDir,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='12.0.0',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='13.0.0',
     [ValidatePattern('^([A-Za-z0-9]+)?$')][string]$Channel='',
     [string]$OutputDir=(Join-Path $PSScriptRoot '..\Builds\Release'),
     [string]$RedistPath='E:\EpicGames\UE_5.9\Engine\Extras\Redist\en-us\vc_redist.x64.exe',

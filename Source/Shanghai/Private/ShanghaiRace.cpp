@@ -394,6 +394,8 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         }
         RimMaterials.Reset();
         BodyMaterials.Reset();
+        // A model swap in clay mode may have rebuilt the underlying MIDs.
+        FinishWetness=INDEX_NONE;
     }
     for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
     HardwareClay(bEnabled);

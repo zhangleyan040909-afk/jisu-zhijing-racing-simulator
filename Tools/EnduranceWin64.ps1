@@ -4,6 +4,10 @@ $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if(!$Archive){$Archive="$root\Builds\UE-Shipping\Windows"}
 $bin=Join-Path $Archive 'Shanghai.exe'
+# Pin the matching replay before launching. A concurrent later-version
+# compilation must not change which opponents this run is compared with.
+$reference="$root\.local\drivechecks\GridReference.txt"
+$referenceLines=@(if(Test-Path -LiteralPath $reference){Get-Content -LiteralPath $reference})
 $dest="$root\.local\endurance\$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
 New-Item -ItemType Directory -Path $dest | Out-Null
 $params=@('-ShanghaiCapture','-ShanghaiLongRun','-RenderOffscreen','-Windowed','-ResX=1920','-ResY=1080','-muteaudio','-unattended','-nosplash','-NoScreenMessages','-noP4',('-UserDir="'+$dest+'"'))
@@ -20,10 +24,9 @@ if($rivals.Count -ne 5){throw 'Missing rival data'}
 if($result -notmatch 'place=(\d+) .*race_s=([\d.]+)'){throw 'Missing classification'}
 $place=[int]$Matches[1]
 $elapsed=[double]$Matches[2]
-$reference="$root\.local\drivechecks\GridReference.txt"
 $baseline=@{}
-if(Test-Path -LiteralPath $reference){
-    foreach($line in Get-Content -LiteralPath $reference){
+if($referenceLines.Count){
+    foreach($line in $referenceLines){
         if($line -match '^GRID car=(\d+) distance_m=([\d.]+) finish_s=([\d.]+)'){
             $baseline[$Matches[1]]=@([double]$Matches[2],[double]$Matches[3])
         }
