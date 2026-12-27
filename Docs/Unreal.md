@@ -1,6 +1,6 @@
 # UE 5.9 本地运行与验证
 
-## 13.0.0 片头和比赛回归
+## 14.0.0 片头和比赛回归
 
 片头以车辆状态和场景时间驱动。默认首次完整播放，完整看完后写入当前用户的 FirstLightSeen 标记。再次启动播放约 10 秒，按 0 随时重播完整片头。命令行参数 `-FullIntro` 强制完整版，`-ShortIntro` 强制短版，`-SkipIntro` 直接进入车库。
 
@@ -65,17 +65,20 @@ $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
 .\Tools\KeyboardWin64.ps1 -Archive $arc
 .\Tools\FlexWin64.ps1 -Archive $arc
+.\Tools\TransientWin64.ps1 -Archive $arc
 .\Tools\ContactWin64.ps1 -Archive $arc
 .\Tools\GroundWin64.ps1 -Archive $arc
 .\Tools\EnduranceWin64.ps1 -Archive $arc
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\13.0.0"
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\14.0.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
+TransientWin64 以同一玩家车和固定镜位重算 10 组受力历程，记录轮心高度、胎面顶点、横向剪切及模型径向压缩。第 10 到 12 列为侧向剪切毫米、模型压缩毫米、轮速弧度每秒。其余列与 FlexWin64 相同。脚本还输出 12 张摄影画面，结果与无需联网的 index.html 都在 `.local/v140/dynamics-时间/Saved/ShanghaiCapture/` 下。它采用人为设定的轮载和侧向力，不能用于反推真实抓地系数。
+
 FlexWin64 生成 9 张实机截图和一份 Flex.csv，再生成可拖动对照的 index.html。CSV 依次是工况、左前轮载荷（牛）、胎压（psi）、轮心压缩量、理论接地长度、网格接地长度、轮胎单侧最大外扩、最低点与支撑面间隙（以上长度均为毫米）、落在中央接地带内的顶点数。中央带宽 120 毫米，接地阈值 0.25 毫米。台架工况只用于验收。
 
-CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 105 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9、F10 和 J，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [13.0 验收](v13.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 105 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9、F10 和 J，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [14.0 验收](v14.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 

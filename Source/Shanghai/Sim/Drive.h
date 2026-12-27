@@ -110,6 +110,11 @@ struct Drive {
             cfg.frontBar=35500.; cfg.rearBar=33700.;
             cfg.frontBrakeShare=.574; cfg.diffDrive=.128; cfg.diffCoast=.051;
         }
+        // Match the axle reactions before the first driving tick. Parked
+        // cars have no slip or aero load. The first solve owns all history.
+        const double halfWeight=.5*cfg.mass*9.81;
+        for(int i=0;i<4;++i)
+            car.wheels[i].load=halfWeight*(i<2?cfg.rearArm:cfg.frontArm)/(cfg.frontArm+cfg.rearArm);
         car.x=a.x-right*std::sin(a.yaw);
         car.y=a.y+right*std::cos(a.yaw);
         car.yaw=a.yaw;
@@ -294,7 +299,14 @@ private:
             const double powerSlip=(std::max)(excess(car.wheels[2]),excess(car.wheels[3]));
             rise*=1.-(.32+.19*rearFilm)*powerSlip*paving::smooth((car.speed-2.)/5.);
         }
-        input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
+        // A held key can only add to a simultaneous pedal. The portion
+        // already requested by the wheel or trigger retains its axis rate.
+        const double metered=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
+        if(demand.digitalThrottle && demand.throttleFloor>input.throttle) {
+            const double pedalValue=slew(input.throttle,demand.throttleFloor,19.);
+            input.axisThrottle=pedalValue>=metered;
+            input.throttle=(std::max)(pedalValue,metered);
+        }else input.throttle=metered;
         double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed
             ? (std::min)(demand.brake,keyBrakeCeiling(ground)) : demand.brake;
         if(keyboard && !input.axisBrake && car.speed>1. && corner>0.) {

@@ -41,6 +41,12 @@ int main() {
     assert(pedalTick(w,.5,.8,0.)==dry && pedalTick(both,.3)==pedalTick(both,0.));
     assert(pedalTick({},.3,.7,3000.,.7)==pedalTick({},0.,0.,3000.,.7));
     assert(pedalTick(w,.3,.8,3000.,.999)==1.);
+    for(double axis:{.09,.37,.90,1.})for(double start:{0.,.25,.85,.95}) {
+        auto mix=combineInput({1.},{axis},{});
+        const double key=pedalTick(w,.22,.6,2400.,start);
+        const double analog=pedalTick(combineInput({},{},{axis}),.22,.6,2400.,start);
+        assert(pedalTick(mix,.22,.6,2400.,start)==(std::max)(analog,key));
+    }
     for(int i=0;i<2048;i++) {
         const double s=5451.*i/2048.,d=(i%151-75)*.1;
         const auto state=paving::sample(s,d,7.,.75);

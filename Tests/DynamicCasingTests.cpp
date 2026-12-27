@@ -142,6 +142,21 @@ void deterministic() {
 }
 }
 int main() {
+    for(int team=0;team<3;++team){
+        Drive d;
+        d.reset(0,team);
+        const auto& cfg=d.car.setup;
+        double sum=0.,moment=0.;
+        for(int i=0;i<4;++i){
+            const auto& tyre=d.car.wheels[i];
+            const auto shape=CasingShape::fromWheel(tyre,i<2);
+            check(shape.travel>0. && shape.half>0. && !tyre.spinPrimed,"stationary load on placement");
+            check(CasingShape::fromWheel(tyre,i<2,true).travel==0.,"jack lifts parked car");
+            sum+=tyre.load;
+            moment+=tyre.load*(i<2?cfg.frontArm:-cfg.rearArm);
+        }
+        check(std::abs(sum-cfg.mass*9.81)<1.e-7 && std::abs(moment)<1.e-7,"parked axle balance");
+    }
     stand();
     coupled();
     sweep();

@@ -59,7 +59,7 @@
                     }
                     continue;
                 }
-                Tyre.load=Index==0?1700.:Index==1?3400.:Index<=3?8500.:2000.;
+                if(bStand)Tyre.load=Index==0?1700.:Index==1?3400.:8500.;
                 Tyre.lateralForce=Index==3?8000.:0.;
                 Tyre.longitudinalForce=Index==3?-3200.:0.;
                 Tyre.waterFilm=Drive.wetness;
