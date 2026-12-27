@@ -11,7 +11,11 @@ namespace FMath {
     double Sin(double x){return std::sin(x);}
 }
 struct FVector {
-    double X,Y,Z;
+    double X=0.,Y=0.,Z=0.;
+    FVector()=default;
+    static FVector CrossProduct(FVector a,FVector b){
+        return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};
+    }
     static const FVector UpVector;
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
     FVector operator+(FVector b)const{return {X+b.X,Y+b.Y,Z+b.Z};}
@@ -30,6 +34,8 @@ struct FSurface {
     const shsim::Circuit& circuit;
     int stand=0,courtyard=0,shutters=0;
     bool roof=false,recess=false;
+    int endSign=0,standEnd=0,pitEnd=0;
+    shsim::TrackPoint bayOrigin{};
     void Quad(FVector a,FVector b,FVector c,FVector d,FVector n){
         const auto u=b-a,v=d-a;
         const double dot=(u.Y*v.Z-u.Z*v.Y)*n.X+(u.Z*v.X-u.X*v.Z)*n.Y+(u.X*v.Y-u.Y*v.X)*n.Z;
@@ -44,7 +50,16 @@ struct FSurface {
                 continue;
             }
             check(p.offset< -14.95 || p.offset>19.02,"pit or road intrusion");
-            if(p.offset<0.){++stand;continue;}
+            // The terminal returns sit outside the 13 m bay. Count them
+            // separately so no extra frame can conceal a missing shutter.
+            const double along=(pt.X-bayOrigin.x)*std::cos(bayOrigin.yaw)
+                              +(pt.Y-bayOrigin.y)*std::sin(bayOrigin.yaw);
+            const bool terminal=endSign*along>6.5;
+            if(p.offset<0.){
+                if(terminal)++standEnd;
+                else ++stand;
+                continue;
+            }
             // Rear wall and floor of the player garage span from -22.65
             // to +16.65 m relative to the pit station. Add half a metre.
             const double s=p.s-shsim::Session::boxS+(p.s<250.?shsim::Circuit::Length:0.);
@@ -58,26 +73,35 @@ struct FSurface {
                 check(std::abs(x+3.)>13.+3.+2.49,"recess crosses player door");
             }
             else check(s< -23.15 || s>17.15 || dz>8.2,"player workshop");
-            if(p.offset>31.) ++courtyard;
+            if(terminal) ++pitEnd;
+            else if(p.offset>31.) ++courtyard;
             else ++shutters;
         }
     }
 };
+#include "../Source/Shanghai/Private/ShanghaiStraightModels.inl"
 #include "../Source/Shanghai/Private/ShanghaiPitShell.inl"
 #include "../Source/Shanghai/Private/ShanghaiStraight.inl"
 }
 
 int main(){
     const shsim::Circuit circuit;
-    int samples=0;
+    int samples=0,returns=0;
     for(int bay=0;bay<31;++bay){
         FSurface skin{circuit};
         const auto station=circuit.at(-221.+13.*bay);
+        skin.bayOrigin=station;
+        skin.endSign=bay==0?-1:bay==30?1:0;
         ShanghaiStraight::Facades(station,bay,skin,skin,skin,skin,skin,skin);
         check(skin.stand>=120 && skin.courtyard>=85,"missing terrace or service elevation");
         const bool open=bay>=8 && bay<=10;
         const int expected=open ? 0 : (bay%2==0 ? 115 : 160);
         check(skin.shutters==expected,"unexpected shutter coverage");
+        const int endSamples=skin.standEnd+skin.pitEnd;
+        const int expectedEnd=skin.endSign?int(sizeof(StraightBake::EndFrameFaces)/sizeof(StraightBake::FFace))*5:0;
+        check(endSamples==expectedEnd,"missing terminal panels or incorrect placement");
+        if(skin.endSign)check(skin.standEnd>0 && skin.pitEnd>0,"missing stand or pit return");
+        returns+=endSamples;
         samples+=skin.stand+skin.courtyard+skin.shutters;
         // Also test the centres of the new overhead and recessed panels.
         // Keep independent counters so they cannot hide a missing facade.
@@ -90,5 +114,5 @@ int main(){
         check((garage.shutters==0)==open,"wrong player workshop recess");
     }
     check(samples<=13000,"main straight facade budget");
-    std::printf("PASS: %d facade corner and centre samples, 31 bays, three clear garage openings\n",samples);
+    std::printf("PASS: %d facade and %d end-frame samples, 31 bays, three clear garage openings\n",samples,returns);
 }
