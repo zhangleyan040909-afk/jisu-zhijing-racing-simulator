@@ -3,7 +3,7 @@ import os
 import unreal as u
 # Refresh only the venue graph without touching the independent vehicle,
 # foliage, crowd or safety fence assets.
-venue_only=(os.environ.get('SHANGHAI_VENUE_ONLY')=='1' or
+venue_only=(globals().get('ROAD_ONLY',False) or os.environ.get('SHANGHAI_VENUE_ONLY')=='1' or
             '-shanghaivenueonly' in getattr(u.SystemLibrary,'get_command_line',lambda:'')().lower().split())
 m = u.MaterialEditingLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
@@ -48,6 +48,19 @@ def stone_input(custom):
     custom.set_editor_property('inputs',pins+[pin])
     assert m.connect_material_expressions(src,'',custom,'StoneMap')
 
+# Use a named output to share the two packed texture fetches and the exact
+# local film between lighting lobes. No second approximation in the normal.
+def road_output(custom):
+    pins=list(custom.get_editor_property('additional_outputs'))
+    for pin in pins:
+        if str(pin.get_editor_property('output_name'))=='RoadResponse':
+            assert pin.get_editor_property('output_type')==u.CustomMaterialOutputType.CMOT_FLOAT4
+            return
+    pin=u.CustomOutput()
+    pin.set_editor_property('output_name','RoadResponse')
+    pin.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT4)
+    custom.set_editor_property('additional_outputs',pins+[pin])
+
 def create(name, model):
     global mat
     path = directory+'/'+name
@@ -91,6 +104,7 @@ struct FShanghaiAggregate
     }
 };
 FShanghaiAggregate n;
+RoadResponse=float4(0.,0.,0.,0.);
 float2 p = Coords;
 // Tyre UVs use a centred lateral distance in cm and one revolution in V.
 // Use arc length for isotropic grain, retaining the exact turn for grooves.
@@ -106,6 +120,14 @@ if(Layer>.5 && Layer<1.5)
     float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ddx(uv),ddy(uv));
     float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
     float4 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,ddx(uv2),ddy(uv2));
+    // The packed swatch is 1 mm per texel. The second, rotated octave
+    // has a 1.62 mm pitch. Rotate its gradients back into the common basis.
+    // Fade the two facet scales independently before they start sparkling.
+    float fineScale=1.-smoothstep(.19,1.38,px);
+    float coarseScale=1.-smoothstep(.52,3.36,px);
+    float2 clastRG=chip2.rg-.5;
+    float2 chipSlope=(chips.rg-.5)*(1.27*fineScale)+
+        float2(.8*clastRG.x-.6*clastRG.y,.6*clastRG.x+.8*clastRG.y)*(.61*coarseScale);
     float clasts=(chips.b-.496)*1.71+(chip2.b-.496)*.67;
     float stone = n.Grain(p*.33)*saturate(1.4-px*.19);
     float pebbles=n.Grain(q*.117)*saturate(1.32-px*.073);
@@ -134,6 +156,9 @@ if(Layer>.5 && Layer<1.5)
     r = lerp(r+.15*stone+.09*fine+.12*patch-.09*polish-.13*tar,.165+.24*(1.-puddles)+.12*pebbles,wet);
     r = lerp(r,.083+.019*rainGrain,standing);
     c *= 1.-.17*standing;
+    // Non-ribbon layers retain their own finish. Do not spawn circular
+    // water disturbances on the vertical faces of the pit wall.
+    RoadResponse=float4(chipSlope,wet,RoadFrame.x<-.5?0.:standing);
     float binder=(chips.a-.69)*.62+(chip2.a-.69)*.24;
     r+=binder*(1.-wet);
     // Signed racing-line distance, not a world-space noise mask. A common
@@ -219,8 +244,17 @@ if(Layer>.5 && Layer<1.5)
         float retention=pad*clamp(Retention.r*2.-1.+.23*clamp(-lane*roadBank/.245,-1.,1.)-.10*cleanRoll+.115*(seal-.5),-.84,.84);
         float film=saturate(RainAmount+RainAmount*(1.-RainAmount)*retention);
         float pools=saturate(.54*puddles+.21*roller+.27*retention+.125*wheelMask+.11);
-        float waterFilm=saturate(film*(.46+.91*pools));
-        float glint=smoothstep(.59,.975,waterFilm+.14*rainGrain)*smoothstep(.37,.94,pools);
+        // Comminuted binder, polished aggregate and recessed cavities
+        // are all read from the same packed swatch as the tangent normal.
+        float stoneFace=smoothstep(.032,.32,clasts-.71*binder)*coarseScale;
+        float voids=smoothstep(.089,.42,.72*binder-.78*clasts+.23*pores)*coarseScale;
+        float facets=saturate(dot(chipSlope,chipSlope)*7.4);
+        // Preserve the physical drainage field at both endpoints. Pores
+        // fill first, while the tops of isolated stones stay exposed.
+        float microPool=clamp(.86*(pools-.5)+.48*voids-.34*stoneFace,-.78,.78);
+        float waterFilm=saturate(film+film*(1.-film)*microPool);
+        float standingFilm=smoothstep(.29,.93,waterFilm)*smoothstep(.25,.83,pools);
+        float glint=standingFilm*smoothstep(.48,.96,waterFilm+.12*rainGrain);
         float3 asphalt=lerp(float3(.033,.037,.043),float3(.052,.054,.055),unsealed);
         asphalt*=max(.18,tint)*(1.-.16*roller-.34*joint+.109*seamLip-abrasion);
         asphalt+=float3(.019,.015,.011)*smoothstep(.24,.48,clasts)*(.87-.55*joint);
@@ -264,11 +298,20 @@ if(Layer>.5 && Layer<1.5)
         float dustLine=smoothstep(3.1,7.1,abs(lane))*smoothstep(.01,.47,.27*roller+.8*dragging);
         asphalt*=1.-.58*beads-.108*torn-.165*dustLine+.063*cobble;
         asphalt+=float3(.017,.014,.01)*dustLine*(1.-film)+.007*chip*cobble;
+        // Binder is darkest in cavities. Worn patches expose pale,
+        // flatter faces along the tyre tracks. Fine chips fade into a
+        // broader specular lobe as their projected footprint shrinks.
+        float polished=stoneFace*saturate(.35+.53*wash+.26*scuffed-.21*respray);
+        asphalt*=1.-voids*(.24+.16*waterFilm)-.069*facets;
+        asphalt+=float3(.0097,.0093,.0086)*polished;
         asphalt=max(.002,asphalt);
         c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.55*scuffed);
         float baseR=.79-.55*ribbon+.06*marbles-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
         baseR+=.044*fines-.135*respray-.052*passEdge+.054*broom-.069*laneMask;
         baseR+=.065*cobble+.15*beads-.084*torn+.041*dustLine;
+        baseR+=.072*voids-.091*polished+.047*facets+.021*(1.-fineScale);
+        float relief=saturate(1.-.41*scuffed-.29*respray-.18*polished+.13*voids);
+        RoadResponse=float4(chipSlope*relief,waterFilm,standingFilm);
         // A rubbered-in dry surface must not show mirror-like wet streaks.
         baseR=max(.395+.037*stone,baseR);
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
@@ -492,8 +535,9 @@ if u.EditorAssetLibrary.does_asset_exist(surface_path):
         base.set_editor_property('inputs',inputs+[pin])
         assert m.connect_material_expressions(node('VertexColor',-1660,-2220),'',base,'Retention')
     stone_input(base)
+    road_output(base)
     base.set_editor_property("code",code)
-    save()
+    # Save after the receiving normal pin is connected successfully.
 else:
     create('M_Surface',u.MaterialShadingModel.MSM_DEFAULT_LIT)
     inputs = {
@@ -516,6 +560,7 @@ else:
     for key,expression in inputs.items():
         assert m.connect_material_expressions(expression,'',n,key),key
     stone_input(n)
+    road_output(n)
     for selector, prop, y in [(False,'BASE_COLOR',-110),(True,'ROUGHNESS',210)]:
         mask=node('ComponentMask',-300,y,r=not selector,g=not selector,b=not selector,a=selector)
         assert m.connect_material_expressions(n,'',mask,'')
@@ -574,6 +619,7 @@ if(Kind>.39 && Kind<.49) {
 } else if(Kind>.5 && Kind<1.5) {
     // Stone microfacets disappear under a water film. A stochastic
     // travelling ring is confined to the interior of its 32 cm cell.
+    float rippleWater=Moisture;
     slope=grain*.135*(1.-.68*Moisture)*saturate(1.2-span*.68);
     // AGGREGATE
     float2 cell=xy/32.;
@@ -583,10 +629,11 @@ if(Kind>.39 && Kind<.49) {
     float3 seed=frac((h.xxy+h.yzz)*h.zyx);
     float2 delta=frac(cell)-.5+(seed.xy-.5)*.27;
     float radius=length(delta);
-    float age=frac(WaveTime*1.46+seed.z);
+    float age=frac(WaveTime*(1.12+.67*seed.x)+seed.z);
     float offset=radius-age*.289;
     float front=sin(offset*109.)*saturate(1.-abs(offset)*18.)*(1.-age);
-    slope+=delta/max(.028,radius)*(.095*front*smoothstep(.28,.8,Moisture)*saturate(1.15-.42*span));
+    float impulse=smoothstep(.04,.14,age)*smoothstep(.14,.81,rippleWater);
+    slope+=delta/max(.028,radius)*(.107*front*impulse*saturate(1.15-.42*span));
     return normalize(float3(slope,1.));
 } else if(Kind>1.5 && Kind<2.5) {
     float2 tow=float2(xy.x+xy.y,xy.x-xy.y)*2.2;
@@ -616,19 +663,21 @@ else {
 return normalize(float3(slope*saturate(1.22-span*1.5),1.));
 """
     if asset=='M_Surface':
-        stone_input(expr)
+        colour=next(e for e in expressions if isinstance(e,u.MaterialExpressionCustom)
+                    and e.get_editor_property('desc')!=mark)
+        props=list(expr.get_editor_property('inputs'))
+        if not any(str(x.get_editor_property('input_name'))=='RoadDetail' for x in props):
+            pin=u.CustomInput()
+            pin.set_editor_property('input_name','RoadDetail')
+            expr.set_editor_property('inputs',props+[pin])
+        assert m.connect_material_expressions(colour,'RoadResponse',expr,'RoadDetail')
         normal_code=normal_code.replace('// AGGREGATE',"""
-    float2 uv=xy/102.4;
-    float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
-    // Take gradients before the divergent branches. The existing grain,
-    // clast and ripple filters all reach zero beyond 5.13 cm per pixel.
-    float2 ux=ddx(uv),uy=ddy(uv),vx=ddx(uv2),vy=ddy(uv2);
     [branch] if(span>=5.13) return float3(0.,0.,1.);
-    float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ux,uy);
-    float2 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,vx,vy).rg-.5;
-    float2 chipSlope=(chips.rg-.5)*1.18+float2(.8*chip2.x-.6*chip2.y,.6*chip2.x+.8*chip2.y)*.45;
-    slope+=chipSlope*(1.-.83*Moisture)*saturate(1.49-.291*span)*1.11;
-    [branch] if(Moisture<=.28 || span>=2.74) return normalize(float3(slope,1.));
+    float localFilm=RoadDetail.z;
+    rippleWater=RoadDetail.w;
+    slope=grain*.135*(1.-.68*localFilm)*saturate(1.2-span*.68);
+    slope+=RoadDetail.xy*(1.-.67*localFilm)*(1.-.72*rippleWater);
+    [branch] if(rippleWater<=.14 || span>=2.74) return normalize(float3(slope,1.));
 """)
     expr.set_editor_property('code',normal_code)
     save()
