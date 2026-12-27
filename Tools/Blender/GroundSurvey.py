@@ -58,7 +58,7 @@ def bilinear(x,y):
 rows,cols=np.mgrid[:97,:97]
 world=24.*(cols-48+1j*(rows-38))
 x,y=grid(world)
-# A local lower quartile rejects most stands, pylons and crown peaks.
+# A local 32nd percentile rejects most stands, pylons and crown peaks.
 # No radar heights are used as race-pavement elevations.
 samples=np.stack([bilinear(x+i,y+j) for j in range(-2,3) for i in range(-2,3)])
 terrain=np.percentile(samples,32,axis=0)
