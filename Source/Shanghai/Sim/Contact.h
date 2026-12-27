@@ -19,6 +19,7 @@ struct TreadFootprint {
 
     // Fraction of the vertical load carried beyond a boundary.
     double beyond(double boundary) const {
+        if(half<=0.)return centre==boundary?.5:centre>boundary?1.:0.;
         const double u=std::clamp(.5+.5*(centre-boundary)/half,0.,1.);
         return u*u*(3.-2.*u);
     }

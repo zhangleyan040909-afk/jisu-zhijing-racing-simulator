@@ -1,5 +1,6 @@
 #pragma once
 #include "TyreSpec.h"
+#include "TyreFootprint.h"
 #include "TreadHistory.h"
 #include <algorithm>
 #include <cmath>
@@ -57,11 +58,18 @@ struct WheelState : TreadHistory {
         rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/radius,6.283185307179586);
     }
 
-    // Area ~= normal force / inflation pressure. Geometry and force
-    // relaxation use the same bounded contact length at their own loads.
     double patchHalfLength(double halfTread) const {
-        const double pa=(std::max)(pressure,1.)*6894.757;
-        return std::clamp(load/(4.*halfTread*pa),.025,.115);
+        return footprint::halfLengthM(load,pressure,halfTread);
+    }
+
+    // Dissipative hub force, along the rolling direction. A sliding, locked
+    // contact already dissipates slip work, while airborne rubber flexes none.
+    double rollingDrag(double forward,bool front) const {
+        if(load<=0.)return 0.;
+        const double crush=footprint::deflectionM(load,pressure,front);
+        const double cold=std::clamp((85.-tyreTemp)/65.,0.,1.);
+        const double drag=.0084+.31*crush+.0016*cold+.0012*waterFilm;
+        return load*drag*(1.-brakeLock)*std::clamp(forward,-1.,1.);
     }
 
     // Solve the longitudinal spring implicitly, then project the combined
@@ -221,7 +229,7 @@ struct WheelState : TreadHistory {
     // Wheel work is split between friction brakes, the motor-generator
     // and contact heating using the independently integrated surface speeds.
     void heat(double rollingPower, double slipPower, double speed, double water,
-              int compound, double dt, double side=1.) {
+              int compound, double dt, double side=1., double flexWatts=0.) {
         const auto& spec=TyreSpec::get(compound);
         const double air = 28. - water*6.;
         const double cooling = (1. + .021*speed + water*.45) / 31.;
@@ -232,7 +240,7 @@ struct WheelState : TreadHistory {
         const double motion = std::clamp(speed / 55., 0., 1.);
         const double dryPenalty=spec.dryScrub*std::clamp(1.-water*2.,0.,1.);
         const double target = air + (70. - 18.*water + 6.*dryPenalty - 3.8*water*spec.dryScrub) * motion;
-        tyreTemp += dt*((target - tyreTemp) / 21. + (dissipated + conduction) / 13000.);
+        tyreTemp += dt*((target - tyreTemp) / 21. + (dissipated + conduction + .42*flexWatts) / 13000.);
         tyreTemp = std::clamp(tyreTemp, air, 185.);
         cycle(tyreTemp,spec.lowerTemp,spec.upperTemp,dt);
         // At fixed volume absolute pressure follows absolute gas temperature.
