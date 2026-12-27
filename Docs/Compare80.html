@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上海 · 极速之境　7.0.1 与 8.0 实机对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#f5c375;--paper:#eef4fa}
+body{margin:0;background:#101214;color:var(--paper);font:15px/1.6 "Segoe UI","Microsoft Yahei",sans-serif}
+main{width:min(94vw,1280px,calc((100vh - 240px)*1.78 + 60px));min-width:min(850px,94vw);margin:24px auto 36px}
+header,.tools,nav,footer{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(22px,2.2vw,30px);letter-spacing:.02em;font-weight:630;margin:0}
+small,output,.tag{font:600 13px/1.6 Consolas,monospace;letter-spacing:.08em}
+small{color:#a5b4c0}
+button,a{cursor:pointer;color:inherit;font:inherit}
+a{text-underline-offset:4px;text-decoration-color:#798791}
+button{background:transparent;border:0;padding:7px 0;color:#c6cdd5;white-space:nowrap;border-bottom:3px solid transparent}
+button:hover,a:hover,output{color:var(--accent)}
+button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+nav{gap:4px 17px;border-bottom:1px solid #3f4a55}
+nav b{font:12px Consolas,monospace;opacity:.7;margin-right:6px}
+figure{position:relative;margin:15px 0 12px;aspect-ratio:16/9;background:#080b0e;--x:40%;overflow:hidden;isolation:isolate}
+img,input,.bar{position:absolute;inset:0;width:100%;height:100%;margin:0}
+img{pointer-events:none}
+#before{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.bar{left:var(--x);width:2px;background:#fff;transform:translateX(-50%);box-shadow:0 0 7px #000b}
+.bar:after{content:'‹  ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--accent);color:#101418;line-height:35px;text-align:center;font-size:26px;font-weight:bold;white-space:pre}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+.tag{position:absolute;top:12px;left:12px;padding:4px 10px;background:#0b1016d9;color:white}
+.tag.new{left:auto;right:12px;color:var(--accent)}
+.tools{font-size:14px;gap:13px}
+.tools button{padding:0}
+output{margin-left:auto;letter-spacing:0}
+#note{margin:9px 0;color:#dfe8ef;min-height:1.6em}
+footer{border-top:1px solid #35404a;margin-top:12px;padding-top:12px;font-size:14px;color:#b7c6cf}
+footer span{margin-right:auto}
+@media(max-width:670px){main{margin-top:14px}nav{gap:2px 14px}nav b{display:none}nav button{padding:3px 0}header{gap:3px}.bar:after{width:30px;height:30px;font-size:20px;line-height:27px}.tag{font-size:11px;padding:1px 5px;top:6px;left:6px}.tag.new{right:6px}.tools{gap:8px 13px}.tools output{display:none}}
+section h2{font-size:18px;font-weight:600;letter-spacing:.03em}.survey{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}.survey img{display:block;width:100%;height:auto;position:static;aspect-ratio:16/9;margin:0 0 6px}.survey a{font-size:14px;text-decoration:none;color:#c6cdd5}.survey a:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>上海 · 极速之境　赛场实机对照</h1><small>UE 5.9　/　1280 × 720　/　7.0.1 → 8.0</small></header>
+<nav aria-label="对照镜头"></nav>
+<figure>
+<img id="after" alt="8.0 实机图" src="Images/V80-Workshop.png">
+<img id="before" alt="7.0.1 实机图" src="Images/V701-Workshop.png">
+<div class="tag">7.0.1</div><div class="tag new">8.0</div>
+<div class="bar" aria-hidden="true"></div>
+<input aria-label="左右滑动查看两个版本" type="range" min="0" max="100" value="40">
+</figure>
+<div class="tools">
+<button type="button" data-x="100">只看 7.0.1</button>
+<button type="button" data-x="50">对半</button>
+<button type="button" data-x="0">只看 8.0</button>
+<a id="open" target="_blank" rel="noopener">8.0 原图 ↗</a>
+<output aria-live="off"></output>
+</div>
+<p id="note" aria-live="polite"></p>
+<footer><span>按 1 到 9 换镜头。拖动白线，或选中后按左右键微调。</span><a href="TyreLab.html">轮胎试验台</a><a href="Scale.html">三车细节</a><a href="PlatformLab.html">底盘遥测</a><a href="DriveLab.html">转向试验</a></footer>
+<section aria-label="F8 新机位"><h2>F8　赛道之外</h2><div class="survey">
+<a href="Images/V80-Recovery.png" target="_blank" rel="noopener"><img loading="lazy" alt="" src="Images/V80-Recovery.png">吊装救援点 ↗</a>
+<a href="Images/V80-TrackStation.png" target="_blank" rel="noopener"><img loading="lazy" alt="" src="Images/V80-TrackStation.png">赛道保障车 ↗</a>
+<a href="Images/V80-CircuitPanorama.png" target="_blank" rel="noopener"><img loading="lazy" alt="" src="Images/V80-CircuitPanorama.png">赛道全景 ↗</a>
+<a href="Images/V80-SafetyFence.png" target="_blank" rel="noopener"><img loading="lazy" alt="" src="Images/V80-SafetyFence.png">临近看台 ↗</a>
+</div></section>
+</main>
+<script>
+'use strict';
+const shots=[
+ ["Workshop","车库","先看右下角的轮胎架，再看背墙上的工具、工作台、气管和卷帘五金。"],
+ ["Forecourt","看台","从近到远观察看台外圈。入口雨棚、门厅与交叉斜撑现在能标出不同的楼层。"],
+ ["T6","六号弯","看制动标志附近的防护网、吊臂与树丛，体会入弯时路侧参照物的变化。"],
+ ["Groves","树冠","看坡顶的树冠轮廓和枝叶间的空隙。近处留意防护网随距离变淡的效果。"],
+ ["Turf","路肩","放大路面边缘，看草尖、沥青磨耗和防撞墙底部的污迹。"],
+ ["Service","换胎","留意轮胎旁边的手套、背部褶皱和头盔。两次拍摄的动作相位稍有差别。"],
+ ["Supporters","观众","看前排观众肩膀和手肘之间的连接，以及衣袖和座椅的接触位置。"],
+ ["PitRooftop","维修楼","看走廊顶棚的挑檐、遮阳板、远处连廊与玻璃反光。"],
+ ["Paddock","天际线","从水上会所越过主看台，比较远处厂房的轮廓、楼群疏密和晴天能见度。"]
+];
+const $=q=>document.querySelector(q), slider=$('input');
+function set(x){
+ slider.value=x;
+ $('figure').style.setProperty('--x',x+'%');
+ $('output').textContent='7.0.1　'+x+'%　/　8.0　'+(100-x)+'%';
+ slider.setAttribute('aria-valuetext','7.0.1 占左侧 '+x+'%，8.0 占右侧 '+(100-x)+'%');
+ for(const b of document.querySelectorAll('[data-x]'))b.setAttribute('aria-pressed',Number(b.dataset.x)===x);
+ $('.tag').hidden=x<16; $('.new').hidden=x>84;
+}
+function show(i){
+ const [key,name,caption]=shots[i];
+ for(const [j,el] of [...document.querySelectorAll('nav button')].entries())el.setAttribute('aria-pressed',i===j);
+ for(const [id,v] of [['#before','701'],['#after','80']]){
+   $(id).src='Images/V'+v+'-'+key+'.png';
+   $(id).alt=name+'　'+(v==='80'?'8.0':'7.0.1')+' 实机图';
+ }
+ $('#open').href=$('#after').src;
+ $('#note').textContent=caption;
+}
+shots.forEach((s,i)=>{
+ const b=document.createElement('button');
+ const n=document.createElement('b');n.textContent='0'+(i+1);
+ b.append(n,s[1]);b.onclick=()=>show(i);$('nav').append(b);
+});
+slider.oninput=()=>set(+slider.value);
+for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>set(+b.dataset.x);
+document.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&/^[1-9]$/.test(e.key))show(+e.key-1)});
+show(0);set(40);
+</script>
+</body>
+</html>
