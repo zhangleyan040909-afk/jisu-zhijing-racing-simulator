@@ -2,7 +2,15 @@
 
 《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
 
-**UE v8.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v8.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v9.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v9.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+
+**[9.0 安亭赛场实机与验收](Docs/v9.0.md)**　[卫星图与赛道叠图](Docs/Site90.html) · [8.0 与 9.0 滑动对照](Docs/Compare90.html) · [集成审查 #19](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/19)
+
+![主直道跨线连廊](Docs/Images/V90-SkyBridge.png)
+
+车库或驾驶中按 **F3 → F10**。前四个机位看安亭全景、入口广场、水岸与训练场。第五个机位从主直道看连廊，之后依次近看看台外墙、观众和沥青，第九次返回赛车。F9 保存，F3 或 Esc 退出。两个 HTML 对照页可在本地打开。
+
+场区平面参考 [Planet Labs 2018 年 4 月 7 日的 SkySat 影像](https://commons.wikimedia.org/wiki/File:Shanghai_International_Circuit,_April_7,_2018_SkySat.jpg)。标注、配准和重建数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 分享，详见 [来源与变更](Content/Survey/Attribution.txt)。场区高程、部分外立面和绿化仍为估计。
 
 **[8.0 赛场实机与验收](Docs/v8.0.md)**　[7.0.1 与 8.0 滑动对照](Docs/Compare80.html) · [集成审查 #18](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/18)
 
