@@ -116,7 +116,9 @@ void Sidewall(FSurface& Mark,FSurface& Shoulder,double Width,double Side)
     for(double Angle:{UE_DOUBLE_PI*.5,-UE_DOUBLE_PI*.5})
     {
         auto Arc=[&](double X,double Y){
-            const double T=Angle+Side*(18.-X)*.029;
+            // A subtle forward rake follows the direction of the stamp. The
+            // shoulder radius is 321 mm and both bands clear the letter tops.
+            const double T=Angle+Side*(18.-X-.22*(3.5-Y))*.032;
             return FVector(FMath::Cos(T)*(.306-.0056*Y),Side*(Width+.00135),
                            FMath::Sin(T)*(.306-.0056*Y));
         };
@@ -128,18 +130,41 @@ void Sidewall(FSurface& Mark,FSurface& Shoulder,double Width,double Side)
                 Mark.Quad(Arc(L,B),Arc(R,B),Arc(R,D),Arc(L,D),Normal);
             }
         };
-        // A custom compact SH / 18 wheel-size stamp.
-        for(double X:{.0,4.,8.,12.})
-            Mark.Quad(Arc(X,6.9),Arc(X+2.4,6.9),Arc(X+5.1,.2),Arc(X+2.7,.2),Normal);
-        Stroke(19.,0.,23.,1.2);Stroke(19.,1.2,20.1,3.);
-        Stroke(19.,3.,23.,4.);Stroke(21.9,4.,23.,5.8);Stroke(19.,5.8,23.,7.);
-        Stroke(24.,0.,25.1,7.);Stroke(25.1,3.,27.4,4.);Stroke(27.4,0.,28.5,7.);
-        Stroke(30.2,0.,31.4,7.);Stroke(29.5,.5,30.2,1.7);
-        Stroke(32.5,0.,36.5,1.1);Stroke(32.5,5.9,36.5,7.);
-        Stroke(32.5,1.1,33.55,5.9);Stroke(35.45,1.1,36.5,5.9);
-        Stroke(33.55,3.,35.45,4.);
-        for(int32 K=0;K<13;++K)
-            Stroke(41.+K*.92,1.5,41.3+K*.92,K==0||K==12?5.6:3.7);
+        // Custom SH / 18 stamp. The sloped corners and counters are
+        // constructed on the curved land, with a separate witness scale.
+        auto Corner=[&](double X,double Y,double U,double V){
+            const auto A=Arc(X+.50*U,Y);
+            const auto B=Arc(X+.50*U,Y+V);
+            Mark.Quad(Arc(X,Y+V),Arc(X,Y+.62*V),A,B,Normal);
+            Mark.Quad(A,Arc(X+U,Y),Arc(X+U,Y+V),B,Normal);
+        };
+        for(int32 J=0;J<3;++J)
+        {
+            const double X=.1+3.1*J;
+            Mark.Quad(Arc(X,6.85),Arc(X+.75+J*.36,6.85),Arc(X+2.36+J*.36,.15),Arc(X+1.61,.15),Normal);
+        }
+        Stroke(13.,0.,18.,1.38);Corner(11.8,0.,1.2,1.38);
+        Stroke(11.8,1.38,13.,2.79);Stroke(13.,2.79,16.8,4.18);
+        Corner(11.8,4.18,1.2,-1.39);Corner(18.,2.79,-1.2,1.39);
+        Stroke(16.8,4.18,18.,5.62);Stroke(11.8,5.62,16.8,7.);
+        Corner(18.,7.,-1.2,-1.38);
+        Stroke(19.2,0.,20.48,7.);Stroke(20.48,2.79,24.1,4.18);Stroke(24.1,0.,25.38,7.);
+        Stroke(26.9,.3,27.24,6.7);
+        Stroke(29.45,0.,30.71,7.);
+        Mark.Quad(Arc(28.25,1.),Arc(29.45,0.),Arc(29.45,1.55),Arc(28.25,2.52),Normal);
+        Stroke(33.05,0.,36.55,1.25);Stroke(33.05,5.75,36.55,7.);
+        Stroke(31.92,1.25,33.05,5.75);Stroke(36.55,1.25,37.68,5.75);
+        Stroke(33.05,2.86,36.55,4.11);
+        for(double Y:{0.,7.})
+        {
+            Corner(31.92,Y,1.13,Y>0.?-1.25:1.25);
+            Corner(37.68,Y,-1.13,Y>0.?-1.25:1.25);
+        }
+        for(int32 K=0;K<11;++K)
+        {
+            const double X=41.+K*.88;
+            Stroke(X,1.55,X+(K%3==0?.31:.16),K%5==0?5.4:3.61);
+        }
         for(int32 K=0;K<25;++K)
         {
             const double X=21.+K*.71;
