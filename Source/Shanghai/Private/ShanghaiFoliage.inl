@@ -13,6 +13,8 @@ struct FCanopyMesh {
         const bool bGrass=Tile==3;
         const FVector Tangent=Across.GetSafeNormal();
         const FVector Top=Base+Growth;
+        const double Breeze=shsim::ambient::phase(Base.X,Base.Y,Phase);
+        const double Patch=shsim::ambient::exposure(Base.X,Base.Y,Phase);
         const bool Mirror=!bGrass && FMath::Sin(Phase*7.36+Across.X*3.17+Growth.Y)<0.;
         for(int32 I=0;I<4;++I) {
             const double Side=(I==0 || I==3)?-1.:1.;
@@ -22,11 +24,11 @@ struct FCanopyMesh {
             Points.Add((Tip?Edge:RootCorner)*100.);
             Normals.Add((Normal+Tangent*(.25*Side)+FVector::UpVector*(Tip?.58:.18)).GetSafeNormal());
             UV.Emplace(X+((Side<0.)!=Mirror?.003:.497),Y+(Tip?.003:bGrass?.337:.497));
-            Wind.Emplace(Phase,Tip?Flex:0.);
-            const float V=float(L*(Tip?1.:bGrass?.82:.75));
+            Wind.Emplace(Breeze,Tip?Flex:0.);
+            const float V=float(L*(Tip?1.:bGrass?.82:.75)*(1.+.083*Patch));
             // Cool the shaded roots and keep the exposed outer leaf clusters warm.
             // The second channel is the common value reference across the atlas.
-            const float Bias=float(Warmth)+(Tip?.09f:-.115f);
+            const float Bias=float(Warmth+.22*Patch)+(Tip?.09f:-.115f);
             Tint.Emplace(V*(.951f+.175f*Bias),V,V*((Tile==2?1.11f:.965f)-.26f*Bias),1.f);
         }
         // The two-sided foliage shader flips normals on backfaces. Orient

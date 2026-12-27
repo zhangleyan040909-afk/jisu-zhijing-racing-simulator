@@ -1,6 +1,7 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
 #include "Sim/Canopy.h"
+#include "Sim/AtmosphereMotion.h"
 #include "Sim/VenuePlan.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -28,16 +29,21 @@ namespace ShanghaiMesh
         void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone)
         {
             const int32 Base=Positions.Num();
-            const float Vary=.79f+.044f*float((Style*43)%10);
+            const float Vary=.84f+.034f*float((Style*43)%10);
+            const double Phase=shsim::ambient::audience(Waist.X,Waist.Y,Style);
+            const double Sway=shsim::ambient::sway(Style);
             for(int32 I=0;I<Part.Positions.Num();++I)
             {
                 const FVector& P=Part.Positions[I];
                 const double H=P.Z*.01-Waist.Z;
-                const double Phase=(Style%71)*.08849;
                 const float Fold=.74f+.23f*FMath::SmoothStep(-.08f,.38f,float(H))
                     +.08f*float(Part.Normals[I].Z);
-                Swatches.Emplace(Tone.R*Fold*Vary,Tone.G*Fold*Vary,Tone.B*Fold*Vary,Tone.A);
-                SealUV.Emplace(Phase,FMath::Clamp(H*2.1,0.,2.64));
+                // Occlusion in the lap and under the chin is cooler than the top lighting.
+                const float Shade=1.f-FMath::SmoothStep(-.35f,.56f,float(H)+.22f*float(Part.Normals[I].Z));
+                const float Lit=Fold*Vary;
+                Swatches.Emplace(Tone.R*Lit*(1.f-.15f*Shade),Tone.G*Lit*(1.f-.075f*Shade),
+                    Tone.B*Lit*(1.f+.035f*Shade),Tone.A);
+                SealUV.Emplace(Phase,Sway*FMath::Clamp(H*2.1,0.,2.64));
             }
             Positions.Append(Part.Positions);
             Normals.Append(Part.Normals);
