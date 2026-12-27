@@ -47,10 +47,17 @@ struct FPortrait
         for(double S:{-1.,1.}){
             auto Q=[&](double X,double Y,double Height){return P(S*X,Y,Height);};
             const FVector Out=Side*S;
-            const double Smile=.039+.001*(Style%4);
-            Lip.Quad(Q(0,.100,.041),Q(.013,.099,.043),Q(.025,.093,Smile),Q(0,.100,.036),Look);
-            Lip.Quad(Q(0,.100,.037),Q(.025,.093,Smile),Q(.016,.096,.033),Q(0,.099,Open?.024:.031),Look);
-            if(Open)White.Quad(Q(0,.101,.037),Q(.018,.097,.038),Q(.014,.098,.034),Q(0,.101,.032),Look);
+            // Follow the cheek in short ribbons so the corners sit back
+            // against the face in a side view.
+            const double Smile=.037+.001*(Style%4);
+            const FVector UpperLip[]={Q(0,.1,.041),Q(.008,.0998,.042),Q(.016,.097,.04),Q(.022,.094,Smile+.0008)};
+            const FVector LowerLip[]={Q(0,.098,Open?.028:.033),Q(.008,.0978,Open?.029:.033),
+                Q(.016,.096,Open?.032:.035),Q(.022,.094,Smile-.0008)};
+            for(int32 K=0;K<3;++K)Lip.Quad(UpperLip[K],UpperLip[K+1],LowerLip[K+1],LowerLip[K],Look);
+            if(Open){
+                White.Quad(Q(0,.101,.038),Q(.009,.1,.038),Q(.009,.1,.034),Q(0,.101,.033),Look);
+                White.Quad(Q(.009,.1,.038),Q(.016,.098,.038),Q(.016,.098,.036),Q(.009,.1,.034),Look);
+            }
             Lip.Quad(Q(.003,.113,.065),Q(.011,.109,.066),Q(.011,.107,.063),Q(.004,.111,.064),Look);
             const FVector Ear=Q(.081,-.004,.087);
             const FRing Helix[]={{Ear-Z*.028,.005,.009,-.8},{Ear-Z*.013,.012,.016,-.2},
@@ -58,11 +65,16 @@ struct FPortrait
             Shell(Skin,Side,Look,Helix,4,true);
             Lip.Quad(Ear+Out*.014-Z*.007,Ear+Out*.015+Look*.008+Z*.005,
                      Ear+Out*.014+Z*.014,Ear+Out*.013-Look*.006,Out);
-            Hair.Quad(Q(.013,.100,.124),Q(.038,.091,.129),Q(.056,.075,.122),Q(.027,.096,.120),Look);
+            Hair.Quad(Q(.013,.1,.123),Q(.029,.094,.127),Q(.029,.094,.122),Q(.014,.1,.119),Look);
+            Hair.Quad(Q(.029,.094,.127),Q(.047,.082,.126),Q(.047,.082,.122),Q(.029,.094,.122),Look);
+            Hair.Quad(Q(.047,.082,.126),Q(.055,.073,.121),Q(.055,.073,.120),Q(.047,.082,.122),Look);
             if(Style%3==1){
-                White.Quad(Q(.018,.093,.108),Q(.032,.088,.113),Q(.046,.081,.108),Q(.032,.089,.103),Look);
-                Hair.Quad(Q(.027,.092,.113),Q(.036,.089,.113),Q(.036,.089,.104),Q(.027,.092,.104),Look);
-                Hair.Quad(Q(.017,.094,.108),Q(.032,.090,.116),Q(.048,.081,.111),Q(.032,.090,.112),Look);
+                const FVector Lid[]={Q(.018,.094,.108),Q(.027,.091,.112),Q(.037,.087,.112),Q(.046,.079,.109)};
+                const FVector Rim[]={Q(.018,.094,.106),Q(.027,.091,.103),Q(.037,.087,.103),Q(.046,.079,.107)};
+                for(int32 K=0;K<3;++K){
+                    (K==1?Hair:White).Quad(Lid[K],Lid[K+1],Rim[K+1],Rim[K],Look);
+                    Hair.Quad(Lid[K],Lid[K+1],Lid[K+1]+Z*.002,Lid[K]+Z*.002,Look);
+                }
             }else{
                 // Wraparound lenses with radiused outside corners, bridge
                 // and narrow temples running back to the ears.
@@ -90,8 +102,10 @@ struct FPortrait
             const FVector N=(Side*X+Look*Y).GetSafeNormal();
             const double End=.112-(Long?.246:.068)*FMath::Sin(I*UE_DOUBLE_PI/13.)+.006*FMath::Cos(I*4.);
             for(int32 K=0;K<3;++K){
-                const double Height=K==0?End:K==1?.129:.172;
-                Hair.Positions.Add(P(X*(K==0 && !Long?.082:.09),Y*.112-.007,Height)*100.);
+                const double Height=K==0?End:K==1?.129:.15;
+                const double Width=K==0 && !Long?.079:K==2?.084:.089;
+                const double Depth=K==2?.101:K==0 && !Long?.094:.109;
+                Hair.Positions.Add(P(X*Width,Y*Depth-.006,Height)*100.);
                 Hair.Normals.Add(N);
                 const int32 A0=Base+I*3+K;
                 if(I<13 && K<2)Hair.Indices.Append({A0,A0+3,A0+4,A0,A0+4,A0+1});
@@ -106,9 +120,9 @@ struct FPortrait
         if(Bare){
             for(int32 I=-4;I<4;++I){
                 auto Fringe=[&](int32 K,double T){
-                    const double A=K*.264-.18*T;
-                    return P(.096*FMath::Sin(A),.114*FMath::Cos(A)-.005,
-                        .173-T*(.029+.009*FMath::Sin(.83*K)+.004*FMath::Cos(K*4.)));
+                    const double A=K*.232-.11*T;
+                    return P((.092+.003*T)*FMath::Sin(A),(.108+.004*T)*FMath::Cos(A)-.005,
+                        .164-T*(.022+.007*FMath::Sin(.83*K)+.003*FMath::Cos(K*4.)));
                 };
                 Hair.Quad(Fringe(I,0),Fringe(I+1,0),Fringe(I+1,1),Fringe(I,1),Look+Side*(I*.24));
             }
@@ -123,6 +137,64 @@ struct FPortrait
                 Cap.Quad(Bill(I,1,0),Bill(I+1,1,0),Bill(I+1,1,.005),Bill(I,1,.005),Look);
             }
             White.Quad(P(-.014,.107,.164),P(.011,.107,.164),P(.018,.102,.182),P(-.008,.102,.182),Look);
+        }
+    }
+
+    // Sweep a closed shoulder-to-wrist surface. The elbow is a circular
+    // fillet tangent to both limbs. Its inner bend stays wider than zero,
+    // even on the clapping and raised-phone poses.
+    static void Arm(FSurface& Shirt,FSurface& Trim,FSurface& Skin,FVector Joint,
+                    FVector Elbow,FVector Wrist,int32 Style,double Length)
+    {
+        const FVector Upper=(Elbow-Joint).GetSafeNormal(),Lower=(Wrist-Elbow).GetSafeNormal();
+        const FVector Cross=FVector::CrossProduct(Upper,Lower),Pin=Cross.GetSafeNormal();
+        const double Dot=Upper.X*Lower.X+Upper.Y*Lower.Y+Upper.Z*Lower.Z;
+        const double Radius=.06;
+        const double Inset=Radius*Cross.Size()/(1.+Dot);
+        const FVector A=Elbow-Upper*Inset,B=Elbow+Lower*Inset;
+        const FVector Pivot=A-FVector::CrossProduct(Upper,Pin)*Radius;
+        const FVector Cuff=Joint+(A-Joint)*(.50+Length*.34);
+        struct FLoop {FVector Centre,Axis; double Width; FSurface* Material;};
+        FSurface* Cloth=Style%3==0?&Shirt:&Skin;
+        auto Bend=[&](double T){
+            const FVector Axis=(Upper*(1.-T)+Lower*T).GetSafeNormal();
+            return FLoop{Pivot+FVector::CrossProduct(Axis,Pin)*Radius,Axis,.046,Cloth};
+        };
+        const FLoop Profile[]={
+            {Joint-Upper*.069,Upper,.019,&Shirt},{Joint-Upper*.053,Upper,.055,&Shirt},
+            {Joint-Upper*.022,Upper,.076,&Shirt},{Joint+Upper*.018,Upper,.081,&Shirt},
+            {Cuff-Upper*.017,Upper,.069,&Shirt},{Cuff-Upper*.009,Upper,.071,&Trim},
+            {Cuff,Upper,.071,&Shirt},{Cuff+Upper*.002,Upper,.058,Cloth},
+            {A,Upper,.047,Cloth},Bend(.25),Bend(.5),Bend(.75),{B,Lower,.047,Cloth},
+            {B*.72+Wrist*.28,Lower,.05,Cloth},{B*.43+Wrist*.57,Lower,.043,Cloth},
+            {Wrist-Lower*.024,Lower,.031,Cloth},{Wrist,Lower,.029,Cloth},
+            {Wrist+Lower*.015,Lower,.018,Cloth}};
+        constexpr int32 Steps=9;
+        for(int32 J=0;J<17;++J){
+            FSurface& Part=*Profile[J].Material;
+            const bool Reuse=J>0 && Profile[J-1].Material==&Part;
+            const int32 Base=Part.Positions.Num()-(Reuse?Steps:0);
+            for(int32 K=J+(Reuse?1:0);K<=J+1;++K){
+                const FLoop& Lo=Profile[K?K-1:0];
+                const FLoop& Hi=Profile[K==17?17:K+1];
+                const FLoop& Ring=Profile[K];
+                const double Slope=K==0?-2.:K==17?2.:(Lo.Width-Hi.Width)/(Hi.Centre-Lo.Centre).Size();
+                const FVector Radial=FVector::CrossProduct(Ring.Axis,Pin);
+                for(int32 I=0;I<Steps;++I){
+                    const double T=I*2.*UE_DOUBLE_PI/Steps;
+                    const FVector N=Pin*FMath::Cos(T)+Radial*FMath::Sin(T);
+                    Part.Positions.Add((Ring.Centre+N*Ring.Width)*100.);
+                    Part.Normals.Add((N+Ring.Axis*Slope).GetSafeNormal());
+                }
+            }
+            for(int32 I=0;I<Steps;++I){
+                const int32 P=Base+I,Q=Base+(I+1)%Steps;
+                Part.Indices.Append({P,P+Steps,Q+Steps,P,Q+Steps,Q});
+            }
+            for(int32 I=1;I<Steps-1;++I){
+                if(J==0)Part.Indices.Append({Base,Base+I,Base+I+1});
+                if(J==16)Part.Indices.Append({Base+Steps,Base+Steps+I+1,Base+Steps+I});
+            }
         }
     }
 
@@ -148,12 +220,15 @@ struct FPortrait
                 for(int32 J=0;J<5;++J){
                     const double X=FMath::Cos(J*2.*UE_DOUBLE_PI/5.),Y=FMath::Sin(J*2.*UE_DOUBLE_PI/5.);
                     Skin.Positions.Add((Centre+(U*(X*Width)+V*(Y*Depth))*Scale)*100.);
-                    Skin.Normals.Add((U*X+V*(Y*Width/Depth)+Along*(K==3?1.9:0.)).GetSafeNormal());
+                    Skin.Normals.Add((U*X+V*(Y*Width/Depth)+Along*(K==3?1.9:K==0?-.5:0.)).GetSafeNormal());
                     const int32 A=Start+5*K+J,B=Start+5*K+(J+1)%5;
                     if(K<3)Skin.Indices.Append({A,A+5,B+5,A,B+5,B});
                 }
             }
-            for(int32 J=1;J<4;++J)Skin.Indices.Append({Start+15,Start+16+J,Start+15+J});
+            for(int32 J=1;J<4;++J){
+                Skin.Indices.Append({Start,Start+J,Start+J+1});
+                Skin.Indices.Append({Start+15,Start+16+J,Start+15+J});
+            }
         };
         Digit(Wrist-Axis*.012,Palm-Wrist+Axis*.025,In*.003,.039,.022);
         for(int32 K=0;K<4;++K){

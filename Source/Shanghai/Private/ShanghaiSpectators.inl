@@ -127,30 +127,27 @@ namespace ShanghaiSpectators
                 Palm=Wrist+Z*.085+Arm*.051;
             }
             const double Length=Style%4==0?.52:Style%4==1?.64:Style%4==2?.46:.59;
-            const FVector Cuff=Joint*(1.-Length)+Elbow*Length;
-            const FVector Forearm=Elbow*.43+Wrist*.57;
-            const FVector Upper=(Elbow-Joint).GetSafeNormal(),Lower=(Wrist-Elbow).GetSafeNormal();
-            const FVector Hinge=FVector::CrossProduct(Upper,Lower).GetSafeNormal();
-            const FVector Bend=(Upper+Lower).GetSafeNormal();
-            Limb(Shirt,Joint,Cuff,.079,.066,Upper,Upper,Hinge);
-            Limb(Style%3==0?Shirt:Skin,Cuff,Elbow,.066,.05,Upper,Bend,Hinge);
-            Limb(Style%3==0?Shirt:Skin,Elbow,Forearm,.05,.051,Bend,Lower,Hinge);
-            Limb(Style%3==0?Shirt:Skin,Forearm,Wrist,.051,.032,Lower,Lower,Hinge);
-            // Raglan tape and a folded cuff, lifted clear of the cloth.
-            const FVector Seam=Joint+Front*.034+Side*.077;
-            const FVector Tape=Cuff+Front*.031+Side*.064;
-            Trim.Quad(Seam,Seam+Front*.015-Side*.009,Tape+Front*.014-Side*.009,Tape,Side+Front);
-            Trim.Quad(Tape,Tape+Front*.04-Side*.058,Tape+Front*.04-Side*.058-Upper*.019,
-                Tape-Upper*.019,Side+Front);
-            const FVector Hem=Joint+Front*.072-Side*.008;
-            Shirt.Quad(Hem,Hem+Side*.017+Z*.012,Joint+Side*.018+Z*.066,Joint-Side*.036+Z*.065,Front);
             if(bClose){
+                FPortrait::Arm(Shirt,Trim,Skin,Joint,Elbow,Wrist,Style,Length);
                 FPortrait::Hand(Skin,Wrist,Palm,Side,Front,bCheer,bClap,bPhone);
-                const FRing Deltoid[]={{Joint-Z*.072,.074,.073,-.16},
-                    {Joint-Z*.018,.082,.078,.13},{Joint+Z*.027,.069,.066,.52},
-                    {Joint+Z*.048,.037,.046,1.4}};
-                Shell(Shirt,Right,Front,Deltoid,4,true,9);
             }else{
+                const FVector Cuff=Joint*(1.-Length)+Elbow*Length;
+                const FVector Forearm=Elbow*.43+Wrist*.57;
+                const FVector Upper=(Elbow-Joint).GetSafeNormal(),Lower=(Wrist-Elbow).GetSafeNormal();
+                const FVector Hinge=FVector::CrossProduct(Upper,Lower).GetSafeNormal();
+                const FVector Bend=(Upper+Lower).GetSafeNormal();
+                Limb(Shirt,Joint,Cuff,.079,.066,Upper,Upper,Hinge);
+                Limb(Style%3==0?Shirt:Skin,Cuff,Elbow,.066,.05,Upper,Bend,Hinge);
+                Limb(Style%3==0?Shirt:Skin,Elbow,Forearm,.05,.051,Bend,Lower,Hinge);
+                Limb(Style%3==0?Shirt:Skin,Forearm,Wrist,.051,.032,Lower,Lower,Hinge);
+                // Raglan tape and a folded cuff, lifted clear of the cloth.
+                const FVector Seam=Joint+Front*.034+Side*.077;
+                const FVector Tape=Cuff+Front*.031+Side*.064;
+                Trim.Quad(Seam,Seam+Front*.015-Side*.009,Tape+Front*.014-Side*.009,Tape,Side+Front);
+                Trim.Quad(Tape,Tape+Front*.04-Side*.058,Tape+Front*.04-Side*.058-Upper*.019,
+                    Tape-Upper*.019,Side+Front);
+                const FVector Hem=Joint+Front*.072-Side*.008;
+                Shirt.Quad(Hem,Hem+Side*.017+Z*.012,Joint+Side*.018+Z*.066,Joint-Side*.036+Z*.065,Front);
                 Limb(Skin,Wrist,Palm,.032,.038);
                 const FVector Thumb=Wrist*.36+Palm*.64-Side*.022+Front*.021;
                 Limb(Skin,Thumb,Thumb+Front*.031-Side*.014+Z*.02,.018,.011);
