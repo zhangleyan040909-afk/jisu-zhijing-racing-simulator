@@ -179,9 +179,10 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
     // Shear can reverse on a locked wheel without a change of load or angle.
     if(FMath::Abs(LastAngle-Rotation)<.0001 && FMath::Abs(Travel-LastCrush)<.0001 &&
        FMath::Abs(Shape.shearY-LastShearY)<.001 && FMath::Abs(Shape.shearX-LastShearX)<.001 &&
-       FMath::Abs(Shape.half-LastPatch)<.001 && FMath::Abs(Damage-LastDamage)<.00001)
+       FMath::Abs(Shape.half-LastPatch)<.001 && FMath::Abs(Shape.recovery-LastRecovery)<.001 &&
+       FMath::Abs(Damage-LastDamage)<.00001)
         return LastCrush;
-    LastShearX=Shape.shearX; LastShearY=Shape.shearY; LastPatch=Shape.half;
+    LastShearX=Shape.shearX; LastShearY=Shape.shearY; LastPatch=Shape.half; LastRecovery=Shape.recovery;
     LastAngle=Rotation; LastDamage=Damage; LastCrush=Travel;
     // Counter-rotate the contact normal into tyre space. Yaw and banking
     // already follow the car's local road support plane.
