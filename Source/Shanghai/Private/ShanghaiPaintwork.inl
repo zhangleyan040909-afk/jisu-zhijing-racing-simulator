@@ -230,7 +230,8 @@ void W15Flank(const FCarPanel& Panel,FSurface& Silver,FSurface& Aqua,
     });
     FPanelInk Name{Panel,Ink,1.24};
     TeamWord(Name,1,[&](double U,double V){
-        const double X=-.296+Panel.Side*((U-.5)*.929+.021*(1.-V*.1));
+        // Retain clear space ahead of the name at the lower intake flash.
+        const double X=-.320+Panel.Side*((U-.5)*.890+.021*(1.-V*.1));
         return FPrintPoint{X,.459+X*.075-.0107*V};
     },{0.,Panel.Side,0.});
     auto Spear=[](double T,double V){
