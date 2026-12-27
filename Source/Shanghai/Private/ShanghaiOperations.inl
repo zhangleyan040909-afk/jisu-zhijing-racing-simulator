@@ -19,12 +19,13 @@ namespace ShanghaiOperations
             // Stepped rubber shoulder, metal wheel, dust cap and wheel nuts.
             auto Rim=[&](double A){return X*FMath::Cos(A)+Z*FMath::Sin(A);};
             for(int32 K=0;K<16;++K){
-                const FVector A=Rim(K*UE_DOUBLE_PI/16.),B=Rim((K+1)*UE_DOUBLE_PI/16.);
+                const FVector A=Rim(K*UE_DOUBLE_PI/8.),B=Rim((K+1)*UE_DOUBLE_PI/8.);
                 auto Band=[&](FSurface& Part,double L,double R,double R0,double R1,FVector N){
                     Part.Quad(Hub+Out*L+A*R0,Hub+Out*L+B*R0,
                               Hub+Out*R+B*R1,Hub+Out*R+A*R1,N);
                 };
                 Band(Dark,-.14,.11,.39,.39,A+B);
+                Band(Dark,-.14,-.14,.39,.002,-Out);
                 Band(Dark,.11,.149,.39,.355,Out+A);
                 Band(Dark,.149,.158,.355,.244,Out);
                 Band(Steel,.158,.134,.244,.179,Out);
@@ -47,7 +48,7 @@ namespace ShanghaiOperations
             auto Part=[&](FSurface& Mat,double U,double V,double H,FVector Half){
                 Mat.Box(Foot+X*U+Y*V+Z*H,Half,P.yaw);
             };
-            Part(Steel,0,0,-2.37,{.56,.53,2.91});
+            Part(Steel,0,0,-6.46,{.56,.53,7.});
             Part(Dark,0,0,.56,{.31,.30,.052});
             Part(Steel,0,0,3.12,{.145,.145,2.55});
             Part(Steel,0,0,8.28,{.103,.103,2.65});
@@ -85,7 +86,7 @@ namespace ShanghaiOperations
                 Mat.Box(AtSite(U,V,H),{L*.5,D*.5,T*.5},Axis.yaw);
             };
             // A concrete pad with retaining face, drainage strip and painted bays.
-            Block(Dark,0,0,-5.08,22.,8.9,10.);
+            Block(Dark,0,0,-7.06,22.,8.9,14.004);
             Block(Steel,0,0,-.06,22.04,8.98,.12);
             for(double S:{-1.,1.}){
                 Block(Paint,0,S*4.18,.005,21.65,.105,.009);
@@ -115,6 +116,10 @@ namespace ShanghaiOperations
             Block(Paint,-5.42,-.35,2.542,4.92,2.03,.144);
             Block(Dark,-3.71,-.35,2.644,.26,1.65,.075);
             Block(Glass,-3.71,-.35,2.744,.24,1.63,.127);
+            for(double W:{-.91,-.69,-.47,-.25,-.03,.19})
+                Block(Steel,-3.71,W,2.748,.254,.029,.129);
+            for(double W:{-.86,-.12})
+                VenueBrace(Dark,Cab(-2.11,1.421,W),Cab(-2.21,1.508,W+.61),.013);
             Block(Paint,-5.94,-.35,2.711,.97,.76,.224);
             Block(Dark,-7.81,-.35,1.61,.033,.022,1.74);
             for(double S:{-1.,1.}){
@@ -125,6 +130,15 @@ namespace ShanghaiOperations
                 VenueBrace(Paint,Cab(-2.08,1.34,.998*S),Cab(-3.02,2.50,.979*S),.058);
                 Block(Glass,-5.21,Outer,1.948,1.72,.024,.802);
                 Block(Dark,-4.22,Outer,1.61,.026,.036,1.72);
+                Block(Steel,-4.88,Outer, .633,2.86,.103,.066);
+                for(double U:{-6.72,-2.91}){
+                    for(int32 K=0;K<8;++K){
+                        auto Arch=[&](double Angle){
+                            return AtSite(U+.462*FMath::Cos(Angle),Outer+S*.01,.392+.462*FMath::Sin(Angle));
+                        };
+                        VenueBrace(Dark,Arch(K*UE_DOUBLE_PI/8.),Arch((K+1)*UE_DOUBLE_PI/8.),.041);
+                    }
+                }
                 Block(Dark,-6.32,Outer,1.65,.022,.029,1.68);
                 Block(Dark,-4.79,Outer+S*.038,1.432,.264,.039,.051);
                 for(int32 J=0;J<3;++J){
@@ -147,6 +161,26 @@ namespace ShanghaiOperations
                 Block(Beacon,6.11,.55,1.76,3.27,2.25,.79);
                 Block(Glass,6.77,-.18,2.69,1.71,1.,1.17);
                 Block(Beacon,6.78,-.18,3.31,1.85,1.11,.12);
+                for(double SX:{-1.,1.}){
+                    for(double SY:{-1.,1.})
+                        Block(Beacon,6.77+SX*.825,-.18+SY*.476,2.703,.099,.094,1.17);
+                    Block(Dark,6.77+SX*.854,-.18,2.43,.046,1.04,.055);
+                    Block(Dark,6.77+SX*.171,-.18,2.71,.048,1.054,1.159);
+                    Block(Dark,5.01,.55+SX*1.132,1.76,1.02,.035,.46);
+                    for(int32 J=0;J<6;++J)
+                        Block(Steel,4.6+.169*J,.55+SX*1.16,1.76,.039,.032,.435);
+                    Block(Dark,5.38,.55+SX*1.355,.94,5.74,.032,.15);
+                    for(int32 J=0;J<8;++J)
+                        Block(Paint,2.81+.732*J,.55+SX*1.378,.94,.287,.015,.145);
+                    for(double XPos:{2.444,8.337})
+                        Block(Stripe,XPos,.55+SX*.985,.93,.086,.457,.194);
+                }
+                for(int32 I=0;I<3;++I)
+                    Block(Steel,6.51,-.94,1.28+.349*I,1.15,.548,.061);
+                for(double Edge:{6.01,7.02})
+                    VenueBrace(Dark,AtSite(Edge,-1.196,1.18),AtSite(Edge,-.716,2.5),.046);
+                Block(Dark,7.32,-.18,3.428,.24,.24,.13);
+                Block(Stripe,7.32,-.18,3.568,.18,.18,.17);
                 for(double S:{-1.,1.})for(double D:{-1.,1.}){
                     Block(Dark,5.44+S*2.44,.55+D*1.87,.74,.29,1.85,.27);
                     Block(Steel,5.44+S*2.44,.55+D*2.70,.54,.218,.218,1.03);
@@ -162,6 +196,17 @@ namespace ShanghaiOperations
                 const FVector Pin=AtSite(4.77,1.04,2.02),Rod=Heel+Arm*.438-Pin;
                 VenueBrace(Dark,Pin,Pin+Rod*.61,.164);
                 VenueBrace(Steel,Pin+Rod*.60,Pin+Rod,.113);
+                // Section locks, external hose and a two-part tackle.
+                for(double Ratio:{.06,.45,.475,.73,.755,.944}){
+                    const double R=Ratio<.5?.401:Ratio<.8?.328:.258;
+                    VenueBrace(Dark,Heel+Arm*Ratio,Heel+Arm*(Ratio+.011),R);
+                }
+                for(double Offset:{-.395,.395}){
+                    const auto Hose=Heel+Y*Offset;
+                    VenueBrace(Dark,Hose,Hose+Arm*.481,.031);
+                    VenueBrace(Steel,Hose+Arm*.481,Hose+Arm*.748-Y*(Offset*.21),.035);
+                    VenueBrace(Dark,Hose+Arm*.748-Y*(Offset*.21),Tip+Y*(Offset*.60),.024);
+                }
                 Block(Dark,-.46,1.03,14.69,.78,.64,.64);
                 for(double S:{-1.,1.})
                     VenueBrace(Dark,Tip+X*(.17*S),Tip+X*(.066*S)-Z*2.35,.018);

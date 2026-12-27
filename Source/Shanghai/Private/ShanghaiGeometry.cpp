@@ -229,6 +229,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         Pavement->SetMaterial(37,Wire);
     }
     AddDistanceBoards(Circuit,White,Red,Graphite);
+    AddInfield(Circuit,Grass);
     AddBanks(Circuit,Grass,TrackLayers.Turf);
 
     for (int32 Mark=0; Mark<5; ++Mark)

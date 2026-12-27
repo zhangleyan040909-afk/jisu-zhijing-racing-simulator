@@ -489,6 +489,39 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
     TrackDetail::Launch(Circuit,Rubber,Scuff);
 }
 
+// Connect the back of the concrete to the landscape. Project each strip
+// against the whole lap, as a wide verge may meet the next turn. Reject
+// inverted and folded cells before they can form spikes at the hairpins.
+void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
+{
+    for(int32 S=282;S<5181;S+=3)for(double Side:{-1.,1.}){
+        const auto A=Circuit.at(S), B=Circuit.at(S+3.);
+        auto Edge=[&](const shsim::TrackPoint& P,double D,double Down){
+            auto V=At(P,D*Side,0.);
+            V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331);
+            return V;
+        };
+        FVector L=Edge(A,19.12,.13),R=Edge(B,19.12,.13);
+        for(double D:{25.,32.,43.,57.}){
+            const double H=D<26.?.25:D<33.?.48:D<44.?2.6:8.;
+            const auto EndL=Edge(A,D,H),EndR=Edge(B,D,H);
+            const auto Edge0=R-L,Edge1=EndR-EndL;
+            if(Edge0.X*Edge1.X+Edge0.Y*Edge1.Y<.04) break;
+            const auto Centre=(L+R+EndL+EndR)*.25;
+            const double Distance=FMath::Abs(Circuit.project(Centre.X,Centre.Y).offset);
+            double Radius=0.;
+            for(const auto& Corner:{L,R,EndL,EndR}){
+                const auto Diff=Centre-Corner;
+                const double R2=Diff.X*Diff.X+Diff.Y*Diff.Y;
+                if(R2>Radius)Radius=R2;
+            }
+            if(Distance<17.5+FMath::Sqrt(Radius))break;
+            Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
+            L=EndL;R=EndR;
+        }
+    }
+}
+
 void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
 {
     // Outside bends only. Separate banks keep the crest clear of the adjacent

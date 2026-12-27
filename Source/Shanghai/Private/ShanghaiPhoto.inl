@@ -57,9 +57,9 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         // All four views share the camera and the live time of day.
         struct FSurvey {double S,Side; FVector Focus,Eye; double Lens;};
         static const FSurvey Stops[]={
-            {3930.,1.,{1.,25.9,4.1},{17.,5.,9.6},58.},
-            {435.,-1.,{-3.,25.4,2.12},{7.4,15.6,5.95},64.},
-            {1592.,-1.,{0.,9.,3.},{-60.,-59.,52.},71.},
+            {3930.,1.,{1.,25.9,6.91},{-19.,9.,10.6},67.},
+            {435.,-1.,{-1.9,25.4,2.12},{9.,13.3,7.26},66.},
+            {1592.,-1.,{6.,-3.,3.},{-66.,-49.,42.},76.},
             {4532.,-1.,{36.,16.,3.6},{0.,17.65,2.2},63.}
         };
         const auto& Site=Stops[PhotoSite-9];

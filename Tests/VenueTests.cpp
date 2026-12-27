@@ -230,7 +230,21 @@ int main(){
         }
         std::printf("Checked camera masts, %d vertices\n",(quads-before)*4);
         require((quads-before)*4<=16000,"mast budget");
-        const int poles=quads;
+        {
+            FSurface tyre;
+            ShanghaiOperations::FBatches rig{tyre,tyre,tyre,tyre,tyre,tyre};
+            rig.Tyre({0,0,.39},{1,0,0},{0,1,0});
+            int arc[4]={};
+            double bottom=1.,top=0.;
+            for(const auto v:tyre.Positions){
+                bottom=std::min(bottom,v.Z*.01);top=std::max(top,v.Z*.01);
+                if(std::abs(v.X)>8. && std::abs(v.Z-39.)>8.)
+                    ++arc[(v.X<0.?2:0)+(v.Z<39.?1:0)];
+            }
+            for(int n:arc)require(n>30,"incomplete service tyre");
+            require(std::abs(bottom)<1.e-6 && std::abs(top-.78)<1.e-6,"service tyre contact");
+        }
+        const int pads=quads;
         int stations=0,cranes=0;
         for(const auto& site:ShanghaiOperations::Sites){
             FSurface chassis,body,stripe,alloy,glasswork,yellow;
@@ -250,8 +264,8 @@ int main(){
             require(std::abs(height-(site.bHoist?15.01:3.71))<.01,"hoist or awning incomplete");
             ++stations;cranes+=int(site.bHoist);
         }
-        std::printf("Checked %d rescue pads and %d hoists, %d vertices\n",stations,cranes,(quads-poles)*4);
-        require(stations==7 && cranes==3 && (quads-poles)*4<72000,"recovery stations budget");
+        std::printf("Checked %d rescue pads and %d hoists, %d vertices\n",stations,cranes,(quads-pads)*4);
+        require(stations==7 && cranes==3 && (quads-pads)*4<86000,"recovery stations budget");
     }
     quads=0;
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
@@ -333,6 +347,16 @@ int main(){
     }
     std::printf("Safety net: %d linked fence panels\n",expectedPanels);
     AddDistanceBoards(circuit,white,red,steel);
+    const int first=grass.Positions.Num();
+    AddInfield(circuit,grass);
+    const int infield=grass.Positions.Num()-first;
+    double setback=1.e6;
+    for(int i=first;i<grass.Positions.Num();++i){
+        const auto p=grass.Positions[i]*.01;
+        setback=std::min(setback,std::abs(circuit.project(p.X,p.Y).offset));
+    }
+    std::printf("Infield %d vertices, min offset %.2f m\n",infield,setback);
+    require(infield>32000 && infield<53000 && setback>17.4,"landscape crosses course");
     AddBanks(circuit,grass,layers.Turf);
     AddLandmarks(circuit,white,red,teal,steel,glass);
     FSurface bark;
@@ -375,9 +399,9 @@ int main(){
     constexpr int architecture=80000;
     constexpr int branches=63600,secondaryStands=52000;
     constexpr int seatPans=31*7*19*4;
-    constexpr int netting=6842*4, nearCrowd=25000, accessAndWorkshop=76000, service=72000+16000;
+    constexpr int netting=6842*4, nearCrowd=25000, accessAndWorkshop=76000, service=86000+16000, banking=53000;
     constexpr int hardscape=architecture+branches+secondaryStands+seatPans+
-        netting+nearCrowd+accessAndWorkshop+service;
+        netting+nearCrowd+accessAndWorkshop+service+banking;
     require(vertices<1812434+detailedFans+portraitVertices+hardscape &&
             triangles<1306722+183000+portraitTriangles+hardscape/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
