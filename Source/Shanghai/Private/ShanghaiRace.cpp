@@ -759,6 +759,10 @@ void AShanghaiCar::Tick(float DeltaSeconds)
 void AShanghaiHUD::DrawHUD()
 {
     Super::DrawHUD();
+    static const bool bCleanPass=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture")) &&
+        (FParse::Param(FCommandLine::Get(),TEXT("ShanghaiPass")) ||
+         FParse::Param(FCommandLine::Get(),TEXT("ShanghaiPassPerf")));
+    if(bCleanPass)return;
     const auto* Car = Cast<AShanghaiCar>(GetOwningPawn());
     if (!Car || !Canvas || !GEngine) return;
     OpeningHUD(Car);
