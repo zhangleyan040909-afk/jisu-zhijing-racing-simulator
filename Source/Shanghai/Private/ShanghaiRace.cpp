@@ -9,6 +9,7 @@
 #include "HAL/PlatformTime.h"
 #include "Sim/Controls.h"
 #include "Sim/Daylight.h"
+#include "Sim/AirLight.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -160,6 +161,13 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const float Amount=Level*.01f;
     const auto Light=shsim::daylight::sample(Daylight,Amount,bDawn);
     const auto Linear=[](shsim::daylight::Colour C){return FLinearColor(C.r,C.g,C.b);};
+    if(auto* Air=FindComponentByClass<USkyAtmosphereComponent>()){
+        const auto Mix=shsim::daylight::aerosol(Daylight,Amount);
+        const auto* Original=GetDefault<USkyAtmosphereComponent>();
+        Air->SetMieScatteringScale(bDawn?Original->MieScatteringScale:Mix.scattering);
+        Air->SetMieAbsorptionScale(bDawn?Original->MieAbsorptionScale:Mix.absorption);
+        Air->SetMieAnisotropy(bDawn?Original->MieAnisotropy:Mix.direction);
+    }
     KeyLight->SetLightColor(Linear(Light.sun));
     KeyLight->SetIntensity(Light.beam);
     KeyLight->SetLightSourceAngle(Light.sourceDegrees);
@@ -595,6 +603,35 @@ void AShanghaiCar::ReleaseControls()
     StopRumble();
     WheelController.Suspend();
     DriverView={};
+}
+
+// Apply only to the final racing view. Neither the prologue nor the camera
+// component retains the last frame's exposure when switching to the garage.
+void AShanghaiCar::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime,OutResult);
+    if(Raceway && Screen==EDriveScreen::Racing)Raceway->MeterSky(OutResult);
+}
+
+void AShanghaiCircuit::MeterSky(FMinimalViewInfo& View) const
+{
+    if(bDawn || !KeyLight)return;
+    auto& Grade=View.PostProcessSettings;
+    const float Angle=float(FVector::DotProduct(View.Rotation.Vector(),-KeyLight->GetForwardVector()));
+    const auto M=shsim::daylight::meter(Angle,Moisture*.01f,Daylight);
+    Grade.AutoExposureBias=M.ev;
+    Grade.FilmShoulder=M.shoulder;
+    Grade.BloomIntensity=M.bloom;
+    Grade.ColorGainHighlights=FVector4(1.,.994,M.blue,1.);
+    Grade.ColorGainShadows=FVector4(.975,.992,1.003,1.);
+    Grade.LocalExposureHighlightContrastScale=M.highlight;
+    Grade.LocalExposureShadowContrastScale=M.shadow;
+    Grade.bOverride_LocalExposureDetailStrength=true;
+    Grade.LocalExposureDetailStrength=M.local;
+    Grade.bOverride_AmbientOcclusionRadiusInWS=Grade.bOverride_AmbientOcclusionPower=true;
+    Grade.AmbientOcclusionRadiusInWS=true;
+    Grade.AmbientOcclusionRadius=38.f;
+    Grade.AmbientOcclusionPower=2.27f;
 }
 
 void AShanghaiCar::Tick(float DeltaSeconds)
