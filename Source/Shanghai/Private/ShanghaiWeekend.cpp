@@ -131,13 +131,15 @@ void AShanghaiCar::UpdateField()
     Raceway->SetLights(Race.lights);
     if(!Race.showField())
     {
-        for (const auto& Rival : Rivals) if(Rival->IsVisible())Rival->SetVisibility(false);
+        for (const auto& Rival : Rivals) if(Rival->IsVisible())Rival->SetVisibility(false,true);
         return;
     }
-    // One component per opponent. Bake wheel offsets once. Opponents use a
-    // lighter rigid mesh and do not allocate cameras or duplicate the simulation.
+    // One sprung body plus four independently posed lightweight wheel meshes
+    // per opponent. Geometry is baked once per team, deformation is player-only.
     if (RivalPaint!=Drive.paint)
     {
+        for(auto& Old : RivalWheels) if(Old) Old->DestroyComponent();
+        RivalWheels.Reset();
         for(auto& Old : Rivals) if(Old) Old->DestroyComponent();
         Rivals.Reset();
         RivalPaint=Drive.paint;
@@ -170,7 +172,7 @@ void AShanghaiCar::UpdateField()
                 for(int32 J=0;J<Body->GetNumSections();++J)
                 {
                     // Skip the live mirror texture and hide the shared race number on the second car.
-                    if(J==8 || (J==10 && Seat==1)) continue;
+                    if(J==8 || J==32 || (J==10 && Seat==1)) continue;
                     if(const FProcMeshSection* Shell=Body->GetProcMeshSection(J))
                     {
                         Part->SetProcMeshSection(J,*Shell);
@@ -181,27 +183,26 @@ void AShanghaiCar::UpdateField()
                 for(int32 W=0;W<4;++W)
                 {
                     auto* Wheel=Wheels[W].Get();
+                    auto* Rolling=NewObject<UProceduralMeshComponent>(Raceway);
+                    Rolling->SetupAttachment(Part);
+                    Rolling->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                    Rolling->SetCanEverAffectNavigation(false);
+                    Rolling->RegisterComponent();
+                    RivalWheels.Add(Rolling);
                     for(int32 J=0;J<4;++J)
                     {
-                        if(!Wheel->GetProcMeshSection(J))continue;
-                        FProcMeshSection Copy=*Wheel->GetProcMeshSection(J);
-                        Copy.SectionLocalBox=FBox(ForceInit);
-                        for(auto& V : Copy.ProcVertexBuffer)
-                        {
-                            V.Position+=Wheel->GetRelativeLocation();
-                            Copy.SectionLocalBox+=V.Position;
-                        }
-                        const int32 Slot=Body->GetNumSections()+W*4+J;
-                        Part->SetProcMeshSection(Slot,Copy);
+                        const FProcMeshSection* Section=Wheel->GetProcMeshSection(J);
+                        if(!Section)continue;
+                        Rolling->SetProcMeshSection(J,*Section);
                         if(J==3)
                         {
-                            auto* Sidewall=UMaterialInstanceDynamic::Create(Paint,Part);
+                            auto* Sidewall=UMaterialInstanceDynamic::Create(Paint,Rolling);
                             const FLinearColor Band[]={FLinearColor(.8f,.02f,.02f),FLinearColor(.91f,.52f,.01f),
                                                        FLinearColor(.85f,.88f,.92f)};
-                            Sidewall->SetVectorParameterValue(TEXT("Color"),Band[Index%3]);
-                            Part->SetMaterial(Slot,Sidewall);
+                            Sidewall->SetVectorParameterValue(TEXT("Color"),Band[Race.bots[Index].car.compound%3]);
+                            Rolling->SetMaterial(J,Sidewall);
                         }
-                        else Part->SetMaterial(Slot,Wheel->GetMaterial(J));
+                        else Rolling->SetMaterial(J,Wheel->GetMaterial(J));
                     }
                 }
             }
@@ -210,12 +211,25 @@ void AShanghaiCar::UpdateField()
     for(int32 Index=0;Index<Rivals.Num();++Index)
     {
         const auto& Bot=Race.bots[Index];
-        const auto Point=Drive.track.at(Bot.s);
-        const auto Road=shsim::surfaceAt(Bot.s,Bot.offset);
-        const FVector Pos(Point.x-FMath::Sin(Point.yaw)*Bot.offset,Point.y+FMath::Cos(Point.yaw)*Bot.offset,Road.z);
+        const auto& Car=Bot.car;
+        const auto& Ground=Bot.contact;
         auto* Rival=Rivals[Index].Get();
-        Rival->SetWorldLocationAndRotation(Pos*100.,FRotator(FMath::RadiansToDegrees(FMath::Atan(Road.grade)),
-            FMath::RadiansToDegrees(Point.yaw+Bot.yawOffset),-FMath::RadiansToDegrees(FMath::Atan(Road.bank))));
-        if(!Rival->IsVisible())Rival->SetVisibility(true);
+        Rival->SetWorldLocationAndRotation(FVector(Car.x,Car.y,Ground.z)*100.,
+            FRotator(FMath::RadiansToDegrees(Ground.pitch),FMath::RadiansToDegrees(Car.yaw),
+                     FMath::RadiansToDegrees(Ground.roll)));
+        const double Pitch=FMath::Tan(Ground.pitch),Bank=FMath::Tan(Ground.roll);
+        for(int32 W=0;W<4;++W)
+        {
+            const bool Front=W<2;
+            const double Side=W%2==0?-.5:.5;
+            const double X=Front?Car.setup.frontArm:-Car.setup.rearArm;
+            const double Plane=Ground.z+X*Pitch-Side*Car.setup.contactTrack(Front)*Bank;
+            const double Height=.36+Ground.wheelZ[W]-Plane;
+            RivalWheels[Index*4+W]->SetRelativeLocationAndRotation(
+                FVector(X,Side*Car.setup.track,Height)*100.,
+                FRotator(-FMath::RadiansToDegrees(Car.wheels[W].rollingAngle),
+                         FMath::RadiansToDegrees(Car.roadWheelAngle(W)),0.));
+        }
+        if(!Rival->IsVisible())Rival->SetVisibility(true,true);
     }
 }

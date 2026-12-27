@@ -170,6 +170,7 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> SteeringWheel;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> PitCrew;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> RivalWheels;
     int32 RivalPaint = INDEX_NONE;
     FShanghaiWheel WheelController;
     int32 LastCrewFrame = INDEX_NONE;
