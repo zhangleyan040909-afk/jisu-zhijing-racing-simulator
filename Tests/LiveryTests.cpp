@@ -7,11 +7,11 @@
 
 namespace study {
 using namespace shsim::coachwork;
-using FPod=PodLoft;
 using int32=int;
 constexpr double UE_DOUBLE_PI=3.141592653589793;
 struct FVector {
     double X,Y,Z;
+    FVector()=default;
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
     static const FVector ZeroVector;
     FVector operator*(double t)const{return {X*t,Y*t,Z*t};}
@@ -19,7 +19,7 @@ struct FVector {
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
     double size()const{return std::sqrt(X*X+Y*Y+Z*Z);}
     FVector GetSafeNormal(double eps)const{return size()*size()>eps?*this*(1./size()):ZeroVector;}
-    static FVector cross(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
+    static FVector CrossProduct(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
     static double dot(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
 };
 const FVector FVector::ZeroVector(0,0,0);
@@ -36,6 +36,7 @@ namespace FMath {
     double Cos(double t){return std::cos(t);}
     double Sin(double t){return std::sin(t);}
     double Lerp(double a,double b,double t){return a+(b-a)*t;}
+    int Min(int a,int b){return std::min(a,b);}
     int Max(int a,int b){return std::max(a,b);}
     int CeilToInt(double p){return int(std::ceil(p));}
 }
@@ -49,17 +50,14 @@ struct FSurface {
     List<FVector> Positions,Normals;
     List<int> Indices;
     void Quad(FVector a,FVector b,FVector c,FVector d,FVector desired){
-        auto n=FVector::cross(d-a,b-a).GetSafeNormal(1.e-24);
+        auto n=FVector::CrossProduct(d-a,b-a).GetSafeNormal(1.e-24);
         if(FVector::dot(n,desired)<0.){Swap(b,d);n=n*(-1.);}
         const int i=Positions.Num();
         for(auto v:{a,b,c,d}){Positions.Add(v*100.);Normals.Add(n);}
         Indices.Append({i,i+1,i+2,i,i+2,i+3});
     }
 };
-FVector PodAt(const FPod& loft,double u,double v,double side,double offset){
-    const auto p=loft.sample(int(u*FPod::divisions),v,offset);
-    return {p.x,p.y*side,p.z};
-}
+#include "../Source/Shanghai/Private/ShanghaiPodShell.inl"
 template<class Sample,class Surface>
 void ClosedRings(int n,int around,bool,Sample sample,Surface target){
     auto point=[&](int i,int j) {
@@ -67,7 +65,7 @@ void ClosedRings(int n,int around,bool,Sample sample,Surface target){
     };
     for(int i=0;i<n;++i)for(int j=0;j<around;++j){
         auto a=point(i,j),b=point(i,j+1),c=point(i+1,j+1),d=point(i+1,j);
-        target(i,j).Quad(a,b,c,d,FVector::cross(d-a,b-a));
+        target(i,j).Quad(a,b,c,d,FVector::CrossProduct(d-a,b-a));
     }
 }
 #include "../Source/Shanghai/Private/ShanghaiLettering.inl"
@@ -81,7 +79,7 @@ double verify(const FCarPanel& panel,const FSurface& ink,double maxLift,int& cou
     double area=0.;
     for(int k=0;k<ink.Indices.Num();k+=3){
         const auto a=ink.Positions[ink.Indices[k]],b=ink.Positions[ink.Indices[k+1]],c=ink.Positions[ink.Indices[k+2]];
-        const double projected=FVector::cross(c-a,b-a).Y*panel.Side;
+        const double projected=FVector::CrossProduct(c-a,b-a).Y*panel.Side;
         require(projected>1.e-8,"outward triangle winding");
         area+=projected*.5;
         const auto q=(a+b+c)*(1./3.);
@@ -122,12 +120,7 @@ void run(){
         const auto& body=profiles[0];
         FPod pod(body);
         FSurface shell,red,gold,ink;
-        ClosedRings(static_cast<int>(pod.rings.size())-1,40,false,
-            [&](int i,int j){auto p=pod.sample(i,j);p.y*=side;return p;},
-            [&](int,int)->FSurface&{return shell;});
-        // Reflection of the left-side loft also reflects the winding.
-        if(side<0.)for(int i=0;i<shell.Indices.Num();i+=3)
-            Swap(shell.Indices[i+1],shell.Indices[i+2]);
+        SculptPod(shell,pod,side,low);
         const FCarPanel flank(shell,0,side);
         BlueFlank(flank,gold,red,ink,low);
         const auto letters=verify(flank,ink,1.22,count);
@@ -137,10 +130,36 @@ void run(){
         FSurface cowling,shade,sun,charge,metal,carbon;
         SplitCooler(cowling,carbon,shade,charge,sun,metal,side,low);
         const FCarPanel outer(cowling,0,side);
-        const auto disk=verify(outer,sun,1.,count);
-        require(disk>412. && disk<479.,"sun registration");
+        const auto disk=verify(outer,sun,1.84,count);
+        require(disk>425. && disk<468.,"sun registration");
         verify(outer,charge,1.54,count);
         std::printf("RB20 side %.0f low %d word %.1f gold %.1f cm2\n",side,int(low),letters,disk);
+    }
+    for(int team:{1,2})for(bool low:{false,true})for(double side:{-1.,1.}){
+        const auto& body=profiles[team];
+        FPod pod(body);
+        FSurface shell,primary,secondary,base,ink;
+        SculptPod(shell,pod,side,low);
+        const FCarPanel flank(shell,0,side);
+        if(team==1)W15Flank(flank,primary,secondary,base,ink,low);
+        else SF24Flank(flank,primary,secondary,base,ink,low);
+        const auto letters=verify(flank,ink,1.26,count);
+        require(letters>180. && letters<620.,"team lettering coverage");
+        verify(flank,primary,1.,count);
+        verify(flank,secondary,1.,count);
+        verify(flank,base,1.,count);
+        EngineDeck deck(body);
+        const int step=low?2:1;
+        FSurface dome;
+        ClosedRings((EngineDeck::count-1)/step,EngineDeck::around/step,false,
+            [&](int i,int j){return deck.sample(i*step,j*step);},
+            [&](int,int)->FSurface&{return dome;});
+        FCarPanel cap(dome,0,side);
+        FSurface paint,accent,other,metal;
+        DeckMarkings(cap,paint,accent,other,metal,team==1,low);
+        double coverage=verify(cap,team==1?paint:accent,1.,count);
+        coverage+=verify(cap,team==1?metal:other,1.,count);
+        std::printf("%s side %.0f low %d word %.1f deck %.1f cm2\n",team==1?"W15":"SF24",side,int(low),letters,coverage);
     }
     std::printf("PASS: %d clipped, outward-facing artwork triangles\n",count);
 }
