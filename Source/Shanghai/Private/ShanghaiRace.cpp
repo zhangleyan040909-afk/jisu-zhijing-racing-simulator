@@ -507,12 +507,10 @@ void AShanghaiCar::StartDrive(int32 Mode)
 
 void AShanghaiCar::UpdateMirrors()
 {
-    if (!InCockpit() || !RearFeed || !RightMirrorFeed) return;
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (Now-MirrorLast<1./(Quality==0?20.:Quality==1?30.:45.)) return;
-    RearCamera->CaptureScene();
-    RightMirrorCamera->CaptureScene();
-    MirrorLast=Now;
+    if (!InCockpit() || !RearFeed || !RightMirrorFeed) { Mirrors={};return; }
+    const auto Due=Mirrors.next(GetWorld()->GetTimeSeconds(),Quality);
+    if(Due.left)RearCamera->CaptureScene();
+    if(Due.right)RightMirrorCamera->CaptureScene();
 }
 
 void AShanghaiCar::ApplyPose()
