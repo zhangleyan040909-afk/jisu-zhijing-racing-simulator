@@ -1,6 +1,6 @@
 // Shared by panel clipping, louvre anchors, and independent mesh tests.
-// A full-density shell has twice the angular resolution of the rolled intake.
-// Exact midpoints on the terminal ring meet its existing 40 chords.
+// Full-density shells meet the sculpted intake at all 80 vertices.
+// Exact midpoints preserve the same 40 chords in the rival mesh.
 using FPod=shsim::coachwork::PodLoft;
 FVector PodNode(const FPod& Pod,int32 I,int32 J,double Side,double Offset=0.)
 {

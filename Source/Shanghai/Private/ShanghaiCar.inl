@@ -169,6 +169,8 @@ namespace ShanghaiCoachwork
     }
 
     #include "ShanghaiPodShell.inl"
+    #include "ShanghaiPodEdges.inl"
+    #include "ShanghaiSupports.inl"
     #include "ShanghaiLettering.inl"
 
     // Place a drawn race number on arbitrary body panels in surface coordinates.
@@ -752,17 +754,23 @@ void AShanghaiCar::BuildCar(bool bRival)
             else if(bSilver) W15Flank(Panel,Shell,Accent,Alloy,TeamInk,bRival);
             else SF24Flank(Panel,Accent,Fairings,Carbon,TeamInk,bRival);
         }
-        Duct(bBlue?Shell:(bSilver?Accent:Carbon),Carbon,Dark,Mouth,.092);
-        // A set of radiator return vanes inside the inlet, behind the rolled lip.
+        auto& IntakeLip=bBlue?Shell:(bSilver?Accent:Carbon);
         if(!bRival)
-            HeatExchanger(Carbon,Dark,Mouth,bBlue?21:bSilver?18:23);
-        else for(int32 J=-5;J<=5;++J)
         {
-            const double U=J*.135;
-            const FVector Foot(Mouth.X-.051,Mouth.Y+S*U*Mouth.Width,Mouth.Z);
-            const double Height=Mouth.Height*(.64-.26*U*U);
-            Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
-                Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
+            SculptInlet(IntakeLip,Carbon,Dark,Pod,S);
+            HeatExchanger(Carbon,Dark,Mouth,bBlue?21:bSilver?18:23);
+        }
+        else
+        {
+            Duct(IntakeLip,Carbon,Dark,Mouth,.092);
+            for(int32 J=-5;J<=5;++J)
+            {
+                const double U=J*.135;
+                const FVector Foot(Mouth.X-.051,Mouth.Y+S*U*Mouth.Width,Mouth.Z);
+                const double Height=Mouth.Height*(.64-.26*U*U);
+                Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
+                    Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
+            }
         }
         if (bBlue)
         {
@@ -841,7 +849,8 @@ void AShanghaiCar::BuildCar(bool bRival)
         Loft(Carbon,{{-1.102,S*.694,.086,.032,.013},{-.873,S*.784,.119,.054,.014},
                      {-.601,S*.811,.136,.052,.017},{-.138,S*.834,.112,.031,.015},
                      {.241,S*.851,.099,.018,.019}});
-        for (int32 K=0; K<4; ++K)
+        if(!bRival)FloorFences(Carbon,Pod,S);
+        else for (int32 K=0; K<4; ++K)
         {
             const double Y=.483+K*.097;
             Loft(Carbon,{{-.122,S*(Y+.047),.146,.005,.078,.41},{.215,S*(Y+.026),.169,.007,.107,.39},
@@ -851,12 +860,24 @@ void AShanghaiCar::BuildCar(bool bRival)
             Fairing(Carbon,{.234-K*.076,S*.768,.086},{.182-K*.078,S*.853,.129},.014,.005);
         Tube(bBlue?Fairings:Accent,{-.912,S*.813,.083},{.31,S*.811,.084},.005);
         // Mirror stalks and covers. The reflector retains its original UVs.
-        Fairing(Carbon,{.071,S*.29,.601},{.254,S*.552,.727},.024,.012);
-        Tube(Carbon,{.319,S*.56,.536},{.257,S*.597,.697},.008);
-        Loft(Shell,{{.191,S*.569,.726,.104,.045},{.241,S*.569,.725,.107,.044,.64},
-                    {.298,S*.569,.725,.093,.033,.55},{.32,S*.569,.724,.067,.016}},&Accent,5);
-        if(bRival) Loft(Alloy,{{.184,S*.569,.727,.095,.034},{.192,S*.569,.727,.094,.035}});
-        else MirrorSeat(Alloy,Dark,S);
+        if(bRival)
+        {
+            Fairing(Carbon,{.071,S*.29,.601},{.254,S*.552,.727},.024,.012);
+            Tube(Carbon,{.319,S*.56,.536},{.257,S*.597,.697},.008);
+            Loft(Shell,{{.191,S*.569,.726,.104,.045},{.241,S*.569,.725,.107,.044,.64},
+                        {.298,S*.569,.725,.093,.033,.55},{.32,S*.569,.724,.067,.016}},&Accent,5);
+            Loft(Alloy,{{.184,S*.569,.727,.095,.034},{.192,S*.569,.727,.094,.035}});
+        }
+        else
+        {
+            SculptMirror(Shell,Accent,Carbon,Dark,Pod,S);
+            MirrorSeat(Alloy,Dark,S);
+        }
+        auto Link=[&](FVector Root,FVector End,double Chord,double Height)
+        {
+            if(bRival)Fairing(Carbon,Root,End,Chord,Height);
+            else SculptLink(Carbon,Dark,Root,End,Chord,Height);
+        };
 
         for (double X : {Rear,Front})
         {
@@ -865,12 +886,12 @@ void AShanghaiCar::BuildCar(bool bRival)
             const double Pickup=bForward ? Style.frontPickup : Style.rearPickup;
             const double Arm=bSilver ? .46 : (bScarlet ? .542 : .484);
             const double Edge=Hub-S*(FTyreSection::fitted(bForward).inner()-.008);
-            Fairing(Carbon,{X-Arm,S*.084,.327},{X,Edge,.231},.046,.012);
-            Fairing(Carbon,{X+.184,S*.065,bForward?.294:.268},{X,Edge,.231},.039,.013);
-            Fairing(Carbon,{X-Arm*.86,S*.075,bForward?.473:.421},{X,Edge,.451},.051,.013);
-            Fairing(Carbon,{X+.193,S*.065,bForward?.393:.413},{X,Edge,.451},.035,.011);
+            Link({X-Arm,S*.084,.327},{X,Edge,.231},.046,.012);
+            Link({X+.184,S*.065,bForward?.294:.268},{X,Edge,.231},.039,.013);
+            Link({X-Arm*.86,S*.075,bForward?.473:.421},{X,Edge,.451},.051,.013);
+            Link({X+.193,S*.065,bForward?.393:.413},{X,Edge,.451},.035,.011);
             const FVector Rocker(X-.352,S*.079,Pickup),Clevis(X,Edge,Pickup>.4?.242:.468);
-            Fairing(Carbon,Rocker,Clevis,.024,.014);
+            Link(Rocker,Clevis,.024,.014);
             if(!bRival)
             {
                 const auto Rod=(Rocker-Clevis).GetSafeNormal();
