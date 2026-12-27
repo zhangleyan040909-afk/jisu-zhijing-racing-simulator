@@ -199,7 +199,10 @@ def main():
     out.append("inline constexpr Finish Palette[][3] = {")
     for name in CONF:
         out.append("    { // "+name)
-        for mat in bpy.data.objects[name+" | mould"].data.materials:
+        slots=bpy.data.objects[name+" | mould"].data.materials
+        if len(slots)!=3:
+            raise ValueError("Three ordered material slots required")
+        for mat in slots:
             bsdf=next(n for n in mat.node_tree.nodes if n.type=="BSDF_PRINCIPLED")
             values = (*bsdf.inputs['Base Color'].default_value[:3],
                       bsdf.inputs['Roughness'].default_value,bsdf.inputs['Metallic'].default_value)
@@ -209,7 +212,14 @@ def main():
         out.append("    },")
     out.append("};")
     out.append("} // namespace shsim::coachwork::studio")
-    (ROOT/"Source/Shanghai/Sim/StudioSurface.h").write_bytes(("\n".join(out)+"\n").encode())
+    target=ROOT/"Source/Shanghai/Sim/StudioSurface.h"
+    compiled=("\n".join(out)+"\n").encode()
+    if "--check" in sys.argv:
+        if target.read_bytes().replace(b"\r\n",b"\n") != compiled:
+            raise ValueError("Coachwork.blend and StudioSurface.h are out of sync")
+        print("Verified three carriers, transfer curves and PBR palettes",flush=True)
+    else:
+        target.write_bytes(compiled)
     if not edit:
         bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"Coachwork.blend"),compress=True)
 
