@@ -22,6 +22,9 @@ try {
     if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -LiteralPath $log -Pattern 'Shanghai capture result PASS')) {
         throw "UE capture failed. See $log"
     }
+    if(!(Select-String -LiteralPath $log -Quiet -Pattern 'Loaded Anting site: [1-9][0-9]{2,} setback areas')){
+        throw 'Missing Blender site mesh in UE'
+    }
     $kerb = Select-String -LiteralPath $log -Pattern 'Shanghai T13 kerb=([0-9.]+) roll=([-0-9.]+)'
     if (!$kerb -or [double]$kerb.Matches[0].Groups[1].Value -lt .1 -or [double]$kerb.Matches[0].Groups[2].Value -le 0) {
         throw "Expected right-hand kerb contact and banking at T13. See $log"
@@ -46,7 +49,8 @@ try {
                       'RB20Shoulder','W15Shoulder','SF24Shoulder','Forecourt','Vault','Supporters',
                       'Paving','WetPaving','BrakingLine','Turf','Tail','LotusRow','LotusAerial',
                       'ContactDry','ContactWet','Harness','Workshop','PitRooftop',
-                      'ModeList','PauseMenu','Recovery','TrackStation','CircuitPanorama','SafetyFence') {
+                      'ModeList','PauseMenu','Recovery','TrackStation','CircuitPanorama','SafetyFence',
+                      'Anting','Plaza','Waterfront','Karting','SkyBridge','PaddockWalk','FanPortrait','ChipSeal') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)

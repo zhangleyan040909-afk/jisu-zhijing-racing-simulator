@@ -13,99 +13,73 @@ void VenueBrace(FSurface& Skin, FVector Root, FVector End, double Radius)
     }
 }
 
-// The press centre and restaurant each span 138 m. The lower keel is
-// deep over the racing line, tapering laterally into the two lift cores.
+#include "ShanghaiGalleryBake.inl"
+
+namespace GalleryBake
+{
+    constexpr int32 Bays=sizeof(Rings)/sizeof(Rings[0])-1;
+    constexpr int32 Half=sizeof(Wing)/sizeof(Wing[0])-1;
+
+    struct FSpan
+    {
+        FVector Origin,Along,Across;
+        double Sign;
+
+        FVector Point(int32 I,int32 K,double Side) const
+        {
+            const FStation& R=Rings[I];
+            const FSection& V=Wing[K];
+            return Origin+Along*(Sign*R.Sweep+Side*R.Width*V.Radius)+Across*R.Y+
+                   FVector::UpVector*(R.Rise+R.Height*V.Z);
+        }
+    };
+}
+
+// Instance the Blender loft twice. Reverse only the longitudinal sweep,
+// keeping both sets of glazing and the leading edge facing the race.
 void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Red,
                      FSurface& Steel, FSurface& Glass, FSurface& Gold)
 {
     const FVector Up = FVector::UpVector;
+    FSurface* Finish[]={&Skin,&Steel,&Glass,&Red,&Gold};
     for (double Sign : {-1.,1.})
     {
         const auto Point = Circuit.at(-26.+Sign*182.);
         const FVector Along(FMath::Cos(Point.yaw),FMath::Sin(Point.yaw),0);
         const FVector Across(-Along.Y,Along.X,0.);
         const FVector Origin = At(Point,0.,0.);
-        auto Gallery = [&](double T,double Chord,double H)
+        const GalleryBake::FSpan Span{Origin,Along,Across,Sign};
+        constexpr int32 Half=GalleryBake::Half;
+        for(int32 I=0; I<GalleryBake::Bays; ++I)
         {
-            const double Width = 5.6+12.8*FMath::Sqrt(1.001-T*T);
-            const double Sweep = Sign*(3.6-6.4*T*T);
-            return Origin+Along*(Sweep+Chord*Width)+Across*(69.*T)+Up*(H+2.6*T*T);
-        };
-        constexpr int32 Slabs = 68;
-        constexpr double RibChord[]={0.,.21,.43,.59,.73,.847,.92};
-        constexpr double Keel[]={25.8,25.88,26.15,26.51,27.04,27.71,28.56};
-        for (int32 Segment=0; Segment<Slabs; ++Segment)
-        {
-            const double L = -1.+2.*Segment/Slabs, R = -1.+2.*(Segment+1)/Slabs;
-            auto Strip = [&](FSurface& Layer, double X0, double H0, double X1, double H1, FVector Normal)
+            for(double Side:{-1.,1.})
             {
-                Layer.Quad(Gallery(L,X0,H0),Gallery(R,X0,H0),
-                    Gallery(R,X1,H1),Gallery(L,X1,H1),Normal);
+                FVector A=Span.Point(I,0,Side), B=Span.Point(I+1,0,Side);
+                for(int32 K=0; K<Half; ++K)
+                {
+                    const FVector C=Span.Point(I+1,K+1,Side), D=Span.Point(I,K+1,Side);
+                    // The bridge turns back on itself at the head, sill and
+                    // drip reveals. Preserve winding even under each return.
+                    const FVector Out=FVector::CrossProduct(B-A,D-A)*Side;
+                    Finish[GalleryBake::Wing[K].Finish]->Quad(A,B,C,D,Out);
+                    A=D;
+                    B=C;
+                }
+            }
+        }
+        for(int32 I:{0,GalleryBake::Bays})
+        {
+            auto End=[&](int32 K){
+                return K<=Half ? Span.Point(I,K,1.) : Span.Point(I,Half*2-K,-1.);
             };
-            for (double Side : {-1.,1.})
-            {
-                const FVector Out = Along*Side;
-                auto Panel = [&](FSurface& Mat, double X0,double H0,double X1,double H1)
-                {
-                    Strip(Mat,X0*Side,H0,X1*Side,H1,Out+Up*((X0-X1)*9.));
-                };
-                // Rounded aluminium soffit, double window band, projecting lip.
-                // Cambered wing section. Preserve the three original
-                // transverse rib landings while rounding the shoulder.
-                for(int32 K=0;K<6;++K)
-                    Strip(Skin,Side*RibChord[K],Keel[K],Side*RibChord[K+1],Keel[K+1],-Up);
-                Panel(Steel,.92,28.56,.94,28.91);
-                Panel(Skin,.94,28.91,.95,29.65);
-                Panel(Glass,.95,29.65,.968,31.38);
-                Panel(Steel,.968,31.38,.969,31.64);
-                Panel(Glass,.969,31.64,.98,34.1);
-                Panel(Skin,.98,34.1,1.,34.85);
-                Panel(Steel,1.,34.85,1.,35.14);
-                Panel(Skin,1.,35.14,.946,35.63);
-                Strip(Skin,.946*Side,35.63,.73*Side,36.27,Up);
-                Strip(Skin,.73*Side,36.27,0.,36.9,Up);
-                VenueBrace(Steel,Gallery(L,.952*Side,29.64),Gallery(L,.981*Side,34.16),.061);
-                if (Segment%3==0)
-                {
-                    VenueBrace(Skin,Gallery(L,.97*Side,31.58),Gallery(L,.989*Side,34.2),.103);
-                    for(int32 K=0;K<6;++K) {
-                        const FVector A=Gallery(L,RibChord[K]*Side,Keel[K]-.041);
-                        const FVector B=Gallery(L,RibChord[K+1]*Side,Keel[K+1]-.041);
-                        Steel.Quad(A,B,B+Across*.068,A+Across*.068,-Up);
-                    }
-                }
-                // End caps face along the span, out past the support towers.
-                if (Segment==0 || Segment==Slabs-1)
-                {
-                    const double T = Segment==0 ? -1. : 1.;
-                    // Match both sides of every shoulder exactly, including
-                    // the tapered belly. Alternate glass and opaque parapets.
-                    auto End=[&](FSurface& Mat,double D0,double H0,double D1,double H1){
-                        Mat.Quad(Gallery(T,0.,H0),Gallery(T,Side*D0,H0),
-                                 Gallery(T,Side*D1,H1),Gallery(T,0.,H1),Across*T);
-                    };
-                    // A horizontal fan going from the actual keel to the
-                    // 28.56 m springline avoids a diagonal hole in the end.
-                    for(int32 K=0;K<6;++K) {
-                        const double A=Side*RibChord[K],B=Side*RibChord[K+1];
-                        Skin.Quad(Gallery(T,A,Keel[K]),Gallery(T,B,Keel[K+1]),
-                                  Gallery(T,B*(.94/.92),28.91),Gallery(T,A*(.94/.92),28.91),Across*T);
-                    }
-                    End(Skin,.94,28.91,.95,29.65);
-                    End(Glass,.95,29.65,.968,31.38);
-                    End(Steel,.968,31.38,.969,31.64);
-                    End(Glass,.969,31.64,.98,34.1);
-                    End(Skin,.98,34.1,1.,34.85);
-                    End(Steel,1.,34.85,1.,35.14);
-                    End(Skin,1.,35.14,.946,35.63);
-                    Skin.Quad(Gallery(T,0.,35.63),Gallery(T,Side*.946,35.63),
-                              Gallery(T,Side*.73,36.27),Gallery(T,0.,36.9),Across*T);
-                    for(int32 K=0;K<3;++K) {
-                        if(K==0 && Side<0.)continue;
-                        const FVector Foot=Gallery(T,Side*K*.32,29.55)+Across*(.052*T);
-                        VenueBrace(Steel,Foot,Foot+Up*4.72,.074);
-                    }
-                }
+            const FVector Out=I==0?-Across:Across;
+            for(int32 K=0; K<Half; ++K){
+                const FVector A=End(K), B=End(K+1), C=End(2*Half-K-1), D=End(2*Half-K);
+                // Split one edge at the keel and ridge so each triangular
+                // tip maps to a quad with two nonzero-area triangles.
+                if(K==0) Skin.Quad(C,A,(A+B)*.5,B,Out);
+                else if(K==Half-1) Skin.Quad(D,A,(A+B)*.5,B,Out);
+                else Skin.Quad(A,B,C,D,Out);
             }
         }
 
@@ -129,29 +103,28 @@ void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Re
                     Surface.Quad(Core+A*R0+Up*Z0,Core+B*R0+Up*Z0,Core+B*R1+Up*Z1,
                         Core+A*R1+Up*Z1,A+B+Up*((R0-R1)*2.));
                 };
-                Course(bControl ? Glass : Red,R,-7.,R,29.8);
+                auto Crown=[&](const auto& Profile)
+                {
+                    for(int32 J=1; J<int32(sizeof(Profile)/sizeof(Profile[0])); ++J) {
+                        const auto& L=Profile[J-1];
+                        const auto& H=Profile[J];
+                        const FVector Normal=(A+B)*(.5*(H.Z-L.Z))+Up*(L.Radius-H.Radius);
+                        Finish[L.Finish]->Quad(Core+A*L.Radius+Up*L.Z, Core+B*L.Radius+Up*L.Z,
+                                             Core+B*H.Radius+Up*H.Z, Core+A*H.Radius+Up*H.Z,Normal);
+                    }
+                };
                 if (bControl)
                 {
-                    Course(Skin,R,20.2,R+2.8,22.4);
-                    Course(Glass,R+2.8,22.4,R+3.6,27.4);
-                    Course(Skin,R+3.6,27.4,R+4.4,28.2);
-                    Course(Glass,R+4.4,28.2,R+4.4,39.);
-                    Course(Skin,R+4.4,39.,R+5.1,39.48);
-                    Course(Skin,R+5.1,39.48,.015,39.78);
-                    for (double H : {4.,8.,12.,16.,20.,30.,34.,38.})
-                    {
-                        const double Radius=H>22. ? R+4.46 : R+.06;
-                        Course(Skin,Radius,H,Radius,H+.19);
-                    }
+                    Crown(GalleryBake::Tower);
+                    for (double H : {4.,8.,12.,16.,20.})
+                        Course(Skin,R+.06,H,R+.06,H+.19);
                     VenueBrace(Steel,Core+A*(R+.07),Core+A*(R+.07)+Up*20.2,.093);
-                    VenueBrace(Steel,Core+A*(R+4.44)+Up*28.22,Core+A*(R+4.44)+Up*39.,.091);
                 }
                 else
                 {
-                    Course(Red,R,29.8,R,40.02);
-                    for (double H : {5.,11.,17.,23.,39.6})
+                    Crown(GalleryBake::Lantern);
+                    for (double H : {5.,11.,17.,23.})
                         Course(Gold,R+.08,H,R+.08,H+.34);
-                    Course(Skin,R,40.02,.015,40.42);
                 }
             }
             if (bControl)
@@ -164,10 +137,6 @@ void AddSkyGalleries(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& Re
                 }
         }
 
-        // Solid backing for the continuous letterforms in Galleries::Detail.
-        // Omit the old pixel text hidden behind the raised enamel face.
-        const FVector Band=Origin+Along*(3.6*Sign-17.9)+Up*29.37;
-        Red.Box(Band,{.63,13.83,1.94},Point.yaw);
     }
 }
 

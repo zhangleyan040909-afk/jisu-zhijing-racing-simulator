@@ -197,8 +197,23 @@ if(Layer>.5 && Layer<1.5)
         float marbles=chip*smoothstep(1.4,3.8,across)*smoothstep(.03,.27,coarse+patch)*saturate(1.21-.15*px);
         asphalt*=1.-ribbon+.133*grainLane*saturate(1.26-.034*px)-.61*marbles;
         asphalt+=float3(.012,.009,.006)*dust*saturate(.84+coarse+seams);
+        // The sealed surface in the 2024 reference shows broad areas of
+        // exposed grey stone and longitudinal dark bands. All paint and road
+        // ribs are filtered in screen space. Station-dependent terms wrap.
+        float runout=.048*sin(phase*2.)+.02*cos(phase*9.)+.082*patch;
+        float broom=n.Grain(float2(42.*lane+1.5*seams,1.42*sin(phase)*3.+coarse));
+        float swipes=n.Grain(float2(lane*1.32+coarse,.73*cos(phase)+.66*patch));
+        float strip=abs(frac((lane+runout)/3.51+.5)-.5)*3.51;
+        float passEdge=(1.-smoothstep(.02,.115+fw,strip))*saturate(.18/fw);
+        float respray=smoothstep(-.105,.198,swipes+.42*coarse+.17*patch+.33*seal-.31*wash);
+        float fines=smoothstep(.11,.38,clasts+.43*pebbles-.36*pores);
+        float patchBond=lerp(.77,1.12,unsealed);
+        asphalt*=patchBond*(1.-.19*respray-.19*passEdge+.071*swipes+.109*broom*saturate(1.33-px*.21));
+        asphalt+=float3(.014,.0145,.0154)*fines*(1.-respray*.57)*saturate(1.46-px*.108);
+        asphalt=max(.002,asphalt);
         c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.20*scuffed);
         float baseR=.79-.55*ribbon+.06*marbles-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
+        baseR+=.044*fines-.135*respray-.052*passEdge+.054*broom-.069*laneMask;
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
     }
 } else if(Layer>1.5 && Layer<2.5) {
@@ -234,8 +249,20 @@ if(Layer>.5 && Layer<1.5)
         c*=1.-.88*depth;
         r=lerp(r-.17,.85,depth);
     }
+} else if(Layer>6.5){
+    // Granite joints in a staggered stone field. Photographic plaza shots
+    // need individual pavers; from above they converge to an average colour.
+    float2 st=p*float2(.00833,.01666);
+    st.x+=.5*frac(floor(st.y)*.5)*2.;
+    float2 d=abs(frac(st+.5)-.5)*float2(1.20,.6);
+    float gap=(1.-smoothstep(.003,.009+.0032*px,min(d.x,d.y)))*saturate(1.6/(.45+px));
+    float tile=n.Hash(floor(st))-.5;
+    float grain=n.Grain(q*.188);
+    c*=.98+.104*tile*saturate(2.-px*.018)+.22*grain+.182*fine-.51*gap+.12*n.Grain(p*.00164);
+    c*=1.-.28*RainAmount;
+    r=lerp(.68+.066*grain+.11*gap,.23+.13*gap,RainAmount);
 } else if (Layer>5.5) {
-    float depth=n.Grain(p*.00095);
+    float depth=n.Grain(p*.00095)+.18*n.Grain(p*.007);
     float fetch=n.Grain(q*float2(.00082,.0066));
     c *= .87+.38*depth+.17*fetch;
     r = clamp(r+.068*fetch+.031*depth,.084,.24);
@@ -258,7 +285,7 @@ if(Layer>.5 && Layer<1.5)
             float regrowth=n.Grain(p*.0013+.36*bank);
             float patches=smoothstep(.14,.46,.8*bank+regrowth+.39*tufts);
             c*=float3(.86,.95,.94)*(1.+.101*swath+.29*regrowth+.23*crown);
-            c=lerp(c,float3(.132,.112,.049)*(1.+.41*tufts+.19*blades),patches*.59);
+            c=lerp(c,float3(.146,.129,.047)*(1.+.41*tufts+.19*blades),patches*.59);
             float stem=n.Grain(float2(q.x*.74,q.y*.157)+.35*tufts)*saturate(1.21-.24*px);
             float sage=n.Grain(float2(p.x*.003,p.y*.0017)+.47*regrowth);
             c*=float3(.93,.952,1.09)*(1.+.38*stem+.22*sage);
@@ -270,7 +297,7 @@ if(Layer>.5 && Layer<1.5)
             float straw=smoothstep(.263,.47,tufty+.24*stem+.16*blades);
             float soil=smoothstep(.27,.58,-.61*regrowth+.74*bank+.28*tufts+.34*stem);
             float lanes=sin(.68*cut+sage*.4)*saturate(1.43-.023*px);
-            c=lerp(c*float3(.83,.969,.91),float3(.070,.048,.026),.68*soil);
+            c=lerp(c*float3(.92,.923,.76),float3(.070,.048,.026),.68*soil);
             c*=max(.21,.96+.14*lanes+.69*tufty+.18*tufts);
             c+=float3(.121,.096,.037)*straw;
             r+=.036*swath-.07*patches+.08*stem-.094*soil;
@@ -485,7 +512,8 @@ if(Kind>.39 && Kind<.49) {
     slope=float2(1.,1.-2.*flip)*sin(6.283*lerp(tow.x,tow.y,flip))*.095*saturate(1.15-3.8*span);
 } else if (Kind>2.5 && Kind<3.5) {
     slope=grain*.112;
-} else if (Kind>5.5) {
+} else if (Kind>6.5) {slope=grain*.115;}
+else if (Kind>5.5) {
     float2 metres=xy*.01;
     float2 wind=float2(.907,.421);
     float2 crossWind=float2(-wind.y,wind.x);
@@ -513,7 +541,7 @@ return normalize(float3(slope*saturate(1.22-span*1.5),1.));
     float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
     float2 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,ddx(uv2),ddy(uv2)).rg-.5;
     float2 chipSlope=(chips.rg-.5)*1.18+float2(.8*chip2.x-.6*chip2.y,.6*chip2.x+.8*chip2.y)*.45;
-    slope+=chipSlope*(1.-.83*Moisture)*saturate(1.36-.34*span);
+    slope+=chipSlope*(1.-.83*Moisture)*saturate(1.49-.291*span)*1.11;
 """)
     expr.set_editor_property('code',normal_code)
     save()

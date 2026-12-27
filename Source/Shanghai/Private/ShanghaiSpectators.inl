@@ -43,11 +43,13 @@ namespace ShanghaiSpectators
         }
     }
 
+#include "ShanghaiPortrait.inl"
+
     // First rows and the pit balcony are visible from a low, oblique camera.
     // Keep the articulated poses in the same material batches as the terraces.
     void Fan(FSurface& Shirt,FSurface& Skin,FSurface& Trousers,FSurface& Trim,FSurface& Shades,
              FVector Root,FVector Waist,FVector Shoulder,FVector Neck,FVector Head,
-             FVector Half,FVector Front,int32 Style)
+             FVector Half,FVector Front,int32 Style,bool bClose=false)
     {
         const FVector Right=Half.GetSafeNormal(), Z=FVector::UpVector;
         const bool bStands=(Waist-Root).Z>.2;
@@ -82,31 +84,33 @@ namespace ShanghaiSpectators
         const FVector Look=Front*FMath::Cos(Angle)+Right*FMath::Sin(Angle);
         const FVector Lateral=Right*FMath::Cos(Angle)-Front*FMath::Sin(Angle);
         const FVector Jaw=Neck-Front*.063+Look*.022;
-        const FVector Brow=Jaw+(Head-Neck)*.81;
+        const FVector Brow=Jaw+Z*((Head-Neck).Z*.81);
         const FVector Nose=Brow-Z*.052+Look*.106;
         const FVector Chin=Jaw+Look*.083;
         const FVector Bridge=Nose+Look*.021;
         // Angle the lenses at the temples. Some guests have uncovered eyes.
         for(double S:{-1.,1.}){
             const FVector Side=Lateral*S;
-            const FVector Inner=Brow+Look*.12-Z*.019;
-            const FVector Outer=Brow+Look*.054+Side*.093-Z*.019;
-            FSurface& Lens=Style%4==0?Shades:Trousers;
-            const FVector Temple=Outer-Side*.005;
-            const FVector Ear=Brow+Side*.089-Look*.008-Z*.027;
-            if(Style%3!=1) {
-                Lens.Quad(Inner,Outer,Outer-Z*.037,Inner-Z*.043,Look+Side*.3);
-                Lens.Quad(Temple,Temple-Z*.014,Ear-Z*.012,Ear,Side);
-            } else {
-                const FVector Eye=Brow+Look*.101+Side*.034-Z*.042;
-                const FVector Across=Side*.012-Look*.005;
-                Trousers.Quad(Eye-Across,Eye+Across,Eye+Across-Z*.004,Eye-Across-Z*.005,Look);
-                const FVector Ridge=Eye+Z*.016;
-                Trousers.Quad(Ridge-Across*1.3,Ridge+Across*1.55-Z*.003,
-                    Ridge+Across*1.4-Z*.009,Ridge-Across*1.3-Z*.006,Look);
+            if(!bClose){
+                const FVector Inner=Brow+Look*.12-Z*.019;
+                const FVector Outer=Brow+Look*.054+Side*.093-Z*.019;
+                FSurface& Lens=Style%4==0?Shades:Trousers;
+                const FVector Temple=Outer-Side*.005;
+                const FVector Ear=Brow+Side*.089-Look*.008-Z*.027;
+                if(Style%3!=1) {
+                    Lens.Quad(Inner,Outer,Outer-Z*.037,Inner-Z*.043,Look+Side*.3);
+                    Lens.Quad(Temple,Temple-Z*.014,Ear-Z*.012,Ear,Side);
+                } else {
+                    const FVector Eye=Brow+Look*.101+Side*.034-Z*.042;
+                    const FVector Across=Side*.012-Look*.005;
+                    Trousers.Quad(Eye-Across,Eye+Across,Eye+Across-Z*.004,Eye-Across-Z*.005,Look);
+                    const FVector Ridge=Eye+Z*.016;
+                    Trousers.Quad(Ridge-Across*1.3,Ridge+Across*1.55-Z*.003,
+                        Ridge+Across*1.4-Z*.009,Ridge-Across*1.3-Z*.006,Look);
+                }
+                Skin.Quad(Ear+Look*.013,Ear-Look*.014+Z*.004,Ear-Look*.01-Z*.042,Ear+Look*.012-Z*.049,Side);
+                Skin.Quad(Bridge,Bridge-Z*.017,Chin+Side*.024,Nose+Side*.016,Look+Side*.5);
             }
-            Skin.Quad(Ear+Look*.013,Ear-Look*.014+Z*.004,Ear-Look*.01-Z*.042,Ear+Look*.012-Z*.049,Side);
-            Skin.Quad(Bridge,Bridge-Z*.017,Chin+Side*.024,Nose+Side*.016,Look+Side*.5);
             const FVector Arm=Half*S;
             const FVector Joint=Shoulder+Arm*.87-Front*.065;
             FVector Elbow=Joint+Arm*.21+Front*.109-Z*.238;
@@ -123,29 +127,34 @@ namespace ShanghaiSpectators
                 Palm=Wrist+Z*.085+Arm*.051;
             }
             const double Length=Style%4==0?.52:Style%4==1?.64:Style%4==2?.46:.59;
-            const FVector Cuff=Joint*(1.-Length)+Elbow*Length;
-            const FVector Forearm=Elbow*.43+Wrist*.57;
-            const FVector Upper=(Elbow-Joint).GetSafeNormal(),Lower=(Wrist-Elbow).GetSafeNormal();
-            const FVector Hinge=FVector::CrossProduct(Upper,Lower).GetSafeNormal();
-            const FVector Bend=(Upper+Lower).GetSafeNormal();
-            Limb(Shirt,Joint,Cuff,.079,.066,Upper,Upper,Hinge);
-            Limb(Style%3==0?Shirt:Skin,Cuff,Elbow,.066,.05,Upper,Bend,Hinge);
-            Limb(Style%3==0?Shirt:Skin,Elbow,Forearm,.05,.051,Bend,Lower,Hinge);
-            Limb(Style%3==0?Shirt:Skin,Forearm,Wrist,.051,.032,Lower,Lower,Hinge);
-            // Raglan tape and a folded cuff, lifted clear of the cloth.
-            const FVector Seam=Joint+Front*.034+Side*.077;
-            const FVector Tape=Cuff+Front*.031+Side*.064;
-            Trim.Quad(Seam,Seam+Front*.015-Side*.009,Tape+Front*.014-Side*.009,Tape,Side+Front);
-            Trim.Quad(Tape,Tape+Front*.04-Side*.058,Tape+Front*.04-Side*.058-Upper*.019,
-                Tape-Upper*.019,Side+Front);
-            const FVector Hem=Joint+Front*.072-Side*.008;
-            Shirt.Quad(Hem,Hem+Side*.017+Z*.012,Joint+Side*.018+Z*.066,Joint-Side*.036+Z*.065,Front);
-            Limb(Skin,Wrist,Palm,.032,.038);
-            const FVector Thumb=Wrist*.36+Palm*.64-Side*.022+Front*.021;
-            Limb(Skin,Thumb,Thumb+Front*.031-Side*.014+Z*.02,.018,.011);
+            if(bClose){
+                FPortrait::Arm(Shirt,Trim,Skin,Joint,Elbow,Wrist,Style,Length);
+                FPortrait::Hand(Skin,Wrist,Palm,Side,Front,bCheer,bClap,bPhone);
+            }else{
+                const FVector Cuff=Joint*(1.-Length)+Elbow*Length;
+                const FVector Forearm=Elbow*.43+Wrist*.57;
+                const FVector Upper=(Elbow-Joint).GetSafeNormal(),Lower=(Wrist-Elbow).GetSafeNormal();
+                const FVector Hinge=FVector::CrossProduct(Upper,Lower).GetSafeNormal();
+                const FVector Bend=(Upper+Lower).GetSafeNormal();
+                Limb(Shirt,Joint,Cuff,.079,.066,Upper,Upper,Hinge);
+                Limb(Style%3==0?Shirt:Skin,Cuff,Elbow,.066,.05,Upper,Bend,Hinge);
+                Limb(Style%3==0?Shirt:Skin,Elbow,Forearm,.05,.051,Bend,Lower,Hinge);
+                Limb(Style%3==0?Shirt:Skin,Forearm,Wrist,.051,.032,Lower,Lower,Hinge);
+                // Raglan tape and a folded cuff, lifted clear of the cloth.
+                const FVector Seam=Joint+Front*.034+Side*.077;
+                const FVector Tape=Cuff+Front*.031+Side*.064;
+                Trim.Quad(Seam,Seam+Front*.015-Side*.009,Tape+Front*.014-Side*.009,Tape,Side+Front);
+                Trim.Quad(Tape,Tape+Front*.04-Side*.058,Tape+Front*.04-Side*.058-Upper*.019,
+                    Tape-Upper*.019,Side+Front);
+                const FVector Hem=Joint+Front*.072-Side*.008;
+                Shirt.Quad(Hem,Hem+Side*.017+Z*.012,Joint+Side*.018+Z*.066,Joint-Side*.036+Z*.065,Front);
+                Limb(Skin,Wrist,Palm,.032,.038);
+                const FVector Thumb=Wrist*.36+Palm*.64-Side*.022+Front*.021;
+                Limb(Skin,Thumb,Thumb+Front*.031-Side*.014+Z*.02,.018,.011);
+                const FVector PalmSide=Right*.033;
+                Skin.Quad(Palm-PalmSide-Z*.019,Palm+PalmSide-Z*.019,Palm+PalmSide+Z*.029,Palm-PalmSide+Z*.029,Front);
+            }
             if(Style%3==1 && S<0.)Limb(Trim,Wrist*.83+Elbow*.17,Wrist*.94+Elbow*.06,.041,.037);
-            const FVector PalmSide=Right*.033;
-            Skin.Quad(Palm-PalmSide-Z*.019,Palm+PalmSide-Z*.019,Palm+PalmSide+Z*.029,Palm-PalmSide+Z*.029,Front);
             const FVector Knee=Root+Arm*.66+Front*(bStands?.029:.293)+Z*(bStands?.026:.032);
             const FVector Foot=Knee+Front*.031-Z*.402;
             const FVector Hip=Waist+Arm*.57-Front*.033;
@@ -159,7 +168,7 @@ namespace ShanghaiSpectators
             Trim.Quad(Toe-Right*.057,Toe+Right*.057,Toe+Right*.057-Z*.057,Toe-Right*.057-Z*.057,Front);
         }
         const FVector Lip=Jaw+Look*.101+Z*.029;
-        Trousers.Quad(Lip-Lateral*.026,Lip+Lateral*.026,Lip+Lateral*.017-Z*.005,Lip-Lateral*.017-Z*.005,Look);
+        if(!bClose)Trousers.Quad(Lip-Lateral*.026,Lip+Lateral*.026,Lip+Lateral*.017-Z*.005,Lip-Lateral*.017-Z*.005,Look);
         if(bPhone){
             const FVector C=Neck+Front*.312+Z*.123,R=Right*.081,H=Z*.043;
             Trousers.Quad(C-R-H,C+R-H,C+R+H,C-R+H,Front);
@@ -181,7 +190,7 @@ namespace ShanghaiSpectators
 
     void Person(FSurface& Shirt,FSurface& Face,FSurface& Cap,
                 FVector Waist,FVector Shoulder,FVector Neck,FVector Head,
-                FVector Span,FVector Front,int32 Style,bool bPortrait=false)
+                FVector Span,FVector Front,int32 Style,bool bPortrait=false,FPortrait* Close=nullptr,FSurface* Lenses=nullptr)
     {
         const FVector Z=FVector::UpVector;
         const FVector Right=Span.GetSafeNormal();
@@ -208,9 +217,17 @@ namespace ShanghaiSpectators
         const FVector Look=Front*FMath::Cos(Angle)+Right*FMath::Sin(Angle);
         const FVector Side=Right*FMath::Cos(Angle)-Front*FMath::Sin(Angle);
         const FVector Jaw=Neck-Front*.063+Look*.022;
-        const FVector Brow=Jaw+(Head-Neck)*.81;
+        const FVector Brow=Jaw+Z*((Head-Neck).Z*.81);
         if(bPortrait)
         {
+            if(Close && Lenses){
+                const FRing Throat[]={{Neck-Front*.063-Z*.065,.063,.065,-.14},
+                    {Jaw-Look*.032,.054,.059,-.03},
+                    {Jaw-Look*.038+Z*.063,.057,.06,.17}};
+                Shell(Face,Side,Look,Throat,3,false,12);
+                Close->Head(Face,Cap,*Lenses,Jaw,Side,Look,Style);
+                return;
+            }
             const FRing SkullRings[]={
                 {Neck-Front*.063-Z*.061,.058,.059,-.06},
                 {Jaw-Look*.019+Z*.013,.056,.061,-.28},

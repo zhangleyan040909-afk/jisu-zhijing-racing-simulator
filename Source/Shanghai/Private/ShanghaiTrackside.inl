@@ -227,7 +227,7 @@ namespace Trackside
 
     // Low buildings on the service roads. Recesses, louvres and parapets give
     // the skyline a mid-distance layer behind the lower shelterbelts.
-    void Infield(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
+    void Infield(const shsim::Circuit& Circuit,const shsim::VenuePlan* Site,FSurface& Navy,FSurface& Pearl,
                  FSurface& Cherry,FSurface& Aluminium,FSurface& Crystal)
     {
         const FVector Z=FVector::UpVector;
@@ -245,6 +245,7 @@ namespace Trackside
             const auto P=Circuit.at(Hall.S);
             const FVector Base=At(P,Hall.D,0.);
             if(FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<93.)continue;
+            if(Site && Site->reserved(Base.X,Base.Y,24.))continue;
             const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
             const FVector Front=FVector(-X.Y,X.X,0.)*(Hall.D>0.?-1.:1.);
             const double Height=Hall.Storeys*4.14;
@@ -323,7 +324,7 @@ namespace Trackside
 
     void Facilities(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
                     FSurface& Cherry,FSurface& Jade,FSurface& Ochre,FSurface& Aluminium,
-                    FSurface& Amber,FSurface& Crystal)
+                    FSurface& Amber,FSurface& Crystal,const shsim::VenuePlan* Site=nullptr)
     {
         Truss(Circuit,322.,Navy,Cherry,Pearl,Aluminium,Amber);
         Truss(Circuit,4377.,Navy,Crystal,Pearl,Jade,Amber);
@@ -331,6 +332,6 @@ namespace Trackside
         for(double S:{396.,639.,987.,1538.,2082.,2631.,3442.,4040.,4577.,4764.})
             Post(Circuit,S,S==987. || S==2631. ? 1 : -1,Navy,Pearl,Amber,Crystal,Ochre);
         Post(Circuit,3062.,1,Navy,Pearl,Amber,Crystal,Ochre);
-        Infield(Circuit,Navy,Pearl,Cherry,Aluminium,Crystal);
+        Infield(Circuit,Site,Navy,Pearl,Cherry,Aluminium,Crystal);
     }
 }

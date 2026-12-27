@@ -1,0 +1,10 @@
+Shanghai International Circuit, April 7, 2018 SkySat
+Planet Labs, Inc. CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Shanghai_International_Circuit,_April_7,_2018_SkySat.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Anting.sic and the underlying placement data in Tools/Blender/AntingPlan.py
+are shared under CC BY-SA 4.0. Changes by the project contributors include
+digitised control points, an estimated local projection and interpretive
+Blender geometry for the water margins, plaza, parking and roads. Heights,
+landscaping and building details are estimates. No source image is embedded.

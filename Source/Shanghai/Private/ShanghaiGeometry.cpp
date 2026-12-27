@@ -1,6 +1,9 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
 #include "Sim/Canopy.h"
+#include "Sim/VenuePlan.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Sim/Pavement.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -271,17 +274,87 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     Graphite.Box(At(Control,4.5,7.4),{.54,16,.62},Control.yaw);
     Teal.Box(At(Control,4.5,6.8),{.56,16,.065},Control.yaw);
     FSurface Foliage, LeafShade, LeafLight, Bark;
-    AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass);
+    const int32 GrassBefore=Grass.Positions.Num();
+    // The Blender file is baked to flat, indexed material batches. Keep
+    // load-time scratch and the bytes out of the persistent scene.
+    shsim::VenuePlan Site;
+    FSurface Pond,Granite,Promenade;
+    {
+        TArray<uint8> Bytes;
+        FSurface* Palette[]={&Grass,&Road,&White,&Red,&TrackLayers.Rail,&Graphite,
+                             &Glass,&Pond,&Granite,&Promenade,&TrackLayers.Gravel,&LeafShade};
+        static_assert(UE_ARRAY_COUNT(Palette)==12);
+        auto Append=[&](int Id,const shsim::VenuePlan::Corner* Corners){
+            FSurface& Layer=*Palette[Id];
+            const int32 FirstVertex=Layer.Positions.Num();
+            for(int32 K=0;K<3;++K){
+                const auto& V=Corners[K];
+                Layer.Positions.Emplace(100.*V.x,100.*V.y,100.*V.z);
+            }
+            const auto& P=Layer.Positions;
+            const auto N=FVector::CrossProduct(P[FirstVertex+2]-P[FirstVertex],
+                                               P[FirstVertex+1]-P[FirstVertex]).GetSafeNormal();
+            for(int32 K=0;K<3;++K)Layer.Normals.Add(N);
+            Layer.Indices.Append({FirstVertex,FirstVertex+1,FirstVertex+2});
+        };
+        const FString File=FPaths::ProjectContentDir()/TEXT("Survey/Anting.sic");
+        if(!FFileHelper::LoadFileToArray(Bytes,*File) || !Site.read(Bytes.GetData(),Bytes.Num(),Append)){
+            UE_LOG(LogTemp,Error,TEXT("Invalid or missing Anting site geometry: %s"),*File);
+        } else {
+            UE_LOG(LogTemp,Display,TEXT("Loaded Anting site: %d setback areas"),int32(Site.zoneCount()));
+        }
+    }
+    // Flatten only the remote ground grid and the backs of the berms;
+    // the asphalt ribbon and collision surfaces are separate geometry.
+    auto Grade=[&](FSurface& Ground,int32 Count){
+        for(int32 I=0;I<Count;++I){
+            auto& V=Ground.Positions[I];
+            if(V.Z<=26.)continue;
+            const double X=V.X*.01,Y=V.Y*.01;
+            if(Site.reserved(X,Y,18.) && std::abs(Circuit.project(X,Y).offset)>22.)V.Z=26.;
+        }
+    };
+    Grade(Grass,GrassBefore);
+    Grade(TrackLayers.Turf,TrackLayers.Turf.Positions.Num());
+    AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass,&Site);
     FCanopyMesh Crown;
+    const FPlantGround Soil(Grass,TrackLayers.Turf);
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,Bark,[&](const FVector& Base,double H,double W,double Seed,double Range){
-        Crown.Tree(Base,H,W,Seed,Range);
+        Crown.Tree(Base,H,W,Seed,Range,Soil);
     },[&](const FVector& Base,double H,double W,double Phase,double Tone){
         const FVector Face=FVector(-Base.X,303.-Base.Y,0.).GetSafeNormal();
         const FVector Right(-Face.Y,Face.X,0.);
         Crown.Card(Base,Right*W,FVector::UpVector*H+Face*1.62,
             Face*.85+FVector::UpVector*.45,int32(Phase*9.7)%3,.78*FMath::Sin(Phase*.56),
             Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
+    },[&Site](double X,double Y,double Radius){return Site.reserved(X,Y,Radius);},&Soil);
+    int32 Planted=0;
+    Site.forTrees([&](double X,double Y,double R,int32 Seed){
+        if((std::abs(X)<260. && Y>-80. && Y<210.) || std::abs(Circuit.project(X,Y).offset)<34.)return;
+        const double Phase=.7624*Seed;
+        const double H=R*(2.56+.38*FMath::Sin(Phase*3.17));
+        const bool OnPlaza=FMath::Square(X-155.)+FMath::Square(Y+387.)<220.*220.;
+        const FVector Base(X,Y,OnPlaza?1.62:Soil.Height(X,Y)),Up=FVector::UpVector;
+        Sapwood(Bark,Base-Up*.33,Base+Up*(H*.65),.14,.073,Phase,5);
+        const bool Detail=Y< -80. && Y> -378. && X>-250. && X<370.;
+        AddLeafClump(Seed%3?Foliage:LeafLight,Base+Up*(H*.68),{R*.58,R*.53,H*.213},Phase);
+        if(Detail){
+            for(int32 I=0;I<4;++I){
+                const double A=Phase+I*2.39;
+                const FVector Tip=Base+FVector(FMath::Cos(A),FMath::Sin(A),0.)*(R*.48)+Up*(H*(.54+.051*I));
+                Sapwood(Bark,Base+Up*(H*(.28+.064*I)),Tip,.08,.028,A,4);
+                AddLeafClump(I%2?Foliage:LeafLight,Tip,{R*.38,R*.43,H*.17},A);
+            }
+            Crown.Tree(Base,H,R,Phase,54.);
+        } else for(int32 I=0;I<9;++I){
+            const double A=Phase+I*2.39;
+            const FVector Out(FMath::Cos(A),FMath::Sin(A),0.),Side(-Out.Y,Out.X,0.);
+            Crown.Card(Base+Up*(H*.33)+Out*R*.145,Side*(R*.55),Up*(H*(.41+.027*I))+Out*(R*(.83-.067*I)),
+                Out*.8+Up*.62,(Seed+I)%3,.1,.82,Phase*.021,.28,.16);
+        }
+        ++Planted;
     });
+    UE_LOG(LogTemp,Display,TEXT("Anting avenue trees: %d"),Planted);
     Crown.Upload(Pavement,32,Spray);
     // Road-local coordinates stay small in half precision. UV2 has lateral
     // metres and the tyre-line offset, UV3 has the longitudinal phase and
@@ -347,7 +420,10 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     LeafShade.Upload(Pavement,16,Paint,{.013f,.036f,.017f},4.32f,.81f);
     LeafLight.Upload(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
     Bark.Upload(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
-    AddVenue(Circuit,Pavement,Paint);
+    AddVenue(Circuit,Pavement,Paint,&Site);
+    Pond.Upload(Pavement,38,Paint,{.019f,.071f,.072f},6.f,.162f,.19f);
+    Granite.Upload(Pavement,39,Paint,{.349f,.312f,.265f},7.f,.683f);
+    Promenade.Upload(Pavement,40,Paint,{.156f,.166f,.173f},7.f,.727f);
 }
 
 void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)

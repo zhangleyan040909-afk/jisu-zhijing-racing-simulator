@@ -2,6 +2,7 @@
 // Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
 #include "../Source/Shanghai/Sim/RaceControl.h"
 #include "../Source/Shanghai/Sim/Walls.h"
+#include "../Source/Shanghai/Sim/VenuePlan.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -393,7 +394,9 @@ int main(){
     // Rear concourse, curtain wall and stair footings, at most 28k vertices.
     // Front-row spectator anatomy uses indexed limbs in the stand batches.
     // Budget the extra twelve-sided shoulders, jaw, head, cuffs and thumbs.
-    constexpr int portraitVertices=231000,portraitTriangles=342000;
+    // Additional 51 front-row heads and hands. SurveyTests budgets the
+    // separately loaded Blender site without charging it to the static stands.
+    constexpr int portraitVertices=231000+58000,portraitTriangles=342000+91000;
     constexpr int detailedFans=216000;
     // Recessed workshops, spatial trusses, lantern collars and tower crowns.
     constexpr int architecture=80000;

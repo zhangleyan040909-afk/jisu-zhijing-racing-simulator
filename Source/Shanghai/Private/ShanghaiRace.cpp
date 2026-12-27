@@ -72,8 +72,8 @@ AShanghaiCircuit::AShanghaiCircuit()
     // Extent is in km. Keep the shadow footprint around the whole circuit.
     Sun->bCastCloudShadows=true;
     Sun->CloudShadowExtent=6.f;
-    Sun->CloudShadowStrength=.73f;
-    Sun->CloudShadowOnSurfaceStrength=.68f;
+    Sun->CloudShadowStrength=.79f;
+    Sun->CloudShadowOnSurfaceStrength=.74f;
     Sun->CloudShadowOnAtmosphereStrength=.38f;
     Sun->CloudShadowMapResolutionScale=.65f;
     Sun->CloudShadowRaySampleCountScale=.52f;
@@ -106,7 +106,7 @@ AShanghaiCircuit::AShanghaiCircuit()
     Fill->SetLowerHemisphereColor(FLinearColor(.038f,.041f,.044f));
     Fill->SetRealTimeCaptureEnabled(true);
     Fill->bCloudAmbientOcclusion=true;
-    Fill->CloudAmbientOcclusionStrength=.46f;
+    Fill->CloudAmbientOcclusionStrength=.52f;
     Fill->CloudAmbientOcclusionExtent=6.f;
     Fill->CloudAmbientOcclusionMapResolutionScale=.57f;
     Fill->CloudAmbientOcclusionApertureScale=.84f;
@@ -134,7 +134,7 @@ void AShanghaiCircuit::SetMorning(bool bEnabled)
 void AShanghaiCircuit::SetDaylight(int32 Preset)
 {
     Daylight=FMath::Clamp(Preset,0,2);
-    const FRotator Direction[]={FRotator(-39.,-37.,0.),FRotator(-22.,62.,0.),FRotator(-13.,-122.,0.)};
+    const FRotator Direction[]={FRotator(-36.,-41.,0.),FRotator(-22.,62.,0.),FRotator(-13.,-122.,0.)};
     KeyLight->SetRelativeRotation(bDawn?FRotator(-18,57,0):Direction[Daylight]);
     Mist->SetStartDistance(bDawn?2250.f:4150.f);
     Mist->SetFogMaxOpacity(bDawn?.68f:.76f);
@@ -152,7 +152,7 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const int32 Hour=bDawn?1:Daylight;
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
     const float Flux[]={5.86f,7.52f,7.42f};
-    const float Haze[]={.0086f,.0138f,.0167f};
+    const float Haze[]={.0069f,.0122f,.0164f};
     // Warm low direct sun, cool soft sky and neutral distant air. Preserve
     // the regular time-of-day presets when leaving the prologue.
     const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
@@ -165,12 +165,12 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const float Penumbra[]={1.08f,1.23f,1.42f};
     KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*4.35f);
     Skylight->SetLowerHemisphereColor(FMath::Lerp(
-        FLinearColor(.081f,.078f,.067f),FLinearColor(.049f,.053f,.061f),Amount));
-    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.83f:1.69f)+.46f*Amount);
+        FLinearColor(.083f,.089f,.071f),FLinearColor(.049f,.053f,.061f),Amount));
+    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.81f:1.54f)+.59f*Amount);
     Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
     Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.037f*Amount+.012f*Amount*Amount);
     Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
-    for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30,35})
+    for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30,35,38,39,40})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
 }
@@ -271,7 +271,7 @@ AShanghaiCar::AShanghaiCar()
     Camera->PostProcessSettings.bOverride_AmbientOcclusionIntensity=true;
     Camera->PostProcessSettings.AmbientOcclusionIntensity=1.08f;
     Camera->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
-    Camera->PostProcessSettings.AmbientOcclusionRadius=51.f;
+    Camera->PostProcessSettings.AmbientOcclusionRadius=67.f;
     auto& PP=Camera->PostProcessSettings;
     PP.bOverride_AutoExposureSpeedUp=PP.bOverride_AutoExposureSpeedDown=true;
     PP.AutoExposureSpeedUp=5.5f;
@@ -280,8 +280,8 @@ AShanghaiCar::AShanghaiCar()
     PP.LocalExposureHighlightContrastScale=.72f;
     PP.LocalExposureShadowContrastScale=.89f;
     PP.bOverride_ColorGainShadows=PP.bOverride_ColorGainHighlights=true;
-    PP.ColorGainShadows=FVector4(.971,1.,1.025,1.);
-    PP.ColorGainHighlights=FVector4(1.,.989,.977,1.);
+    PP.ColorGainShadows=FVector4(.963,.991,1.022,1.);
+    PP.ColorGainHighlights=FVector4(1.,.987,.958,1.);
     PP.bOverride_ColorSaturation=true;
     PP.ColorSaturation=FVector4(.993,.983,.99,.877);
     PP.bOverride_BloomIntensity=PP.bOverride_VignetteIntensity=true;

@@ -1,14 +1,36 @@
 # UE 5.9 本地运行与验证
 
-## 8.0.0 片头和比赛回归
+## 9.0.0 片头和比赛回归
 
 片头以车辆状态和场景时间驱动。默认首次完整播放，完整看完后写入当前用户的 FirstLightSeen 标记。再次启动播放约 10 秒，按 0 随时重播完整片头。命令行参数 `-FullIntro` 强制完整版，`-ShortIntro` 强制短版，`-SkipIntro` 直接进入车库。
 
 在 Shipping 版上运行 ReviewOpening 会导出 32 个状态的截图，检查跨入座舱至安装方向盘的六帧互不重复，再调用 TestOpeningArt。后者以居中安全区坐标检查题字和三种车型铭牌。可另用 `.\Tools\TestOpeningArt.ps1 -Gallery $folder` 重检已有目录。构建时必须保留 Content/Brand 内的透明 PNG。两枚中文 SVG 母版保存在 Build/Opening。
 
+### 安亭场地导出与复核
+
+通常直接使用仓库内的场地数据。Content/Survey 通过 NonUFS 进入 Windows 包。Anting.sic 缺失会丢失场区、水体和植被避让信息。CaptureUE 检查加载日志，SmokeWin64 逐一核对模型和来源声明的哈希。场地、地面材质与 C++ 的设置须一起更新。
+
+[卫星配准与实机图](v9.0.md) 介绍两个 Blender 模型。复现时从根目录运行以下命令。开发环境用 Blender 5.2，常规游戏启动不需要 Python、Blender 或卫星图文件。
+
+```powershell
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/Blender/Galleries.py -- --check
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/Blender/Anting.py
+```
+
+第一条校验连廊截面表。去掉末尾的 `-- --check` 会更新截面表和 `.local/v90/SkyGalleries.blend`。第二条更新 `Content/Survey/Anting.sic` 和 `.local/world90/Anting.blend`。复核后将两份 Blender 场景复制到 Art/World90 目录。几何生成脚本是可复现的编辑入口，工程不会自动读取对 .blend 的手动改动。
+
+重算配准需 C++17 和 NumPy。73 个控制点使用 3454 × 2591 原始像素坐标。
+
+```powershell
+New-Item -ItemType Directory -Force .local/world90 | Out-Null
+g++ -std=c++17 -O2 -ISource/Shanghai/Sim Tools/Blender/Centreline.cpp -o .local/world90/axis.exe
+.\.local\world90\axis.exe | Set-Content -Encoding Ascii .local/world90/axes.dat
+python Tools/Blender/Locate.py .local/world90/axes.dat
+```
+
 ### 车辆和赛道检查
 
-整合版测试覆盖 43 组独立程序、UE 进站自动化与 79 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
+整合版测试覆盖 46 组独立程序、UE 进站自动化与 87 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
 
 已提交 Content/Finishes 下的材质与贴图，通常直接构建。8.0 增加 M_SafetyNet，并在 M_Surface 内用单独的坐标范围标记防撞墙。旧材质与新几何混用时，请先同步两个资源。首次从零生成树叶和草丛图集时，先执行 `node Tools/Foliage.cjs` 和 `node Tools/Aggregate.cjs`，再用 UE 的 PythonScript 命令行工具执行 `Tools/MakeFinishes.py`。脚本会复用已有的 T_Bough 贴图和 M_Spray 材质。修改图集后需在编辑器中重新导入 T_Bough 或 T_Aggregate 并保存相应资源。T_Aggregate 使用线性 BC7，红、绿两通道编码坡度，蓝色编码石料明暗，透明通道编码粗糙度。叶冠、草叶和近景人物各用独立材质。车辆曲面和九组车漆参数的重新导出步骤见 [Blender 影棚](CarStudio.md)。
 
@@ -26,12 +48,12 @@ $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
 .\Tools\KeyboardWin64.ps1 -Archive $arc
 .\Tools\EnduranceWin64.ps1 -Archive $arc
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\8.0.0"
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\9.0.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
-TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 69 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8 和 F9，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [8.0 验收](v8.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 69 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9 和 F10，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [9.0 验收](v9.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 
