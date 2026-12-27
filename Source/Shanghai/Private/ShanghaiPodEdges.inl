@@ -3,7 +3,7 @@
 // SculptPod across section boundaries, including changes of material.
 template<int32 Rows,int32 Count,class Section>
 void ReturnSkin(double Side,FSurface& Outside,FSurface& Inside,int32 Reveal,
-                FSurface& Back,Section At,bool CloseRoot)
+                FSurface& Back,Section At,bool CloseRoot,FVector Axis=FVector(1,0,0))
 {
     using FLoop=std::array<FVector,Count>;
     std::array<FLoop,Rows> Points,Normals;
@@ -34,7 +34,7 @@ void ReturnSkin(double Side,FSurface& Outside,FSurface& Inside,int32 Reveal,
         const auto& Ring=Points[K];
         const auto Centre=(Ring[0]+Ring[Count/2])*.5;
         for(int32 J=0;J<Count;J+=2)
-            Back.Quad(Centre,Ring[J],Ring[J+1],Ring[(J+2)%Count],{Direction,0.,0.});
+            Back.Quad(Centre,Ring[J],Ring[J+1],Ring[(J+2)%Count],Axis*Direction);
     };
     if(CloseRoot)Close(0,-1.);
     Close(Rows-1,1.);

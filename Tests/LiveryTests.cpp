@@ -59,6 +59,7 @@ struct FSurface {
 };
 #include "../Source/Shanghai/Private/ShanghaiPodShell.inl"
 #include "../Source/Shanghai/Private/ShanghaiPodEdges.inl"
+#include "../Source/Shanghai/Private/ShanghaiSupports.inl"
 template<class Sample,class Surface>
 void ClosedRings(int n,int around,bool,Sample sample,Surface target){
     auto point=[&](int i,int j) {
@@ -120,12 +121,15 @@ void inspectTop(){
     require(std::abs(area-540.)<1.e-7,"top transfer lost area or leaked to another component");
 }
 void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
-    FSurface lip,inner,back,fences;
+    FSurface lip,inner,back,fences,mirror,cap,stalk,seal,arm,socket;
     SculptInlet(lip,inner,back,pod,side);
     FloorFences(fences,pod,side);
+    SculptMirror(mirror,cap,stalk,seal,pod,side);
+    const FVector axle(1.8,.660*side,.231),pickup(1.316,.084*side,.327);
+    SculptLink(arm,socket,pickup,axle,.046,.012);
     double minDot=1.;
     int triangles=0;
-    for(const auto* s:{&lip,&inner,&back,&fences}){
+    for(const auto* s:{&lip,&inner,&back,&fences,&mirror,&cap,&stalk,&seal,&arm,&socket}){
         require(s->Indices.Num()>0,"empty return mesh");
         for(int j=0;j<s->Indices.Num();j+=3){
             const auto a=s->Positions[s->Indices[j]],b=s->Positions[s->Indices[j+1]],c=s->Positions[s->Indices[j+2]];
@@ -135,8 +139,8 @@ void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
                 const auto n=s->Normals[s->Indices[j+k]];
                 require(std::abs(n.size()-1.)<1.e-8,"invalid return normal");
                 const auto align=FVector::dot(face,n)/face.size();
-                if(align<=.03)std::fprintf(stderr,"body %d side %.0f mesh %d tri %d dot %.4f\n",
-                    pod.number,side,s==&lip?0:s==&inner?1:s==&back?2:3,j/3,align);
+                if(align<=.03)std::fprintf(stderr,"body %d side %.0f tri %d dot %.4f\n",
+                    pod.number,side,triangles,align);
                 require(align>.03,"inverted face against shared normal");
                 minDot=std::min(minDot,align);
             }
@@ -149,6 +153,13 @@ void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
         require((skin.Positions[b]-lip.Positions[a]).size()<1.e-8,"disconnected intake seam");
         require((skin.Normals[b]-lip.Normals[a]).size()<1.e-8,"hard crease at intake seam");
     }
+    for(int j=0;j<48;++j){
+        const auto angle=j*UE_DOUBLE_PI/24.;
+        const FVector gasket(.191,side*(.569+.103*std::sin(angle)),.727+.043*std::cos(angle));
+        require((mirror.Positions[j*4+(side<0.?1:0)]-gasket*100.).size()<1.e-8,"gap at mirror lens");
+    }
+    const int end=socket.Positions.Num()-4;
+    require((socket.Positions[end]-axle*100.).size()<1.e-8,"link socket moved off its mount");
     const double mouth=100.*pod.rings.back().x;
     const int rolled=4*(4*FPod::around)+(side<0.?1:0);
     const double top=lip.Positions[rolled].X,base=lip.Positions[rolled+2*FPod::around].X;
@@ -157,7 +168,7 @@ void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
     for(auto p:back.Positions)require(p.X<mouth-9.0,"inlet back must be behind cooler");
     for(auto p:fences.Positions)require(p.Z>7. && p.Z<29. && side*p.Y>45. && side*p.Y<82.,
                                         "fence left its floor envelope");
-    std::printf("Body %d side %.0f: %d intake and fence triangles, min dot %.3f\n",pod.number,side,triangles,minDot);
+    std::printf("Body %d side %.0f: %d inlet, fence, mirror and link triangles, min dot %.3f\n",pod.number,side,triangles,minDot);
 }
 void inspectAnchors(){
     for(const auto& body:profiles)for(double side:{-1.,1.}){
