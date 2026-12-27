@@ -180,22 +180,34 @@ FPrintPoint TapePoint(const shsim::coachwork::studio::Stripe (&Tape)[37],double 
 // Draw a filled, sloping display face on the existing side-panel
 // triangle carrier. The counters follow concentric elliptical arcs;
 // joins between the horizontal and vertical stems share an edge.
-void StudioFlankWord(const FPanelInk& Ink,double Side)
+void StudioFlankWord(const FPanelInk& Ink,double Side,int32 Team)
 {
     constexpr double Stroke=1.46;
-    for(int32 Letter=0;Letter<8;++Letter)
+    constexpr const char* Words[]={"RED BULL","MERCEDES","FERRARI"};
+    const int32 Count=Team==2?7:8;
+    for(int32 Letter=0;Letter<Count;++Letter)
     {
         auto At=[&](double U,double V){
-            const double T=(Letter+.5+(U-3.25)*.105)/8.;
+            const double T=(Letter+.5+(U-3.25)*.105)/Count;
+            if(Team==1)
+            {
+                const double X=-.320+Side*((T-.5)*.890+.021*(1.-V*.1));
+                return FPrintPoint{X,.459+X*.075-.0107*V};
+            }
+            if(Team==2)
+            {
+                const double X=-.265+Side*((T-.5)*.880+.016*(1.-V*.1));
+                return FPrintPoint{X,.462+X*.071-.0118*V};
+            }
             const double X=-.301+Side*((T-.5)*.97+.016-.00165*V);
             return FPrintPoint{X,.479+.107*X-.0112*V};
         };
         auto Block=[&](double L,double Top,double R,double Bottom){
             Ink.Quad(At(L,Top),At(R,Top),At(R,Bottom),At(L,Bottom));
         };
-        auto Arc=[&](double X,double Y,double W,double H,bool Base){
+        auto Arc=[&](double X,double Y,double W,double H,double Start=-.5,double Sweep=1.){
             auto P=[&](int32 I,double Inset){
-                const double A=UE_DOUBLE_PI*(I/16.-(Base?0.:.5));
+                const double A=UE_DOUBLE_PI*(Start+Sweep*I/16.);
                 return At(X+(W-Inset)*std::cos(A),Y+(H-Inset)*std::sin(A));
             };
             for(int32 I=0;I<16;++I)
@@ -204,24 +216,47 @@ void StudioFlankWord(const FPanelInk& Ink,double Side)
         auto Bowl=[&](double Top,double Bottom,double X){
             Block(Stroke,Top,X,Top+Stroke);
             Block(Stroke,Bottom-Stroke,X,Bottom);
-            Arc(X,(Top+Bottom)*.5,6.5-X,(Bottom-Top)*.5,false);
+            Arc(X,(Top+Bottom)*.5,6.5-X,(Bottom-Top)*.5);
         };
-        const char Glyph="RED BULL"[Letter];
-        if(Glyph!=' ' && Glyph!='U')Block(0.,0.,Stroke,10.);
+        const char Glyph=Words[Team][Letter];
+        if(Glyph=='R' || Glyph=='E' || Glyph=='F' || Glyph=='D' ||
+           Glyph=='B' || Glyph=='L' || Glyph=='M')Block(0.,0.,Stroke,10.);
         switch(Glyph)
         {
         case 'R':
             Bowl(0.,5.82,3.88);
             Ink.Quad(At(2.42,5.82),At(4.22,5.82),At(6.74,10.),At(4.94,10.));
             break;
-        case 'E':
-            Block(Stroke,0.,6.5,Stroke);Block(Stroke,4.27,5.9,5.73);Block(Stroke,10.-Stroke,6.5,10.);
+        case 'E':case 'F':
+            Block(Stroke,0.,6.5,Stroke);Block(Stroke,4.27,5.9,5.73);
+            if(Glyph=='E')Block(Stroke,10.-Stroke,6.5,10.);
             break;
         case 'D':Bowl(0.,10.,2.97);break;
         case 'B':Bowl(0.,5.,3.99);Bowl(5.,10.,3.84);break;
         case 'U':
             Block(0.,0.,Stroke,6.76);Block(6.5-Stroke,0.,6.5,6.76);
-            Arc(3.25,6.76,3.25,3.24,true);break;
+            Arc(3.25,6.76,3.25,3.24,0.);break;
+        case 'C':Arc(3.35,5.,3.35,5.,.19,1.62);break;
+        case 'M':
+            Block(6.5-Stroke,0.,6.5,10.);
+            Ink.Quad(At(Stroke,0.),At(3.25,3.94),At(3.25,6.96),At(Stroke,3.08));
+            Ink.Quad(At(6.5-Stroke,0.),At(3.25,3.94),At(3.25,6.96),At(6.5-Stroke,3.08));
+            break;
+        case 'S':
+            Arc(2.76,2.865,2.76,2.865,.5);
+            Block(2.76,0.,6.32,Stroke);Block(2.76,4.27,3.74,5.73);
+            Arc(3.74,7.135,2.76,2.865);
+            Block(.18,10.-Stroke,3.74,10.);
+            break;
+        case 'A':
+            Ink.Quad(At(2.45,0.),At(4.05,0.),At(4.54,2.),At(1.96,2.));
+            Ink.Quad(At(1.96,2.),At(3.25,2.),At(1.55,10.),At(0.,10.));
+            Ink.Quad(At(3.25,2.),At(4.54,2.),At(6.5,10.),At(4.95,10.));
+            Ink.Quad(At(2.4,6.),At(4.1,6.),At(4.41025,7.46),At(2.08975,7.46));
+            break;
+        case 'I':
+            Block(.6,0.,5.9,Stroke);Block(2.52,Stroke,3.98,10.-Stroke);Block(.6,10.-Stroke,5.9,10.);
+            break;
         case 'L':Block(Stroke,10.-Stroke,6.5,10.);break;
         default:break;
         }
@@ -240,7 +275,7 @@ void BlueFlank(const FCarPanel& Panel,FSurface& Gold,FSurface& Red,FSurface& Ink
     Edge.Stripe(36,[&](double U,double V){return Latch(U,.72+V*.28);});
     const double Side=Panel.Side;
     FPanelInk Name{Panel,Ink,1.22};
-    if(!Simple)StudioFlankWord(Name,Side);
+    if(!Simple)StudioFlankWord(Name,Side,0);
     else TeamWord(Name,0,[&](double U,double V){
         const double X=-.303+Side*((U-.5)*.970+.018*(1.-V*.1));
         return FPrintPoint{X,.479+X*.107-.0112*V};
@@ -281,7 +316,8 @@ void W15Flank(const FCarPanel& Panel,FSurface& Silver,FSurface& Aqua,
         return FPrintPoint{At.x,At.y-V*.003};
     });
     FPanelInk Name{Panel,Ink,1.24};
-    TeamWord(Name,1,[&](double U,double V){
+    if(!Simple)StudioFlankWord(Name,Panel.Side,1);
+    else TeamWord(Name,1,[&](double U,double V){
         // Retain clear space ahead of the name at the lower intake flash.
         const double X=-.320+Panel.Side*((U-.5)*.890+.021*(1.-V*.1));
         return FPrintPoint{X,.459+X*.075-.0107*V};
@@ -318,7 +354,8 @@ void SF24Flank(const FCarPanel& Panel,FSurface& Gold,FSurface& White,
     Line.Stripe(36,[&](double U,double V){return Sweep(U,.61*V);});
     Base.Stripe(36,[&](double U,double V){return Sweep(U,-.12*V);});
     FPanelInk Name{Panel,Ink,1.26};
-    TeamWord(Name,2,[&](double U,double V){
+    if(!Simple)StudioFlankWord(Name,Panel.Side,2);
+    else TeamWord(Name,2,[&](double U,double V){
         const double X=-.265+Panel.Side*((U-.5)*.880+.016*(1.-V*.1));
         return FPrintPoint{X,.462+X*.071-.0118*V};
     },{0.,Panel.Side,0.});

@@ -583,7 +583,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     const auto& Wing=Style.front;
     const auto& Tail=Style.tail;
     const FPod Pod(Style);
-    const bool bStudioCell=!bRival && bBlue;
+    const bool bStudioCell=!bRival;
     if(bStudioCell)
         for(auto* Part:{&Shell,&Carbon,&Accent,&Fairings,&Halo})Part->Layout.Enabled=true;
 
@@ -611,7 +611,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     if(bStudioCell)
     {
         const FCellGrid Tub(Style,Hood,Bulkhead);
-        Tub.Emit(Shell,bSilver?Carbon:Accent,Carbon,Dark,bSilver?12:(bScarlet?14:15));
+        Tub.Emit(Shell,bSilver?Carbon:Accent,Carbon,Dark,bSilver?12:(bScarlet?14:15),bBlue?nullptr:&Accent);
         for(double Sign:{-1.,1.})for(int32 K:{6,9})
             RingBolt(Alloy,Dark,Tub.Fixing(K,Sign),{0,0,1},.0052);
     }
