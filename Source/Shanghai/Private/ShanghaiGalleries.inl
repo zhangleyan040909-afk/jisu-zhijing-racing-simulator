@@ -3,7 +3,7 @@
 namespace ShanghaiGalleries
 {
     void Detail(const shsim::Circuit& Circuit,FSurface& Aluminium,FSurface& Navy,
-                FSurface& Cherry,FSurface& Pearl,FSurface& Crystal,FSurface& Amber)
+                FSurface& Cherry,FSurface& Pearl,FSurface& Crystal,FSurface& /*Amber*/)
     {
         const FVector Z=FVector::UpVector;
         for(double Sign:{-1.,1.})
