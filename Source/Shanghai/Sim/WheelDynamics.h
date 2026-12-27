@@ -1,6 +1,7 @@
 #pragma once
 #include "TyreSpec.h"
 #include "TyreFootprint.h"
+#include "TyreProfile.h"
 #include "TreadHistory.h"
 #include <algorithm>
 #include <cmath>
@@ -37,9 +38,11 @@ struct WheelState : TreadHistory {
     double gravelCover=0., grassCover=0., waterFilm=0.; // instantaneous footprint fractions
     double sweptAngle=0., patchAngle=.15; // rad, last spin solve / footprint half angle
     double wear = 0;               // 0..1
+    footprint::CasingDynamics casing;
 
     void fitTyre() {
         static_cast<TreadHistory&>(*this)=TreadHistory{};
+        casing={};
         rollingAngle=sweptAngle=0.;
         patchAngle=.15;
         angularSpeed = slipRatio = relaxedAngle = relaxedRatio = brakeLock = 0.;
@@ -58,15 +61,28 @@ struct WheelState : TreadHistory {
         rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/radius,6.283185307179586);
     }
 
+    double radialDeflectionM(bool front) const {
+        return casing.sampled(load,front)?casing.radial:footprint::deflectionM(load,pressure,front);
+    }
     double patchHalfLength(double halfTread) const {
+        if(casing.sourceLoad==load && casing.sourceWidth==halfTread)return casing.half;
         return footprint::halfLengthM(load,pressure,halfTread);
+    }
+
+    // Load-controlled test stand. Normal driving advances both halves
+    // around the contact solve in resolveSpin, exactly once per wheel.
+    void advanceCasing(double dt,bool front) {
+        if(dt<=0.)return;
+        const double half=coachwork::TyreProfile::fitted(front).halfTread;
+        casing.compress(load,pressure,half,angularSpeed*radius,dt);
+        casing.shear(longitudinalForce,lateralForce,angularSpeed*radius,dt);
     }
 
     // Dissipative hub force, along the rolling direction. A sliding, locked
     // contact already dissipates slip work, while airborne rubber flexes none.
     double rollingDrag(double forward,bool front) const {
         if(load<=0.)return 0.;
-        const double crush=footprint::deflectionM(load,pressure,front);
+        const double crush=radialDeflectionM(front);
         const double cold=std::clamp((85.-tyreTemp)/65.,0.,1.);
         const double drag=.0084+.31*crush+.0016*cold+.0012*waterFilm;
         return load*drag*(1.-brakeLock)*std::clamp(forward,-1.,1.);
@@ -89,7 +105,8 @@ struct WheelState : TreadHistory {
         slipAngle=std::atan2(across,(std::max)(speed,4.5));
         // The shell flexes over a base travel plus an amount proportional
         // to the footprint. An unloaded contact has no stored ground shear.
-        const double patch=patchHalfLength(halfTread);
+        casing.compress(load,pressure,halfTread,old,dt);
+        const double patch=casing.half;
         const double lateralLength=.156+2.20*patch;
         const double longitudinalLength=.047+1.25*patch;
         const double length=(std::max)(speed,5.)*dt;
@@ -163,6 +180,7 @@ struct WheelState : TreadHistory {
         rollingAngle=std::fmod(rollingAngle+sweptAngle,6.283185307179586);
         brakeLock=brake>0. ? std::clamp((-slipRatio*direction-.025)/.89,0.,1.) : 0.;
         lateralForce*=1.-.24*brakeLock;
+        casing.shear(longitudinalForce,lateralForce,next,dt);
         capacity=touching?budget:0.;
         utilization=touching?std::hypot(longitudinalForce,lateralForce)/limit:0.;
         // For each relaxation length L and stiffness C, the equivalent
