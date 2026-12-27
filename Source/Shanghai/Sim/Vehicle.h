@@ -37,7 +37,11 @@ struct VehicleSetup {
         return track-2.*coachwork::TyreProfile::fitted(front).dish;
     }
     double cgHeight = 0.30;
-    double frontRollShare = 0.52;
+    double pitchInertia = 1120.;  // kg m^2 about body Y
+    double rollInertia = 186.;    // kg m^2 about body X
+    double pitchBypass = .26;     // geometric part of braking/drive transfer
+    double rollBypass = .21;      // geometric part of lateral transfer
+    double frontRollShare = 0.52; // front share of geometric roll transfer
     double frontBrakeShare = 0.58;
     double frontAeroShare = 0.420;
     double aeroLift = 2.50;        // downforce = coefficient * speed^2, SI
@@ -73,6 +77,15 @@ struct GroundForces {
     std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
 
+// Small-angle sprung motion relative to the local road plane. Each corner
+// sees the SAME mass, pitch and roll state. No diagonal twist mode exists.
+struct BodyMotion {
+    double heave=0., dive=0., lean=0.;       // m down, rad nose down, rad right down
+    double heaveRate=0., diveRate=0., leanRate=0.;
+    double travel(double x,double y) const {return heave+x*dive+y*lean;}
+    double velocity(double x,double y) const {return heaveRate+x*diveRate+y*leanRate;}
+};
+
 struct Vehicle {
     static constexpr double dt = 1.0 / 240.0;
     static constexpr double pitSpeed = 80.0 / 3.6;
@@ -85,6 +98,7 @@ struct Vehicle {
     double contactAccel = 0.; // longitudinal force below CG divided by mass
     std::array<WheelState, 4> wheels{};   // FL, FR, RL, RR
     VehicleSetup setup{};
+    BodyMotion body{};
     int compound = 1;
     double ersCharge = .70;         // 0..1
     double ersPower = 0;            // kW at the axle, negative on regeneration
@@ -148,6 +162,73 @@ struct Vehicle {
         return std::clamp(gain*delta,-capacity,capacity);
     }
 
+    // Coupled heave, pitch and roll at physics rate. The effective sprung
+    // mass includes the wheels. There is no unsprung inertia or flight mode.
+    void suspension(double weight,double totalLoad,double frontLoad,const GroundForces& road) {
+        const auto& cfg=setup;
+        const double length=cfg.frontArm+cfg.rearArm;
+        const double brakeTransfer=-cfg.mass*contactAccel*cfg.cgHeight/length;
+        const double overturn=-cfg.mass*lateralAccel*cfg.cgHeight;
+        double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn;
+        double sum=0.;
+        for(int axle=0;axle<2;++axle) {
+            const bool front=axle==0;
+            const double offsetX=front?cfg.frontArm:-cfg.rearArm;
+            const double half=.5*cfg.contactTrack(front);
+            const double staticLoad=.5*weight*(front?cfg.rearArm:cfg.frontArm)/length;
+            const double directPitch=.5*brakeTransfer*cfg.pitchBypass*(front?1.:-1.);
+            const double directRoll=overturn*cfg.rollBypass*
+                (front?cfg.frontRollShare:1.-cfg.frontRollShare)/(2.*half);
+            const int left=2*axle;
+            const double twist=road.bump[left]-road.bump[left+1]-2.*half*body.lean;
+            const double bar=twist*(front?cfg.frontBar:cfg.rearBar);
+            for(int k=0;k<2;++k) {
+                const int i=left+k;
+                const double side=k==0?-1.:1., offsetY=side*half;
+                auto& wheel=wheels[i];
+                // Vertical geometry transfers a fraction of the moment
+                // directly at the hub. The rest passes through the springs.
+                const double base=staticLoad+directPitch+side*(directRoll-bar);
+                const double travel=body.travel(offsetX,offsetY)+road.bump[i];
+                const double slew=(road.bump[i]-wheel.lastBump)/dt;
+                const double rate=body.velocity(offsetX,offsetY)+std::clamp(slew,-.85,.85);
+                const double stop=(std::max)(0.,travel-.032);
+                const double spring=cfg.spring*(travel+66.*stop*stop);
+                wheel.load=(std::max)(0.,base+spring+cfg.damper*rate);
+                wheel.lastBump=road.bump[i];
+            }
+            const double axleLoad=wheels[left].load+wheels[left+1].load;
+            sum+=axleLoad;
+            vertical-=axleLoad;
+            pitch-=offsetX*axleLoad;
+            roll-=half*(wheels[left+1].load-wheels[left].load);
+        }
+        // Semi-implicit Euler. Mechanical limits bound motion even if terrain
+        // is reset while unloaded. Preserve the rebound velocity at a stop.
+        const auto integrate=[](double& position,double& rate,double force,double inertia,double limit) {
+            rate+=dt*force/inertia;
+            position+=dt*rate;
+            if(std::abs(position)>limit) {
+                if(rate*position>0.)rate=0.;
+                position=std::clamp(position,-limit,limit);
+            }
+        };
+        integrate(body.heave,body.heaveRate,vertical,cfg.mass,.055);
+        integrate(body.dive,body.diveRate,pitch,cfg.pitchInertia,.025);
+        integrate(body.lean,body.leanRate,roll,cfg.rollInertia,.048);
+        for(int i=0;i<4;++i) {
+            const double offsetX=i<2?cfg.frontArm:-cfg.rearArm;
+            const double offsetY=(i%2==0?-.5:.5)*cfg.contactTrack(i<2);
+            auto& wheel=wheels[i];
+            wheel.bodyRate=body.velocity(offsetX,offsetY);
+            wheel.compression=std::clamp(body.travel(offsetX,offsetY)+road.bump[i],-.023,.042);
+            // Preserve vertical force budget used by the planar tyre solver.
+            // Redistribute the budget in proportion to compressive reactions.
+            wheel.load=sum>1. ? wheel.load*totalLoad/sum :
+                .5*(i<2?frontLoad:totalLoad-frontLoad);
+        }
+    }
+
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
     void step(const DriverInput& input, double grip = 1.0, const GroundForces& ground = {}) {
         const auto& cfg = setup;
@@ -198,28 +279,8 @@ struct Vehicle {
         const double frontLoad = std::clamp(support * cfg.rearArm / wheelbase
             + closedLift * cfg.frontAeroShare
             - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
-        const double rollMoment = cfg.mass * lateralAccel * cfg.cgHeight;
-        // Predict both ends before integrating either one. Equal and
-        // opposite bar forces act only in roll, never in pure heave.
-        const auto travel=[&](int i) {
-            return wheels[i].compression+ground.bump[i]-wheels[i].lastBump;
-        };
-        const double bars[]={cfg.frontBar*(travel(0)-travel(1)),cfg.rearBar*(travel(2)-travel(3))};
-        double totalReaction = 0.;
-        for (int i = 0; i < 4; ++i) {
-            const bool front = i < 2;
-            const double side = (i % 2 == 0) ? -1.0 : 1.0;
-            const double axleLoad = front ? frontLoad : totalLoad - frontLoad;
-            const double rollShare = front ? cfg.frontRollShare : 1.0 - cfg.frontRollShare;
-            const double targetLoad = std::clamp(axleLoad*.5 - side*rollMoment*rollShare/cfg.contactTrack(front), 0., axleLoad);
-            const double share = .5 * (front ? cfg.rearArm : cfg.frontArm) / wheelbase;
-            wheels[i].suspend(weight*share, targetLoad, ground.bump[i], cfg.mass*share,
-                              cfg.spring, cfg.damper, dt, -side*bars[i/2]);
-            totalReaction += wheels[i].load;
-        }
+        suspension(weight,totalLoad,frontLoad,ground);
 
-        // Constrain the four transient reactions to the available normal
-        // force. Vertical motion is visual, there is no ballistic chassis DOF.
         const double drag = cfg.aeroDrag * v2 * (drsOpen ? .83 : 1.);
         const double wetDrag = water * v2 * .027;
         const double coast = (140.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
@@ -239,7 +300,6 @@ struct Vehicle {
             const double offsetX = front ? cfg.frontArm : -cfg.rearArm;
             const double offsetY = side * cfg.contactTrack(front) * 0.5;
             WheelState& wheel = wheels[i];
-            wheel.load = totalReaction > 1. ? wheel.load * totalLoad / totalReaction : .25*totalLoad;
 
             const double angle = roadWheelAngle(i);
             const double c = std::cos(angle), s = std::sin(angle);
