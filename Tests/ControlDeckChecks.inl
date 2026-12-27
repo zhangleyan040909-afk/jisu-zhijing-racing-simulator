@@ -52,5 +52,43 @@ void CheckControlDeck(const shsim::Circuit& circuit)
     }
     std::printf("Control zone: %d studio and %d truss / front-edge quads; %d overhead and %d rail samples\n",
                 f.emittedQuads,g.emittedQuads,high,low);
+    // Frame centres of all three stored wheels should be covered in front
+    // of the rack. The two additional probes hit the aero dish off axis.
+    for(int k=0;k<3;++k)for(double u:{0.,-.146,.146})
+    {
+        auto probe=[&](double d){return At(p,d,.645+.728*k)+x*(-4.851+u);};
+        require(IntersectsTribune(f,probe(22.15),probe(22.31)),"spare wheel is hollow");
+    }
+    FSurface outer,banks;
+    for(int bay=0;bay<31;++bay)
+        if(bay<ShanghaiStandSpan::First || bay>ShanghaiStandSpan::Last)
+            ShanghaiStandSpan::Outer(circuit,bay,outer,outer,outer,outer,outer);
+    int count=0;
+    auto wall=[&](double s,double side,bool lotus){
+        const ShanghaiLotus::Section layout(circuit.at(s),side,lotus);
+        const auto toe=layout.Anchor-layout.Away*(lotus?layout.Tread*.5+.027:layout.Tread*.53);
+        ShanghaiStandSpan::Bank(toe,layout.Along,layout.Away,layout.Half,count++,banks,banks,banks,banks);
+    };
+    for(int i=0;i<ShanghaiLotus::Count;++i)for(double side:{-1.,1.})
+        wall(ShanghaiLotus::Station(i,side),side,true);
+    for(double s:{477.,501.,525.,1404.,1428.,1452.,1476.,1500.,1524.,3021.,3045.,3069.})
+        wall(s,s>3000.?1.:-1.,false);
+    for(auto* layer:{&outer,&banks})for(int i=0;i<layer->Positions.Num();i+=4) {
+        const auto* v=layer->Positions.data()+i;
+        const auto a=FVector::CrossProduct(v[1]-v[0],v[2]-v[0]);
+        const auto b=FVector::CrossProduct(v[2]-v[0],v[3]-v[0]);
+        require(a.X*b.X+a.Y*b.Y+a.Z*b.Z>0.,"folded peripheral detail");
+        for(int k=0;k<=4;++k) {
+            const auto q=k<4?v[k]*.01:(v[0]+v[1]+v[2]+v[3])*.0025;
+            const auto pos=circuit.project(q.X,q.Y);
+            const auto h=q.Z-shsim::surfaceAt(pos.s,pos.offset).z;
+            if(layer==&banks)require(std::abs(pos.offset)>19.6,"bank fascia clearance");
+            else require(pos.offset< -13.6 || (pos.offset>19. && h>4.),"outer facade clearance");
+        }
+    }
+    require(count==38 && banks.emittedQuads>0 && outer.emittedQuads>0 &&
+            banks.emittedQuads+outer.emittedQuads<2000,"peripheral detail coverage or budget");
+    std::printf("Outer straight %d quads, %d bank frontages %d quads\n",
+                outer.emittedQuads,count,banks.emittedQuads);
     quads=before;
 }
