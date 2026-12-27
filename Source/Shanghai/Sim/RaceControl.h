@@ -32,7 +32,9 @@ struct RaceControl {
     static constexpr double gridLane(int place) { return place%2 ? -2.55 : 2.55; }
     static constexpr double vscLimit=80./3.6;
     RacePhase phase=RacePhase::Idle;
-    std::array<Rival,fieldSize-1> bots{};
+    // Tread cells live off the pawn. UHT stores reflected property offsets
+    // in 16 bits and five complete tyre sets outgrow the inline budget.
+    std::vector<Rival> bots=std::vector<Rival>(fieldSize-1);
     int position=fieldSize, gridPosition=fieldSize, lap=1, lights=0, contacts=0;
     double elapsed=0, qualifyingTime=0, safetyLeft=0, wetness=0, finishTime=0;
     bool showField() const {
