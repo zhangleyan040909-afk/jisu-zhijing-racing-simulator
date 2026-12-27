@@ -163,7 +163,7 @@ void Cooling(FSurface& Mount,FSurface& Casting,FSurface& Hardware,bool Front,dou
     for(double Face:{-1.,1.})
     {
         const FVector Axis(0.,Side*Face,0.);
-        FVector Previous;
+        FVector Previous=FVector::ZeroVector;
         for(int32 Piston=-1;Piston<=1;++Piston)
         {
             const double T=Mid+Piston*.355;
