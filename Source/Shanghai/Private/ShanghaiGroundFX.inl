@@ -9,7 +9,7 @@ struct FShanghaiGroundFX
     static constexpr int32 CloudCount=ShanghaiStage::ParticleCount;
     static constexpr int32 ChipCount=176;
     static constexpr double H=shsim::Vehicle::dt;
-    enum ELayer { Rubber, Rut, Damp, Stone, Hot, Ember, LayerCount };
+    enum ELayer { Rubber, Rut, Damp, Stone, StoneLight, StoneDark, Hot, Ember, LayerCount };
     struct FBatch
     {
         UProceduralMeshComponent* Mesh=nullptr; // owned by the circuit, retained by GroundParts
@@ -84,7 +84,7 @@ struct FShanghaiGroundFX
     } Chips[ChipCount]{};
     struct FContact
     {
-        double Haze=0.,Grit=0.;
+        double Haze=0.;
         int32 Prev=INDEX_NONE;
         FVector Left=FVector::ZeroVector,Right=FVector::ZeroVector;
     } Path[4]{};
@@ -106,7 +106,10 @@ struct FShanghaiGroundFX
         Add(Rubber,{.026f,.026f,.025f},1024,.76f);
         Add(Rut,{.175f,.124f,.081f},768,.91f);
         Add(Damp,{.068f,.070f,.071f},384,.48f);
-        Add(Stone,{.31f,.217f,.142f},ChipCount*4,.89f);
+        constexpr int32 GrainFaces=shsim::GravelFlight::capacity*4;
+        Add(Stone,{.31f,.217f,.142f},GrainFaces,.89f);
+        Add(StoneLight,{.45f,.402f,.326f},GrainFaces,.83f);
+        Add(StoneDark,{.11f,.086f,.065f},GrainFaces,.94f);
         Add(Hot,{38.f,12.5f,1.82f},ChipCount,.4f);
         Add(Ember,{8.7f,1.21f,.058f},ChipCount,.4f);
     }
@@ -126,7 +129,7 @@ struct FShanghaiGroundFX
         if(L==INDEX_NONE){F.Prev=INDEX_NONE;return;}
         const double Strength=L==Rubber?P.mark:L==Rut?P.rut:P.damp;
         const double Half=shsim::coachwork::TyreProfile::fitted(Wheel<2).halfTread;
-        const FVector At(P.x,P.y,P.z+(L==Rut?.015:.006));
+        const FVector At(P.x,P.y,P.z+(L==Rut?-.020:.006));
         const FVector Side=FVector(-FMath::Sin(P.heading),FMath::Cos(P.heading),P.slope)
             *(Half*(.52+.40*Strength)*(.94+.08*Rand()));
         const FVector A=At-Side,B=At+Side;
@@ -176,12 +179,6 @@ struct FShanghaiGroundFX
             const auto& P=E.tyre[I];auto& F=Path[I];
             Mark(P,I);
             const FVector At(P.x,P.y,P.z);
-            F.Grit+=H*(P.stones*81.+P.shed*11.);
-            while(F.Grit>=1.)
-            {
-                --F.Grit;
-                EmitChip(At+Side*((Rand()-.5)*.22),Velocity,Side,E.slope,false);
-            }
             const double Peak=FMath::Max3(P.dust,P.smoke,P.spray);
             const int32 K=Peak==P.smoke?0:Peak==P.dust?1:2;
             F.Haze+=H*Peak*(K==0?84.:K==1?41.:62.);
@@ -225,7 +222,7 @@ struct FShanghaiGroundFX
             }
         }
     }
-    void RenderChips(const FVector& Eye,int32 Quality)
+    void RenderChips(const FVector& Eye,int32 Quality,const shsim::GravelFlight& Fragments)
     {
         for(int32 L=Stone;L<LayerCount;++L)Batch[L].Clear();
         const FVector Up=FVector::UpVector;
@@ -259,6 +256,7 @@ struct FShanghaiGroundFX
                 Rock.Quad(T,S.At+X,B,S.At-Y,X-Y);
             }
         }
+        Aggregate.RenderFragments(Fragments,Eye,Quality,Batch[Stone],Batch[StoneLight],Batch[StoneDark]);
         for(auto& B:Batch)B.Flush();
     }
     void RenderClouds(const FVector& Eye,const TArray<TObjectPtr<UProceduralMeshComponent>>& Parts,int32 Quality)
@@ -336,7 +334,7 @@ struct FShanghaiGroundFX
         }
         Aggregate.Update(Drive,Eye,!Garage && Quality>0);
         RivalSpray(Drive,Race,Elapsed);
-        RenderChips(Eye,Quality);
+        RenderChips(Eye,Quality,History.fragments);
         RenderClouds(Eye,Parts,Quality);
     }
 };

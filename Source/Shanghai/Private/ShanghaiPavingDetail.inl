@@ -45,15 +45,83 @@ namespace PavingDetail
 
         // Raked gravel has alternating ridges with low-frequency lateral
         // drift. Both ends, the apron and the wall meet the original ribbon.
-        void Trap(FSurface& Bed,const FPatch& Base,int32 S,int32 Step,int32 Side,bool bClose=false)
+        void Trap(FSurface& Bed,const FPatch& Base,int32 S,int32 Step,int32 Side,bool bClose=false,
+                  const shsim::GravelBed* History=nullptr)
         {
             FRandomStream Stream(6571+S*137+Side);
+            if(bClose)
+            {
+                // The local surface shares the 25 x 10 cm physics lattice.
+                // Only the 27 m pool is this dense; tracks live in history,
+                // independent of the view and the cell allocation order.
+                constexpr int32 Across=shsim::GravelBed::cols-1;
+                const int32 Rows=Step*4;
+                FVector Prev[Across+1],Next[Across+1];
+                for(int32 I=0;I<=Rows;++I)
+                {
+                    const double Along=double(I)/Rows;
+                    const double Station=S+.25*I;
+                    for(int32 J=0;J<=Across;++J)
+                    {
+                        const double T=double(J)/Across;
+                        const double Offset=Side*(14.+5.*T);
+                        FVector P=Base.Sample(Along,T);
+                        const double Height=History?History->height(Station,Offset):
+                            shsim::GravelBed::rake(Station,Offset);
+                        P.Z=shsim::surfaceAt(Station,Offset).z+Height;
+                        Next[J]=P;
+                    }
+                    if(I>0)for(int32 J=0;J<Across;++J)
+                    {
+                        const FPatch Patch{Prev[J],Prev[J+1],Next[J+1],Next[J]};
+                        if(History)
+                        {
+                            Bed.Quad(Patch.A,Patch.B,Patch.C,Patch.D,FVector::UpVector);
+                            // Close the step between a live tile and the distant underlay.
+                            const FVector Down=FVector::UpVector*.032;
+                            if(I==1)Bed.Quad(Patch.A,Patch.B,Patch.B-Down,Patch.A-Down,Patch.A-Patch.D);
+                            if(I==Rows)Bed.Quad(Patch.D,Patch.C,Patch.C-Down,Patch.D-Down,Patch.D-Patch.A);
+                        }
+                        const double Offset=Side*(14.05+.10*J);
+                        const auto Profile=History?History->sample(Station-.125,Offset):shsim::GravelBed::Sample{};
+                        const double Rise=1.+Profile.ridge*18.-Profile.packing*.67;
+                        // Use the actual deformed surface for the darker, compacted lane.
+                        // Uncompressed vertices tuck below the bed. Constant topology
+                        // allows in-place streaming through repeated tyre passes.
+                        if(History)
+                        {
+                            const double Tint=(std::min)(1.,Profile.packing*2.75);
+                            const FVector Dip=FVector::UpVector*(.0038*Tint-.0028);
+                            Dark.Quad(Patch.A+Dip,Patch.B+Dip,Patch.C+Dip,Patch.D+Dip,FVector::UpVector);
+                        }
+                        // 620 stones per metre. Stable triangles and colours
+                        // permit streaming new positions into existing sections.
+                        const int32 Count=3+int32((J+I*3)%10==0);
+                        for(int32 K=0;K<Count;++K)
+                        {
+                            const double U=(K+.13+.74*Stream.FRand())/Count;
+                            const double V=.10+.80*Stream.FRand();
+                            const double Radius=.007+.016*Stream.FRand();
+                            const double Angle=6.283*Stream.FRand();
+                            const double Ratio=.53+.42*Stream.FRand();
+                            const double Skew=(Stream.FRand()-.5)*.45;
+                            Chip(Stream.FRand()<.49f?Ochre:Flint,Patch,U,V,
+                                Angle,Radius,Ratio,.49*Radius*Rise,Skew);
+                            ++Stones;
+                        }
+                    }
+                    for(int32 J=0;J<=Across;++J)Prev[J]=Next[J];
+                }
+                return;
+            }
             constexpr int32 Cuts=20;
             auto Profile=[&](int32 Station,double V,FVector P){
                 if(V<=0. || V>=1. || !shsim::hasRunoff(Station-.5,Side) ||
                    !shsim::hasRunoff(Station+.5,Side))return P;
                 const double Drift=FMath::Sin(.186*Station+V*2.4);
-                P.Z+=.008+.008*FMath::Sin(46.*V+Drift)+.005*FMath::Cos(.47*Station+V*17.);
+                // A shallow recessed base lets close-up grooves displace
+                // the visible surface instead of clipping below a flat plane.
+                P.Z+=-.014+.008*FMath::Sin(46.*V+Drift)+.005*FMath::Cos(.47*Station+V*17.);
                 return P;
             };
             FVector A=Base.A,D=Base.D;
@@ -63,25 +131,6 @@ namespace PavingDetail
                 const FVector B=Profile(S,V,Base.Sample(0.,V));
                 const FVector C=Profile(S+Step,V,Base.Sample(1.,V));
                 const FPatch Patch{A,B,C,D};
-                if(bClose)
-                {
-                    // Near-field aggregate is streamed separately. The exact
-                    // same ridges support the near caps and the distant bed.
-                    for(int32 K=0;K<Step*31;++K)
-                    {
-                        const double U=(K+.12+.76*Stream.FRand())/(Step*31);
-                        const double Across=.05+.9*Stream.FRand();
-                        const double Radius=.006+.018*Stream.FRand();
-                        const double Heading=6.283*Stream.FRand();
-                        const double Ratio=.53+.42*Stream.FRand();
-                        const double Skew=(Stream.FRand()-.5)*.45;
-                        Chip(Stream.FRand()<.49f?Ochre:Flint,Patch,U,Across,
-                            Heading,Radius,Ratio,.47*Radius,Skew);
-                        ++Stones;
-                    }
-                    A=B;D=C;
-                    continue;
-                }
                 Bed.Quad(A,B,C,D,FVector::UpVector);
                 for(int32 M=0;M<Step;++M)
                 {
