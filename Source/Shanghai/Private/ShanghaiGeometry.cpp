@@ -355,12 +355,24 @@ void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
     // road and venue arrays have been released.
     if(Level>0 && !bHasVerge)
     {
-        ShanghaiMesh::FCanopyMesh Verge;
-        Verge.Grass(Circuit);
-        Verge.Upload(Pavement,33,Spray);
+        {
+            ShanghaiMesh::FCanopyMesh Verge;
+            Verge.Grass(Circuit);
+            Verge.Upload(Pavement,33,Spray);
+        }
+        // The cutout grass needs the masked atlas used by the crowns.
+        // Keep it in a single switchable section alongside the solid blades.
+        if(Spray){
+            ShanghaiMesh::FCanopyMesh GrassBand;
+            GrassBand.Tufts(Circuit);
+            GrassBand.Upload(Pavement,36,Spray);
+        }
         bHasVerge=true;
     }
-    if(bHasVerge) Pavement->SetMeshSectionVisible(33,Level>0);
+    if(bHasVerge){
+        Pavement->SetMeshSectionVisible(33,Level>0);
+        if(Spray) Pavement->SetMeshSectionVisible(36,Level>0);
+    }
 }
 
 void AShanghaiCircuit::SetLights(int32 Count)

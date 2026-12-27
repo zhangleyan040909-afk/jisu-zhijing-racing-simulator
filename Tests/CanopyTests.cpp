@@ -5,7 +5,51 @@
 static void require(bool condition,const char* label){
     if(!condition){std::fprintf(stderr,"Canopy QA failed %s\n",label);std::exit(1);}
 }
+static void checkEdges(){
+    int peak=0,shrubs=0,leaves=0;
+    for(int id=0;id<=3735;++id){
+        const double seed=id*2.39996;
+        const bool narrow=id%6==1 || id%11==4;
+        const double h=10.8+3.3*std::sin(seed)+1.92*std::cos(id*.53)+(narrow?2.6:0.);
+        const double spread=h*((narrow?.19:.31)+.047*std::cos(seed*1.71));
+        for(double d:{32.,72.,82.,101.}){
+            int n=0;
+            shsim::crownEdge(h,spread,seed,d,[&](const shsim::Spray& b){
+                require(b.lift>b.halfWidth*std::abs(b.tilt) && b.z+b.lift>.5,"upright edge growth");
+                require(b.tile>=0 && b.tile<3 && std::abs(b.warmth)<1.,"edge hue and tile");
+                require(std::hypot(b.x,b.y)+b.halfWidth*1.04+b.reach+.016*b.flex<d-17.,"edge road buffer");
+                require(b.brightness>.3 && b.brightness<1. && b.flex>0. && b.flex<6.,"edge light or flex");
+                if(b.z<0.)++shrubs;
+                else ++leaves;
+                ++n;
+            });
+            require(n<=(d<72.?15:d<82.?11:d<101.?8:4),"edge tiers");
+            peak=std::max(peak,n);
+        }
+    }
+    require(shrubs>1000 && leaves>100000,"missing shrub or paired branch layer");
+    int tufts=0;
+    shsim::vergeClusters([&](const shsim::GrassCluster& c){
+        const int side=c.offset<0?-1:1;
+        for(int end:{-1,1}){
+            const double s=c.station+c.along*end;
+            require(s>=0. && s<shsim::Circuit::Length,"station seam");
+            require(!(side>0 && shsim::pitPavement(s)) && !shsim::hasRunoff(s,side),"paved grass");
+            const double edge=shsim::kerbZone(s,side)>0.?10.:shsim::surfaceAt(s).halfWidth+1.1;
+            const double r=std::abs(c.offset+c.lateral*end);
+            require(r>edge+.21*c.height+.01 && r<13.,"mowing line clearance");
+        }
+        require(c.height>.044 && c.height<.16 && c.along>.08 && c.tone>.5,"grass cluster");
+        ++tufts;
+    });
+    // Up to 650 trackside trees plus two 25-tree garden rows.
+    const int vertices=4*(tufts+700*peak);
+    require(tufts>17000 && vertices<=120000,"world vegetation vertex allowance");
+    std::printf("PASS: %d edge sprays, %d shrubs, %d grass clumps, at most %d extra vertices\n",
+                leaves,shrubs,tufts,vertices);
+}
 int main(){
+    checkEdges();
     int count=0,tiles[3]={},nearCount=0,farCount=0;
     for(int id=0;id<650;++id){
         const double p=id*2.39996;
