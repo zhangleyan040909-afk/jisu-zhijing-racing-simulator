@@ -252,7 +252,8 @@ int main(){
     // 4.4/4.7 add 51,668 vertices and 25,834 triangles in existing batches.
     // 5.2 adds 16 staircases, 14 recessed portals and folded lantern curbs.
     // 5.6 adds PTFE surface meshes, radial steelwork and return aisles.
-    require(vertices<1795000 && triangles<1300000,"venue geometry budget exceeded");
+    // Rear concourse, curtain wall and stair footings, at most 28k vertices.
+    require(vertices<=1812434 && triangles<=1306722,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }

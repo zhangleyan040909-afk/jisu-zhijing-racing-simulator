@@ -53,6 +53,31 @@ void CheckTribune(const shsim::Circuit& circuit){
         }
     }
     require(steps==16*6*16,"six flights per external stair");
+    FSurface wall,glass,signs;
+    ShanghaiTribune::Concourse(circuit,wall,wall,wall,glass,wall,signs);
+    require(signs.emittedQuads==16*4,"missing exit signs");
+    for(const auto* layer:{&wall,&glass,&signs})for(const auto& cm:layer->Positions) {
+        const auto p=cm*.01;
+        require(circuit.project(p.X,p.Y).offset < -49.,"rear facade enters track");
+    }
+    for(int i=0;i<16;++i)for(int j=0;j<4;++j) {
+        const auto p=circuit.at(ShanghaiTribune::StairStation(i));
+        const FVector x(std::cos(p.yaw),std::sin(p.yaw),0.),z(0.,0.,1.);
+        const FVector foot=At(p,-49.68,.086+(16.12-.086)*j/3.)-x*3.513;
+        const FVector out(x.Y,-x.X,0.);
+        require(IntersectsTribune(signs,foot+out*.3+z*2.57,foot+z*2.57),"misaligned exit sign");
+        for(double side:{-1.,1.}) {
+            const auto q=foot+x*(side*.42);
+            require(IntersectsTribune(glass,q+out*.25+z*1.6,q+z*1.6),"missing glazed door");
+            for(double depth:{.16,1.1,3.2,5.42,6.4}) {
+                const auto above=q+out*depth+z*.08;
+                require(IntersectsTribune(stairs,above,above-z*.172),"unsupported bridge to exit");
+                require(!IntersectsTribune(wall,above+out*.065,above+z*2.08+out*.065),"blocked bridge");
+            }
+        }
+    }
+    std::printf("Checked 64 rear landings, %d facade vertices\n",
+                wall.Positions.Num()+glass.Positions.Num()+signs.Positions.Num());
     // Include the concrete rakes and raised seat backs in the ray test.
     // Do this after counting only the stair, roof and portal batches.
     AddLandmarks(circuit,portals,portals,portals,portals,portals);
