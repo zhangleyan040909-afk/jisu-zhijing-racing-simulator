@@ -846,3 +846,9 @@ return .83*coverage*(1.-.78*smoothstep(.8,3.5,min(footprint.x,footprint.y)));
     save()
 
 safety_net()
+
+# Keep the single-material commandlet and a full regenerated asset set identical.
+if not globals().get('venue_only', False):
+    import os, runpy
+    runpy.run_path(os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
+                                'Tools', 'MakeCoachwork.py'))
