@@ -1,5 +1,5 @@
 #pragma once
-#include "Surface.h"
+#include "Pavement.h"
 #include "Vehicle.h"
 
 namespace shsim {
@@ -124,6 +124,12 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             result.forces.resistance+=.25*result.forces.rollingLoss[i];
             result.onKerb+=12.5*result.forces.bump[i];
             result.loose+=blend(a.loose,b.loose,c.loose);
+        }
+        // Keep the absolute kerb signal separate from signed settlement.
+        if(std::abs(p.offset)<tyre.halfWidth) {
+            const auto finish=paving::sample(p.s,p.offset,tyre.halfWidth,result.forces.wetness);
+            result.forces.friction[i]*=finish.grip;
+            result.forces.bump[i]+=paving::ripple(p.s,p.offset);
         }
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
         body[i] = result.wheelZ[i] - car.wheels[i].compression;

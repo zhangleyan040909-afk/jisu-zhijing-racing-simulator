@@ -1,0 +1,80 @@
+#pragma once
+#include "Surface.h"
+
+namespace shsim::paving {
+// The same signed offset is used for the strip meshes and the contact patch.
+// A visual guide only, never an input to steering or to a qualifying lap.
+inline double lineFraction(double Station)
+{
+    struct FKnot { double S, Lateral; };
+    static constexpr FKnot Line[] = {
+        {0.,0.},{365.,-.63},{463.,-.67},{569.,.58},{690.,-.33},
+        {794.,.69},{894.,-.68},{975.,-.32},{1020.,-.52},{1165.,.52},
+        {1350.,.37},{1460.,-.66},{1530.,-.69},{1581.,.70},{1648.,-.57},
+        {1770.,.35},{2023.,-.62},{2180.,.23},{2338.,.55},{2480.,.66},
+        {2548.,-.68},{2600.,.28},{2655.,-.60},{2820.,.48},{3096.,.65},
+        {3142.,-.70},{3214.,.65},{3310.,.17},{3455.,.61},{3580.,-.60},
+        {3920.,-.20},{4515.,-.62},{4748.,-.68},{4795.,.70},{4838.,-.43},
+        {4874.,.30},{4970.,.55},{5118.,.60},{5164.,-.64},{5285.,.36},
+        {5451.,0.}
+    };
+    const FKnot* Last = &Line[0];
+    for (const FKnot& Key : Line)
+    {
+        if (Station < Key.S)
+        {
+            const double T = (Station-Last->S)/(Key.S-Last->S);
+            return Last->Lateral+(Key.Lateral-Last->Lateral)*T*T*(3.-2.*T);
+        }
+        Last = &Key;
+    }
+    return 0.;
+}
+
+inline double smooth(double t) {
+    t = std::clamp(t,0.,1.);
+    return t*t*(3.-2.*t);
+}
+
+struct Zone {
+    double centre, halfSpan, heave, phase;
+};
+// Geometry in metres. Authored settlements, not a survey. The main straight
+// has one long shallow depression, then a pair of offset resurfacing crowns.
+inline constexpr Zone settlements[]={
+    {72.,18.,-.0017,.41},{129.,16.,.0021,-.35},{166.,13.,-.0013,-.21},
+    {5330.,16.,.0015,.28},{5378.,14.,-.0014,-.37}
+};
+inline double ripple(double s,double d) {
+    double height=0.;
+    for (const auto& z:settlements){
+        const double a=(s-z.centre-z.phase*d)/z.halfSpan;
+        if(std::abs(a)>=1.)continue;
+        const double c=1.-a*a;
+        height+=z.heave*c*c*c;
+    }
+    return height*smooth((7.-std::abs(d))*.5);
+}
+
+struct State {
+    double offset;    // signed metres from the line
+    double rolling;   // two broad, pressure-weighted tyre paths
+    double repair;    // local differences in binder coverage
+    double grip;      // multiplies the compound's existing wet response
+};
+inline State sample(double s,double d,double width,double water) {
+    const double r=d-width*lineFraction(s);
+    const double shoulder=smooth((width-.18-std::abs(d))*2.);
+    const double rolling=smooth((.63-std::abs(std::abs(r)-.82))/.47)*shoulder;
+    const double band=smooth((1.84-std::abs(r))/.88)*shoulder;
+    // A long-wavelength binder variation. Integer harmonics close at the line.
+    const double a=s*(6.283185307179586/Circuit::Length);
+    const double repair=.5+.32*std::sin(a*49.+.26*d)+.18*std::cos(a*117.-.12*d);
+    const double rubber=.47*band+.53*rolling;
+    // Dry rubber increases adhesion slightly. In the wet it polishes over
+    // before the more textured unused lanes. No change to the pit or verge.
+    const double film=smooth(std::clamp(water,0.,1.)*1.9);
+    const double grip=1.+rubber*(.013-film*(.061+.029*repair));
+    return {r,rolling,repair,grip};
+}
+} // namespace shsim::paving
