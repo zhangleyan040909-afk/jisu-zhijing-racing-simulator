@@ -112,6 +112,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> GroundParts;
     TSharedPtr<struct FShanghaiGroundFX> GroundFX;
     int32 LastBlanketFrame[4] = {};
+    void FreezeSprays(bool bFrozen);
+    void SprayReport(int32& Smoke,int32& Spark,int32& Finished,int32& Alive) const;
     void BuildStage();
     void AnimateStage(float DeltaSeconds,float BoardingSeconds);
     EDriveScreen Screen = EDriveScreen::Opening;

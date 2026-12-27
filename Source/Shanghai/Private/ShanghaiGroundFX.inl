@@ -1,10 +1,12 @@
 #include "ShanghaiLooseStone.inl"
+#include "ShanghaiSprays.inl"
 // Included by ShanghaiStage.inl. World-space, SI units until mesh upload.
 // All transient effects consume the same fixed-step samples, independently
 // of render frequency. No actors or collision bodies per stone or spark.
 struct FShanghaiGroundFX
 {
     FShanghaiLooseStone Aggregate;
+    FShanghaiSprays Sprays;
     using FEvent=shsim::RoadEvent;
     static constexpr int32 CloudCount=ShanghaiStage::ParticleCount;
     static constexpr int32 ChipCount=176;
@@ -102,6 +104,7 @@ struct FShanghaiGroundFX
             Parts.Add(Piece);
             Batch[L].Init(Piece,L>=Hot?Light:Paint,C,Count,R);
         };
+        Sprays.Init(Owner);
         Aggregate.Init(Owner,Paint,Parts);
         Add(Rubber,{.026f,.026f,.025f},1024,.76f);
         Add(Rut,{.175f,.124f,.081f},768,.91f);
@@ -112,6 +115,7 @@ struct FShanghaiGroundFX
     }
     void Reset(bool bRoad)
     {
+        Sprays.Clear();
         for(auto& P:Path)P=FContact{};
         for(auto& C:Clouds)C.Life=0.;
         for(auto& S:Chips)S.Life=0.;
@@ -165,7 +169,8 @@ struct FShanghaiGroundFX
     {
         const FVector Velocity(E.vx,E.vy,0.);
         const FVector Side=FVector(-E.vy,E.vx,0.).GetSafeNormal();
-        SparkDebt+=E.spark*H*455.;
+        Sprays.Player(E);
+        SparkDebt+=E.spark*H*(Sprays.Ready(FShanghaiSprays::Metal)?176.:455.);
         while(SparkDebt>=1.)
         {
             --SparkDebt;
@@ -281,7 +286,7 @@ struct FShanghaiGroundFX
             const FVector Centre=C.At+FVector(0.,0.,.17*R);
             Puff->SetWorldTransform(FTransform(Facing,Centre*100.,FVector(1.,Width,R*.75)));
             const float Fade=float((1.-T)*(1.-T)*(.35+.65*C.Amount));
-            FLinearColor Tone=C.Kind==0?FLinearColor(.57f,.61f,.649f,.48f*Fade):
+            FLinearColor Tone=C.Kind==0?FLinearColor(.57f,.61f,.649f,(Sprays.Ready(FShanghaiSprays::Tyre)?.255f:.48f)*Fade):
                  C.Kind==1?FLinearColor(.52f,.389f,.263f,.54f*Fade):FLinearColor(.53f,.61f,.702f,.30f*Fade);
             if(auto* M=Cast<UMaterialInstanceDynamic>(Puff->GetMaterial(0)))
                 M->SetVectorParameterValue(TEXT("TintColorAndOpacity"),Tone);
@@ -316,6 +321,7 @@ struct FShanghaiGroundFX
     void Tick(const shsim::Drive& Drive,const shsim::RaceControl& Race,const FVector& Eye,
               const TArray<TObjectPtr<UProceduralMeshComponent>>& Parts,bool Garage,int32 Quality)
     {
+        Sprays.Poll(Quality);
         const auto& History=Drive.history;
         if(Garage || Generation!=History.generation || Seen>History.serial)
         {

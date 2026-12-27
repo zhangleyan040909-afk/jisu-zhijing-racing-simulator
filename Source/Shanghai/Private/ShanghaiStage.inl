@@ -416,6 +416,14 @@ namespace ShanghaiStage
 #include "ShanghaiBoardingArm.inl"
 #include "ShanghaiGroundFX.inl"
 
+void AShanghaiCar::FreezeSprays(bool bFrozen)
+{
+    if(GroundFX)GroundFX->Sprays.Freeze(bFrozen);
+}
+void AShanghaiCar::SprayReport(int32& Smoke,int32& Spark,int32& Finished,int32& Alive) const
+{
+    if(GroundFX)GroundFX->Sprays.Report(Smoke,Spark,Finished,Alive);
+}
 void AShanghaiCar::BuildStage()
 {
     using namespace ShanghaiStage;

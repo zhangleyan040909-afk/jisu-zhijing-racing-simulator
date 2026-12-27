@@ -544,7 +544,8 @@ void AShanghaiCar::ApplyPose()
             if (auto* Label = Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(3)))
                 Label->SetVectorParameterValue(TEXT("Color"),Sidewalls[ShownCompound]);
     }
-    const auto Contact = shsim::contactAt(Drive.track, Car, Drive.wetness);
+    auto Contact = shsim::contactAt(Drive.track, Car, Drive.wetness);
+    Drive.history.apply(Contact);
     SetActorLocationAndRotation(FVector(Car.x*100, Car.y*100, Contact.z*100),
         FRotator(FMath::RadiansToDegrees(Contact.pitch), FMath::RadiansToDegrees(Car.yaw),
             FMath::RadiansToDegrees(Contact.roll)));
@@ -596,6 +597,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         AnimateStage(DeltaSeconds,-1.f);
         return;
     }
+    FreezeSprays(bPhoto || bHolding || bSettings);
     if(bReviewOpening) { OpeningReview(); return; }
     static const bool bKeyCheck=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiKeyboardCheck")) &&
         FParse::Param(FCommandLine::Get(),TEXT("unattended")) &&
