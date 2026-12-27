@@ -161,10 +161,16 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
             const double Thickness=1.07+Slope*1.95;
             return At(Circuit.at(S+X),-13.4-Depth,Top-Thickness*(1.-V));
         };
+        // The rear V-strut must split wide enough to miss each coloured well.
+        auto HasWell=[&](int32 Band) {
+            // Leave the end bay solid where the east gallery crosses.
+            if(Band==1 && (Bay==25 || Bay==28))return Bay==25;
+            return Band!=2 && ((Bay*7+Band*3)%9<3);
+        };
         for(int32 Band=0;Band<3;++Band)
         {
             const double Start=13.*Band, Stop=Band==2 ? 40.6 : Start+13.;
-            const bool bLantern=Band!=2 && ((Bay*7+Band*3)%9<3);
+            const bool bLantern=HasWell(Band);
             if(!bLantern)
             {
                 for(double V : {0.,1.})
@@ -189,10 +195,27 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
                 const FVector Inside=Roof(0.,Centre,0.)-Circle(K,Radius,0.);
                 (Bay%2 ? Red : Gold).Quad(Circle(K,Radius,1.),Circle(K+1,Radius,1.),
                     Circle(K+1,Radius,-.36),Circle(K,Radius,-.36),Inside);
-                Steel.Quad(Circle(K,Radius,-.36),Circle(K+1,Radius,-.36),
-                    Circle(K+1,Radius+.21,-.36),Circle(K,Radius+.21,-.36),-Up);
-                (Bay%2 ? Red : Gold).Quad(Circle(K,Radius+.21,-.36),Circle(K+1,Radius+.21,-.36),
-                    Circle(K+1,Radius+.21,.02),Circle(K,Radius+.21,.02),-Inside);
+                // Rolled curb above the sheet, a splayed lower bell and a
+                // hemmed lip. Radial ribs only touch the outer casing.
+                FSurface& Enamel=Bay%2 ? Red : Gold;
+                auto Ring=[&](FSurface& Mat,double R0,double H0,double R1,double H1,FVector Face) {
+                    Mat.Quad(Circle(K,Radius+R0,H0),Circle(K+1,Radius+R0,H0),
+                             Circle(K+1,Radius+R1,H1),Circle(K,Radius+R1,H1),Face);
+                };
+                Ring(Skin,0.,1.,.124,1.12,Inside);
+                Ring(Enamel,.124,1.12,.335,1.12,Up);
+                Ring(Steel,.335,1.12,.392,.984,-Inside);
+                Ring(Enamel,0.,-.36,.124,-.641,Inside);
+                Ring(Skin,.124,-.641,.208,-.685,-Up);
+                Ring(Enamel,.208,-.685,.454,-.685,-Up);
+                Ring(Steel,.454,-.685,.454,-.593,-Inside);
+                Ring(Enamel,.454,-.593,.333,.022,-Inside);
+                if(K%2==0) {
+                    const FVector A=Circle(K,Radius+.461,-.606);
+                    const FVector B=Circle(K,Radius+.348,-.005);
+                    const FVector Fold=FVector::CrossProduct(Inside,Up).GetSafeNormal()*.068;
+                    Steel.Quad(A,B,B+Fold,A+Fold,-Inside);
+                }
             }
         }
         auto BandFace=[&](FSurface& Mat,double H0,double H1)
@@ -221,15 +244,55 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
         BandFace(Skin,.24,1.);
         BandFace(Steel,.11,.24);
         BandFace(Red,0.,.11);
+        // The dark setback, rolled aluminium nose and louver bank follow
+        // the rake without crossing the aperture in the first roof panel.
+        for(int32 I=0;I<3;++I) {
+            const double V=.345+.203*I;
+            const FVector A=Roof(-6.5,0.,V)+Out*.031,B=Roof(6.5,0.,V)+Out*.031;
+            const FVector Fold=Out*.326-Up*.093;
+            Skin.Quad(A,B,B+Fold,A+Fold,-Up);
+            Steel.Quad(A+Fold,B+Fold,B+Fold+Up*.066,A+Fold+Up*.066,Out);
+        }
+        for(double V:{-.12,1.}) {
+            const FVector A=Roof(-6.5,0.,V)+Out*.079,B=Roof(6.5,0.,V)+Out*.079;
+            const FVector Hem=Out*.281+Up*.082;
+            Skin.Quad(A,B,B+Hem,A+Hem,-Up);
+            Skin.Quad(A+Hem,B+Hem,B+Hem+Up*.09,A+Hem+Up*.09,Out);
+            Steel.Quad(A+Hem+Up*.09,B+Hem+Up*.09,B+Up*.169,A+Up*.169,Up);
+        }
+        // Exposed underside with a lit service edge backed by a dark reveal.
+        for(int32 I=0;I<7;++I) {
+            const double U=-5.46+1.82*I;
+            const FVector Anchor=Roof(U,.48,-.012),X=Forward*.843;
+            const FVector Outboard=Anchor+Out*.556-Up*.231;
+            Steel.Quad(Anchor-X,Anchor+X,Outboard+X,Outboard-X,-Up);
+            const FVector Joint=Anchor+Out*.104-Up*.059,Light=Joint+Out*.298-Up*.124;
+            Skin.Quad(Joint-X*.86,Joint+X*.86,Light+X*.86,Light-X*.86,-Up);
+        }
         const FVector Rear=Roof(0.,38.,0.);
         const FVector Base=At(Axis,-51.4,-5.);
         VenueBrace(Skin,Base,Rear+Up*.6,.74);
-        VenueBrace(Skin,Rear-Up*6.2,Roof(0.,18.,0.),.31);
+        if(HasWell(1)) {
+            for(double Side:{-1.,1.}) {
+                const FVector Knuckle=Roof(Side*5.946,26.,0.)-Up*2.07;
+                VenueBrace(Skin,Rear-Up*6.2,Knuckle,.248);
+                VenueBrace(Skin,Knuckle,Roof(Side*5.946,18.,0.),.231);
+            }
+        } else VenueBrace(Skin,Rear-Up*6.2,Roof(0.,18.,0.),.31);
         VenueBrace(Steel,Roof(-6.5,.1,-.08),Roof(-6.5,40.6,-.04),.182);
         VenueBrace(Steel,Roof(-6.5,40.56,0.),Roof(6.5,40.56,0.),.24);
         // Back wall below the roof forms a band of clerestory glazing.
         Glass.Quad(Roof(-6.5,38.2,0.)-Up*10.9,Roof(6.5,38.2,0.)-Up*10.9,
             Roof(6.5,38.2,0.),Roof(-6.5,38.2,0.),Out);
+        for(int32 I=0;I<6;++I) {
+            const FVector Top=Roof(-6.5+I*(13./6.),38.2,0.);
+            VenueBrace(Skin,Top,Top-Up*10.88,.092);
+        }
+        for(double Drop:{2.94,5.88,8.82}) {
+            const FVector A=Roof(-6.5,38.2,0.)-Up*Drop;
+            const FVector B=Roof(6.5,38.2,0.)-Up*Drop;
+            VenueBrace(Steel,A,B,.106);
+        }
         for (double D : {13.,26.,38.})
         {
             const FVector A=Roof(-6.5,D,0.), B=Roof(6.5,D,0.);

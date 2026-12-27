@@ -1,6 +1,7 @@
 // Included inside ShanghaiMesh. All geometry is batched by the road materials.
 // Dimensions in metres are an architectural approximation, not survey data.
 #include "ShanghaiPaddock.inl"
+#include "ShanghaiTribune.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                   FSurface& Teal, FSurface& Graphite, FSurface& Glass)
@@ -119,9 +120,9 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             const double Y = -26.15-Row*1.48;
             const FVector Up=FVector::UpVector;
             const FVector Facing(-Along.Y,Along.X,0.);
-            auto Rake=[&](FSurface& Skin, double D, double Top, double Rise, double Width, double Run)
+            auto Rake=[&](FSurface& Skin, double D, double Top, double Rise, double Width, double Run, double Shift)
             {
-                const FVector Edge=At(Point,D,Top), L=Edge-Along*Width, R=Edge+Along*Width;
+                const FVector Edge=At(Point,D,Top)+Along*Shift, L=Edge-Along*Width, R=Edge+Along*Width;
                 Skin.Quad(L-Up*Rise,R-Up*Rise,R,L,Facing);
                 Skin.Quad(L,R,R-Facing*Run,L-Facing*Run,Up);
                 if(Run<1.)
@@ -131,8 +132,16 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                         Skin.Quad(Cap,Cap-Up*Rise,Cap-Up*Rise-Facing*Run,Cap-Facing*Run,Along*Sign);
                     }
             };
-            Rake(White,Y+.742,H,Row ? 1.148 : H,6.5,1.484);
-            Rake((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+.48,.48,5.8,.76);
+            const bool Hole=ShanghaiTribune::Passage(Bay,Row);
+            const bool Gap=Hole || (ShanghaiTribune::Entrance(Bay) && Row==4);
+            auto Tier=[&](FSurface& Skin,double D,double Top,double Rise,double Width,double Run,bool Open) {
+                if(!Open) {Rake(Skin,D,Top,Rise,Width,Run,0.);return;}
+                const double Half=(Width-ShanghaiTribune::HalfDoor)*.5;
+                for(double Side:{-1.,1.})
+                    Rake(Skin,D,Top,Rise,Half,Run,Side*(Width-Half));
+            };
+            Tier(White,Y+.742,H,Row ? 1.148 : H,6.5,1.484,Hole);
+            Tier((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+.48,.48,5.8,.76,Gap);
         }
         Block(Glass,0,-25.38,10.23,6.45,.15,1.15);
         Block(Graphite,0,-25.09,11.36,6.5,.25,.13);

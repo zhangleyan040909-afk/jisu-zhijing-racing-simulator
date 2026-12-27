@@ -15,6 +15,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     Trackside::Facilities(Circuit,Navy,Pearl,Cherry,Jade,Ochre,Aluminium,Amber,Crystal);
     AddSkyGalleries(Circuit,Aluminium,Cherry,Navy,Crystal,Amber);
     AddGrandstandRoof(Circuit,Aluminium,Navy,Cherry,Amber,Crystal);
+    ShanghaiTribune::Portals(Circuit,Navy,Pearl,Cherry,Aluminium,Amber,Crystal);
+    ShanghaiTribune::Stairs(Circuit,Navy,Pearl,Aluminium,Crystal);
     ShanghaiGalleries::Detail(Circuit,Aluminium,Navy,Cherry,Pearl,Crystal,Amber);
     const FVector Up = FVector::UpVector;
     // Batch the crowd into the facade draw calls. A staggered row has empty
@@ -164,7 +166,11 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         {
             const double Y=Row<7 ? -15.83-Row*1.45 : -25.95-(Row-7)*1.48;
             const double H=Row<7 ? 2.+Row*1.32 : 12.12+(Row-7)*1.14;
-            Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row,Row<5);
+            if(ShanghaiTribune::Entrance(Bay) && Row>=11 && Row<=13) {
+                for(double Side:{-1.,1.})
+                    Crowd(Point(Side*3.91,Y,H),Along,Facing,6,Bay*21+Row+(Side>0.?17:0));
+            }
+            else Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row,Row<5);
         }
         // Shaded risers at the lower seven seating levels keep the crowd from
         // reading as isolated dots against alternating white concrete steps.
@@ -173,7 +179,16 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             const double Depth=-16.-1.45*Row, Level=2.+1.32*Row;
             const FVector A=Point(-5.89,Depth-.05,Level+.042);
             const FVector B=A+Along*11.78;
-            ((Bay/2+Row/2)%3 ? Cherry : Amber).Quad(A,B,B+Up*.34,A+Up*.34,Facing);
+            FSurface& Lining=(Bay/2+Row/2)%3 ? Cherry : Amber;
+            Lining.Quad(A,B,B+Up*.34,A+Up*.34,Facing);
+            if(Row<6) {
+                // Tucked into the next riser, behind the line of seat backs.
+                const FVector L=Point(-5.737,Depth-.668,Level+.516),R=L+Along*11.474;
+                Navy.Quad(L,R,R+Up*.729,L+Up*.729,Facing);
+                const FVector Edge=Up*.664+Facing*.138;
+                Lining.Quad(L+Edge-Up*.474,R+Edge-Up*.474,R+Edge,L+Edge,Facing);
+                Pearl.Quad(L+Edge,R+Edge,R+Up*.686,L+Up*.686,Up);
+            }
         }
         // Red, ochre and ivory inserts break the continuous concrete risers
         // into banks of individual seat backs with staggered aisle steps.
