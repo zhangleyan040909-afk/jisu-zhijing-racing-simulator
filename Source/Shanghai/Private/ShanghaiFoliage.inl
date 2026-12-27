@@ -19,7 +19,7 @@ struct FCanopyMesh {
             const FVector Edge=Top+Across*Side+FVector::UpVector*(Side*Bend);
             Points.Add((Tip?Edge:RootCorner)*100.);
             Normals.Add((Normal+Tangent*(.25*Side)+FVector::UpVector*(Tip?.58:.18)).GetSafeNormal());
-            UV.Emplace(X+(Side<0.?.003:.497),Y+(Tip?.003:.497));
+            UV.Emplace(X+(Side<0.?.003:.497),Y+(Tip?.003:bGrass?.185:.497));
             Wind.Emplace(Phase,Tip?Flex:0.);
             const float V=float(L*(Tip?1.:bGrass?.73:.61));
             // Cool the shaded roots and keep the exposed outer leaf clusters warm.
@@ -88,7 +88,7 @@ struct FCanopyMesh {
             const FVector B=At(Circuit.at(C.station+C.along),C.offset+C.lateral,-.012);
             const FVector Right(-FMath::Sin(P.yaw),FMath::Cos(P.yaw),0.);
             const FVector Tip=(FVector::UpVector+Right*(.21*FMath::Sin(C.phase)))*C.height;
-            Card((A+B)*.5,(B-A)*.5,Tip,FVector::UpVector,3,
+            Card((A+B)*.5,(B-A)*(.23+.05*FMath::Cos(C.phase)),Tip*.76,FVector::UpVector,3,
                  .11*C.height*FMath::Sin(C.phase),C.tone,C.phase,.47,C.warmth);
         });
     }
