@@ -133,6 +133,8 @@ struct Drive {
             now.pressure=old.pressure;
             now.brakeTemp=old.brakeTemp;
             now.wear=old.wear;
+            static_cast<TreadHistory&>(now)=old;
+            now.rollingAngle=old.rollingAngle;
         }
         run.valid=false;
         limiter=pit;
