@@ -150,7 +150,15 @@ void AShanghaiCar::CaptureDrive()
             {3930.,0.,0.,TEXT("Recovery"),false},
             {435.,0.,0.,TEXT("TrackStation"),false},
             {1592.,0.,0.,TEXT("CircuitPanorama"),false},
-            {4532.,0.,0.,TEXT("SafetyFence"),false}
+            {4532.,0.,0.,TEXT("SafetyFence"),false},
+            {3500.,0.,0.,TEXT("Anting"),false},
+            {0.,0.,0.,TEXT("Plaza"),false},
+            {64.,0.,0.,TEXT("Waterfront"),false},
+            {1574.,0.,0.,TEXT("Karting"),false},
+            {5202.,0.,0.,TEXT("SkyBridge"),false},
+            {150.,0.,0.,TEXT("PaddockWalk"),false},
+            {5332.,0.,0.,TEXT("FanPortrait"),false},
+            {120.,0.,0.,TEXT("ChipSeal"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -201,7 +209,12 @@ void AShanghaiCar::CaptureDrive()
                 bPhoto=true;
                 AdjustCamera();
                 Raceway->SetDaylight(I==25?1:0);
-                if(I>=62 && I<66){
+                if(I>=66 && I<74){
+                    Raceway->SetWeather(0.);
+                    PhotoSite=13+I-66;
+                    SetPhotoView(0.,120.,1.);
+                }
+                else if(I>=62 && I<66){
                     Raceway->SetWeather(0.);
                     PhotoSite=9+I-62;
                     SetPhotoView(0.,120.,1.);

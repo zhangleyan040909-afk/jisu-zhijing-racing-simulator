@@ -52,6 +52,28 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(54./PhotoZoom));
         return;
     }
+    if(PhotoSite>=13 && PhotoSite<=20){
+        struct FDetailView { FVector Eye,Focus; double Lens; };
+        static const FDetailView Views[]={
+            {{165.,-460.,1490.},{56.,134.,0.},77.},
+            {{322.,-547.,147.},{141.,-362.,4.3},67.},
+            {{199.,-257.,18.},{113.,-95.,11.},61.},
+            {{140.,944.,312.},{405.,699.,1.},73.},
+            {{-302.,-42.,11.},{-208.,2.,25.},61.},
+            {{168.,-102.,5.6},{101.,-54.,8.5},68.},
+            {{-31.52,-14.53,3.04},{-29.,-15.98,3.04},45.},
+            {{93.,-2.81,.42},{114.,-1.46,.72},68.}
+        };
+        static_assert(UE_ARRAY_COUNT(Views)==8);
+        const auto& Shot=Views[PhotoSite-13];
+        const FVector Ray=Shot.Eye-Shot.Focus;
+        FVector Eye=Shot.Focus+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
+            Ray.X*FMath::Sin(A)+Ray.Y*FMath::Cos(A),0.);
+        Eye.Z=Shot.Eye.Z*(.64+PhotoLift*.003);
+        Camera->SetWorldLocationAndRotation(Eye*100.,(Shot.Focus-Eye).Rotation());
+        Camera->SetFieldOfView(float(Shot.Lens/PhotoZoom));
+        return;
+    }
     if(PhotoSite>=9 && PhotoSite<=12){
         // Eye and aim in metres along, away from and above the track at S.
         // All four views share the camera and the live time of day.
@@ -125,6 +147,12 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
         PhotoSite=0;
         SetInspection(InspectWheel==0?2:InspectWheel==2?INDEX_NONE:0);
         SetPhotoView(InspectWheel==INDEX_NONE?(bGarage?42.:145.):0.,120.,1.);
+        return true;
+    }
+    if(Press(EKeys::F10)) {
+        SetInspection(INDEX_NONE);
+        PhotoSite=PhotoSite>=13 && PhotoSite<20?PhotoSite+1:PhotoSite==20?0:13;
+        SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }
     if(Press(EKeys::F8)) {
