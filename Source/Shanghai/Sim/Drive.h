@@ -368,7 +368,8 @@ public:
             looseSound=(std::max)(patches.loose,looseSound*.93);
             car.step(input,1.,patches.forces);
         }
-        history.record(patches,car,oldX,oldY,oldYaw,!run.servicing());
+        history.record(patches,car,oldX,oldY,oldYaw,!run.servicing(),&track);
+        looseSound=(std::max)(looseSound,.58*history.fragments.impact);
         road=track.project(car.x,car.y);
         if(resolveWalls()){
             road=track.project(car.x,car.y);
