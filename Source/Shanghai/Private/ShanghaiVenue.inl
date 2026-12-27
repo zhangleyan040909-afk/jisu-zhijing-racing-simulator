@@ -42,7 +42,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             // Root is the pelvis, not the concrete surface. The balcony
             // datum already includes 113 mm above its finished floor.
             const double SeatHeight=Count==12?.317:Count==19?.43:0.;
-            const FVector Root = Seat+Up*SeatHeight+Along*((K-(Count-1)*.5)*.601+.015*(Style%7-3));
+            const FVector Root = Seat+Up*SeatHeight+Along*((K-(Count-1)*.5)*.601+.017*(Style%7-3));
             const double Rise=(Style%13==3 || Style%11==5) ? .327 : 0.;
             const FVector Neck = Root+Up*(.427+Rise+.017*(Style%9))+Along*(.029*(Style%5-2))
                 +Forward*(.035*(Style%6));
@@ -50,7 +50,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 +Along*(.015*(Style%3-1));
             FSurface& Shirt = Style%4==0 ? Navy : (Style%7==1 ? Jade :
                 (Style%5==2 ? Crystal : (Style%9==2 ? Amber : (Style%3 ? Cherry : Pearl))));
-            const FVector Half = Along*(.183+.009*(Style%6));
+            const FVector Half = Along*(.176+.010*(Style%6));
             const FVector Waist=Root+Up*Rise;
             if(Rise>0.) Navy.Quad(Root-Half*.69,Root+Half*.69,Waist+Half*.77,Waist-Half*.77,Forward);
             const FVector Shoulder=Neck-Up*.064;
@@ -73,14 +73,14 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                         {.64f,.228f,.025f,.8f},{.031f,.038f,.049f,.91f},{.62f,.586f,.54f,.79f}};
                     const FLinearColor Skin[]={{.46f,.231f,.136f,.62f},{.57f,.329f,.218f,.6f},
                         {.333f,.148f,.082f,.63f},{.192f,.086f,.051f,.59f},{.411f,.210f,.128f,.61f}};
-                    const FLinearColor Hair[]={{.03f,.019f,.014f,.71f},{.018f,.014f,.013f,.72f},{.104f,.062f,.031f,.73f}};
+                    const FLinearColor Hair[]={{.03f,.019f,.014f,.71f},{.018f,.014f,.013f,.72f},{.062f,.032f,.018f,.73f}};
                     Supporters.Dress(Tee,Waist,Style,Cloth[Style%8]);
-                    Supporters.Dress(Face,Waist,Style,Skin[Style%5]);
+                    Supporters.Dress(Face,Waist,Style,Skin[Style%5],Close?&Neck:nullptr);
                     Supporters.Dress(Cap,Waist,Style,Style%5<2?Hair[Style%3]:Cloth[(Style/3)%8]);
                     if(Close){
-                        Supporters.Dress(Locks,Waist,Style,Hair[(Style/5)%3]);
-                        Supporters.Dress(Lips,Waist,Style,{.226f,.077f,.054f,.64f});
-                        Supporters.Dress(Ivory,Waist,Style,{.649f,.655f,.63f,.56f});
+                        Supporters.Dress(Locks,Waist,Style,Hair[(Style/5+Style/7)%3]);
+                        Supporters.Dress(Lips,Waist,Style,{.203f,.056f,.042f,.64f});
+                        Supporters.Dress(Ivory,Waist,Style,{.448f,.442f,.409f,.56f});
                     }
                     Supporters.Dress(Jeans,Waist,Style,{.018f,.026f,.043f,.88f});
                     Supporters.Dress(Binding,Waist,Style,Cloth[Style%3==0?5:7]);
