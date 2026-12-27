@@ -12,102 +12,77 @@ namespace ShanghaiGalleries
             const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
             const FVector Y(-X.Y,X.X,0.);
             const FVector Centre=At(P,0.,0.);
-            const FVector Label=Centre+X*(3.6*Sign-18.634)+Z*29.37;
-            // Continuous lettering, including the city's 'shang' mark, at the
-            // same anchors as the old sign. Edge returns prevent exposed gaps.
-            Cherry.Box(Label,{.079,13.98,1.98},P.yaw);
-            Trackside::Lettering(Pearl,Label-X*.106+Y*.27,Y,-X,.489);
+            const GalleryBake::FSpan Span{Centre,X,Y,Sign};
+            // Inset enamel cassette over the centre of the glazed band.
+            // The returns stop inside the facade even at the outer corners.
+            const FVector Label=Centre+X*(3.6*Sign-18.034)+Z*32.628;
+            const FVector Edge=Y*12.716, HalfHeight=Z*1.672;
+            Cherry.Quad(Label-Edge-HalfHeight,Label+Edge-HalfHeight,
+                        Label+Edge+HalfHeight,Label-Edge+HalfHeight,-X);
+            Trackside::Lettering(Pearl,Label-X*.069+Y*.036,Y,-X,.447);
             for(double S:{-1.,1.})
             {
-                Navy.Box(Label+Z*(1.974*S),{.112,14.,.049},P.yaw);
-                Aluminium.Box(Label+Y*(13.981*S),{.099,.051,1.96},P.yaw);
+                const FVector Corner=Label+Edge*S;
+                const FVector Back=Corner+X*1.979+Edge*(.056*S);
+                Navy.Quad(Corner-HalfHeight,Back-HalfHeight,Back+HalfHeight,Corner+HalfHeight,Y*S);
+                const FVector Root=Label+HalfHeight*S;
+                const FVector Return=Root+X*1.979;
+                Navy.Quad(Root-Edge,Root+Edge,Return+Edge*1.056,Return-Edge*1.056,Z*S);
+                Pearl.Quad(Root-Edge,Root+Edge,Root+Edge+Z*(.064*S),Root-Edge+Z*(.064*S),-X);
             }
-            auto Rib=[&](double T,double U,double H)
+
+            for(int32 I=2;I<GalleryBake::Bays-2;++I)
             {
-                const double R=5.6+12.8*FMath::Sqrt(1.001-T*T);
-                return Centre+X*(Sign*(3.6-6.4*T*T)+U*R)+Y*(69.*T)+Z*(H+2.6*T*T);
-            };
-            // Crown joints continue the spindle across the opaque roof.
-            // Keep the two pitches distinct to follow the folded aluminium.
-            for(int32 I=-27;I<=27;I+=3) {
-                const double T=I/34.;
-                const FVector Lift=Z*.037, Flange=Y*.092;
-                for(double S:{-1.,1.}) {
-                    const FVector A=Rib(T,.946*S,35.63)+Lift;
-                    const FVector B=Rib(T,.73*S,36.27)+Lift;
-                    const FVector C=Rib(T,0.,36.9)+Lift;
-                    Navy.Quad(A,B,B+Flange,A+Flange,Z);
-                    Navy.Quad(B,C,C+Flange,B+Flange,Z);
-                }
-            }
-            // Flush sunshades cant out over the two bands of glazing. Retain
-            // the spindle silhouette and a continuous rolled lower edge.
-            for(int32 I=0;I<68;++I)
-            {
-                const double T0=(I-34)/34., T1=(I-33)/34.;
-                // Flush, recessed maintenance run along the soffit. The
-                // downturned edges follow the varying cross section between
-                // the two banks of lights rather than cutting across them.
-                const FVector L0=Rib(T0,0.,25.748),R0=Rib(T1,0.,25.748);
-                const FVector Half=X*.617;
-                Navy.Quad(L0-Half,R0-Half,R0+Half,L0+Half,-Z);
+                // Every trim runs along the baked rings. This keeps the
+                // glazing reveal attached as both width and height diminish.
                 for(double S:{-1.,1.})
                 {
                     const FVector Out=X*S;
-                    const FVector LeftHem=L0+Half*S,RightHem=R0+Half*S;
-                    Aluminium.Quad(LeftHem,RightHem,RightHem+Z*.098,LeftHem+Z*.098,Out);
-                    const FVector Step=Out*.158-Z*.037;
-                    Pearl.Quad(LeftHem,RightHem,RightHem+Step,LeftHem+Step,-Z);
-                    // Deep window heads over each two-metre unit. Adjacent
-                    // offices share a few lowered roller shades by daylight.
-                    const int32 Room=(I/4+int32(Sign+1.)*2+int32(S+1.))%7;
-                    const double Drop=Room<3?.32+.263*Room:.182;
-                    const FVector TL=Rib(T0,.982*S,34.09),TR=Rib(T1,.982*S,34.09);
-                    const FVector Fold=Z*Drop+Out*.067*Drop;
-                    (Room==1 ? Aluminium:Navy).Quad(TL,TR,TR-Fold,TL-Fold,Out);
-                    const FVector Lip=Out*.268-Z*.084;
-                    Aluminium.Quad(TL-Fold,TR-Fold,TR-Fold+Lip,TL-Fold+Lip,-Z);
-                    Pearl.Quad(TL-Fold+Lip,TR-Fold+Lip,TR-Fold+Lip+Z*.097,TL-Fold+Lip+Z*.097,Out);
-                    const FVector LowerA=Rib(T0,.955*S,29.682),LowerB=Rib(T1,.955*S,29.682);
-                    Navy.Quad(LowerA,LowerB,LowerB+Z*.259,LowerA+Z*.259,Out);
-                    if(I%2==0) {
-                        const FVector A=Rib(T0,.976*S,31.633),B=TL+Out*.459;
-                        Aluminium.Quad(A,B,B-Out*.463,A-Out*.139,-Y);
-                        Pearl.Quad(A,B,B+Y*.093,A+Y*.093,Out);
+                    auto A=[&](int32 K){return Span.Point(I,K,S);};
+                    auto B=[&](int32 K){return Span.Point(I+1,K,S);};
+                    const FVector Tangent=(B(15)-A(15)).GetSafeNormal();
+                    const FVector N=FVector::CrossProduct(Tangent,Z)*S;
+                    for(int32 K:{11,15}){
+                        const FVector Bottom=A(K)+Out*.054,Top=A(K+1)+Out*.054;
+                        const FVector Return=N*(K==11?.201:.288);
+                        const FVector Width=Tangent*(I%3==0?.118:.067);
+                        Aluminium.Quad(Bottom,Top,Top+Return,Bottom+Return,Tangent);
+                        Pearl.Quad(Bottom+Return-Width,Top+Return-Width,
+                                   Top+Return+Width,Bottom+Return+Width,N);
+                        // Intermediate black silicone joint splits the large
+                        // units into human-scale panes on the main elevation.
+                        const FVector L=(Bottom+B(K))*.5, H=(Top+B(K+1))*.5;
+                        const FVector D=Tangent*.032;
+                        Navy.Quad(L-D,H-D,H+D,L+D,N);
                     }
-                    // A continuous folded sill wraps the bridge nose. It is
-                    // split under the city mark, keeping the red fascia clear.
-                    if(S>0. || I<27 || I>=41) {
-                        const FVector L=Rib(T0,.94*S,29.05),R=Rib(T1,.94*S,29.05);
-                        const FVector Sill=Out*.73-Z*.071, Edge=Z*.248;
-                        Navy.Quad(L,R,R+Sill,L+Sill,-Z);
-                        Pearl.Quad(L+Sill,R+Sill,R+Sill+Edge,L+Sill+Edge,Out);
-                        Aluminium.Quad(L+Sill+Edge,R+Sill+Edge,R+Edge,L+Edge,Z);
-                    }
-                    // Triangulated spandrels and sloping glass fins anchor the
-                    // opening to the changing curvature at both ends.
-                    if(I%2==0) {
-                        const FVector A=Rib(T0,.974*S,31.65),B=Rib(T1,.98*S,34.12);
-                        const FVector Offset=Out*.324;
-                        Aluminium.Quad(A,B,B+Offset,A+Offset,Y);
-                        Pearl.Quad(A+Offset,B+Offset,B+Offset+Y*.106,A+Offset+Y*.106,Out);
-                    }
-                    for(double H:{31.56,34.43})
-                    {
-                        const double D=H<32.?.975:.993;
-                        const FVector A=Rib(T0,D*S,H),B=Rib(T1,D*S,H);
-                        const FVector U=Out*.451-Z*.055;
-                        Aluminium.Quad(A,B,B+U,A+U,-Z);
-                        Pearl.Quad(A+U,B+U,B+U+Z*.129,A+U+Z*.129,Out);
-                    }
-                    const FVector A=Rib(T0,.73*S,26.961),B=Rib(T1,.73*S,26.961);
-                    Navy.Quad(A,B,B+Out*.13,A+Out*.13,-Z);
-                    if(I%3==1)
-                    {
-                        const FVector C=Rib(T0,.292*S,25.894);
-                        Navy.Box(C,{.54,.46,.116},P.yaw);
-                        const FVector Lens=C-Z*.144, U=X*.464, V=Y*.385;
-                        Pearl.Quad(Lens-U-V,Lens+U-V,Lens+U+V,Lens-U+V,-Z);
+                    const int32 Room=(I/3+int32(Sign+1.)+int32(S+1.)*2)%8;
+                    const FVector Left=A(16)+Out*.049,Right=B(16)+Out*.049;
+                    const double Drop=Room<3?.31+.11*Room:.092;
+                    const FVector L=Left+(A(15)-A(16))*Drop,R=Right+(B(15)-B(16))*Drop;
+                    Navy.Quad(Left,Right,R,L,N);
+                    Aluminium.Quad(L,R,R+Out*.177,L+Out*.177,-Z);
+                    // The central seam, inspection lights and restrained
+                    // radial joints read across the soffit from a moving car.
+                    const FVector Keel=A(0)-Z*.035,Next=B(0)-Z*.035;
+                    const FVector Gap=Out*.52;
+                    Navy.Quad(Keel,Next,Next+Gap,Keel+Gap,-Z);
+                    Aluminium.Quad(Keel+Gap,Next+Gap,Next+Gap+Z*.09,Keel+Gap+Z*.09,Out);
+                    if(I%3==1){
+                        for(int32 K=0;K<7;++K){
+                            const FVector Start=A(K)-Z*.046,End=A(K+1)-Z*.046;
+                            const FVector D=(B(K)-A(K)).GetSafeNormal()*.062;
+                            Navy.Quad(Start,End,End+D,Start+D,-Z);
+                        }
+                        const FVector C=A(2)-Z*.09;
+                        const FVector U=X*.523,V=Y*.407;
+                        Navy.Quad(C-U-V,C+U-V,C+U+V,C-U+V,-Z);
+                        const FVector Puck=C-Z*.04,H=U*.84,W=V*.681;
+                        Pearl.Quad(Puck-H-W,Puck+H-W,Puck+H+W,Puck-H+W,-Z);
+                        for(int32 K=20;K<25;++K){
+                            const FVector Start=A(K)+Z*.043,End=A(K+1)+Z*.043;
+                            const FVector D=(B(K)-A(K)).GetSafeNormal()*.058;
+                            Navy.Quad(Start,End,End+D,Start+D,Z);
+                        }
                     }
                 }
             }
@@ -180,20 +155,21 @@ namespace ShanghaiGalleries
                         VenueBrace(Navy,Core+U*15.14+Z*22.41,Core+U*15.14+Z*23.5,.043);
                         Rim(Aluminium,15.14,23.45,15.14,23.54,U+V);
                         Rim(Crystal,15.12,22.56,15.12,23.12,U+V);
-                        // The upper drum has a parapet with a stepped lip.
-                        Rim(Navy,15.67,39.45,15.67,39.84,U+V);
-                        Rim(Aluminium,15.67,39.84,15.36,39.84,Z);
-                        Rim(Aluminium,15.36,39.84,15.36,39.47,-U-V);
-                        if(K%3==0)
-                            VenueBrace(Navy,Core+U*10.55+Z*17.,Core+U*15.04+Z*22.09,.19);
-
-                        // Floating eaves project beyond the splayed glass.
-                        // Keep a clear quadrant where the bridge enters.
+                        // The upper control rooms now flare outwards. Attach
+                        // each mullion and blind to the corresponding glass
+                        // course of the same lathed model as the shell.
                         if(K<16 || K>=32) {
-                            for(double H:{30.,34.,38.}) {
-                                Rim(Navy,15.,H,15.87,H-.115,-Z);
-                                Rim(Pearl,15.87,H-.115,15.87,H+.136,U+V);
-                                Rim(Aluminium,15.87,H+.136,15.,H+.22,Z);
+                            for(int32 J:{5,9,13}) {
+                                const auto& Base=GalleryBake::Tower[J];
+                                const auto& Top=GalleryBake::Tower[J+1];
+                                const FVector A=Core+U*(Base.Radius+.104)+Z*Base.Z;
+                                const FVector B=Core+U*(Top.Radius+.104)+Z*Top.Z;
+                                const FVector W=(V-U)*.048;
+                                (K%3 ? Aluminium:Pearl).Quad(A-W,B-W,B+W,A+W,U);
+                                Aluminium.Quad(A,B,B-U*.13,A-U*.13,W);
+                                const double F=((K/3+J)%5)*.062+.043;
+                                Rim(Navy,Top.Radius+.037,Top.Z,Top.Radius+.037+
+                                    F*(Base.Radius-Top.Radius),Top.Z+F*(Base.Z-Top.Z),U+V);
                             }
                             Rim(Navy,14.19,27.36,16.52,27.61,-Z);
                             Rim(Pearl,16.52,27.61,16.4,27.94,U+V);
@@ -201,6 +177,8 @@ namespace ShanghaiGalleries
                             if(K%2==0)
                                 VenueBrace(Pearl,Core+U*15.72+Z*27.85,Core+U*15.19+Z*30.,.085);
                         }
+                        if(K%3==0)
+                            VenueBrace(Navy,Core+U*10.55+Z*17.,Core+U*15.04+Z*22.09,.19);
                         // A stepped rooftop plant penthouse screens the base
                         // of the broadcast aerials, with a bevelled cap.
                         Rim(Navy,7.41,39.58,7.41,40.49,U+V);
@@ -220,9 +198,6 @@ namespace ShanghaiGalleries
                     else
                     {
                         // Flutes and a brass-edged head on the red lift shaft.
-                        Rim(Amber,8.43,38.48,8.91,38.79,U+V);
-                        Rim(Cherry,8.91,38.79,8.91,39.65,U+V);
-                        Rim(Amber,8.91,39.65,8.33,40.08,U+V);
                         if(K%2==1) VenueBrace(Cherry,Core+U*8.46+Z*.45,Core+U*8.46+Z*25.72,.109);
                         // Recessed vertical glazing between the red flutes
                         // faces the forecourt, away from the stand roof.
@@ -236,6 +211,38 @@ namespace ShanghaiGalleries
                         }
                     }
                 }
+            }
+        }
+        // A swept aluminium visor projects beyond the louvres. Its two
+        // ends recede beside the bridge shoulders. Sample both sides of each
+        // joint on the same track station to follow the main stand's grade.
+        constexpr int32 Panels=54;
+        auto Nose=[&](int32 I,double Run,double Level){
+            const double T=2.*I/Panels-1.;
+            const auto Point=Circuit.at(-201.5+6.5*I);
+            const double Overhang=.94+1.58*(1.-T*T);
+            return At(Point,-13.4+Run*Overhang,27.47+Level-Run*.246*Overhang);
+        };
+        for(int32 I=0;I<Panels;++I){
+            const FVector A=Nose(I,0.,0.),B=Nose(I+1,0.,0.);
+            const FVector Y=FVector::CrossProduct(Z,B-A).GetSafeNormal();
+            auto Fold=[&](FSurface& Mat,double T,double H,double U,double V,FVector N){
+                Mat.Quad(Nose(I,T,H),Nose(I+1,T,H),Nose(I+1,U,V),Nose(I,U,V),N);
+            };
+            Fold(Aluminium,0.,.055,.713,.126,Z);
+            Fold(Aluminium,.713,.126,.942,.091,Z);
+            Fold(Pearl,.942,.091,1.,.035,Z+Y);
+            Fold(Aluminium,1.,.035,1.019,-.058,Y);
+            Fold(Aluminium,1.019,-.058,1.,-.126,Y-Z);
+            Fold(Navy,1.,-.126,.96,-.145,-Z);
+            Fold(Cherry,.96,-.145,.906,-.173,-Z);
+            Fold(Aluminium,.906,-.173,0.,-.216,-Z);
+            const FVector Root=Nose(I,.035,-.242),Tip=Nose(I,.905,-.196);
+            const FVector Gap=(B-A).GetSafeNormal()*.047;
+            Navy.Quad(Root,Tip,Tip+Gap,Root+Gap,-Z);
+            if(I%2==0){
+                const FVector Foot=Nose(I,.015,-1.231);
+                VenueBrace(Aluminium,Foot,Tip,.069);
             }
         }
         // Vierendeel-like roof trusses at the bay boundaries, keeping clear
