@@ -107,6 +107,37 @@ void surfaceAndSkids() {
                 lead.speed,dry.speed,energy*.001,wet.wheels[0].capacity,dry.wheels[0].capacity);
 }
 
+void rotatedContactAndPitWall() {
+    Drive d;
+    RaceControl r;
+    launch(d,r);
+    d.place(4090.);
+    d.car.yaw+=1.5707963267948966;
+    // At right angles the combined projected half-extents are 3.725 m
+    // along either road axis, not 5.4 longitudinal and 2.05 lateral.
+    setPose(r.bots[0],4094.6,0.);
+    r.advance(d,Vehicle::dt,{});
+    check(r.contacts==0,"no phantom contact past sideways car");
+    setPose(r.bots[0],4090.,0.,3.);
+    d.car.speed=10.;
+    r.advance(d,Vehicle::dt,{});
+    check(r.contacts==1 && d.car.speed<8. && r.bots[0].car.lateralSpeed>2.,
+          "nose hits side after spin");
+
+    launch(d,r);
+    auto& b=r.bots[0];
+    setPose(b,40.,18.,7.30);
+    b.car.lateralSpeed=6.;
+    r.advance(d,Vehicle::dt,{});
+    // Pit divider at 8.65, combined radius 1.34. Without a barrier
+    // this step puts the car at 7.325 m with almost all lateral speed.
+    check(b.offset<=7.315 && b.offset>7.28 && std::abs(b.car.lateralSpeed)<.2,
+          "rival blocked by pit divider");
+    const auto road=d.track.project(b.car.x,b.car.y);
+    check(b.s==road.s && b.offset==road.offset && b.speed==b.car.speed,
+          "wall correction reflected in progress and chassis");
+}
+
 void impactAndReplay() {
     Drive d;
     RaceControl r;
@@ -136,6 +167,6 @@ void impactAndReplay() {
 }
 }
 int main() {
-    gridAndTyres();surfaceAndSkids();impactAndReplay();
-    std::puts("PASS: independent rivals, trajectory continuity, shared track, plank drag, wet grip, impact and 30/120 replay");
+    gridAndTyres();surfaceAndSkids();rotatedContactAndPitWall();impactAndReplay();
+    std::puts("PASS: independent rivals, trajectory continuity, shared track, plank drag, wet grip, OBB impact, pit wall and 30/120 replay");
 }

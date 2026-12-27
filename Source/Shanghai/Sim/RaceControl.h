@@ -275,7 +275,8 @@ private:
 
         // Race distance follows the integrated chassis pose, including
         // corner cutting, braking, understeer and time spent side by side.
-        const auto nextRoad=d.track.project(v.x,v.y);
+        auto nextRoad=d.track.project(v.x,v.y);
+        if(resolveWalls(d.track,v,nextRoad.offset))nextRoad=d.track.project(v.x,v.y);
         const double travel=gap(nextRoad.s,b.s);
         const double previous=b.distance;
         b.distance+=travel;
@@ -299,35 +300,56 @@ private:
         }
     }
 
-    // An overlap is resolved in the local road frame. The short axis
-    // determines side versus bumper contact. Opposing impulses and their
-    // yaw moments act on the same rigid bodies that the tyres accelerate.
-    // No position correction is allowed to cross a lap or timing gate.
-    static bool impact(Vehicle& left,Vehicle& right,double along,double across,double roadYaw) {
-        const double dx=5.4-std::abs(along),dy=2.05-std::abs(across);
-        if(dx<=0. || dy<=0.)return false;
-        const bool side=dy<dx;
-        const double sign=(side?across:along)>=0.?1.:-1.;
-        const double axis=roadYaw+(side?1.5707963267948966:0.);
-        const double arm=sign*.5*(side?along:-across);
-        const auto normal=[&](const Vehicle& v) {
-            return sign*(v.speed*std::cos(axis-v.yaw)+v.lateralSpeed*std::sin(axis-v.yaw));
+    // World-space box contact also handles spins and offset lines on a bend.
+    // A small hysteresis band counts a sustained rub as a single incident.
+    enum class Separation { Clear, Near, Touch };
+    static Separation impact(Vehicle& left,Vehicle& right) {
+        const double dx=right.x-left.x,dy=right.y-left.y;
+        constexpr double length=2.7,width=1.025,margin=.30;
+        if(dx*dx+dy*dy>6.3*6.3)return Separation::Clear;
+        struct Axis {double x,y;};
+        const Axis a{std::cos(left.yaw),std::sin(left.yaw)};
+        const Axis b{std::cos(right.yaw),std::sin(right.yaw)};
+        const auto extent=[](Axis f,Axis n) {
+            return length*std::abs(f.x*n.x+f.y*n.y)+width*std::abs(f.x*n.y-f.y*n.x);
         };
-        const double closing=normal(left)-normal(right)+arm*(left.yawRate+right.yawRate);
-        const double bias=(std::min)(.85,7.*(std::min)(dx,dy));
-        if(closing+bias<=0.)return true;
+        double depth=10.;
+        Axis normal{};
+        for(Axis axis:{a,Axis{-a.y,a.x},b,Axis{-b.y,b.x}}) {
+            const double distance=dx*axis.x+dy*axis.y;
+            const double overlap=extent(a,axis)+extent(b,axis)-std::abs(distance);
+            if(overlap< -margin)return Separation::Clear;
+            if(overlap<depth) {
+                depth=overlap;
+                normal=distance>=0.?axis:Axis{-axis.x,-axis.y};
+            }
+        }
+        if(depth<=0.)return Separation::Near;
+        // The centre of the common span along the contact tangent supplies
+        // distinct moment arms, even for a nose striking a sideways chassis.
+        const Axis tangent{-normal.y,normal.x};
+        const double spanA=extent(a,tangent),spanB=extent(b,tangent);
+        const double delta=dx*tangent.x+dy*tangent.y;
+        const double point=.5*((std::max)(-spanA,delta-spanB)+(std::min)(spanA,delta+spanB));
+        const double armA=-point,armB=delta-point;
+        const auto normalSpeed=[&](const Vehicle& v,Axis f,double arm) {
+            return v.speed*(f.x*normal.x+f.y*normal.y)+v.lateralSpeed*(f.x*normal.y-f.y*normal.x)+v.yawRate*arm;
+        };
+        const double closing=normalSpeed(left,a,armA)-normalSpeed(right,b,armB);
+        const double bias=(std::min)(.85,7.*depth);
+        if(closing+bias<=0.)return Separation::Touch;
         const double inverse=1./left.setup.mass+1./right.setup.mass+
-            arm*arm*(1./left.setup.yawInertia+1./right.setup.yawInertia);
+            armA*armA/left.setup.yawInertia+armB*armB/right.setup.yawInertia;
         const double impulse=(closing+bias+.06*(std::max)(0.,closing))/inverse;
-        const auto apply=[&](Vehicle& v,double direction) {
-            const double change=direction*sign*impulse/v.setup.mass;
-            v.speed=(std::max)(0.,v.speed+change*std::cos(axis-v.yaw));
-            v.lateralSpeed+=change*std::sin(axis-v.yaw);
-            v.yawRate-=arm*impulse/v.setup.yawInertia;
+        const auto apply=[&](Vehicle& v,Axis f,double arm,double force) {
+            const double change=force/v.setup.mass;
+            v.speed=(std::max)(0.,v.speed+change*(f.x*normal.x+f.y*normal.y));
+            v.lateralSpeed+=change*(f.x*normal.y-f.y*normal.x);
+            v.yawRate+=arm*force/v.setup.yawInertia;
         };
-        apply(left,-1.);
-        apply(right,1.);
-        return true;
+        apply(left,a,armA,-impulse);
+        apply(right,b,armB,impulse);
+        return Separation::Touch;
     }
 
     void resolveContacts(Drive& d) {
@@ -335,17 +357,15 @@ private:
             auto& b=bots[i];
             for(int j=0;j<i;++j) {
                 auto& a=bots[j];
-                const double ds=gap(b.s,a.s);
-                if(std::abs(ds)<5.4 && impact(a.car,b.car,ds,b.offset-a.offset,d.track.at(a.s+.5*ds).yaw)) {
+                if(impact(a.car,b.car)==Separation::Touch) {
                     a.speed=a.car.speed;
                     b.speed=b.car.speed;
                 }
             }
             if(d.lane() || d.run.servicing()){b.touchingPlayer=false;continue;}
-            const double ahead=gap(b.s,d.road.s);
-            if(std::abs(ahead)>5.8 || std::abs(b.offset-d.road.offset)>2.35)b.touchingPlayer=false;
-            if(std::abs(ahead)>=5.4 || !impact(d.car,b.car,ahead,b.offset-d.road.offset,
-                                                d.track.at(d.road.s+.5*ahead).yaw))continue;
+            const auto result=impact(d.car,b.car);
+            if(result==Separation::Clear)b.touchingPlayer=false;
+            if(result!=Separation::Touch)continue;
             if(!b.touchingPlayer){++contacts;b.touchingPlayer=true;}
             b.speed=b.car.speed;
         }
