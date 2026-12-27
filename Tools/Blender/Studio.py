@@ -22,7 +22,10 @@ SLOTS = {
 }
 
 
-def surface(label, rgb, layer, rough, metal, tyre):
+PANEL_UV = "Panel metres"
+
+
+def surface(label, rgb, layer, rough, metal, tyre, panel=False):
     mat = bpy.data.materials.new(label)
     mat.diffuse_color = (*rgb,1.)
     if mat.node_tree is None:
@@ -52,11 +55,16 @@ def surface(label, rgb, layer, rough, metal, tyre):
         t = nodes.new("ShaderNode"+kind)
         t.location = x,y
         return t
-    tex = node("TexCoord",-1120,0)
+    if panel:
+        tex = node("UVMap",-1120,0)
+        tex.uv_map = PANEL_UV
+        coordinates = tex.outputs["UV"]
+    else:
+        coordinates = node("TexCoord",-1120,0).outputs["Object"]
     noise = node("TexNoise",-730,210)
     noise.inputs['Scale'].default_value = 355 if tyre else 970
     noise.inputs['Detail'].default_value = 2.
-    link(tex.outputs["Object"],noise.inputs["Vector"])
+    link(coordinates,noise.inputs["Vector"])
     remap = node("MapRange",-440,215)
     amp = .165 if tyre else .055
     remap.inputs['To Min'].default_value = max(.1,rough-amp)
@@ -71,7 +79,7 @@ def surface(label, rgb, layer, rough, metal, tyre):
         mat["weave_pitch_mm"] = 2.7
         uv = node("VectorRotate",-930,-180)
         uv.inputs["Angle"].default_value = math.pi*.25
-        link(tex.outputs["Object"],uv.inputs["Vector"])
+        link(coordinates,uv.inputs["Vector"])
         weave = node("TexChecker",-700,-180)
         weave.inputs['Scale'].default_value = 1/.0027
         link(uv.outputs["Vector"],weave.inputs["Vector"])
@@ -82,10 +90,35 @@ def surface(label, rgb, layer, rough, metal, tyre):
     return mat
 
 
+def read_charts(name):
+    path = WORK / (name + ".paneluv")
+    if not path.is_file():
+        return {}  # v14 recordings contain only the inspection UV.
+    charts = {}
+    dtype = np.dtype([("first","<i4"),("uv","<f4",(4,2))])
+    with path.open("rb") as f:
+        if f.readline().decode().split() != ["ShanghaiPanel1",name]:
+            raise ValueError("Wrong panel map for " + name)
+        while line := f.readline():
+            part, slot, vertices, indices, count = line.decode().split()
+            key = (part,int(slot))
+            n,ni,k = int(vertices),int(indices),int(count)
+            if key in charts or not 0<k<=n//4:
+                raise ValueError("Invalid panel section " + line.decode())
+            data = np.frombuffer(f.read(k*dtype.itemsize),dtype)
+            first = data["first"]
+            if (len(data)!=k or first.min()<0 or first.max()>n-4
+                    or (np.diff(first)<4).any() or not np.isfinite(data["uv"]).all()):
+                raise ValueError("Invalid panel corners on " + name)
+            charts[key] = (n,ni,data)
+    return charts
+
+
 def assemble(name):
     coll = bpy.data.collections.new(name + " | game assembly")
     bpy.context.scene.collection.children.link(coll)
     finish = {}
+    charts = read_charts(name)
     total = 0
     with (WORK/(name+".mesh")).open("rb") as f:
         while line := f.readline():
@@ -95,9 +128,10 @@ def assemble(name):
             label = SLOTS[kind][i] if i<len(SLOTS[kind]) else "Mirror"
             r,g,b,layer,rough,metal,tyre,n,nix = map(float,attrib)
             n,nix = int(n),int(nix)
-            key = (label,r,g,b,layer,rough,metal,tyre)
+            chart = charts.pop((part,i), None)
+            key = (label,r,g,b,layer,rough,metal,tyre,chart is not None)
             if key not in finish:
-                finish[key] = surface(label,(r,g,b),layer,rough,metal,tyre)
+                finish[key] = surface(label,(r,g,b),layer,rough,metal,tyre,chart is not None)
             def read(dt,k):
                 return np.frombuffer(f.read(k*12),dt).reshape(k,3)
             pos = read("<f4",n)
@@ -105,6 +139,15 @@ def assemble(name):
             tris = read("<i4",nix//3)
             assert tris.max()<n and tris.min()>=0
             assert np.isfinite(pos).all() and np.isfinite(norm).all()
+            if chart is not None:
+                if chart[:2] != (n,nix):
+                    raise ValueError("Mismatched panel topology on " + part)
+                # Unmapped details share UE's fallback projection. Revert
+                # Blender's Y reflection for this calculation only.
+                metres = np.column_stack((pos[:,0]+.57*pos[:,2],-pos[:,1]+.71*pos[:,2]))
+                data = chart[2]
+                metres[data["first"][:,None]+np.arange(4)] = data["uv"]
+                corner_uv = np.ascontiguousarray(metres[tris.ravel()],dtype=np.float32)
             # Keep coincident hard edges split. Avoid Blender's importer
             # retriangulating the clipped ink differently from the game.
             vertices, idx, inverse = np.unique(np.column_stack((pos,norm)),axis=0,
@@ -122,10 +165,16 @@ def assemble(name):
             xy[:,0] = .5+xy[:,0]/6.
             xy[:,1] = .38+xy[:,1]/6.
             proj.data.foreach_set("uv",np.ascontiguousarray(xy).ravel())
+            if chart is not None:
+                panel = m.uv_layers.new(name=PANEL_UV)
+                panel.data.foreach_set("uv",corner_uv.ravel())
+                m["mapped_quads"] = len(data)
             m.materials.append(finish[key])
             obj = bpy.data.objects.new(m.name,m)
             coll.objects.link(obj)
             total += len(tris)
+    if charts:
+        raise ValueError("Panel data without matching vehicle sections")
     print(name,"triangles",total,flush=True)
 
 

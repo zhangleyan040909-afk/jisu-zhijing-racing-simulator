@@ -69,7 +69,13 @@
             {
                 constexpr int32 Sites[]={-1,-1,-1,0,0,0,22,19,15,23,-1,20};
                 PhotoSite=Sites[Index-10];
-                if(PhotoSite==-1)SetPhotoView(Index==20?20.:-8.,Index==20?79.:115.,Index==20?1.66:1.07);
+                if(Index==18){
+                    // Look across the first outer planting row from the open end.
+                    const FVector Eye(396.,-61.6,5.2),Focus(414.,-73.1,5.5);
+                    Camera->SetWorldLocationAndRotation(Eye*100.,(Focus-Eye).Rotation());
+                    Camera->SetFieldOfView(64.f);
+                }
+                else if(PhotoSite==-1)SetPhotoView(Index==20?20.:-8.,Index==20?79.:115.,Index==20?1.66:1.07);
                 else if(PhotoSite==0)SetPhotoView(166.,260.,.63);
                 else SetPhotoView(0.,120.,1.);
                 return;

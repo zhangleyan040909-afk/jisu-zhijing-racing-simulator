@@ -16,6 +16,7 @@ void ReturnSkin(double Side,FSurface& Outside,FSurface& Inside,int32 Reveal,
         const auto V=Points[K][(J+1)%Count]-Points[K][(J+Count-1)%Count];
         Normals[K][J]=FVector::CrossProduct(U,V).GetSafeNormal(1.e-20)*Side;
     }
+    const ShanghaiPanel::FChart Chart(Outside.Layout.Enabled,Rows,Count,Points);
     for(int32 K=0;K<Rows-1;++K)
     {
         auto& Skin=K<Reveal?Outside:Inside;
@@ -24,6 +25,7 @@ void ReturnSkin(double Side,FSurface& Outside,FSurface& Inside,int32 Reveal,
             const int32 Next=(J+1)%Count,A=Side>0.?J:Next,B=Side>0.?Next:J;
             const auto P=Points[K][A],Q=Points[K][B],R=Points[K+1][B],T=Points[K+1][A];
             Skin.Quad(P,Q,R,T,FVector::CrossProduct(T-P,Q-P));
+            Chart.Record(Skin,K,A,B);
             const int32 N=Skin.Normals.Num()-4;
             Skin.Normals[N]=Normals[K][A]; Skin.Normals[N+1]=Normals[K][B];
             Skin.Normals[N+2]=Normals[K+1][B]; Skin.Normals[N+3]=Normals[K+1][A];

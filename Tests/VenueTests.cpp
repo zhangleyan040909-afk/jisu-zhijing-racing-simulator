@@ -107,7 +107,7 @@ struct FSurface {
     int emittedQuads=0;
     std::vector<int> quadStarts;
     int swatches=0;
-    void Dress(FSurface& part,FVector waist,int style,FLinearColor tone) {
+    void Dress(FSurface& part,FVector waist,int style,FLinearColor tone,const FVector* =nullptr) {
         require(tone.a>.15f && tone.a<.96f && style>=0,"invalid spectator colour");
         const int base=Positions.Num();
         for(auto p:part.Positions) {
@@ -206,6 +206,7 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
 #include "TrackDetailChecks.inl"
 #include "TribuneChecks.inl"
 #include "ArchitectureChecks.inl"
+#include "ControlDeckChecks.inl"
 #include "StartLineChecks.inl"
 #include "LotusChecks.inl"
 }
@@ -215,6 +216,7 @@ int main(){
     CheckTrackDetail(circuit);
     CheckTribune(circuit);
     CheckPitArchitecture(circuit);
+    CheckControlDeck(circuit);
     CheckStartLine(circuit);
     CheckLotus(circuit);
     CheckMarshals();

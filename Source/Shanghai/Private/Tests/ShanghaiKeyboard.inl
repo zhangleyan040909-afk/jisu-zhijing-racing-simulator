@@ -4,7 +4,7 @@
 void AShanghaiCar::KeyboardReview(APlayerController* PC)
 {
     const int32 TickNumber=++ReviewFrame;
-    const int32 Frame=TickNumber>=276?TickNumber-96:TickNumber;
+    const int32 Frame=TickNumber>=300?TickNumber-120:TickNumber;
     auto Key=[PC](const FKey& Code,bool Down){
         PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),Code,
             Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,FPlatformTime::Cycles64()));
@@ -14,6 +14,15 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         FPlatformMisc::RequestExit(false);
     };
+    if(TickNumber>=276 && TickNumber<300){
+        const int32 Phase=(TickNumber-276)%4;
+        if(Phase==0 || Phase==2)Key(EKeys::K,Phase==0);
+        constexpr int32 Sites[]={25,26,27,28,29,0};
+        if(Phase==3 && (PhotoSite!=Sites[(TickNumber-276)/4] || InspectWheel!=INDEX_NONE || !bPhoto)){
+            Write(TEXT("FAIL pit and grandstand cameras"));
+        }
+        return;
+    }
     if(TickNumber>=252 && TickNumber<276){
         const int32 Phase=(TickNumber-252)%4;
         if(Phase==0 || Phase==2)Key(EKeys::J,Phase==0);
@@ -98,7 +107,7 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
         const bool Ok=FMath::Abs(TapTime-.1)<.005 && TapPeak>.45 && TapPeak<2. &&
             HoldPeak>12. && FMath::Abs(Deg)<.12 && Drive.keyHoldSeconds()==0. &&
             !bSettings && !bPhoto && PhotoSite==0 && Drive.keyResponse==0;
-        SteeringResult=FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5 f8_sites=5 f10_sites=13 j_sites=6"),
+        SteeringResult=FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5 f8_sites=5 f10_sites=13 j_sites=6 k_sites=6"),
             Ok?TEXT("PASS"):TEXT("FAIL"),TapTime*1000.,TapPeak,HoldPeak,Deg,Drive.keyResponse);
         if(!Ok)Write(SteeringResult);
         return;

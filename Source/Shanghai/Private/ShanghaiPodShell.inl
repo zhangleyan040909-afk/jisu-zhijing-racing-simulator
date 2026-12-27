@@ -35,12 +35,14 @@ void SculptPod(FSurface& Skin,const FPod& Pod,double Side,bool Simple)
         const auto V=Nodes[K][(I+Step)%Count]-Nodes[K][(I+Count-Step)%Count];
         Normals[K][I]=FVector::CrossProduct(U,V).GetSafeNormal(1.e-18)*Side;
     }
+    const ShanghaiPanel::FChart Chart(!Simple && Skin.Layout.Enabled,Last+1,Count,Nodes);
     for(int32 K=0;K<Last;K+=Step)for(int32 I=0;I<Count;I+=Step)
     {
         const int32 J=(I+Step)%Count;
         const int32 A=Side>0.?I:J,B=Side>0.?J:I;
         const auto P=Nodes[K][A],Q=Nodes[K][B],R=Nodes[K+Step][B],T=Nodes[K+Step][A];
         Skin.Quad(P,Q,R,T,FVector::CrossProduct(T-P,Q-P));
+        Chart.Record(Skin,K,A,B);
         const int32 N=Skin.Normals.Num()-4;
         Skin.Normals[N]=Normals[K][A]; Skin.Normals[N+1]=Normals[K][B];
         Skin.Normals[N+2]=Normals[K+Step][B]; Skin.Normals[N+3]=Normals[K+Step][A];

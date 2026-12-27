@@ -19,7 +19,7 @@ input{flex:1;min-width:80px;accent-color:#f05437;cursor:pointer}.ctrl{margin-top
 a{color:inherit}footer{border-top:1px solid #333;padding-top:14px;margin-top:25px}
 [hidden]{display:none!important}@media(max-width:960px){.stage{grid-template-columns:1fr;gap:12px}header{margin:0 0 12px}dt,dd{padding:4px 0}nav{gap:6px}button{padding:5px 9px}}
 </style>
-<main><header><span>急速之境　 /　上海国际赛车场</span><small>WIN64　14.0.0　 ·　1920 × 1080</small></header>
+<main><header><span>急速之境　 /　上海国际赛车场</span><small>WIN64　15.0.0　 ·　1920 × 1080</small></header>
 <div class="title"><h1 id="label"></h1><small id="index"></small></div>
 <div class="stage"><div><figure><img id="photo" alt=""></figure>
 <div class="ctrl"><button id="prev" aria-label="上一张">←</button><input id="seek" type="range" min="0" max="21" value="0" aria-label="实测画面"><button id="next" aria-label="下一张">→</button><a id="full" target="_blank" rel="noopener">查看原图</a></div></div>
@@ -31,7 +31,7 @@ a{color:inherit}footer{border-top:1px solid #333;padding-top:14px;margin-top:25p
 const data=`@@DATA@@`.trim().split(/\r?\n/).map(row=>row.split(','));
 const shots=[
  ['Blue','蓝车侧箱'],['Silver','银车侧箱'],['Red','红车侧箱'],['Gantry','主直道'],['Sun','低角度日光'],
- ['Cloud','湿路'],['Terrace','维修楼'],['Crowd','前排观众'],['Grove','水岸植被'],['Bank','二号弯'],['Detail','进气口'],['Grid','路面视角']
+ ['Cloud','湿路'],['Terrace','维修楼'],['Crowd','前排观众'],['Grove','二号弯外侧林带'],['Bank','二号弯'],['Detail','进气口'],['Grid','路面视角']
 ];
 const steps=['静载','加压 4 ms','加压 17 ms','加压 50 ms','加压 200 ms','卸载 4 ms','卸载 17 ms','卸载 50 ms','卸载 200 ms','高速稳态'];
 const $=id=>document.getElementById(id), all=data.map((row,k)=>[row[0],steps[k]]).concat(shots);

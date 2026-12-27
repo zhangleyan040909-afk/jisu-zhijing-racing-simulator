@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if(!$Archive){$Archive=Join-Path $root 'Builds\UE-Shipping\Windows'}
 $stage=(Resolve-Path -LiteralPath $Archive).Path
-$save=Join-Path $root ('.local\v140\flex-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$save=Join-Path $root ('.local\v150\flex-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $save | Out-Null
 $argsList=@('-ShanghaiCapture','-ShanghaiGallery','-ShanghaiFlexReview','-RenderOffscreen',
     '-Windowed','-ResX=1920','-ResY=1080','-muteaudio','-unattended','-nosplash','-NoScreenMessages',
@@ -31,7 +31,7 @@ foreach($i in 0..3){
     # radius). Each end of a continuous patch falls between two rows.
     if($row.name -ne $labels[$i] -or [int]$row.vertices -lt 4 -or
        [math]::Abs([double]$row.gap_mm) -gt .25 -or
-       [math]::Abs([double]$row.mesh_mm-[double]$row.target_mm) -gt 32.){
+       [math]::Abs([double]$row.mesh_mm-[double]$row.target_mm) -gt 8.){
         throw "Rendered contact mismatch $($row.name)"
     }
     if($i -in 1,2){

@@ -36,7 +36,7 @@ void CheckPortraits(){
         const FVector waist=up*((style%13==3 || style%11==5)?.327:0.);
         const FVector neck=waist+up*(.427+.017*(style%9))+side*(.029*(style%5-2))+front*(.035*(style%6));
         const FVector shoulder=neck-up*.064,head=neck+up*(.171+.009*(style%5))+front*(.024*(style%4));
-        const FVector half=side*(.183+.009*(style%6));
+        const FVector half=side*(.176+.010*(style%6));
         FSurface tee,skin,cap,jeans,trim,lens,hair,lips,white;
         FPortrait close{hair,lips,white};
         Person(tee,skin,cap,waist,shoulder,neck,head,half,front,style,true,&close,&lens);

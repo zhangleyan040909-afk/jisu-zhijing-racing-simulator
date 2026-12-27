@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>急速之境　/　上海主直道</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101215;color:#f3f2eb;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1350px;margin:auto;padding:24px 4vw}header,nav,footer,.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #363838;padding-bottom:15px}
+strong{font-size:17px}strong:before{display:inline-block;content:"";width:17px;height:14px;background:#ff5827;transform:skewX(-22deg);margin-right:11px}
+small,.num{font:12px "Consolas",monospace;color:#a6abae;letter-spacing:.05em}h1{font-size:clamp(24px,3vw,39px);letter-spacing:-.03em;margin:18px 0 10px}
+button,select,a{font-weight:500;line-height:1.6;font-family:inherit;font-size:14px;background:#1c2024;border:1px solid #40464c;color:#edeee9;padding:8px 13px;cursor:pointer;text-decoration:none;border-radius:3px}
+button:hover,a:hover,select:hover{border-color:#ff754a}button[aria-pressed=true]{color:#15191b;border-color:#f6f5ef;background:#f6f5ef;font-weight:600}button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ff6432}
+.flex{margin:8px 0 12px}i{width:1px;background:#414346;height:23px;margin:0 6px}.right{margin-left:auto}
+figure{margin:0;position:relative;aspect-ratio:16/9;background:#070809;overflow:hidden}
+video,img{width:100%;height:100%;object-fit:contain;display:block}#old{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+#cut{background:white;width:2px;position:absolute;top:0;bottom:0;left:50%;box-shadow:0 0 3px #111}
+.tag{position:absolute;top:3%;background:#101215df;padding:4px 9px;color:white;font:14px Consolas,monospace}
+#clip{max-height:69vh}input{display:block;flex:1;min-width:100px;accent-color:#fc5e2d}footer{justify-content:space-between;margin-top:14px;color:#a6abae;font-size:13px}
+[hidden]{display:none!important}p{color:#b7babc;margin:10px 0;font-size:13px}
+@media(max-width:730px){main{padding:14px}button,select,a{padding:7px 9px;font-size:13px}i{display:none}.right{margin:0}}
+</style>
+<main>
+<header><strong>急速之境　<small>15.0　/　WIN64</small></strong><nav><button id="film" aria-pressed="true">直道实录</button><button id="study" aria-pressed="false">同机位对照</button></nav></header>
+<section id="m">
+<h1>上海国际赛车场　<span class="num">−100 M　/　+100 M</span></h1>
+<div class="flex">
+<button data-s="Day" aria-pressed="true">日照</button><button data-s="Sun">低阳</button><button data-s="Wet">湿地</button><i></i>
+<button data-v="Cockpit" aria-pressed="true">车载</button><button data-v="Chase">跟车</button><button data-v="Trackside">场边</button>
+<a id="file" class="right" href="Day-Cockpit.mp4">打开原片 ↗</a></div>
+<video id="clip" autoplay muted loop playsinline controls src="Day-Cockpit.mp4"></video>
+<footer><span>RB20　·　约 180 km/h　·　同一条行驶路线，切换视角保留播放位置</span><small>1920 × 1080　/　30 FPS　/　4 s</small></footer>
+<p>游戏实机逐帧采集，已关闭声音和驾驶界面。视频播放帧率与游戏性能分开测量。</p>
+</section>
+<section id="s" hidden>
+<h1>同机位对照　<span class="num">14.0　/　15.0</span></h1>
+<div class="flex"><button id="prev" aria-label="上个机位">←</button><select id="view" aria-label="机位"></select><button id="next" aria-label="下个机位">→</button><button class="right" id="left">看旧版</button><button id="split">分屏</button><button id="right">看新版</button><a id="full" href="after/Blue.png">新版原图 ↗</a></div>
+<figure id="plate"><img id="fresh" alt="新版游戏截帧"><img id="old" alt="原版游戏截帧"><div id="cut"></div><b id="a" class="tag" style="left:2%">14.0</b><b id="b" class="tag" style="right:2%">15.0</b></figure>
+<div class="flex"><small>14.0</small><input id="range" aria-label="旧版占比" type="range" min="0" max="100" value="50"><small>15.0</small></div>
+<p>拖动分界线或下方滑杆。对照版沿用 14.0 场景、赛车和材质，增加了相同的取景工具。云层和人群动作会随运行时刻变化。</p>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id), pressed=(b,y)=>b.setAttribute("aria-pressed",String(y));
+const items={Blue:"RB20 座舱",Nose:"车鼻与前翼",Belt:"轮胎接地",Pair:"29 与 30 号车库",Garage:"29 号工位",Work:"30 号工位",Canopy:"主看台",Bridge:"计时线",Roof:"主檐",Portrait:"前排观众",Avenue:"场外林带",Bank:"二号弯",Surface:"低机位路面",Sunlight:"低阳",Mist:"湿地"};
+let sky="Day",angle="Cockpit",resume=true;
+const player=el("clip"),view=el("view");
+Object.entries(items).forEach(([value,label],i)=>view.add(new Option(String(i+1).padStart(2,"0")+"　"+label,value)));
+function setMode(study){pressed(el("film"),!study);pressed(el("study"),study);el("s").hidden=!study;el("m").hidden=study;
+ if(study){resume=!player.paused;player.pause();loadPair()}else if(resume)player.play().catch(()=>{});}
+el("film").onclick=()=>setMode(false);el("study").onclick=()=>setMode(true);
+document.querySelectorAll("[data-s],[data-v]").forEach(btn=>btn.onclick=()=>{
+ sky=btn.dataset.s||sky;angle=btn.dataset.v||angle;
+ document.querySelectorAll("[data-s],[data-v]").forEach(b=>pressed(b,b.dataset.s===sky||b.dataset.v===angle));
+ const t=player.currentTime,running=!player.paused;
+ player.autoplay=false;player.src=el("file").href=sky+"-"+angle+".mp4";
+ player.onloadedmetadata=()=>{player.currentTime=Math.min(t,player.duration-.015);if(running)player.play().catch(()=>{})};
+});
+function loadPair(){el("old").src="before/"+view.value+".png";el("fresh").src=el("full").href="after/"+view.value+".png"}
+view.onchange=loadPair;
+for(const [name,step] of [["prev",-1],["next",1]])el(name).onclick=()=>{view.selectedIndex=(view.selectedIndex+step+view.length)%view.length;loadPair()};
+function draw(val){let n=Math.max(0,Math.min(100,Math.round(val)));el("range").value=n;el("cut").style.left=n+"%";el("old").style.clipPath="inset(0 "+(100-n)+"% 0 0)";el("a").hidden=n<9;el("b").hidden=n>91;el("cut").hidden=n===0||n===100}
+for(const [button,n] of [["left",100],["split",50],["right",0]])el(button).onclick=()=>draw(n);
+el("range").oninput=e=>draw(e.target.value);
+const plate=el("plate");plate.style.touchAction="pan-y";
+function drag(e){let box=plate.getBoundingClientRect();draw((e.clientX-box.left)*100/box.width)}
+plate.onpointerdown=e=>{plate.setPointerCapture(e.pointerId);drag(e)};
+plate.onpointermove=e=>{if(plate.hasPointerCapture(e.pointerId))drag(e)};
+</script></html>

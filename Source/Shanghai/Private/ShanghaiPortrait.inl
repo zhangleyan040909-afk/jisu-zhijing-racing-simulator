@@ -11,7 +11,12 @@ struct FPortrait
     void Head(FSurface& Skin,FSurface& Cap,FSurface& Lens,FVector Jaw,
               FVector Side,FVector Look,int32 Style)
     {
-        const FVector Z=FVector::UpVector;
+        // A small head roll and pitch independent of the spectator's reach.
+        const double Incline=.075*FMath::Sin(Style*1.91)-.066;
+        const double Roll=.079*FMath::Cos(Style*1.378);
+        Look=(Look+FVector::UpVector*Incline).GetSafeNormal();
+        const FVector Z=(FVector::UpVector+Side*Roll-Look*(Look.Z)).GetSafeNormal();
+        Side=(Side-Z*Roll).GetSafeNormal();
         const double W=.944+.021*(Style%6);
         const double H=.95+.025*(Style%5);
         auto P=[&](double X,double Y,double Height){
@@ -38,8 +43,9 @@ struct FPortrait
             const auto& R=Face[J];
             const double JawLine=J<6?1.+(Style%4-1.5)*.012*(6.-J):1.;
             const double Nose=K<4?Ridge[K]*R.Bridge*(.945+.026*(Style%5)):0.;
-            const double Cheek=K>4 && K<10 && J>=9 && J<=11?.0012*FMath::Sin((K-4.)*.51):0.;
-            return P(FMath::Sin(A)*R.Width*JawLine,R.Shift+R.Depth*FMath::Cos(A)+Nose+Cheek,R.Height);
+            const double Cheek=K>4 && K<10 && J>=9 && J<=11?.0031*FMath::Sin((K-4.)*.51):0.;
+            const double Socket=K>2 && K<9 && (J==11 || J==12) ? .0021*FMath::Sin((K-2.)*.46):0.;
+            return P(FMath::Sin(A)*R.Width*JawLine,R.Shift+R.Depth*FMath::Cos(A)+Nose+Cheek-Socket,R.Height);
         };
         const int32 Start=Skin.Positions.Num();
         for(int32 I=0;I<36;++I)for(int32 J=0;J<17;++J){
@@ -91,15 +97,15 @@ struct FPortrait
             }
             auto Brow=[&](int32 K,double Height){
                 const double U=K*.125,X=.012+.044*U;
-                return Q(X,.101-X*X*8.5,.122+.004*FMath::Sin(U*UE_DOUBLE_PI)-.002*U+Height*(1.-.72*U*U));
+                return Q(X,.102-X*X*8.5,.122+.004*FMath::Sin(U*UE_DOUBLE_PI)-.002*U+Height*(1.-.72*U*U));
             };
             for(int32 K=0;K<8;++K)
-                Hair.Quad(Brow(K,0.),Brow(K+1,0.),Brow(K+1,-.0047),Brow(K,-.0047),Look);
+                Hair.Quad(Brow(K,0.),Brow(K+1,0.),Brow(K+1,-.0065),Brow(K,-.0065),Look);
             if(Style%4!=0){
                 // The lid and eyeball both follow the eye socket. Keep the
                 // iris inside the lid and add a small specular catchlight.
                 auto Eye=[&](double X,double Height,double Offset){
-                    return Q(X,.099-.0076*(X/.032)*(X/.032)+Offset,Height);
+                    return Q(X,.0976-.0076*(X/.032)*(X/.032)+Offset,Height);
                 };
                 auto Lid=[&](int32 I,double Height,double Depth){
                     const double U=I*.125,A=.061+.939*FMath::Sin(U*UE_DOUBLE_PI);
@@ -115,7 +121,7 @@ struct FPortrait
                 const double Centre=.0325+S*(Style%5-2)*.0006;
                 auto Iris=[&](int32 I,double Sign){
                     const double A=-1.48+I*.37;
-                    return Eye(Centre+.0049*FMath::Sin(A),.10744+Sign*.0038*FMath::Cos(A),.0006);
+                    return Eye(Centre+.0057*FMath::Sin(A),.10744+Sign*.0041*FMath::Cos(A),.0006);
                 };
                 for(int32 I=0;I<8;++I)Hair.Quad(Iris(I,1),Iris(I+1,1),Iris(I+1,-1),Iris(I,-1),Look);
                 const double Glint=Centre+S*.001;
@@ -146,7 +152,7 @@ struct FPortrait
             const double A=.97+I*(2.*UE_DOUBLE_PI-1.94)/13.;
             const double X=FMath::Sin(A),Y=FMath::Cos(A);
             const FVector N=(Side*X+Look*Y).GetSafeNormal();
-            const double End=.112-(Long?.246:.068)*FMath::Sin(I*UE_DOUBLE_PI/13.)+.006*FMath::Cos(I*4.);
+            const double End=.112-(Long?.206:.068)*FMath::Sin(I*UE_DOUBLE_PI/13.)+.011*FMath::Cos(I*4.);
             for(int32 K=0;K<3;++K){
                 const double Height=K==0?End:K==1?.129:.15;
                 const double Width=K==0 && !Long?.079:K==2?.084:.089;
@@ -164,18 +170,37 @@ struct FPortrait
             {P(.005,-.012,.222+Lift),.015,.024,2.8}};
         Shell(Bare?Hair:Cap,Side,Look,Crown,6,true,24);
         if(Bare){
-            // Swept fringe. Narrow overlapping locks vary the silhouette
-            // and pick up the key light even when the strand colour is dark.
+            // A scalloped temple follows the forehead down towards the ears.
+            // Stagger the roots on the side part to soften the straight band.
+            for(double Sign:{-1.,1.})for(int32 J=0;J<12;++J){
+                auto Lock=[&](double U,double T){
+                    const double A=.48+U*.125-.12*T+.08*FMath::Sin(2.*T+Sign);
+                    const double Length=.046+.027*FMath::Sin(.54*U)+.009*FMath::Cos(double(J+Style));
+                    const double Depth=1.-.027*T;
+                    return P(Sign*.094*FMath::Sin(A)*Depth,.111*FMath::Cos(A)*Depth-.005,.169-T*Length);
+                };
+                Hair.Quad(Lock(J,0.),Lock(J+1.1,0.),Lock(J+.69,1.),Lock(J+.26,.87),Side*Sign);
+            }
+        }
+        if(Bare){
+            // Low ridges flow from the off-centre part to a broken hairline.
+            // Each lock follows the crown instead of protruding straight out.
+            const double Sweep=Style%2?1.:-1.;
             for(int32 I=-8;I<8;++I){
                 auto Fringe=[&](int32 K,double T){
-                    const double A=(I+K*.74)*.137-(Style%2?.41:-.27)*T;
-                    const double Bulge=K==0?.006+.0015*FMath::Cos(I*3.):0.;
-                    const double Depth=.066+.031*T+Bulge+.012*FMath::Sin(T*UE_DOUBLE_PI);
-                    return P(Depth*FMath::Sin(A),(Depth+.017)*FMath::Cos(A)-.005,
-                        .212+Lift*.94-T*(.071+Lift*.90+.012*FMath::Sin(.54*I)+.003*FMath::Cos(I*4.)-.009*FMath::Abs(double(K))));
+                    const double L=I+.62*K;
+                    const double Wave=FMath::Sin(I*8.51+.79*Style);
+                    const double Wind=Sweep*(.47+.062*Wave)*FMath::Sin(T*1.94);
+                    const double A=L*.131+Wind+.033*FMath::Sin(7.*T+I);
+                    const double End=.136+.016*FMath::Cos(A*2.13)
+                        -.018*FMath::Sin(A*3.6+Sweep*1.1)+.007*Wave+.004*FMath::Abs(double(K));
+                    const double H=.224+Lift+T*(End-.224-Lift);
+                    const double U=(H-.15-Lift*.42)/(.077+Lift*.65);
+                    const double R=FMath::Sqrt(FMath::Max(.07,1.-U*U))*(1.051+.012*Wave-(K==0?0.:.018));
+                    return P(.096*R*FMath::Sin(A),.113*R*FMath::Cos(A)-.006,H);
                 };
-                for(int32 J=0;J<3;++J)for(int32 K=-1;K<1;++K)
-                    Hair.Quad(Fringe(K,J/3.),Fringe(K+1,J/3.),Fringe(K+1,(J+1)/3.),Fringe(K,(J+1)/3.),Look+Side*(I*.13));
+                for(int32 J=0;J<4;++J)for(int32 K=-1;K<1;++K)
+                    Hair.Quad(Fringe(K,J*.25),Fringe(K+1,J*.25),Fringe(K+1,(J+1)*.25),Fringe(K,(J+1)*.25),Look+Side*(I*.09));
             }
         }else{
             auto Bill=[&](int32 I,double T,double Down){

@@ -2,6 +2,20 @@
 
 [GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
 
+## 15.0 · 上海主直道 200 米和三款赛车
+
+[Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v15.0.0) · [实机与性能记录](Docs/v15.0.md) · [三车 Blender 影棚](Docs/CarStudio.md)
+
+- [x] 14.1　建立计时线前后各 100 米的驾驶输入回放、15 个对照机位和独立计时。摄影模式增加 K 键。
+- [x] 14.2　接入湿度、太阳方向与大气散射变化，独立处理驾驶视角的高光和暗部。
+- [x] 14.3 至 14.4　先完成 RB20 连续单体壳、Halo 底座、曲面展开及实心侧箱字标。
+- [x] 14.5　路面微法线、颜色、反光和雨滴共用局部水膜。胎面保持原顶点数，收紧接地长度测试门槛。
+- [x] 14.6 至 14.8　29 和 30 号车库、中央 15 跨、近排人物和二号弯树冠在 Windows 样板中审查。
+- [x] 14.9　把座舱曲面和涂装方法推广至 W15 和 SF-24。其他 16 跨和外围 38 处观众席增加轻量构件，树冠按区域分级。复查并修复袖口穿出、备胎轮盖缺失和部分人物超出几何预算。
+- [x] 15.0　从磁盘重新核验三份影棚，执行 68 个 C++ 测试、UE 自动化检查、Windows 打包、九次直道和三场六车三圈回放。
+
+**尚存差距**　机械尺寸以拟合为主。两间车库和主看台中央区域细节最高，外围建筑、对手车辆、远处观众和林带采用简化表示。下一轮应优先核对真实地点的匹配照片，改善人物皮肤、树冠边缘和车载视角帧时间。
+
 ## 14.0 · 主直道、车身与轮胎动态形变
 
 [Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v14.0.0) · [实机测量](Docs/v14.0.md) · [三车 Blender 影棚](Docs/CarStudio.md)

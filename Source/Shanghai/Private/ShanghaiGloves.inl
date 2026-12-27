@@ -167,7 +167,7 @@ void AShanghaiCar::PoseForearms()
         const FVector Axis=(Wrist-Shoulder).GetSafeNormal();
         const double D=FMath::Clamp((Wrist-Shoulder).Size(),Upper-Lower+.01,Upper+Lower-.01);
         const double Reach=(D*D+Upper*Upper-Lower*Lower)/ (2.*D);
-        const FVector Pole(0.,Side*.85,-1.);
+        const FVector Pole(0.,Side*shsim::cockpit::elbowPole(Side*Wrist.Y),-1.);
         const FVector Out=(Pole-Axis*FVector::DotProduct(Axis,Pole)).GetSafeNormal();
         const FVector Elbow=Shoulder+Axis*Reach+Out*FMath::Sqrt(FMath::Max(0.,Upper*Upper-Reach*Reach));
         Forearms[I]->SetRelativeLocationAndRotation(Wrist,(Elbow-Wrist).Rotation());

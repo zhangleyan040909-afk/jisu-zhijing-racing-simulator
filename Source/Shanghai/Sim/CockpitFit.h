@@ -4,6 +4,14 @@
 
 namespace shsim::cockpit {
 
+// Blend the elbow bend direction as the hand passes the wheel centre.
+// Tuck the elbow in on its own side, retaining reach at opposite lock.
+// Wrist offset in centimetres, positive towards the same-side rail.
+inline double elbowPole(double wristCM) {
+    const double t=std::clamp((wristCM+1.5)/14.5,0.,1.);
+    return .85-.40*t*t*(3.-2.*t);
+}
+
 // The shell is lofted in metres. Six samples on either side of the upper
 // arc turn back down into the survival cell, leaving the flank unchanged.
 struct Section { double y,z; };

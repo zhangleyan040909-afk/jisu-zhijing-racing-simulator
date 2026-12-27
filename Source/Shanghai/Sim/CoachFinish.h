@@ -9,8 +9,9 @@ enum class FinishKind { paint, carbon, alloy, ink };
 struct Lacquer {
     float coat, roughness;
     static Lacquer sample(int team, FinishKind kind, float water) {
-        constexpr Lacquer body[] = {{.346f,.346f},{.766f,.196f},{.675f,.227f}};
-        const Lacquer film = kind==FinishKind::carbon ? Lacquer{.428f,.265f} :
+        constexpr Lacquer body[] = {{.304f,.371f},{.766f,.196f},{.675f,.227f}};
+        const Lacquer resin=team==0?Lacquer{.382f,.286f}:Lacquer{.428f,.265f};
+        const Lacquer film = kind==FinishKind::carbon ? resin :
                              kind==FinishKind::alloy ? Lacquer{.06f,.287f} :
                              kind==FinishKind::ink ? Lacquer{.321f,.304f} :
                              body[std::clamp(team,0,2)];

@@ -13,6 +13,10 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Components/RectLightComponent.h"
+
+#include <vector>
+#include "ShanghaiPanelMap.h"
 
 namespace ShanghaiMesh
 {
@@ -25,8 +29,9 @@ namespace ShanghaiMesh
         TArray<FVector2D> LineUV,SealUV;
         TArray<FLinearColor> Swatches;
         TArray<int32> QuadStarts;
+        ShanghaiPanel::FLayout Layout;
 
-        void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone)
+        void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone,const FVector* Neck=nullptr)
         {
             const int32 Base=Positions.Num();
             const float Vary=.84f+.034f*float((Style*43)%10);
@@ -40,9 +45,27 @@ namespace ShanghaiMesh
                     +.08f*float(Part.Normals[I].Z);
                 // Occlusion in the lap and under the chin is cooler than the top lighting.
                 const float Shade=1.f-FMath::SmoothStep(-.35f,.56f,float(H)+.22f*float(Part.Normals[I].Z));
-                const float Lit=Fold*Vary;
-                Swatches.Emplace(Tone.R*Lit*(1.f-.15f*Shade),Tone.G*Lit*(1.f-.075f*Shade),
-                    Tone.B*Lit*(1.f+.035f*Shade),Tone.A);
+                float Lit=Fold*Vary;
+                float Warmth=0.f;
+                if(Neck){
+                    const FVector D=P*.01-*Neck;
+                    if(D.SizeSquared()<.066){
+                        const float Elevation=float(D.Z);
+                        const auto Band=[&](float Centre,float Span){
+                            return 1.f-FMath::SmoothStep(0.f,Span,FMath::Abs(Elevation-Centre));
+                        };
+                        // Wrap the socket and under-jaw cavity. Vary the red
+                        // channel across the cheek and ear, leaving hands alone.
+                        const float Brim=Style%5>=2?.22f:.08f;
+                        Lit*=.865f-.24f*Band(.106f,.025f)-.16f*Band(-.008f,.042f)
+                            -Brim*FMath::SmoothStep(.064f,.15f,Elevation);
+                        Warmth=.094f*Band(.074f,.047f);
+                    }
+                }
+                if(Tone.A>.70f && Tone.A<.74f)
+                    Lit*=.74f+.14f*float(Part.Normals[I].Z)+.095f*FMath::Sin(float(P.X*1.73+P.Y*1.61+P.Z*.54));
+                Swatches.Emplace(Tone.R*Lit*(1.f-.15f*Shade+.49f*Warmth),Tone.G*Lit*(1.f-.075f*Shade-Warmth),
+                    Tone.B*Lit*(1.f+.035f*Shade-Warmth),Tone.A);
                 SealUV.Emplace(Phase,Sway*FMath::Clamp(H*2.1,0.,2.64));
             }
             Positions.Append(Part.Positions);
@@ -149,6 +172,15 @@ namespace ShanghaiMesh
                 if(T.SizeSquared()<.0001) T=FVector::ForwardVector;
                 Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);
             }
+            // Reuse the material's UV0 + 512 * UV1 convention. Dividing
+            // the 32 cm block by 16 is exact in a half-precision channel.
+            if(Layout.Enabled && !bTyre && !bRotor)
+                Layout.Apply(Positions,Normals,[&](int32 I,const FVector2D& CM,const FVector& T,bool Flip){
+                    const FVector2D Block(FMath::RoundToDouble(CM.X/32.),FMath::RoundToDouble(CM.Y/32.));
+                    UV[I]=CM-Block*32.;
+                    UvBlocks[I]=Block*(1./16.);
+                    Basis[I]=FProcMeshTangent(T,Flip);
+                });
             TArray<FVector2D> FacadeUV,GlazingUV;
             // Project the long axis of a vertical face against its height.
             // Limit magnitudes for the half floats used by the mesh proxy.
@@ -380,6 +412,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass,&Site);
     FCanopyMesh Crown;
     const FPlantGround Soil(Grass,TrackLayers.Turf);
+    int32 HighCrowns=0;
     AddTrees(Circuit,Graphite,Foliage,LeafShade,LeafLight,Bark,[&](const FVector& Base,double H,double W,double Seed,double Range){
         Crown.Tree(Base,H,W,Seed,Range,Soil);
     },[&](const FVector& Base,double H,double W,double Phase,double Tone){
@@ -388,7 +421,17 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         Crown.Card(Base,Right*W,FVector::UpVector*H+Face*1.62,
             Face*.85+FVector::UpVector*.45,int32(Phase*9.7)%3,.78*FMath::Sin(Phase*.56),
             Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
-    },[&Site](double X,double Y,double Radius){return Site.reserved(X,Y,Radius);},&Soil);
+    },[&Site](double X,double Y,double Radius){return Site.reserved(X,Y,Radius);},&Soil,
+        [&](const FVector& Base,double H,double W,double Phase,double Station){
+            const bool Bank=Station>=408. && Station<735.;
+            if(!Bank && FMath::Cos(Phase*.643)<=.931)return false;
+            ++HighCrowns;
+            Crown.Specimen(Base,H,W,Phase,Soil,false,
+                [&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
+                    AvenueWood(Bark,A,B,Root,End,Twist,Facets);
+                });
+            return true;
+        });
     int32 Planted=0;
     Site.forTrees([&](double X,double Y,double R,int32 Seed){
         if((std::abs(X)<260. && Y>-80. && Y<210.) || std::abs(Circuit.project(X,Y).offset)<34.)return;
@@ -398,10 +441,13 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         const FVector Base(X,Y,OnPlaza?1.62:Soil.Height(X,Y)),Up=FVector::UpVector;
         const bool Detail=Y< -80. && Y> -378. && X>-250. && X<370.;
         if(Detail){
-            Crown.Avenue(Base,H,R,Phase,Soil,OnPlaza,
-                [&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
-                    AvenueWood(Bark,A,B,Root,End,Twist,Facets);
-                });
+            auto Stem=[&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
+                AvenueWood(Bark,A,B,Root,End,Twist,Facets);
+            };
+            if(X>12. && X<254. && Y> -292. && Y< -142.){
+                ++HighCrowns;
+                Crown.Specimen(Base,H,R,Phase,Soil,OnPlaza,Stem);
+            }else Crown.Avenue(Base,H,R,Phase,Soil,OnPlaza,Stem);
         } else {
             AvenueWood(Bark,Base-Up*.33,Base+Up*(H*.65),.14,.073,Phase,5);
             const bool Narrow=FMath::Cos(Phase*2.48)>.53;
@@ -413,6 +459,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         ++Planted;
     });
     UE_LOG(LogTemp,Display,TEXT("Anting avenue trees: %d"),Planted);
+    UE_LOG(LogTemp,Display,TEXT("Open canopies including T2 and promenade: %d"),HighCrowns);
     Crown.Upload(Pavement,32,Spray);
     Crown=FCanopyMesh{};
     // Road-local coordinates stay small in half precision. UV2 has lateral
