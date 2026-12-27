@@ -336,6 +336,7 @@ void AShanghaiCar::BeginPlay()
     ClayPaint = Clay;
     bReviewOpening=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiOpeningReview"));
     if (FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture"))) {
+        BuildStage();
         Screen=EDriveScreen::Select;
         bOpeningStage=false;
         Practice=0;
@@ -593,6 +594,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if (bCapture && GetWorld()->WorldType == EWorldType::Game)
     {
         CaptureDrive();
+        AnimateStage(DeltaSeconds,-1.f);
         return;
     }
     if(bReviewOpening) { OpeningReview(); return; }
