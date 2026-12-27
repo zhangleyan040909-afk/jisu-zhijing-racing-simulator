@@ -371,10 +371,11 @@ void AvenueWood(FSurface& Bark,FVector A,FVector B,double Root,double End,double
 
 struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
 struct FAllowPlanting { bool operator()(double,double,double)const{return false;} };
-template<class Emit=FNoBranches,class EmitCrown=FNoBranches,class Blocked=FAllowPlanting,class Ground=FNoPlantGround>
+struct FNoSpecimen { bool operator()(const FVector&,double,double,double,double) const {return false;} };
+template<class Emit=FNoBranches,class EmitCrown=FNoBranches,class Blocked=FAllowPlanting,class Ground=FNoPlantGround,class Detailed=FNoSpecimen>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
               FSurface& LeafShade, FSurface& LeafLight, FSurface& Bark, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{},
-              Blocked Exclude=Blocked{},const Ground* Soil=nullptr)
+              Blocked Exclude=Blocked{},const Ground* Soil=nullptr,Detailed Replace=Detailed{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -397,6 +398,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const double Radius=Size*((Narrow?.19:.31)+.047*FMath::Cos(P*1.71));
         if(Exclude(Base.X,Base.Y,std::max(4.3,Radius*2.1+.76)))return;
         ++Planted;
+        if(Replace(Base,Size,Radius,P,S))return;
         Decorate(Base,Size,Radius,P,D);
         // Recess the opaque leaf mass behind the individually cut branches.
         const double H=Size*(Narrow?.822:.784);

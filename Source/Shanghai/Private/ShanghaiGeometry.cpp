@@ -420,7 +420,15 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         Crown.Card(Base,Right*W,FVector::UpVector*H+Face*1.62,
             Face*.85+FVector::UpVector*.45,int32(Phase*9.7)%3,.78*FMath::Sin(Phase*.56),
             Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
-    },[&Site](double X,double Y,double Radius){return Site.reserved(X,Y,Radius);},&Soil);
+    },[&Site](double X,double Y,double Radius){return Site.reserved(X,Y,Radius);},&Soil,
+        [&](const FVector& Base,double H,double W,double Phase,double Station){
+            if(Station<408. || Station>610.)return false;
+            Crown.Specimen(Base,H,W,Phase,Soil,false,
+                [&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
+                    AvenueWood(Bark,A,B,Root,End,Twist,Facets);
+                });
+            return true;
+        });
     int32 Planted=0;
     Site.forTrees([&](double X,double Y,double R,int32 Seed){
         if((std::abs(X)<260. && Y>-80. && Y<210.) || std::abs(Circuit.project(X,Y).offset)<34.)return;
