@@ -1,5 +1,6 @@
 #include "Drive.h"
 #include "TyreConditioning.h"
+#include "TreadView.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -51,6 +52,33 @@ void hotLock() {
     std::printf("local blister peak %.5f, opposite %.5f\n",peak,w.blisterAt(3.14159));
 }
 
+void optical() {
+    using namespace shsim::treadview;
+    WheelState w;
+    w.wearPatch[0][63]=.64;w.wearPatch[0][0]=.24;
+    w.wearPatch[1][63]=.12;w.wearPatch[1][0]=.08;
+    w.wearPatch[2][0]=.28;
+    w.flatDepth[0]=.36;
+    w.blisterPatch[0][63]=.22;
+    const auto inner=scars(w,63,.5,-1.);
+    const auto centre=scars(w,63,.5,0.);
+    const auto outer=scars(w,63,.5,1.);
+    check(std::abs(inner.wear-.44)<1.e-12 && std::abs(centre.wear-.10)<1.e-12 &&
+          std::abs(outer.wear-.14)<1.e-12,"wrap and shoulder orientation");
+    check(std::abs(inner.blister-.11)<1.e-12 && outer.blister==0. &&
+          std::abs(inner.flat-.18)<1.e-12 && inner.lossCM()>outer.lossCM(),"pitted local loss");
+    check(Scar::channel(-.2)==0 && Scar::channel(.5)==128 && Scar::channel(1.5)==255,
+          "linear 8-bit channel bounds");
+    w.flatSpot=.36;
+    for(int j=0;j<=144;++j) {
+        const double phi=j*6.283185307179586/144.;
+        const auto sectorUV=sector(phi,w.sectors);
+        const auto mixed=scars(w,sectorUV.cell,sectorUV.blend,-.5);
+        const double expected=w.flatAt(phi+1.5707963267948966);
+        check(std::abs(expected-mixed.flat)<1.e-11,"optical and force sectors aligned");
+    }
+}
+
 void drum() {
     Drive d;
     d.reset();
@@ -83,4 +111,4 @@ void drum() {
           "pit service clears cured rubber and scars");
 }
 }
-int main() {thermal();hotLock();drum();std::puts("PASS hysteresis, thermal ageing, local blisters and conditioned tyres");}
+int main() {thermal();hotLock();optical();drum();std::puts("PASS hysteresis, thermal ageing, local blisters and conditioned tyres");}

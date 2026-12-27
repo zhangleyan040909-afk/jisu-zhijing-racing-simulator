@@ -3,6 +3,7 @@
 #include "Sim/TyreProfile.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 // Shared circumferential vertices (except at the UV seam) keep streaming
 // bounded to the shoulder and contact surface. All distances below are cm.
@@ -11,7 +12,9 @@ void FShanghaiCasing::Build(UProceduralMeshComponent* Mesh,UMaterialInterface* P
     const auto Profile=shsim::coachwork::TyreProfile::fitted(Id<2);
     const double Side=(Id%2)?1.:-1.;
     const double Centre=-100.*Side*Profile.dish;
-    LastAngle=-100.; LastDamage=LastCrush=-1.; Film=-1;
+    LastAngle=-100.; LastDamage=LastCrush=-1.;
+    Film=LastGrain=LastCure=LastDebris=-1;
+    LastPattern=-1.f;
     FRandomStream Random(75801+Id*181);
     constexpr int32 Steps=144, Shoulder=9, Half=3, Span=Half+Shoulder;
     for(int32 Kind=0;Kind<3;++Kind)
@@ -82,10 +85,26 @@ void FShanghaiCasing::Build(UProceduralMeshComponent* Mesh,UMaterialInterface* P
             }
         }
         const int32 Slot=4+Kind;
-        Mesh->CreateMeshSection_LinearColor(Slot,Layer.Position,Indices,Layer.Normal,UV,{},Tangents,false,false);
+        Layer.Scars.Reset();
+        if(Kind==0) Layer.Scars.Init(FColor(0,0,0,255),Layer.Rest.Num());
+        Mesh->CreateMeshSection(Slot,Layer.Position,Indices,Layer.Normal,UV,Layer.Scars,Tangents,false);
         Layer.bShown=Kind==0;
         Mesh->SetMeshSectionVisible(Slot,Layer.bShown);
-        if(Kind==0) Mesh->SetMaterial(Slot,Mesh->GetMaterial(0));
+        if(Kind==0)
+        {
+            // AlwaysCook /Game/Finishes. A source checkout without the
+            // authored shader can still run with the base sidewall paint.
+            auto* RubberMaterial=LoadObject<UMaterialInterface>(nullptr,
+                TEXT("/Game/Finishes/M_RaceTyre.M_RaceTyre"));
+            if(RubberMaterial)
+            {
+                auto* Tread=UMaterialInstanceDynamic::Create(RubberMaterial,Mesh);
+                Tread->SetScalarParameterValue(TEXT("WidthCM"),float(100.*Profile.halfTread));
+                Tread->SetScalarParameterValue(TEXT("TreadSeed"),float(Id+1)*.261f);
+                Mesh->SetMaterial(Slot,Tread);
+            }
+            else Mesh->SetMaterial(Slot,Mesh->GetMaterial(0));
+        }
         else
         {
             auto* Surface=UMaterialInstanceDynamic::Create(Paint,Mesh);
@@ -103,13 +122,37 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
     if(Layers[0].Rest.IsEmpty())return 0.;
     const double Travel=FMath::GridSnap(crush(Tyre.load,Tyre.pressure,Id<2),.025);
     const double Rotation=Tyre.rollingAngle;
-    const double Damage=Tyre.flatSpot+Tyre.wear+Tyre.graining+Tyre.pickup+Tyre.gravelCover+Tyre.grassCover;
+    const double Damage=Tyre.flatSpot+Tyre.wear+Tyre.graining+Tyre.pickup+Tyre.gravelCover+Tyre.grassCover
+                       +Tyre.blisterBand[0]+Tyre.blisterBand[1]+Tyre.blisterBand[2];
+    auto* Sidewall=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
+    auto* Crown=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(4));
     const int32 FilmStep=FMath::RoundToInt(Tyre.waterFilm*50.);
     if(FilmStep!=Film)
     {
         Film=FilmStep;
-        if(auto* Skin=Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0)))
-            Skin->SetScalarParameterValue(TEXT("RainAmount"),.02f*Film);
+        if(Sidewall)Sidewall->SetScalarParameterValue(TEXT("RainAmount"),.02f*Film);
+        if(Crown && Crown!=Sidewall)Crown->SetScalarParameterValue(TEXT("RainAmount"),.02f*Film);
+    }
+    if(Crown && Crown!=Sidewall)
+    {
+        // The compound selector still owns the shared sidewall layer.
+        // Forward wet tread grooves independently of wheel rotation.
+        const float Pattern=Sidewall?Sidewall->K2_GetScalarParameterValue(TEXT("Layer")):3.f;
+        if(Pattern!=LastPattern)
+        {
+            LastPattern=Pattern;
+            Crown->SetScalarParameterValue(TEXT("Layer"),Pattern);
+        }
+        auto Parameter=[Crown](const TCHAR* Key,double Value,int32& Cache)
+        {
+            const int32 Code=FMath::RoundToInt(Value*255.);
+            if(Code==Cache)return;
+            Cache=Code;
+            Crown->SetScalarParameterValue(FName(Key),float(Code)/255.f);
+        };
+        Parameter(TEXT("Grain"),Tyre.graining,LastGrain);
+        Parameter(TEXT("Cured"),Tyre.heatAge,LastCure);
+        Parameter(TEXT("Debris"),Tyre.pickup,LastDebris);
     }
     if(FMath::Abs(LastAngle-Rotation)<.004 && Travel==LastCrush &&
        FMath::Abs(Damage-LastDamage)<.0001)return Travel;
@@ -118,7 +161,8 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
     // already follow the car's local road support plane.
     const FVector Down(FMath::Sin(Rotation),0.,-FMath::Cos(Rotation));
     const double Side=(Id%2)?1.:-1.;
-    const double Rubber=FMath::Min(1.,Tyre.pickup+.8*Tyre.graining+.44*Tyre.wear+Tyre.flatSpot);
+    const double Rubber=FMath::Min(1.,Tyre.pickup+.8*Tyre.graining+.44*Tyre.wear+Tyre.flatSpot
+                                       +Tyre.blisterBand[0]+Tyre.blisterBand[1]+Tyre.blisterBand[2]);
     const double Gravel=FMath::Min(1.,Tyre.gravelCover+.6*Tyre.grassCover+.76*Tyre.pickup);
     for(int32 Kind=0;Kind<3;++Kind)
     {
@@ -139,18 +183,17 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
             if(V.Flex>0.)
             {
                 const double Scale=FMath::Abs(V.Band);
-                auto Sample=[&V](const shsim::TreadHistory::Ring& Ring) {
-                    return FMath::Lerp(Ring[V.Cell],Ring[(V.Cell+1)%shsim::TreadHistory::sectors],V.CellAlpha);
-                };
-                const double Wear=FMath::Lerp(Sample(Tyre.wearPatch[1]),
-                    Sample(Tyre.wearPatch[V.Band<0.?0:2]),Scale);
-                const double Flat=.26*Sample(Tyre.flatDepth);
-                const double Loss=V.Flex*(.16*Wear+Flat);
+                const auto ScarData=scars(Tyre,V.Cell,V.CellAlpha,V.Band);
+                const double Loss=V.Flex*ScarData.lossCM();
+                if(Kind==0)
+                    Layer.Scars[I]=FColor(Scar::channel(ScarData.wear*V.Flex),
+                        Scar::channel(ScarData.flat*V.Flex),
+                        Scar::channel(FMath::Sqrt(ScarData.blister)*V.Flex),255);
                 // Keep all five vertices of each chip together.
                 if(Kind!=0 && I%5==0)
                 {
-                    const double Visibility=Kind==1?FMath::Min(1.,.34*Wear+.64*Tyre.pickup+
-                        Tyre.graining*(.5+.5*Scale)+Flat*3.):Gravel;
+                    const double Visibility=Kind==1?FMath::Min(1.,.34*ScarData.wear+.64*Tyre.pickup+
+                        Tyre.graining*(.5+.5*Scale)+.78*ScarData.flat+.56*ScarData.blister):Gravel;
                     Sink=Visibility<V.Seed?.65:0.;
                 }
                 P-=FVector(P.X,0.,P.Z)*((Loss+Sink)/36.);
@@ -169,7 +212,7 @@ double FShanghaiCasing::Update(UProceduralMeshComponent* Mesh,int32 Id,const shs
             Layer.Normal[I]=N;
         }
         Mesh->UpdateMeshSection(Slot,Layer.Position,Layer.Normal,
-            TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>());
+            TArray<FVector2D>(),Layer.Scars,TArray<FProcMeshTangent>());
     }
     return Travel;
 }

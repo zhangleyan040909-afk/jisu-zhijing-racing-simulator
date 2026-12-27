@@ -37,11 +37,13 @@ struct FShanghaiCasing
     struct FLayer {
         TArray<FPoint> Rest;
         TArray<FVector> Position,Normal;
+        TArray<FColor> Scars; // raw linear RGB masks, no display gamma
         bool bShown=false;
     };
     FLayer Layers[3];
     double LastAngle=-100.,LastCrush=-1.,LastDamage=-1.;
-    int32 Film=-1;
+    int32 Film=-1,LastGrain=-1,LastCure=-1,LastDebris=-1;
+    float LastPattern=-1.f;
     void Build(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,int32 Id);
     double Update(UProceduralMeshComponent* Mesh,int32 Id,const shsim::WheelState& Tyre);
 };
