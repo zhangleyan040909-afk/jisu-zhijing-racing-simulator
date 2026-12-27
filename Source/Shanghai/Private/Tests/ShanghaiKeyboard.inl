@@ -38,7 +38,7 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     if(Frame==96 || Frame==99) Key(EKeys::F2,Frame==96);
     if(Frame==103 || Frame==105) Key(EKeys::Left,Frame==103);
     if(Frame==111 || Frame==113) Key(EKeys::Enter,Frame==111);
-    if(Frame==119 || Frame==121 || Frame==140 || Frame==142) Key(EKeys::F3,Frame==119 || Frame==140);
+    if(Frame==119 || Frame==121 || Frame==161 || Frame==163) Key(EKeys::F3,Frame==119 || Frame==161);
     if(Frame==122 || Frame==124 || Frame==130 || Frame==132) Key(EKeys::F5,Frame==122 || Frame==130);
     if(Frame==126 && (InspectWheel!=0 || Wheels[0]->IsVisible())) { Write(TEXT("FAIL front inspection")); return; }
     if(Frame==127 || Frame==129) Key(EKeys::F9,Frame==127);
@@ -46,7 +46,15 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     if(Frame==134 && !bPhoto) { Write(TEXT("FAIL photo mode")); return; }
     if(Frame==135 || Frame==137) Key(EKeys::F4,Frame==135);
     if(Frame==139 && (PhotoSite!=1 || InspectWheel!=INDEX_NONE || !Wheels[2]->IsVisible())) { Write(TEXT("FAIL venue camera")); return; }
-    if(Frame==152) {
+    if(Frame>=140 && Frame<160) {
+        const int32 Phase=(Frame-140)%4;
+        if(Phase==0 || Phase==2)Key(EKeys::F6,Phase==0);
+        constexpr int32 Sites[]={-1,4,5,6,0};
+        if(Phase==3 && (PhotoSite!=Sites[(Frame-140)/4] || InspectWheel!=INDEX_NONE)){
+            Write(TEXT("FAIL detail camera")); return;
+        }
+    }
+    if(Frame==173) {
         const bool Ok=FMath::Abs(TapTime-.1)<.005 && TapPeak>.45 && TapPeak<2. &&
             HoldPeak>12. && FMath::Abs(Deg)<.12 && Drive.keyHoldSeconds()==0. &&
             !bSettings && !bPhoto && PhotoSite==0 && Drive.keyResponse==0;

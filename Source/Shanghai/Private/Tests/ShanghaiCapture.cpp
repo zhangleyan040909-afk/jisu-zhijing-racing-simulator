@@ -127,7 +127,9 @@ void AShanghaiCar::CaptureDrive()
             {116.,-2.,0.,TEXT("WetPaving"),false},
             {4624.,-4.,0.,TEXT("BrakingLine"),false},
             {390.,-5.,0.,TEXT("Turf"),false},
-            {5428.,0.,0.,TEXT("Tail"),false}
+            {5428.,0.,0.,TEXT("Tail"),false},
+            {4310.,0.,0.,TEXT("LotusRow"),false},
+            {4540.,0.,0.,TEXT("LotusAerial"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -189,6 +191,12 @@ void AShanghaiCar::CaptureDrive()
                 else if(I>=44 && I<=49) {
                     PhotoSite=I<=46?-1:I-43;
                     SetPhotoView(0.,120.,1.);
+                }
+                else if(I==55 || I==56) {
+                    const FVector Eye=I==55?FVector(-1760.,223.,400.):FVector(-3600.,600.,2700.);
+                    const FVector Aim=I==55?FVector(1830.,-2210.,1210.):FVector(800.,-2500.,1800.);
+                    Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
+                    Camera->SetFieldOfView(I==55?72.f:77.f);
                 }
                 else if(I>=50) {
                     Raceway->SetWeather(I==51?.87:0.);
