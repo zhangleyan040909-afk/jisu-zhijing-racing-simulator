@@ -132,7 +132,10 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             result.forces.bump[i]+=paving::ripple(p.s,p.offset);
         }
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
-        body[i] = result.wheelZ[i] - car.wheels[i].compression;
+        // The rendered wheel is at the current sample. Suspension travel
+        // belongs to the previous one and may be at a mechanical stop.
+        // Reconstruct from the common body plane to avoid one-tick kerb pops.
+        body[i] = bed[i] - car.body.travel(x,y);
     }
     // Wheel centres stay on the road while the cockpit and floor follow
     // sprung height. These visual angles never feed back into road gravity.
