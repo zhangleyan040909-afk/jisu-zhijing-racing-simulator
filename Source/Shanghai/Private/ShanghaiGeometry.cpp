@@ -291,11 +291,6 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         const auto Edge = Circuit.at(shsim::Session::boxS+Sign*4.);
         Teal.Box(At(Edge,14,.023),{.11,1.75,.01},Edge.yaw);
     }
-    const auto Control = Circuit.at(0);
-    for (double Right : {-11.,20.})
-        Graphite.Box(At(Control,Right,3.6),{.34,.34,3.6},Control.yaw);
-    Graphite.Box(At(Control,4.5,7.4),{.54,16,.62},Control.yaw);
-    Teal.Box(At(Control,4.5,6.8),{.56,16,.065},Control.yaw);
     FSurface Foliage, LeafShade, LeafLight, Bark;
     const int32 GrassBefore=Grass.Positions.Num();
     // The Blender file is baked to flat, indexed material batches. Keep

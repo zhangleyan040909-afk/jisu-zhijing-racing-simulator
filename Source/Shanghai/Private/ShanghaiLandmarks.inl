@@ -3,6 +3,7 @@
 #include "ShanghaiPaddock.inl"
 #include "ShanghaiTribune.inl"
 #include "ShanghaiPitShell.inl"
+#include "ShanghaiPitWall.inl"
 #include "ShanghaiPeriphery.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
@@ -199,8 +200,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             Skin.Box(At(P,D,H)+X*Along,{L,W,T},P.yaw);
         };
-        Booth(Graphite,0.,8.65,2.74,5.12,.78,.095);
-        Booth(I%3==1 ? Teal : Red,0.,8.65,2.9,5.08,.76,.078);
+        ShanghaiPitWall::Hood(P,I,Graphite,White,I%3==1 ? Teal : Red,Glass);
         Booth(Graphite,0.,8.65,1.18,4.82,.31,.164);
         for(double Side:{-1.,1.}) Booth(White,Side*4.62,8.65,1.85,.066,.10,.83);
         for(int32 K=-3;K<=3;++K)
@@ -233,16 +233,6 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                 Graphite.Quad(Front-X*.61,Front+X*.61,Stem+X*.61,Stem-X*.61,FVector::UpVector);
             }
         }
-    }
-
-    // TrackDetail::Grid paints the slots using the venue colour batches.
-    const auto Line = Circuit.at(0.);
-    const FVector Front(-FMath::Cos(Line.yaw),-FMath::Sin(Line.yaw),0);
-    for (int32 Lamp=-2; Lamp<=2; ++Lamp)
-    {
-        Graphite.Box(At(Line,Lamp*.95,6.06),{.32,.41,.73},Line.yaw);
-        for (double Height : {5.73,6.37})
-            Red.Box(At(Line,Lamp*.95,Height)+Front*.34,{.045,.21,.215},Line.yaw);
     }
 
     for(const auto& Plot:ShanghaiPeriphery::Plan(Circuit))
