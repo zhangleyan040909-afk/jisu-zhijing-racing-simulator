@@ -396,10 +396,13 @@ int main(){
     // Budget the extra twelve-sided shoulders, jaw, head, cuffs and thumbs.
     // Additional 51 front-row heads and hands. SurveyTests budgets the
     // separately loaded Blender site without charging it to the static stands.
-    constexpr int portraitVertices=231000+58000,portraitTriangles=342000+91000;
+    // 10.0 adds folded clothing, welded palms and layered faces to the
+    // nearest 51 spectators only. Measured delta +113622 V / +158274 T.
+    constexpr int portraitVertices=231000+58000+116000,portraitTriangles=342000+91000+160000;
     constexpr int detailedFans=216000;
     // Recessed workshops, spatial trusses, lantern collars and tower crowns.
-    constexpr int architecture=80000;
+    // Six instanced Blender profiles add 156572 vertices and 78286 faces.
+    constexpr int architecture=80000+162000;
     constexpr int branches=63600,secondaryStands=52000;
     constexpr int seatPans=31*7*19*4;
     constexpr int netting=6842*4, nearCrowd=25000, accessAndWorkshop=76000, service=86000+16000, banking=53000;

@@ -86,7 +86,7 @@ int main() {
         minSlope=(std::min)(minSlope,p.grade);
         maxSlope=(std::max)(maxSlope,p.grade);
     }
-    check(std::abs(maxZ-minZ-7.4)<1.e-8 && maxZ==surfaceAt(790).z && minZ==surfaceAt(4280).z,"elevation anchors");
+    check(std::abs(maxZ-minZ-7.4)<1.e-8 && maxZ==surfaceAt(750).z && minZ==surfaceAt(4280).z,"elevation anchors");
     check(std::abs(minSlope+.08)<1.e-9 && std::abs(maxSlope-.03)<1.e-9,"peak gradients");
     check(surfaceAt(550).bank<0 && surfaceAt(902).bank>0 && surfaceAt(3438).bank<0,"bank direction");
     const auto apex = surfaceAt(560);

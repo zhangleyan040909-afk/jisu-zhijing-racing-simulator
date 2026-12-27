@@ -1,4 +1,5 @@
 #include "ShanghaiTrackDetail.inl"
+#include "../Sim/AntingGround.inl"
 
 // Included inside ShanghaiMesh. Parameters and all local vertices are in metres.
 struct FTrackLayers
@@ -38,8 +39,9 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
         {
             const double X=(Col-48)*24., Y=(Row-38)*24.;
             const double Range=FMath::Abs(Circuit.project(X,Y).offset);
-            const double Hill=.76+1.45*FMath::Sin(X*.023+Y*.016)+
-                .65*FMath::Cos(Y*.054-X*.026)+.37*FMath::Cos(Y*.042+X*.039);
+            // Filtered Copernicus relative heights, sampled on the same grid
+            // as the Blender field. The racing ribbon has its own datum.
+            const double Hill=.01*AntingRelief[Row][Col];
             const double Edge=FMath::Min(FMath::Min(Col,96-Col),FMath::Min(Row,96-Row));
             const double Gain=FMath::SmoothStep(0.,6.,Edge)*FMath::SmoothStep(54.,86.,Range);
             Current[Col]=FVector(X,Y,-7.18+Gain*(7.18+Hill));
@@ -56,8 +58,12 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                         const auto& Pt=Field[R%2][C];
                         Index=Mat.Positions.Num();
                         Mat.Positions.Add(Pt*100.);
-                        const double Pitch=-.032*FMath::Cos(Pt.X*.023+Pt.Y*.016);
-                        Mat.Normals.Add(FVector(Pitch,Pitch*.67,1.).GetSafeNormal());
+                        const int32 J=R;
+                        const int32 Left=C>0?C-1:0,Right=C<96?C+1:96;
+                        const int32 Back=J>0?J-1:0,Front=J<96?J+1:96;
+                        const double Dx=(AntingRelief[J][Left]-AntingRelief[J][Right])/(2400.*(Right-Left));
+                        const double Dy=(AntingRelief[Back][C]-AntingRelief[Front][C])/(2400.*(Front-Back));
+                        Mat.Normals.Add(FVector(Dx,Dy,1.).GetSafeNormal());
                     }
                     return Index;
                 };

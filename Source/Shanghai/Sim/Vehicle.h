@@ -83,6 +83,8 @@ struct GroundForces {
     double uphill = 0., riseRight = 0., resistance = 0.;
     std::array<double,4> bump{};    // local kerb relief above the road bed, m
     double wetness = 0.;
+    std::array<double,4> filmCorrection{};
+    double film(int i) const {return std::clamp(wetness+filmCorrection[i],0.,1.);}
     double normalAccel = 0.; // upward road-bed acceleration, m/s^2
     std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
@@ -313,7 +315,7 @@ struct Vehicle {
         const double recoveryLimit = (std::min)(cfg.motorPower, (1.-ersCharge)*cfg.battery/(chargeEfficiency*dt));
         double motorWatts = 0.;
         const double water = std::clamp(ground.wetness, 0., 1.);
-        const double wetGrip = TyreSpec::get(compound).waterScale(water,speed);
+        const auto& treadSpec=TyreSpec::get(compound);
 
         drsOpen = input.drs && !input.limiter && brake < .001 && water <= .10;
         const double aeroMoment=groundEffect(ground);
@@ -356,6 +358,9 @@ struct Vehicle {
             if (speed==0. && lateralSpeed==0. && yawRate==0. && throttle==0.)
                 wheel.angularSpeed=0.;
             const double loadFactor = wheel.loadSensitivity();
+            // Only this footprint's water enters compound loss and cooling.
+            const double localWater=ground.film(i);
+            const double wetGrip=treadSpec.waterScale(localWater,std::abs(forward));
             const double mu = cfg.peakMu * grip * wheel.tyreGrip(compound) * wetGrip;
             wheel.roadGrip=(std::max)(.01,ground.friction[i]);
             const double budget = mu * wheel.roadGrip * loadFactor * wheel.load;
@@ -378,7 +383,7 @@ struct Vehicle {
                     frictionWatts -= recovered;
                 }
             }
-            wheel.heat(frictionWatts, wheel.scrubWatts, speed, water, compound, dt);
+            wheel.heat(frictionWatts, wheel.scrubWatts, speed, localWater, compound, dt);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.

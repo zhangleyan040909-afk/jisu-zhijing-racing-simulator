@@ -116,8 +116,8 @@ inline double pavementGrip(double s,double offset,double width,double water,
 // Camber, kerb relief and tread oscillations do not contribute here.
 inline double verticalCurvature(double s) {
     constexpr double span=8.;
-    const auto before=profile::interpolate(profile::station(s-span),profile::elevation).slope;
-    const auto after=profile::interpolate(profile::station(s+span),profile::elevation).slope;
+    const auto before=profile::centreline(s-span).slope;
+    const auto after=profile::centreline(s+span).slope;
     return (after-before)/(2.*span);
 }
 
@@ -165,10 +165,17 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
             result.loose+=blend(a.loose,b.loose,c.loose);
         }
         // Keep the absolute kerb signal separate from signed settlement.
-        result.forces.friction[i]=pavementGrip(p.s,p.offset,tyre.halfWidth,result.forces.wetness,
-                                                length,half,angle,result.forces.friction[i]);
-        if(std::abs(p.offset)<tyre.halfWidth)
-            result.forces.bump[i]+=paving::ripple(p.s,p.offset);
+        paving::Drainage field{};
+        if(std::abs(p.offset)<tyre.halfWidth){
+            const double bump=paving::ripple(p.s,p.offset);
+            result.forces.bump[i]+=bump;
+            const auto layer=paving::sample(p.s,p.offset,tyre.halfWidth,result.forces.wetness);
+            field=paving::drainage(p.offset,tyre,layer,bump);
+            result.forces.filmCorrection[i]=field.wet(result.forces.wetness)-result.forces.wetness;
+        }
+        const double film=result.forces.film(i);
+        result.forces.friction[i]=pavementGrip(p.s,p.offset,tyre.halfWidth,film,
+                     length,half,angle,result.forces.friction[i])*(1.-(.038+.018*film)*field.debris);
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
         // The rendered wheel is at the current sample. Suspension travel
         // belongs to the previous one and may be at a mechanical stop.

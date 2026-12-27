@@ -2,15 +2,17 @@
 
 《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
 
-**UE v9.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v9.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+**UE v10.0.0** 本机独立版双击 [StartRace.cmd](StartRace.cmd)。换电脑直接从 [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v10.0.0) 下载安装程序或 ZIP，无须安装 UE。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+
+**[10.0 上赛起伏 · 实机与验收](Docs/v10.0.md)**　[全圈高程与四轮接地](Docs/Profile100.html) · [9.0 与 10.0 滑动对照](Docs/Compare100.html) · [卫星叠图](Docs/Site90.html) · [集成审查 #20](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/20)
+
+![主直道与维修楼](Docs/Images/V100-PitRooftop.png)
+
+车库或驾驶中按 **F3 → F10**。第 1 至 8 次依次为安亭全景、入口广场、水岸、训练场、连廊、看台外侧、前排观众和沥青。第 9 至 12 次近看主看台天窗、维修楼露台、二号弯坡顶和一至三号弯。第 13 次回到赛车。F9 保存，F3 或 Esc 退出。HTML 对照页可在项目本地打开。
+
+场区平面参考 [Planet Labs 2018 年 4 月 7 日的 SkySat 影像](https://commons.wikimedia.org/wiki/File:Shanghai_International_Circuit,_April_7,_2018_SkySat.jpg)。标注、配准和重建数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 分享，详见 [来源与变更](Content/Survey/Attribution.txt)。外围地形采用经过滤波的 [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/)。纵坡用公开高差、坡度与比赛位置趋势拟合，建筑断面、绿化和抓地参数仍有估计。
 
 **[9.0 安亭赛场实机与验收](Docs/v9.0.md)**　[卫星图与赛道叠图](Docs/Site90.html) · [8.0 与 9.0 滑动对照](Docs/Compare90.html) · [集成审查 #19](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/19)
-
-![主直道跨线连廊](Docs/Images/V90-SkyBridge.png)
-
-车库或驾驶中按 **F3 → F10**。前四个机位看安亭全景、入口广场、水岸与训练场。第五个机位从主直道看连廊，之后依次近看看台外墙、观众和沥青，第九次返回赛车。F9 保存，F3 或 Esc 退出。两个 HTML 对照页可在本地打开。
-
-场区平面参考 [Planet Labs 2018 年 4 月 7 日的 SkySat 影像](https://commons.wikimedia.org/wiki/File:Shanghai_International_Circuit,_April_7,_2018_SkySat.jpg)。标注、配准和重建数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 分享，详见 [来源与变更](Content/Survey/Attribution.txt)。场区高程、部分外立面和绿化仍为估计。
 
 **[8.0 赛场实机与验收](Docs/v8.0.md)**　[7.0.1 与 8.0 滑动对照](Docs/Compare80.html) · [集成审查 #18](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/18)
 

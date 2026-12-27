@@ -13,6 +13,7 @@ struct FCanopyMesh {
         const bool bGrass=Tile==3;
         const FVector Tangent=Across.GetSafeNormal();
         const FVector Top=Base+Growth;
+        const bool Mirror=!bGrass && FMath::Sin(Phase*7.36+Across.X*3.17+Growth.Y)<0.;
         for(int32 I=0;I<4;++I) {
             const double Side=(I==0 || I==3)?-1.:1.;
             const bool Tip=I>=2;
@@ -20,16 +21,94 @@ struct FCanopyMesh {
             const FVector Edge=Top+Across*Side+FVector::UpVector*(Side*Bend);
             Points.Add((Tip?Edge:RootCorner)*100.);
             Normals.Add((Normal+Tangent*(.25*Side)+FVector::UpVector*(Tip?.58:.18)).GetSafeNormal());
-            UV.Emplace(X+(Side<0.?.003:.497),Y+(Tip?.003:bGrass?.337:.497));
+            UV.Emplace(X+((Side<0.)!=Mirror?.003:.497),Y+(Tip?.003:bGrass?.337:.497));
             Wind.Emplace(Phase,Tip?Flex:0.);
-            const float V=float(L*(Tip?1.:bGrass?.82:.61));
+            const float V=float(L*(Tip?1.:bGrass?.82:.75));
             // Cool the shaded roots and keep the exposed outer leaf clusters warm.
             // The second channel is the common value reference across the atlas.
             const float Bias=float(Warmth)+(Tip?.09f:-.115f);
             Tint.Emplace(V*(.951f+.175f*Bias),V,V*((Tile==2?1.11f:.965f)-.26f*Bias),1.f);
         }
-        Triangles.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
+        // The two-sided foliage shader flips normals on backfaces. Orient
+        // the triangles consistently with the crown normal on lit faces.
+        const FVector Face=FVector::CrossProduct(Across,Growth);
+        if(Face.X*Normal.X+Face.Y*Normal.Y+Face.Z*Normal.Z<0.)
+            Triangles.Append({Start,Start+1,Start+2,Start,Start+2,Start+3});
+        else
+            Triangles.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
     }
+    // Near the promenade the entire crown is made of cut leaves, without
+    // a solid shell behind it. Six shoots emerge from each actual fork.
+    template<class Ground,class Wood>
+    void Avenue(const FVector& Base,double Height,double Radius,double P,
+                const Ground& Soil,bool Raised,Wood Stem){
+        const FVector Up=FVector::UpVector;
+        auto Point=[&](shsim::TreeJoint V){return Base+FVector(V.x,V.y,V.z);};
+        const double Stub=.039*Radius+.027;
+        FVector Prior=Base-Up*.43;
+        double Thick=Stub*1.89;
+        for(double Level:{.071,.279,.494,.744}){
+            const FVector End=Point(shsim::leader(Height,Radius,P,Level));
+            const double R=Stub*(1.13-1.25*Level);
+            Stem(Prior,End,Thick,R,P,Level<.3?9:6);
+            Prior=End;Thick=R;
+        }
+        // A few flared buttresses prevent a cylindrical trunk meeting a
+        // perfectly flat root line. Stop at the grade of each separate toe.
+        for(int32 J=0;J<5;++J){
+            const double A=P+1.257*J;
+            FVector Foot=Base+FVector(FMath::Cos(A),FMath::Sin(A),0.)*(Stub*(2.43+.46*FMath::Sin(A*3.)));
+            Foot.Z=(Raised?Base.Z:Soil.Height(Foot.X,Foot.Y))-.084;
+            Stem(Base+Up*(.37+.12*FMath::Cos(A)),Foot,Stub*.72,.082,A,4);
+        }
+        const double Warmth=.16+.34*FMath::Sin(P*.79);
+        const double Gust=std::fmod(.67*P,6.28318530718);
+        shsim::avenueForks(Height,Radius,P,[&](const shsim::ArborFork& B){
+            const FVector Joint=Point(B.elbow);
+            Stem(Point(B.stem),Joint,Stub*.68,Stub*.38,B.direction,5);
+            for(int32 K=0;K<2;++K){
+                const FVector End=Point(K?B.inside:B.outside);
+                Stem(Joint,End,Stub*.395,Stub*.108,B.direction,4);
+                for(int32 J=0;J<6;++J){
+                    const double T=B.direction+J*2.399963+K*1.724;
+                    const double A=T+.29*FMath::Sin(T*1.11+P);
+                    const FVector Out(FMath::Cos(A),FMath::Sin(A),0.);
+                    const FVector Side(-Out.Y,Out.X,0.);
+                    // Outboard tips droop along the underside of lateral
+                    // boughs. Inner shoots continue upwards into the light.
+                    const double Rise=Height*((!K && J==1?-.052:.154)+.054*FMath::Sin(T*.87)+.037*K);
+                    const double Reach=Radius*(.358+.125*FMath::Sin(T*1.67));
+                    const double Width=Radius*(.307+.077*FMath::Cos(T*1.91));
+                    const FVector Growth=Up*Rise+Out*Reach;
+                    const FVector Start=J==0?Joint*.55+End*.45:End;
+                    const double Bias=.31*FMath::Sin(1.37*A);
+                    const double Aloft=.51+.51*FMath::Cos(T*.73);
+                    const FVector N=(End-Base-Up*(Height*.45)).GetSafeNormal();
+                    Card(Start-Growth*.045,(Side+Out*Bias)*Width,Growth,
+                         N*.72+Out*.43+Up*(.21+.38*Aloft),B.tile,
+                         Width*(.36*FMath::Cos(T)),B.light*(.87+.22*Aloft),
+                         Gust+.27*FMath::Sin(A)+.23*K,1.94+1.97*Aloft,Warmth);
+                }
+            }
+        });
+        if(Raised)return;
+        // Low shrubs take their ground height from the base of each stem.
+        // Leave the trunk itself visible between the groups.
+        for(int32 J=0;J<20;++J){
+            const double A=P+(J/5)*1.71+.21*(J%5);
+            const double T=P+J*2.399963;
+            const FVector Out(FMath::Cos(T),FMath::Sin(T),0.),Side(-Out.Y,Out.X,0.);
+            const double R=Radius*(.61+.148*FMath::Cos(T));
+            FVector Root=Base+FVector(FMath::Cos(A),FMath::Sin(A),0.)*R;
+            Root.Z=Soil.Height(Root.X,Root.Y)-.096;
+            if(FMath::Abs(Root.Z-Base.Z)>1.12)continue;
+            const double W=.64+.18*FMath::Cos(T*.85);
+            const double Rise=.83+.32*FMath::Sin(A*1.54)+.21*FMath::Sin(T);
+            Card(Root,Side*W,Up*Rise+Out*.36,Out*.56+Up*.85,J%2,
+                 .12*FMath::Sin(T*1.59),.64+.111*FMath::Sin(T),Gust+.18*J,.92,.08);
+        }
+    }
+
     struct FFlatPatch {
         double Height(double,double)const{return Z;}
         double Z;
@@ -39,6 +118,24 @@ struct FCanopyMesh {
     }
     template<class Ground>
     void Tree(const FVector& Base,double Height,double Width,double P,double D,const Ground& Soil) {
+        if(Height<=2.){
+            // A clipped hedge beside the approach pavement. Follow the
+            // actual ground under each separate plant, not the hedge centre.
+            for(int32 J=0;J<16;++J){
+                const double A=P+2.399963*J;
+                const double R=Width*(.34+.32*FMath::Cos(A*.72));
+                FVector Foot=Base+FVector(FMath::Cos(A)*R,FMath::Sin(A)*R*.62,0.);
+                const FVector Axis(FMath::Cos(A+.32),FMath::Sin(A+.32),0.);
+                Foot.Z=Soil.Height(Foot.X,Foot.Y)-.12;
+                if(FMath::Abs(Foot.Z-Base.Z)>.91)continue;
+                const FVector Across(-Axis.Y,Axis.X,0.);
+                const double Raise=Height*(.96+.21*FMath::Sin(P+J*1.37));
+                Card(Foot,Across*(.77+.22*FMath::Cos(A)),FVector::UpVector*Raise+Axis*.54,
+                     Axis*.73+FVector::UpVector*.86,J%2,.13*FMath::Cos(A),
+                     .64+.116*FMath::Sin(A*1.07),A,.61,.06);
+            }
+            return;
+        }
         // Drape each low shrub over the slope independently of the parent
         // tree. Card roots are 55% as wide as tips. Preserve their own
         // crossfall at both ends, even where the bank drops into a ditch.

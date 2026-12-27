@@ -52,7 +52,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(54./PhotoZoom));
         return;
     }
-    if(PhotoSite>=13 && PhotoSite<=20){
+    if(PhotoSite>=13 && PhotoSite<=24){
         struct FDetailView { FVector Eye,Focus; double Lens; };
         static const FDetailView Views[]={
             {{165.,-460.,1490.},{56.,134.,0.},77.},
@@ -62,9 +62,13 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
             {{-302.,-42.,11.},{-208.,2.,25.},61.},
             {{168.,-102.,5.6},{101.,-54.,8.5},68.},
             {{-31.52,-14.53,3.04},{-29.,-15.98,3.04},45.},
-            {{93.,-2.81,.42},{114.,-1.46,.72},68.}
+            {{93.,-2.81,.42},{114.,-1.46,.72},68.},
+            {{-165.,0.,13.},{-143.,-22.,29.},60.},
+            {{-51.,16.,6.3},{-21.,30.,8.6},60.},
+            {{477.,153.,9.18},{481.,109.,4.91},68.},
+            {{616.,234.,99.},{498.,110.,2.6},70.}
         };
-        static_assert(UE_ARRAY_COUNT(Views)==8);
+        static_assert(UE_ARRAY_COUNT(Views)==12);
         const auto& Shot=Views[PhotoSite-13];
         const FVector Ray=Shot.Eye-Shot.Focus;
         FVector Eye=Shot.Focus+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
@@ -151,7 +155,7 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     }
     if(Press(EKeys::F10)) {
         SetInspection(INDEX_NONE);
-        PhotoSite=PhotoSite>=13 && PhotoSite<20?PhotoSite+1:PhotoSite==20?0:13;
+        PhotoSite=PhotoSite>=13 && PhotoSite<24?PhotoSite+1:PhotoSite==24?0:13;
         SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }

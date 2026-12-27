@@ -1,4 +1,4 @@
-param([string]$EngineRoot = 'E:\EpicGames\UE_5.9', [switch]$TestMixer)
+param([string]$EngineRoot = 'E:\EpicGames\UE_5.9', [switch]$TestMixer, [string]$Archive)
 $ErrorActionPreference = 'Stop'
 $root = & "$PSScriptRoot\ProjectRoot.ps1"
 $editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor.exe'
@@ -13,19 +13,31 @@ try {
     $params = @(('"' + $root + '\Shanghai.uproject"'),'-game','-ShanghaiCapture','-unattended',
         '-RenderOffscreen','-Windowed','-ResX=1280','-ResY=720','-nosplash',$sound,'-nop4',
         '-NoLiveCoding','-NoScreenMessages','-corelimit=4',('-abslog="' + $log + '"'))
+    if($Archive) {
+        if($TestMixer){throw 'Use the editor log for -TestMixer'}
+        $editor=Join-Path $Archive 'Shanghai\Binaries\Win64\Shanghai-Win64-Shipping.exe'
+        $dest=Join-Path $root ('.local\gallery-checks\'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+        New-Item -ItemType Directory -Path "$dest\Saved" -Force|Out-Null
+        $folder=Join-Path $dest 'Saved\ShanghaiCapture'
+        $params=@('-ShanghaiCapture','-ShanghaiGallery','-Windowed','-unattended','-RenderOffscreen',
+            '-ResX=1280','-ResY=720','-muteaudio','-nosplash','-NoScreenMessages','-corelimit=4',('-UserDir="'+$dest+'"'))
+        $log="$dest\Saved\Site.txt"
+        Write-Host "Shipping gallery $folder"
+    }
     $p = Start-Process -FilePath $editor -ArgumentList $params -WorkingDirectory $root -WindowStyle Hidden -PassThru
     if (!$p.WaitForExit(1800000)) {
         # This is the offscreen test instance started here, never a user's editor session.
         $p.Kill()
         throw "Capture timed out after 30 minutes. Inspect $log"
     }
-    if ($p.ExitCode -ne 0 -or !(Select-String -Quiet -LiteralPath $log -Pattern 'Shanghai capture result PASS')) {
+    if ($p.ExitCode -ne 0 -or (!$Archive -and !(Select-String -Quiet -LiteralPath $log -Pattern 'Shanghai capture result PASS'))) {
         throw "UE capture failed. See $log"
     }
     if(!(Select-String -LiteralPath $log -Quiet -Pattern 'Loaded Anting site: [1-9][0-9]{2,} setback areas')){
         throw 'Missing Blender site mesh in UE'
     }
-    $kerb = Select-String -LiteralPath $log -Pattern 'Shanghai T13 kerb=([0-9.]+) roll=([-0-9.]+)'
+    $kerbReport=if($Archive){"$folder\Kerb.txt"}else{$log}
+    $kerb = Select-String -LiteralPath $kerbReport -Pattern 'Shanghai T13 kerb=([0-9.]+) roll=([-0-9.]+)'
     if (!$kerb -or [double]$kerb.Matches[0].Groups[1].Value -lt .1 -or [double]$kerb.Matches[0].Groups[2].Value -le 0) {
         throw "Expected right-hand kerb contact and banking at T13. See $log"
     }
@@ -50,7 +62,8 @@ try {
                       'Paving','WetPaving','BrakingLine','Turf','Tail','LotusRow','LotusAerial',
                       'ContactDry','ContactWet','Harness','Workshop','PitRooftop',
                       'ModeList','PauseMenu','Recovery','TrackStation','CircuitPanorama','SafetyFence',
-                      'Anting','Plaza','Waterfront','Karting','SkyBridge','PaddockWalk','FanPortrait','ChipSeal') {
+                      'Anting','Plaza','Waterfront','Karting','SkyBridge','PaddockWalk','FanPortrait','ChipSeal',
+                      'RoofLanterns','PitGallery','Crest','Snail') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)

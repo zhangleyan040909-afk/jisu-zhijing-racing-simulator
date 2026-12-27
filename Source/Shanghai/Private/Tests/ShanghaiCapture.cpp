@@ -23,11 +23,14 @@ void AShanghaiCar::CaptureDrive()
     if(bLong){CaptureEndurance();return;}
     auto Shot = [](const TCHAR* Name)
     {
-#if !UE_BUILD_SHIPPING
+#if UE_BUILD_SHIPPING
+        static const bool bGallery=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGallery"));
+        if(!bGallery)return;
+#endif
         const auto File = FPaths::ConvertRelativePathToFull(
             FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ShanghaiCapture"),FString(Name)+TEXT(".png")));
+        IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
         FScreenshotRequest::RequestScreenshot(File, false, false);
-#endif
     };
     if(RaceFrame>0)
     {
@@ -158,7 +161,11 @@ void AShanghaiCar::CaptureDrive()
             {5202.,0.,0.,TEXT("SkyBridge"),false},
             {150.,0.,0.,TEXT("PaddockWalk"),false},
             {5332.,0.,0.,TEXT("FanPortrait"),false},
-            {120.,0.,0.,TEXT("ChipSeal"),false}
+            {120.,0.,0.,TEXT("ChipSeal"),false},
+            {5295.,0.,0.,TEXT("RoofLanterns"),false},
+            {5435.,0.,0.,TEXT("PitGallery"),false},
+            {833.,.45,0.,TEXT("Crest"),false},
+            {693.,0.,0.,TEXT("Snail"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -209,7 +216,7 @@ void AShanghaiCar::CaptureDrive()
                 bPhoto=true;
                 AdjustCamera();
                 Raceway->SetDaylight(I==25?1:0);
-                if(I>=66 && I<74){
+                if(I>=66 && I<78){
                     Raceway->SetWeather(0.);
                     PhotoSite=13+I-66;
                     SetPhotoView(0.,120.,1.);
@@ -325,6 +332,12 @@ void AShanghaiCar::CaptureDrive()
             }
             if (I==4)
             {
+                if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGallery")))
+                {
+                    const FString Report=FString::Printf(TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
+                        Drive.kerbSound,GetActorRotation().Roll);
+                    FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("ShanghaiCapture/Kerb.txt")));
+                }
                 UE_LOG(LogTemp,Display,TEXT("Shanghai T13 kerb=%.3f roll=%.2f"),
                     Drive.kerbSound,GetActorRotation().Roll);
             }

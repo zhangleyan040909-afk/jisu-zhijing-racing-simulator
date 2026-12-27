@@ -159,7 +159,10 @@ if(Layer>.5 && Layer<1.5)
     if(RoadFrame.x>5. && RoadFrame.x<27.) {
         float lane=RoadFrame.x-16.;
         float phase=RoadSeal.x*(6.28318530718*90./5451.);
-        float seal=saturate(RoadSeal.y);
+        // Store the unwrapped cycle index per quad. Interpolating binder
+        // coverage across wide shoulder triangles erases the debris band.
+        float angle=phase/90.+RoadSeal.y*(6.28318530718/90.);
+        float seal=.5+.32*sin(angle*49.+.26*lane)+.18*cos(angle*117.-.12*lane);
         float wander=.047*sin(phase*3.)+.031*cos(phase*7.)+.07*patch;
         float across=abs(RoadFrame.y+wander);
         float edge=abs(across-.82);
@@ -180,8 +183,19 @@ if(Layer>.5 && Layer<1.5)
         float joint=(1.-smoothstep(.06-fw,.06+fw,jointDist))*saturate(.07/fw);
         float seamLip=(1.-smoothstep(.004,.013+fw,abs(jointDist-.065)))*saturate(.017/fw);
         float roller=saturate(.66*seal+.48*coarse+.31*patch-.12);
-        float pools=saturate(puddles*.72+roller*.26+wheelMask*.23);
-        float waterFilm=saturate(RainAmount*(.53+.86*pools));
+        // R holds the same signed retention potential used by the four
+        // tyre contacts. Small optical ripples never enter the force model.
+        // Recover cross-track masks after interpolation, even when one
+        // shoulder triangle spans the entire off-line debris band.
+        float roadBank=(Retention.g-.5)/6.;
+        float roadWidth=6.9+Retention.b/.7;
+        float pad=smoothstep(0.,.78,roadWidth-abs(lane));
+        float cleanRoll=(1.-smoothstep(.16,.63,abs(abs(RoadFrame.y)-.82)))*smoothstep(.18,.68,roadWidth-abs(lane));
+        float debris=smoothstep(2.05,3.25,abs(RoadFrame.y))*pad*smoothstep(.012,.076,lane*roadBank)*smoothstep(.012,.041,abs(roadBank))*(.55+.45*seal);
+        float retention=pad*clamp(Retention.r*2.-1.+.23*clamp(-lane*roadBank/.245,-1.,1.)-.10*cleanRoll+.115*(seal-.5),-.84,.84);
+        float film=saturate(RainAmount+RainAmount*(1.-RainAmount)*retention);
+        float pools=saturate(.54*puddles+.21*roller+.27*retention+.125*wheelMask+.11);
+        float waterFilm=saturate(film*(.46+.91*pools));
         float glint=smoothstep(.59,.975,waterFilm+.14*rainGrain)*smoothstep(.37,.94,pools);
         float3 asphalt=lerp(float3(.033,.037,.043),float3(.052,.054,.055),unsealed);
         asphalt*=max(.18,tint)*(1.-.16*roller-.34*joint+.109*seamLip-abrasion);
@@ -210,10 +224,17 @@ if(Layer>.5 && Layer<1.5)
         float patchBond=lerp(.77,1.12,unsealed);
         asphalt*=patchBond*(1.-.19*respray-.19*passEdge+.071*swipes+.109*broom*saturate(1.33-px*.21));
         asphalt+=float3(.014,.0145,.0154)*fines*(1.-respray*.57)*saturate(1.46-px*.108);
+        float beads=debris*smoothstep(.145,.45,stone+.35*patch+.61*fine)*saturate(1.66-px*.18);
+        float cobble=smoothstep(.15,.40,abs(seams)+.53*chip)*saturate(1.18-.08*px);
+        float torn=smoothstep(.18,.40,coarse+.73*patch+.21*grainLane);
+        float dustLine=smoothstep(3.1,7.1,abs(lane))*smoothstep(.01,.47,.27*roller+.8*dragging);
+        asphalt*=1.-.58*beads-.108*torn-.165*dustLine+.063*cobble;
+        asphalt+=float3(.017,.014,.01)*dustLine*(1.-film)+.007*chip*cobble;
         asphalt=max(.002,asphalt);
         c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.20*scuffed);
         float baseR=.79-.55*ribbon+.06*marbles-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
         baseR+=.044*fines-.135*respray-.052*passEdge+.054*broom-.069*laneMask;
+        baseR+=.065*cobble+.15*beads-.084*torn+.041*dustLine;
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
     }
 } else if(Layer>1.5 && Layer<2.5) {
@@ -410,6 +431,12 @@ if u.EditorAssetLibrary.does_asset_exist(surface_path):
             base.set_editor_property('inputs',inputs+[pin])
             src=node('CameraVectorWS',-1650,-1960) if name=='ViewDir' else node('TextureCoordinate',-1650,-1040-channel*210,coordinate_index=channel)
             assert m.connect_material_expressions(src,'',base,name)
+    inputs=list(base.get_editor_property('inputs'))
+    if not any(str(x.get_editor_property('input_name'))=='Retention' for x in inputs):
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name','Retention')
+        base.set_editor_property('inputs',inputs+[pin])
+        assert m.connect_material_expressions(node('VertexColor',-1660,-2220),'',base,'Retention')
     stone_input(base)
     base.set_editor_property("code",code)
     save()
@@ -421,6 +448,7 @@ else:
         'ViewDir':node('CameraVectorWS',-1650,-1960),
         'RoadFrame':node('TextureCoordinate',-1650,-1460,coordinate_index=2),
         'RoadSeal':node('TextureCoordinate',-1650,-1670,coordinate_index=3),
+        'Retention':node('VertexColor',-1660,-2220),
         'Layer':scalar('Layer',0,0), 'RainAmount':scalar('RainAmount',0,190),
         'BaseRough':scalar('Roughness',.55,370)
     }
@@ -664,14 +692,18 @@ def make_bough():
     import os
     global mat
     texname=directory+'/T_Bough'
-    if not u.EditorAssetLibrary.does_asset_exist(texname):
+    refresh=os.environ.get('SHANGHAI_REFRESH_BOUGH')=='1'
+    if refresh or not u.EditorAssetLibrary.does_asset_exist(texname):
         task=u.AssetImportTask()
         source=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),'.local','texture-source','T_Bough.tga')
         if not os.path.isfile(source):
             raise RuntimeError("Run node Tools/Foliage.cjs first")
-        for key,val in dict(filename=source,destination_path=directory,automated=True,save=True,replace_existing=False).items():
+        for key,val in dict(filename=source,destination_path=directory,automated=True,save=True,replace_existing=refresh).items():
             task.set_editor_property(key,val)
         tools.import_asset_tasks([task])
+        if not task.get_editor_property('imported_object_paths'):
+            raise RuntimeError('No updated bough atlas')
+        u.log('SHANGHAI BOUGH: refreshed masked canopy')
     tex=u.load_asset(texname)
     assert tex
     if u.EditorAssetLibrary.does_asset_exist(directory+'/M_Spray'):

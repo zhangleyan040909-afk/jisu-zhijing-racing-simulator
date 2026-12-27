@@ -166,7 +166,10 @@ private:
         // Reduce very short taps by up to one third. Restore the original
         // linear contribution smoothly before sustained lock or a long turn.
         const double linear=.10+.05*paving::smooth(t/.38);
-        return side*(linear*t+(1.-linear)*ease);
+        // Attenuate only the beginning of a key press. The same hold still
+        // reaches full rack. Stick and wheel requests bypass this curve.
+        const double correction=paving::smooth((car.speed-11.)/39.)*(1.-paving::smooth(t/.47));
+        return side*(linear*t+(1.-linear)*ease)*(1.-correction*(.18+.14*wetness));
     }
 
     bool wingAllowed(double brake) const {
@@ -224,7 +227,7 @@ private:
     // A wet kerb or an unloaded inside tyre can still lock independently.
     double keyBrakeCeiling(const GroundForces& ground) const {
         const auto& setup=car.setup;
-        const double water=TyreSpec::get(car.compound).waterScale(wetness,car.speed);
+        const auto& tread=TyreSpec::get(car.compound);
         double pressure=1.;
         for(int axle=0;axle<2;++axle) {
             const double bias=axle ? 1.-setup.frontBrakeShare : setup.frontBrakeShare;
@@ -239,8 +242,11 @@ private:
                 capacity+=w.load*w.loadSensitivity()*w.tyreGrip(car.compound)
                          *std::sqrt(1.-lateral*lateral);
             }
-            const double surface=(std::min)(ground.friction[2*axle],ground.friction[2*axle+1]);
-            const double peak=capacity*setup.peakMu*water*surface;
+            const auto available=[&](int i){
+                return ground.friction[i]*tread.waterScale(ground.film(i),car.speed);
+            };
+            const double surface=(std::min)(available(2*axle),available(2*axle+1));
+            const double peak=capacity*setup.peakMu*surface;
             // With local grip in the estimate, keep a 1.5 percent reserve.
             pressure=(std::min)(pressure,.985*peak/(setup.maxBrakeForce*bias));
         }
@@ -266,7 +272,12 @@ private:
         // With binary keys the player cannot feather the pedals. Meter the
         // throttle on corner exit and ease pressure as steering winds on.
         // Analogue pedals keep full travel even when used with keyboard steering.
-        const double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.):11.;
+        // Meter the digital pedal as the loaded rear contact loses its
+        // longitudinal reserve. No throttle ceiling or wheel speed rewrite.
+        const double rearFilm=.5*(ground.film(2)+ground.film(3));
+        const double used=.5*(car.wheels[2].utilization+car.wheels[3].utilization);
+        const double feather=keyboard?corner*(.62*rearFilm+.35*paving::smooth((used-.6)/.4)):0.;
+        const double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.)-feather:11.;
         input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
         double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed
             ? (std::min)(demand.brake,keyBrakeCeiling(ground)) : demand.brake;

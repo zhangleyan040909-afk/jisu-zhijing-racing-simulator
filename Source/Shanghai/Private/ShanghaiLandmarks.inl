@@ -354,6 +354,28 @@ void Sapwood(FSurface& Bark,FVector A,FVector B,double Root,double End,double Se
     }
 }
 
+// Round bark rings in the avenue batch. Positions and normals span both
+// adjacent facets, which also keeps the denser crowns inside the mesh budget.
+void AvenueWood(FSurface& Bark,FVector A,FVector B,double Root,double End,double Seed,int32 Facets){
+    const FVector Axis=(B-A).GetSafeNormal();
+    const FVector Reference=FMath::Abs(Axis.Z)>.9?FVector(1.,0.,0.):FVector::UpVector;
+    const FVector X=FVector::CrossProduct(Axis,Reference).GetSafeNormal();
+    const FVector Y=FVector::CrossProduct(Axis,X);
+    const FVector Taper=Axis*((Root-End)/(B-A).Size());
+    const int32 Base=Bark.Positions.Num();
+    for(int32 I=0;I<Facets;++I){
+        const double Angle=Seed+2.*UE_DOUBLE_PI*I/Facets;
+        const FVector V=X*FMath::Cos(Angle)+Y*FMath::Sin(Angle);
+        const FVector N=(V+Taper).GetSafeNormal();
+        Bark.Positions.Add((A+V*Root)*100.);
+        Bark.Positions.Add((B+V*End)*100.);
+        Bark.Normals.Add(N);
+        Bark.Normals.Add(N);
+        const int32 L=Base+2*I,R=Base+2*((I+1)%Facets);
+        Bark.Indices.Append({L,L+1,R+1,L,R+1,R});
+    }
+}
+
 struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
 struct FAllowPlanting { bool operator()(double,double,double)const{return false;} };
 template<class Emit=FNoBranches,class EmitCrown=FNoBranches,class Blocked=FAllowPlanting,class Ground=FNoPlantGround>
@@ -363,7 +385,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
-    int32 Planted = 0;
+    int32 Planted = 0,YoungTrees=0;
     auto Tree = [&](double S, double Offset, int32 Seed)
     {
         FVector Base = At(Circuit.at(S),Offset,0.);
@@ -386,6 +408,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         // Recess the opaque leaf mass behind the individually cut branches.
         const double H=Size*(Narrow?.822:.784);
         const double Spread=Radius*(Narrow?.54:.503);
+        const double Solid=Spread*(Narrow?.67:.619);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
         const double Lean=.22+.19*FMath::Sin(P*1.32);
         const double ForkLevel=H*(.282+.054*FMath::Sin(P*4.92));
@@ -402,27 +425,27 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                     Stub*.42,Stub*.19,P,4);
         }
         AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
-                     {Spread,.92*Spread,H*.305},P,false,D<105.);
+                     {Solid,.92*Solid,H*.235},P,false,D<105.);
         AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.67),
-                     {Spread*.8,Spread*.90,H*.24},P+.83);
+                     {Solid*.78,Solid*.85,H*.135},P+.83);
         AddLeafClump(Seed%3 ? Foliage : LeafLight,Base-Branch+FVector(0,0,H*.69),
-                     {Spread*.92,Spread*.76,H*.26},P-.51);
+                     {Solid*.76,Solid*.72,H*.159},P-.51);
         if(D<90.)
         {
             // Anchor the crown within the main ellipsoid, avoiding detached cards.
             AddLeafClump(Seed%3 ? Foliage : LeafLight,
                 Base+Branch*.46+FVector(0,0,H*.905),
-                {Spread*.64,Spread*.55,H*.178},P+.29);
+                {Solid*.58,Solid*.51,H*.131},P+.29);
         }
         const int32 Boughs=D<77. ? 10 : D<98. ? 6 : 0;
         for(int32 J=0;J<Boughs;++J)
         {
             const double A=P+J*2.399963;
-            const double Band=J%3==0 ? .565 : J%3==1 ? .79 : 1.005;
-            const double TwigR=Spread*(J%3==2?.54:.89);
+            const double Band=(J%3==0 ? .643 : J%3==1 ? .762 : .951)+.036*FMath::Sin(A*1.971);
+            const double TwigR=Solid*(J%3==2?.47:.91);
             const FVector Outer=Base+FVector(FMath::Cos(A)*TwigR,FMath::Sin(A)*TwigR,H*Band);
             FSurface& Leaves=J%3==0 ? LeafShade : (J+Seed)%3==1 ? Foliage : LeafLight;
-            AddBough(Leaves,Outer,A,Spread*(.295+.071*FMath::Cos(P+J*1.6)),
+            AddBough(Leaves,Outer,A,Solid*(.272+.087*FMath::Cos(P+J*1.6)),
                      J%3==0?-.46:(Narrow?.83:.38),P+J*1.73);
         }
         if(Seed%4==0 || (D<72. && Seed%2))
@@ -432,16 +455,16 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             Sapwood(Bark,Fork,Fork+FVector(-Branch.Y,Branch.X,H*.23),.072,.031,P,4);
             const FVector Tuft(-Branch.Y,Branch.X,H*.71);
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Tuft,
-                {Spread*.69,Spread*.68,H*.226},P+.35);
+                {Solid*.69,Solid*.68,H*.139},P+.35);
         }
         if(Seed%2==0 || D<72.)
         {
             // Spreading colonies grow on the sunny side of successive trunks.
             // Skip some altogether to keep sight lines through the woodland.
             const double Light=.5+.5*FMath::Cos(P*.77+S*.039);
-            const double SpreadX=1.06+.70*Spread+.44*Light;
-            const double SpreadY=.91+.51*Spread;
-            const double Stature=.57+.57*Light+.12*FMath::Cos(P);
+            const double SpreadX=.79+.55*Spread+.34*Light;
+            const double SpreadY=.77+.42*Spread;
+            const double Stature=.46+.48*Light+.12*FMath::Cos(P);
             FVector Hedge=Base+Branch*(1.23+.64*FMath::Sin(P*.83));
             if(Soil)Hedge.Z=Soil->Height(Hedge.X,Hedge.Y);
             Hedge.Z+=Stature*.19;
@@ -453,6 +476,37 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                 if(Soil)Shoot.Z=Soil->Height(Shoot.X,Shoot.Y)+Stature*.19;
                 AddBough(J%2?Foliage:LeafLight,Shoot+FVector(0.,0.,Stature*.55),
                          A,.4+.39*Stature,.05+.28*FMath::Cos(A),A*3.4);
+            }
+        }
+        // Small companion trees grow in discontinuous groups on the back
+        // slope. Check each individual reservation against both the plan
+        // and the closest bend, including inside the tight return loops.
+        if(Seed<545 && YoungTrees<245 && D>38. && T>263. && T<5140. &&
+           FMath::Sin(T*.0271)+.46*FMath::Cos(P*1.27)>-.39){
+            const auto Frame=Circuit.at(T);
+            const FVector Along(FMath::Cos(Frame.yaw),FMath::Sin(Frame.yaw),0.);
+            const FVector Away=FVector(-Along.Y,Along.X,0.)*(Nearest.offset>0.?1.:-1.);
+            for(int32 J=0;J<1+(Seed%4==1) && YoungTrees<245;++J){
+                const double A=P*.76+J*1.91;
+                const double High=6.56+1.66*FMath::Sin(A)+.14*Size;
+                const double Wide=High*(.291+.049*FMath::Cos(A*2.33));
+                FVector Foot=Base+Away*(6.21+J*6.6+1.41*FMath::Cos(P))+
+                    Along*(4.31*FMath::Sin(A*1.17)+2.03*J);
+                const auto Near=Circuit.project(Foot.X,Foot.Y);
+                const double U=Near.s;
+                const bool Seating=(U>435. && U<570.) || (U>1360. && U<1565.) ||
+                    (U>2975. && U<3107.) || (U>4355. && U<4795.);
+                if(FMath::Abs(Near.offset)<D+2. || FMath::Abs(Near.offset)<(Seating?61.:44.) ||
+                   (FMath::Abs(Foot.X)<170. && Foot.Y>111. && Foot.Y<223.) ||
+                   Exclude(Foot.X,Foot.Y,Wide*2.1+.75))continue;
+                if(Soil)Foot.Z=Soil->Height(Foot.X,Foot.Y);
+                AvenueWood(Bark,Foot-FVector::UpVector*.39,
+                           Foot+FVector(.15*FMath::Cos(A),.13*FMath::Sin(A),High*.65),
+                           .137,.055,A,5);
+                AddLeafClump(J?LeafShade:Foliage,Foot+FVector::UpVector*(High*.65),
+                             {Wide*.45,Wide*.37,High*.207},A);
+                Decorate(Foot,High,Wide,A,121.);
+                ++YoungTrees;
             }
         }
     };
@@ -476,19 +530,36 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             return FVector(810.*Depth*FMath::Cos(T),303.+828.*Depth*FMath::Sin(T),
                            -7.72+(Height+7.72)*Level);
         };
+        bool Clear[Count];
+        for(int32 K=0;K<Count;++K){
+            const FVector L=TreeLine(K,0.),R=TreeLine(K+1,0.);
+            const FVector Centre=(L+R)*.5;
+            Clear[K]=!Exclude(Centre.X,Centre.Y,(L-R).Size()*.5+11.);
+        }
+        // Taper both ends of an interrupted run, sharing exactly the same
+        // top vertices across panels to prevent vertical curtains at roads.
+        auto Fringe=[&](int32 K){
+            double Scale=1.;
+            for(int32 N=0;N<4;++N){
+                if(Clear[(K+Count-1-N)%Count] && Clear[(K+N)%Count])continue;
+                Scale=.22+.201*N;
+                break;
+            }
+            return Scale;
+        };
         for(int32 K=0;K<Count;++K)
         {
+            if(!Clear[K])continue;
+            const double Start=Fringe(K),End=Fringe(K+1);
             const FVector L=TreeLine(K,0.),R=TreeLine(K+1,0.);
-            const FVector A=TreeLine(K,.81),B=TreeLine(K+1,.81);
-            const FVector Centre=(L+R)*.5;
-            if(Exclude(Centre.X,Centre.Y,(L-R).Size()*.5+11.))continue;
+            const FVector A=TreeLine(K,.81*Start),B=TreeLine(K+1,.81*End);
             const FVector Towards=FVector(-L.X,303.-L.Y,0.);
             // Keep the opaque core below the leaf skyline. Small clusters
             // use the same masked atlas and batch as the foreground trees.
             for(int32 J=0;J<(Belt?2:3);++J){
                 const double T=K*2.39996+J*1.71+32.13*Belt;
                 const double F=(J+.52+.19*FMath::Cos(T))/(Belt?2.:3.);
-                const double TreeHeight=5.86+1.72*FMath::Sin(T*.81);
+                const double TreeHeight=(5.86+1.72*FMath::Sin(T*.81))*(.36+.32*(Start+End));
                 const double Shape=FMath::Sin(T*1.437);
                 const FVector Base=A+(B-A)*F+Towards.GetSafeNormal()*(4.2+1.3*FMath::Cos(3.14*T));
                 Skyline(Base,TreeHeight*(1.+.29*Shape),3.72-.98*Shape,T,
@@ -510,8 +581,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
                 }
             }
             (Belt ? Foliage : LeafShade).Quad(L,R,B,A,Towards);
-            (K%5 && !Belt ? Foliage : LeafLight).Quad(A,B,TreeLine(K+1,1.),
-                                                     TreeLine(K,1.),Towards);
+            (K%5 && !Belt ? Foliage : LeafLight).Quad(A,B,TreeLine(K+1,End),
+                                                     TreeLine(K,Start),Towards);
         }
     }
 
@@ -525,7 +596,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             if(Exclude(Base.X,Base.Y,3.94))continue;
             if(Soil)Base.Z=Soil->Height(Base.X,Base.Y)+.14;
             AddLeafClump(I%3 ? Foliage : LeafLight,Base,
-                {2.48+.36*FMath::Sin(S),1.86,.96+.21*FMath::Cos(S*1.71)},S*.32,true,false,Soil);
+                {1.62+.26*FMath::Sin(S),1.24,.57+.13*FMath::Cos(S*1.71)},S*.32,true,false,Soil);
+            Decorate(Base,1.19+.21*FMath::Cos(S*1.71),2.31,S*.32,69.7);
         }
 
     // The garden's east bank is above natural ground. The retaining wall
