@@ -60,3 +60,25 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
                 workshops,recesses,shutters,deck.emittedQuads);
     require(deck.emittedQuads>3000 && deck.emittedQuads<=3800,"pit deck detail budget");
 }
+
+void CheckMarshals()
+{
+    for(double side:{-1.,1.})for(int pose=0;pose<3;++pose){
+        FSurface m;
+        Trackside::Marshal({0.,0.,0.},{1.,0.,0.},{0.,side,0.},pose,m,m,m,m,m);
+        require(m.emittedQuads>=150 && m.emittedQuads<=163,"marshal silhouette or geometry budget");
+        double top=0.;
+        for(int i=0;i<m.Positions.Num();i+=4) {
+            const auto* v=m.Positions.data()+i;
+            const auto a=FVector::CrossProduct(v[1]-v[0],v[2]-v[0]);
+            const auto b=FVector::CrossProduct(v[2]-v[0],v[3]-v[0]);
+            require(a.X*b.X+a.Y*b.Y+a.Z*b.Z>0.,"folded marshal geometry");
+            for(int j=0;j<4;++j) {
+                const auto p=v[j]*.01;
+                require(std::abs(p.X)<.59 && std::abs(p.Y)<.71 && p.Z>=0.,"marshal clips rail or neighbour");
+                top=std::max(top,p.Z);
+            }
+        }
+        require(top>1.78 && top<1.95,"marshal height");
+    }
+}
