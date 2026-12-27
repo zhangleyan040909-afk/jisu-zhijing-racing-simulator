@@ -26,6 +26,13 @@ STRIPE = {
     'SF24': [(-1.09,.389,.016),(-.93,.420,.024),(-.68,.457,.030),
              (-.33,.487,.034),(-.016,.497,.031),(.283,.493,.023),(.495,.489,.016)],
 }
+# Scene-linear enamel, keyline and flash. First three numbers are RGB,
+# followed by the nominal roughness and metallic value for the game.
+FINISH = {
+    'RB20': [(.008,.019,.063,.41,.15),(1.,.536,.002,.28,.12),(.871,.012,.024,.31,.08)],
+    'W15': [(.436,.535,.588,.24,.62),(.002,.633,.482,.28,.12),(.535,.008,.018,.31,.08)],
+    'SF24': [(.655,.007,.011,.24,.15),(1.,.625,.028,.28,.12),(.937,.950,.935,.31,.08)],
+}
 NX, NY = 49, 80
 CUTOFF = 10
 
@@ -62,6 +69,20 @@ def make_shell(name, coords, coll):
             uv.data[li].uv = (i/(NX-1), t/NY)
     ob = bpy.data.objects.new(name + " | mould", m)
     coll.objects.link(ob)
+    for label, values in zip(("Enamel","Keyline","Flash"),FINISH[name]):
+        r,g,b,rough,metal=values
+        mat=bpy.data.materials.new(name+" | "+label)
+        mat.diffuse_color=(r,g,b,1.)
+        if mat.node_tree is None:
+            mat.use_nodes=True
+        kernel=mat.node_tree.nodes.get('Principled BSDF')
+        kernel.inputs['Base Color'].default_value=mat.diffuse_color
+        kernel.inputs['Roughness'].default_value=rough
+        kernel.inputs['Metallic'].default_value=metal
+        kernel.inputs['Coat Weight'].default_value=.32
+        kernel.inputs['Coat Roughness'].default_value=rough*.75
+        m.materials.append(mat)
+    ob.location.y=list(CONF).index(name)*2.35
     ob.shape_key_add(name="Section loft")
     bank = ob.shape_key_add(name="Outer shoulder")
     crown = ob.shape_key_add(name="Ramp and gully")
@@ -109,6 +130,7 @@ def make_curve(name, coll):
         point.radius = width*1000.
     ob = bpy.data.objects.new(name + " | transfer", cu)
     coll.objects.link(ob)
+    ob.location.y=list(CONF).index(name)*2.35
     ob["radius_unit"] = "millimetres of stripe width, projected onto skin"
 
 
@@ -173,6 +195,19 @@ def main():
         out.append("inline constexpr Stripe "+name+"Tape[] = {")
         out.extend("    {%.7f,%.7f,%.7f},"%p for p in path)
         out.append("};")
+    out.append("struct Finish {float r,g,b,rough,metal;};")
+    out.append("inline constexpr Finish Palette[][3] = {")
+    for name in CONF:
+        out.append("    { // "+name)
+        for mat in bpy.data.objects[name+" | mould"].data.materials:
+            bsdf=next(n for n in mat.node_tree.nodes if n.type=="BSDF_PRINCIPLED")
+            values = (*bsdf.inputs['Base Color'].default_value[:3],
+                      bsdf.inputs['Roughness'].default_value,bsdf.inputs['Metallic'].default_value)
+            if any(not 0. <= x <= 1. for x in values):
+                raise ValueError("PBR palette channels must be in [0,1]")
+            out.append("        {"+",".join("%.6ff"%x for x in values)+"},")
+        out.append("    },")
+    out.append("};")
     out.append("} // namespace shsim::coachwork::studio")
     (ROOT/"Source/Shanghai/Sim/StudioSurface.h").write_bytes(("\n".join(out)+"\n").encode())
     if not edit:
