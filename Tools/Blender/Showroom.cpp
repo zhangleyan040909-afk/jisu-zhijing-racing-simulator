@@ -106,6 +106,7 @@ struct UMaterialInstanceDynamic{
     template<class... Args>void SetScalarParameterValue(Args...){}
 };
 template<class T>T* Cast(T* p){return p;}
+#include "ShanghaiPanelMap.h"
 struct Section {
     int slot;
     FLinearColor color;
@@ -114,6 +115,7 @@ struct Section {
     TArray<FVector> pos,normals;
     TArray<int> indices;
     bool visible=true;
+    std::vector<ShanghaiPanel::FPatch> charts{};
 };
 struct UProceduralMeshComponent {
     FVector origin;
@@ -146,6 +148,21 @@ struct UProceduralMeshComponent {
         const TArray<FProcMeshTangent>&,bool,bool){
         sections.push_back({slot,{.35f,.4f,.5f},0,.11f,.95f,false,p,n,ix});
     }
+    // Preserve the original mesh stream. A sidecar stores sparse,
+    // per-corner coordinates in metres before Blender welds vertices.
+    void writeCharts(std::ofstream& out,const std::string& name)const{
+        for(const auto& s:sections){
+            if(!s.visible || s.charts.empty())continue;
+            out<<name<<' '<<s.slot<<' '<<s.pos.size()<<' '<<s.indices.size()<<' '<<s.charts.size()<<'\n';
+            for(const auto& chart:s.charts){
+                out.write(reinterpret_cast<const char*>(&chart.First),sizeof(int32));
+                for(auto uv:chart.Corner){
+                    const float xy[]={float(.01*uv.X),float(.01*uv.Y)};
+                    out.write(reinterpret_cast<const char*>(xy),sizeof(xy));
+                }
+            }
+        }
+    }
     void write(std::ofstream& out,std::string name){
         for (auto& s:sections) {
             if(!s.visible || s.indices.empty())continue;
@@ -169,7 +186,6 @@ struct UProceduralMeshComponent {
     UProceduralMeshComponent* Get(){return this;}
     operator UProceduralMeshComponent*(){return this;}
 };
-#include "ShanghaiPanelMap.h"
 namespace ShanghaiMesh {
 struct FSurface {
     TArray<FVector> Positions,Normals;
@@ -184,6 +200,7 @@ struct FSurface {
                 throw std::runtime_error("invalid coachwork chart");
         });
         obj->sections.push_back({slot,color,layer,rough,metal,tyre,Positions,Normals,Indices});
+        obj->sections.back().charts=Layout.Patches;
     }
 };
 }
@@ -249,7 +266,14 @@ struct AShanghaiCar {
             Calipers[i].write(out,"Caliper"+std::to_string(i));
             Rotors[i].write(out,"Rotor"+std::to_string(i));
         }
+        out.close();
         if(!out)throw std::runtime_error("mesh stream failed");
+        std::ofstream charts(folder+"/"+name+".paneluv",std::ios::binary);
+        charts<<"ShanghaiPanel1 "<<name<<'\n';
+        chassis.writeCharts(charts,"Body");
+        flap.writeCharts(charts,"DRS");
+        charts.close();
+        if(!charts)throw std::runtime_error("panel coordinates failed");
     }
 };
 #include "Builder.inl"
