@@ -177,6 +177,57 @@ FPrintPoint TapePoint(const shsim::coachwork::studio::Stripe (&Tape)[37],double 
     return {At.x,At.z+At.width*V};
 }
 
+// Draw a filled, sloping display face on the existing side-panel
+// triangle carrier. The counters follow concentric elliptical arcs;
+// joins between the horizontal and vertical stems share an edge.
+void StudioFlankWord(const FPanelInk& Ink,double Side)
+{
+    constexpr double Stroke=1.46;
+    for(int32 Letter=0;Letter<8;++Letter)
+    {
+        auto At=[&](double U,double V){
+            const double T=(Letter+.5+(U-3.25)*.105)/8.;
+            const double X=-.301+Side*((T-.5)*.97+.016-.00165*V);
+            return FPrintPoint{X,.479+.107*X-.0112*V};
+        };
+        auto Block=[&](double L,double Top,double R,double Bottom){
+            Ink.Quad(At(L,Top),At(R,Top),At(R,Bottom),At(L,Bottom));
+        };
+        auto Arc=[&](double X,double Y,double W,double H,bool Base){
+            auto P=[&](int32 I,double Inset){
+                const double A=UE_DOUBLE_PI*(I/16.-(Base?0.:.5));
+                return At(X+(W-Inset)*std::cos(A),Y+(H-Inset)*std::sin(A));
+            };
+            for(int32 I=0;I<16;++I)
+                Ink.Quad(P(I,0.),P(I+1,0.),P(I+1,Stroke),P(I,Stroke));
+        };
+        auto Bowl=[&](double Top,double Bottom,double X){
+            Block(Stroke,Top,X,Top+Stroke);
+            Block(Stroke,Bottom-Stroke,X,Bottom);
+            Arc(X,(Top+Bottom)*.5,6.5-X,(Bottom-Top)*.5,false);
+        };
+        const char Glyph="RED BULL"[Letter];
+        if(Glyph!=' ' && Glyph!='U')Block(0.,0.,Stroke,10.);
+        switch(Glyph)
+        {
+        case 'R':
+            Bowl(0.,5.82,3.88);
+            Ink.Quad(At(2.42,5.82),At(4.22,5.82),At(6.74,10.),At(4.94,10.));
+            break;
+        case 'E':
+            Block(Stroke,0.,6.5,Stroke);Block(Stroke,4.27,5.9,5.73);Block(Stroke,10.-Stroke,6.5,10.);
+            break;
+        case 'D':Bowl(0.,10.,2.97);break;
+        case 'B':Bowl(0.,5.,3.99);Bowl(5.,10.,3.84);break;
+        case 'U':
+            Block(0.,0.,Stroke,6.76);Block(6.5-Stroke,0.,6.5,6.76);
+            Arc(3.25,6.76,3.25,3.24,true);break;
+        case 'L':Block(Stroke,10.-Stroke,6.5,10.);break;
+        default:break;
+        }
+    }
+}
+
 void BlueFlank(const FCarPanel& Panel,FSurface& Gold,FSurface& Red,FSurface& Ink,bool Simple)
 {
     const FPanelInk Edge{Panel,Gold,.8},Flash{Panel,Red,.8};
@@ -189,7 +240,8 @@ void BlueFlank(const FCarPanel& Panel,FSurface& Gold,FSurface& Red,FSurface& Ink
     Edge.Stripe(36,[&](double U,double V){return Latch(U,.72+V*.28);});
     const double Side=Panel.Side;
     FPanelInk Name{Panel,Ink,1.22};
-    TeamWord(Name,0,[&](double U,double V){
+    if(!Simple)StudioFlankWord(Name,Side);
+    else TeamWord(Name,0,[&](double U,double V){
         const double X=-.303+Side*((U-.5)*.970+.018*(1.-V*.1));
         return FPrintPoint{X,.479+X*.107-.0112*V};
     },{0,Side,0});

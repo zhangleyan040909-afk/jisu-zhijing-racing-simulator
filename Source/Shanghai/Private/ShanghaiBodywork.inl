@@ -23,6 +23,7 @@ void NoseSkin(const BodyProfile& Style,FSurface& Shell,FSurface& Carbon,
             const FVector Longitudinal=Surface[K==Last?K:K+1][J]-Surface[K?K-1:0][J];
             Normals[K][J]=FVector::CrossProduct(Longitudinal,Across).GetSafeNormal(1.e-18);
         }
+    const ShanghaiPanel::FChart Chart(Shell.Layout.Enabled,Last+1,40,Surface);
     for(int32 K=0;K<Last;++K)
         for(int32 J=0;J<40;++J)
         {
@@ -46,6 +47,7 @@ void NoseSkin(const BodyProfile& Style,FSurface& Shell,FSurface& Carbon,
             }
             const auto A=Surface[K][J],B=Surface[K][Next],C=Surface[K+1][Next],D=Surface[K+1][J];
             Sheet->Quad(A,B,C,D,FVector::CrossProduct(D-A,B-A));
+            Chart.Record(*Sheet,K,J,Next);
             const int32 N=Sheet->Normals.Num()-4;
             Sheet->Normals[N]=Normals[K][J];Sheet->Normals[N+1]=Normals[K][Next];
             Sheet->Normals[N+2]=Normals[K+1][Next];Sheet->Normals[N+3]=Normals[K+1][J];

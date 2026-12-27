@@ -15,6 +15,9 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Components/RectLightComponent.h"
 
+#include <vector>
+#include "ShanghaiPanelMap.h"
+
 namespace ShanghaiMesh
 {
     // Work in simulation metres until emitting the actual Unreal vertices.
@@ -26,6 +29,7 @@ namespace ShanghaiMesh
         TArray<FVector2D> LineUV,SealUV;
         TArray<FLinearColor> Swatches;
         TArray<int32> QuadStarts;
+        ShanghaiPanel::FLayout Layout;
 
         void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone,const FVector* Neck=nullptr)
         {
@@ -168,6 +172,15 @@ namespace ShanghaiMesh
                 if(T.SizeSquared()<.0001) T=FVector::ForwardVector;
                 Basis.Emplace(T.GetSafeNormal(),FVector::DotProduct(FVector::CrossProduct(N,T),V)<0.);
             }
+            // Reuse the material's UV0 + 512 * UV1 convention. Dividing
+            // the 32 cm block by 16 is exact in a half-precision channel.
+            if(Layout.Enabled && !bTyre && !bRotor)
+                Layout.Apply(Positions,Normals,[&](int32 I,const FVector2D& CM,const FVector& T,bool Flip){
+                    const FVector2D Block(FMath::RoundToDouble(CM.X/32.),FMath::RoundToDouble(CM.Y/32.));
+                    UV[I]=CM-Block*32.;
+                    UvBlocks[I]=Block*(1./16.);
+                    Basis[I]=FProcMeshTangent(T,Flip);
+                });
             TArray<FVector2D> FacadeUV,GlazingUV;
             // Project the long axis of a vertical face against its height.
             // Limit magnitudes for the half floats used by the mesh proxy.

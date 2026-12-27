@@ -25,6 +25,14 @@ void ClosedRings(int32 Rows,int32 Around,bool Vertical,Sample Position,SurfaceFo
             Normals[Index(K,J)]=Vertical?-N:N;
         }
     }
+    struct FFlatGrid
+    {
+        const FVector* Data;
+        int32 Stride;
+        const FVector* operator[](int32 K) const {return Data+K*Stride;}
+    };
+    const ShanghaiPanel::FChart Chart(!Vertical && Surface(0,0).Layout.Enabled,Rows+1,Around,
+                                       FFlatGrid{Vertices.data(),Around});
     for(int32 K=0;K<Rows;++K)
         for(int32 J=0;J<Around;++J)
         {
@@ -33,6 +41,7 @@ void ClosedRings(int32 Rows,int32 Around,bool Vertical,Sample Position,SurfaceFo
             auto& Mat=Surface(K,J);
             Mat.Quad(Vertices[A],Vertices[B],Vertices[C],Vertices[D],
                 FVector::CrossProduct(Vertices[D]-Vertices[A],Vertices[B]-Vertices[A]));
+            Chart.Record(Mat,K,J,(J+1)%Around);
             const int32 I=Mat.Normals.Num()-4;
             Mat.Normals[I]=Normals[A]; Mat.Normals[I+1]=Normals[B];
             Mat.Normals[I+2]=Normals[C]; Mat.Normals[I+3]=Normals[D];

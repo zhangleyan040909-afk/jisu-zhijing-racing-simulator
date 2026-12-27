@@ -169,13 +169,20 @@ struct UProceduralMeshComponent {
     UProceduralMeshComponent* Get(){return this;}
     operator UProceduralMeshComponent*(){return this;}
 };
+#include "ShanghaiPanelMap.h"
 namespace ShanghaiMesh {
 struct FSurface {
     TArray<FVector> Positions,Normals;
     TArray<int> Indices,QuadStarts;
+    ShanghaiPanel::FLayout Layout;
     #include "Methods.inl"
     void Upload(UProceduralMeshComponent* obj,int slot,UMaterialInterface*,FLinearColor color,
                 float layer=0,float rough=.56f,float metal=0,bool tyre=false)const{
+        Layout.Apply(Positions,Normals,[&](int index,FVector2D uv,FVector t,bool){
+            if(!(std::abs(t.Size()-1.)<.00001 && std::abs(FVector::DotProduct(t,Normals[index]))<.00001
+                  && std::isfinite(uv.X) && std::isfinite(uv.Y)))
+                throw std::runtime_error("invalid coachwork chart");
+        });
         obj->sections.push_back({slot,color,layer,rough,metal,tyre,Positions,Normals,Indices});
     }
 };

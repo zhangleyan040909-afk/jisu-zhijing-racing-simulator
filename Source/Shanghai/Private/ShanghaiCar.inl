@@ -13,37 +13,8 @@ namespace ShanghaiCoachwork
     using ShanghaiMesh::FSurface;
     using shsim::coachwork::BodyProfile;
 
-    // A superellipse section. Taper narrows the bottom of an undercut duct.
-    struct FRing
-    {
-        double X,Y,Z,Width,Height;
-        double Round=.72, Taper=0;
-        bool bOpenCockpit=false,bFlatPanel=false;
-        FVector Point(int32 Index) const
-        {
-            if (bOpenCockpit)
-            {
-                const int32 Arc=FMath::Min(Index,40-Index);
-                if (Arc>=0 && Arc<static_cast<int32>(UE_ARRAY_COUNT(shsim::cockpit::well)))
-                {
-                    const auto& Cut=shsim::cockpit::well[Arc];
-                    return {X,Index>20 ? -Cut.y : Cut.y,Cut.z};
-                }
-            }
-            const double A = UE_DOUBLE_PI*Index/20.;
-            const auto Shape = [this](double Value)
-            {
-                return std::copysign(std::pow(std::abs(Value),Round),Value);
-            };
-            const double V=Shape(FMath::Cos(A));
-            if(bFlatPanel)
-            {
-                const double Span=shsim::coachwork::FrontWing::panelWidth(Width,Height,V);
-                return {X,Y+std::copysign(Span,FMath::Sin(A)),Z+Height*V};
-            }
-            return {X,Y+Shape(FMath::Sin(A))*Width*(1+Taper*V),Z+Height*V};
-        }
-    };
+    #include "ShanghaiCarRing.inl"
+    #include "ShanghaiSurvivalCell.inl"
 
     // Reuse the normals on both sides of a paint boundary. Hard edges are
     // retained at caps, duct lips and separate panels.
@@ -612,6 +583,9 @@ void AShanghaiCar::BuildCar(bool bRival)
     const auto& Wing=Style.front;
     const auto& Tail=Style.tail;
     const FPod Pod(Style);
+    const bool bStudioCell=!bRival && bBlue;
+    if(bStudioCell)
+        for(auto* Part:{&Shell,&Carbon,&Accent,&Fairings,&Halo})Part->Layout.Enabled=true;
 
     // Two-level floor, rear diffuser throat, longitudinal skid plank and
     // chassis with a continuous upper nose taper into the centre of the wing.
@@ -634,7 +608,14 @@ void AShanghaiCar::BuildCar(bool bRival)
     const FRing Hood{1.056,0,BaseZ+.024,Nose.waist+.061,.147,.39};
     const FRing Bulkhead{1.702,0,BaseZ-.007,Nose.waist+.022,.112,.40};
     const int32 BridgeIndex=Shell.Indices.Num();
-    Loft(Shell,{{-2.107,0,.348,.146,.141},{-1.527,0,.358,.255,.186},
+    if(bStudioCell)
+    {
+        const FCellGrid Tub(Style,Hood,Bulkhead);
+        Tub.Emit(Shell,bSilver?Carbon:Accent,Carbon,Dark,bSilver?12:(bScarlet?14:15));
+        for(double Sign:{-1.,1.})for(int32 K:{6,9})
+            RingBolt(Alloy,Dark,Tub.Fixing(K,Sign),{0,0,1},.0052);
+    }
+    else Loft(Shell,{{-2.107,0,.348,.146,.141},{-1.527,0,.358,.255,.186},
                 {-1.219,0,.343,.296,.213},{-.743,0,.371,.367,.268,.5},
                 {-.711,0,.370,.365,.267,.51,0.,!bRival},
                 {-.401,0,.358,.346,.242,.57,0.,!bRival},{-.107,0,.353,.319,.243,.54,0.,!bRival},
@@ -840,7 +821,7 @@ void AShanghaiCar::BuildCar(bool bRival)
         }
         // Widened cockpit lip, floor front fences, brake ducts and a rolled
         // edge returning beneath the coke-bottle section.
-        Loft(Shell,{{-.999,S*.235,.615,.048,.065},{-.896,S*.265,.632,.084,.094},
+        if(!bStudioCell)Loft(Shell,{{-.999,S*.235,.615,.048,.065},{-.896,S*.265,.632,.084,.094},
                     {-.807,S*.283,.644,.099,.108},{-.738,S*.296,.647,.096,.110},
                     {-.646,S*.304,.644,.090,.104},{-.519,S*.306,.631,.085,.092},
                     {-.341,S*.302,.613,.078,.085},{-.107,S*.296,.599,.069,.082},
@@ -1077,11 +1058,15 @@ void AShanghaiCar::BuildCar(bool bRival)
 
         HaloRail(Halo,S,bRival?16:40);
         // Reinforced mounting boss and the two recessed fasteners.
-        Loft(Halo,{{-.804,S*.297,.684,.022,.028},{-.752,S*.296,.708,.044,.048},
-                   {-.711,S*.297,.704,.039,.035},{-.651,S*.294,.685,.019,.015}});
-        if(!bRival)
-            for(double X:{-.778,-.725})
-                RingBolt(Halo,Halo,{X,S*.336,.706},{0,S,0},.006);
+        if(bStudioCell)RailSocket(Halo,Dark,S);
+        else
+        {
+            Loft(Halo,{{-.804,S*.297,.684,.022,.028},{-.752,S*.296,.708,.044,.048},
+                       {-.711,S*.297,.704,.039,.035},{-.651,S*.294,.685,.019,.015}});
+            if(!bRival)
+                for(double X:{-.778,-.725})
+                    RingBolt(Halo,Halo,{X,S*.336,.706},{0,S,0},.006);
+        }
     }
 
     if(!bScarlet)
@@ -1151,7 +1136,8 @@ void AShanghaiCar::BuildCar(bool bRival)
             Stop.Box({-2.326,.032*J,.26+.028*I},{.004,.013,.011});
     TailPipe(Alloy,Dark,bRival);
 
-    Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
+    if(bStudioCell)HaloPillar(Halo,Dark);
+    else Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
     DriverFit(Dark,HelmetSeal,HelmetInk,Helmet,bRival);
     DriverHelmet(Variant,Helmet,Visor,HelmetInk,HelmetSeal,bRival);
 
