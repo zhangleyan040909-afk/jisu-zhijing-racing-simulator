@@ -73,6 +73,7 @@ public:
     void SetWeather(double Wetness);
     void SetMorning(bool bEnabled);
     void SetDaylight(int32 Preset);
+    void MeterSky(FMinimalViewInfo& View) const;
     void SetLights(int32 Count);
     void SetDetail(int32 Level);
     void SetVerge(int32 Level,const shsim::Circuit& Circuit);
@@ -97,6 +98,7 @@ class SHANGHAI_API AShanghaiCar : public APawn
 public:
     AShanghaiCar();
     virtual void BeginPlay() override;
+    virtual void CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult) override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     const shsim::Drive& GetDrive() const { return Drive; }
