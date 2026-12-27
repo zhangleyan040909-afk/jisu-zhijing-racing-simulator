@@ -18,6 +18,8 @@ struct FVector {
     FVector operator*(double t)const{return {X*t,Y*t,Z*t};}
     FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
+    static double DotProduct(FVector a,FVector b){return dot(a,b);}
+    double Size()const{return size();}
     double size()const{return std::sqrt(X*X+Y*Y+Z*Z);}
     FVector GetSafeNormal(double eps)const{return size()*size()>eps?*this*(1./size()):ZeroVector;}
     static FVector CrossProduct(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
@@ -47,7 +49,9 @@ template<class T> struct List:std::vector<T>{
     int Num()const{return static_cast<int>(this->size());}
     void Append(std::initializer_list<T> args){this->insert(this->end(),args);}
 };
+#include "../Source/Shanghai/Private/ShanghaiPanelMap.h"
 struct FSurface {
+    ShanghaiPanel::FLayout Layout;
     List<FVector> Positions,Normals;
     List<int> Indices;
     void Quad(FVector a,FVector b,FVector c,FVector d,FVector desired){
@@ -123,6 +127,23 @@ void inspectTop(){
     }
     require(std::abs(area-540.)<1.e-7,"top transfer lost area or leaked to another component");
 }
+int checkMap(const FSurface& mesh){
+    int covered=0;
+    mesh.Layout.Apply(mesh.Positions,mesh.Normals,[&](int i,FVector2D uv,FVector tangent,bool){
+        require(i>=0 && i<mesh.Positions.Num(),"mapped vertex index");
+        require(std::isfinite(uv.X) && std::isfinite(uv.Y),"invalid panel coordinates");
+        require(std::abs(tangent.size()-1.)<1.e-7 &&
+                std::abs(FVector::dot(tangent,mesh.Normals[i]))<1.e-7,"invalid fibre basis");
+        ++covered;
+    });
+    for(const auto& q:mesh.Layout.Patches){
+        const auto a=mesh.Positions[q.First],b=mesh.Positions[q.First+1];
+        const double pitch=(q.Corner[1]-q.Corner[0]).Size();
+        require(std::abs(pitch-(a-b).size())<1.e-8,"transverse pitch drifted off mould");
+        require(q.Corner[3].X>q.Corner[0].X,"reversed fibre run");
+    }
+    return covered;
+}
 void inspectCell(){
     const auto& car=profiles[0];
     const double z=.398;
@@ -130,7 +151,10 @@ void inspectCell(){
     const FRing end{1.702,0,z-.007,car.nose.waist+.022,.112,.40};
     const FCellGrid grid(car,hood,end);
     FSurface body,accent,lining,joint;
+    for(auto* s:{&body,&accent,&lining})s->Layout.Enabled=true;
     grid.Emit(body,accent,lining,joint,15);
+    require(checkMap(body)+checkMap(accent)+checkMap(lining)==grid.Row.back()*FCellGrid::Count*4,
+            "unmapped cell surface");
     for(int i=0;i<FCellGrid::Count;++i){
         const double arc=i<=25?grid.Arc(i):40.-grid.Arc(50-i);
         const int a=int(arc);
@@ -168,6 +192,7 @@ void inspectCell(){
 }
 void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
     FSurface lip,inner,back,fences,mirror,cap,stalk,seal,arm,socket;
+    for(auto* s:{&lip,&inner,&fences,&mirror,&cap,&stalk,&seal,&arm,&socket})s->Layout.Enabled=true;
     SculptInlet(lip,inner,back,pod,side);
     FloorFences(fences,pod,side);
     SculptMirror(mirror,cap,stalk,seal,pod,side);
@@ -177,6 +202,7 @@ void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
     int triangles=0;
     for(const auto* s:{&lip,&inner,&back,&fences,&mirror,&cap,&stalk,&seal,&arm,&socket}){
         require(s->Indices.Num()>0,"empty return mesh");
+        if(s!=&back)require(checkMap(*s)>0,"missing part coordinate stream");
         for(int j=0;j<s->Indices.Num();j+=3){
             const auto a=s->Positions[s->Indices[j]],b=s->Positions[s->Indices[j+1]],c=s->Positions[s->Indices[j+2]];
             const auto face=FVector::CrossProduct(c-a,b-a);
@@ -220,7 +246,9 @@ void inspectAnchors(){
     for(const auto& body:profiles)for(double side:{-1.,1.}){
         FPod pod(body);
         FSurface skin;
+        skin.Layout.Enabled=true;
         SculptPod(skin,pod,side,false);
+        require(checkMap(skin)==48*80*4,"not all mould chords unwrapped");
         inspectPodEdges(pod,side,skin);
         for(int i=0;i<8*FPod::divisions;++i)for(int j=0;j<FPod::around;++j){
             const int first=4*(i*FPod::around+j);

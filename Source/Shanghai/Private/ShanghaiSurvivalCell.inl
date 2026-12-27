@@ -131,6 +131,7 @@ struct FCellGrid
     }
     void Emit(FSurface& Body,FSurface& Stripe,FSurface& Interior,FSurface& Seal,int32 Band) const
     {
+        const ShanghaiPanel::FChart Chart(Body.Layout.Enabled,Row.back()+1,Count,Skin);
         for(int32 K=0;K<Row.back();++K)for(int32 J=0;J<Count;++J)
         {
             const auto Column=Arc(J<Count/2?J:Count-1-J);
@@ -139,6 +140,7 @@ struct FCellGrid
             auto& Face=Well?Interior:Column>=Band && Column<Band+2?Stripe:Body;
             const auto A=Skin[K][J],B=Skin[K][L],C=Skin[K+1][L],D=Skin[K+1][J];
             Face.Quad(A,B,C,D,FVector::CrossProduct(D-A,B-A));
+            Chart.Record(Face,K,J,L);
             const int32 I=Face.Normals.Num()-4;
             Face.Normals[I]=Normals[K][J];Face.Normals[I+1]=Normals[K][L];
             Face.Normals[I+2]=Normals[K+1][L];Face.Normals[I+3]=Normals[K+1][J];

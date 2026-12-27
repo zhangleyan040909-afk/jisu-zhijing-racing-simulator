@@ -584,6 +584,8 @@ void AShanghaiCar::BuildCar(bool bRival)
     const auto& Tail=Style.tail;
     const FPod Pod(Style);
     const bool bStudioCell=!bRival && bBlue;
+    if(bStudioCell)
+        for(auto* Part:{&Shell,&Carbon,&Accent,&Fairings,&Halo})Part->Layout.Enabled=true;
 
     // Two-level floor, rear diffuser throat, longitudinal skid plank and
     // chassis with a continuous upper nose taper into the centre of the wing.
