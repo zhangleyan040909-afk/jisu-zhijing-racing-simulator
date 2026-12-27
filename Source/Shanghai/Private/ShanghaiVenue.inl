@@ -76,7 +76,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     Supporters.Dress(Cap,Waist,Style,Style%5<2?Hair[Style%3]:Cloth[(Style/3)%8]);
                     if(Close){
                         Supporters.Dress(Locks,Waist,Style,Hair[(Style/5)%3]);
-                        Supporters.Dress(Lips,Waist,Style,{.184f,.048f,.035f,.62f});
+                        Supporters.Dress(Lips,Waist,Style,{.226f,.077f,.054f,.64f});
                         Supporters.Dress(Ivory,Waist,Style,{.649f,.655f,.63f,.56f});
                     }
                     Supporters.Dress(Jeans,Waist,Style,{.018f,.026f,.043f,.88f});

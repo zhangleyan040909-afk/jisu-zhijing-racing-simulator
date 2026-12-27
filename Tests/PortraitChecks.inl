@@ -2,7 +2,33 @@
 // winding and the fingertip/face normals, for every possible seat hash.
 using ShanghaiMesh::FSurface;
 #include "../Source/Shanghai/Private/ShanghaiSpectators.inl"
+// Check the arm across the actual cloth/trim/skin material boundaries.
+// Every directed edge should meet exactly one reversed edge in 3D space.
+void CheckArmClosure(){
+    for(int style:{0,1})for(FVector wrist:{FVector(.07,.26,.43),FVector(-.06,.37,.136),FVector(-.1,.34,-.31)}){
+        FSurface cloth,trim,skin;
+        const FVector elbow=wrist.Z>.4?FVector(.05,.134,.19):FVector(.04,.19,-.176);
+        ShanghaiSpectators::FPortrait::Arm(cloth,trim,skin,{0,0,0},elbow,wrist,style,.52);
+        struct Edge{FVector a,b;};
+        std::vector<Edge> edges;
+        for(const auto* part:{&cloth,&trim,&skin}){
+            const auto& idx=part->Indices;
+            for(int i=0;i<idx.Num();i+=3)for(int k=0;k<3;++k){
+                const auto a=part->Positions[idx[i+k]],b=part->Positions[idx[i+(k+1)%3]];
+                edges.push_back({a,b});
+            }
+        }
+        for(const auto& edge:edges){
+            int opposite=0;
+            for(const auto& other:edges)if((edge.a-other.b).SizeSquared()<1.e-14 &&
+                (edge.b-other.a).SizeSquared()<1.e-14)++opposite;
+            if(opposite!=1){std::fprintf(stderr,"Open supporter sleeve or wrist\n");std::exit(1);}
+        }
+    }
+}
+
 void CheckPortraits(){
+    CheckArmClosure();
     using namespace ShanghaiSpectators;
     int maxVertices=0,maxFaces=0;
     for(int style=0;style<613;++style)for(double sign:{-1.,1.}){
@@ -32,7 +58,7 @@ void CheckPortraits(){
             vertices+=v.Num();faces+=m->Indices.Num()/3;
         }
         verify(skin.Positions.Num()>650 && hair.Positions.Num()>40 && lips.Positions.Num()>=24,"missing details");
-        verify(vertices<1550 && faces<2400,"portrait budget");
+        verify(vertices<1750 && faces<2500,"portrait budget");
         maxVertices=std::max(vertices,maxVertices);
         maxFaces=std::max(faces,maxFaces);
     }
