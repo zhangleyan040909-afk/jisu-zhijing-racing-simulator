@@ -169,6 +169,7 @@ namespace ShanghaiCoachwork
     }
 
     #include "ShanghaiPodShell.inl"
+    #include "ShanghaiPodEdges.inl"
     #include "ShanghaiLettering.inl"
 
     // Place a drawn race number on arbitrary body panels in surface coordinates.
@@ -752,17 +753,23 @@ void AShanghaiCar::BuildCar(bool bRival)
             else if(bSilver) W15Flank(Panel,Shell,Accent,Alloy,TeamInk,bRival);
             else SF24Flank(Panel,Accent,Fairings,Carbon,TeamInk,bRival);
         }
-        Duct(bBlue?Shell:(bSilver?Accent:Carbon),Carbon,Dark,Mouth,.092);
-        // A set of radiator return vanes inside the inlet, behind the rolled lip.
+        auto& IntakeLip=bBlue?Shell:(bSilver?Accent:Carbon);
         if(!bRival)
-            HeatExchanger(Carbon,Dark,Mouth,bBlue?21:bSilver?18:23);
-        else for(int32 J=-5;J<=5;++J)
         {
-            const double U=J*.135;
-            const FVector Foot(Mouth.X-.051,Mouth.Y+S*U*Mouth.Width,Mouth.Z);
-            const double Height=Mouth.Height*(.64-.26*U*U);
-            Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
-                Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
+            SculptInlet(IntakeLip,Carbon,Dark,Pod,S);
+            HeatExchanger(Carbon,Dark,Mouth,bBlue?21:bSilver?18:23);
+        }
+        else
+        {
+            Duct(IntakeLip,Carbon,Dark,Mouth,.092);
+            for(int32 J=-5;J<=5;++J)
+            {
+                const double U=J*.135;
+                const FVector Foot(Mouth.X-.051,Mouth.Y+S*U*Mouth.Width,Mouth.Z);
+                const double Height=Mouth.Height*(.64-.26*U*U);
+                Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
+                    Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
+            }
         }
         if (bBlue)
         {
@@ -841,7 +848,8 @@ void AShanghaiCar::BuildCar(bool bRival)
         Loft(Carbon,{{-1.102,S*.694,.086,.032,.013},{-.873,S*.784,.119,.054,.014},
                      {-.601,S*.811,.136,.052,.017},{-.138,S*.834,.112,.031,.015},
                      {.241,S*.851,.099,.018,.019}});
-        for (int32 K=0; K<4; ++K)
+        if(!bRival)FloorFences(Carbon,Pod,S);
+        else for (int32 K=0; K<4; ++K)
         {
             const double Y=.483+K*.097;
             Loft(Carbon,{{-.122,S*(Y+.047),.146,.005,.078,.41},{.215,S*(Y+.026),.169,.007,.107,.39},
