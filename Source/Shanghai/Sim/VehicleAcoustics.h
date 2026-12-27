@@ -36,7 +36,52 @@ struct GasPath {
 
 // Two tyres on each side. They use one noise source per side with separate
 // shoulder rub / wheel-lock bands, preserving continuity through silence.
+struct TreadImpacts {
+    float angle=0.f, step=0.f, level=0.f, dust=0.f, spots=0.f;
+    float impulse=0.f, tap=0.f, slow=0.f, sand=0.f, air=0.f;
+    bool primed=false;
+    static constexpr float turn=6.28318530718f;
+    void aim(double roll,double angular,double flatPhase,double flat,double debris,
+             double grass,double load) {
+        const double contact=std::clamp(load/2600.,0.,1.);
+        const double pace=std::clamp(std::abs(angular)/35.,0.,1.);
+        level=float(contact*pace*std::clamp(flat,0.,1.));
+        dust=float(contact*std::clamp(debris+.28*grass,0.,1.));
+        // Integrate at audio rate so an entire revolution between two
+        // render frames still emits one strike. Steer slowly onto phase.
+        const float target=float(std::fmod(roll-flatPhase,turn));
+        if(level<.0001f || !primed) {
+            angle=target<0.f?target+turn:target;
+            primed=level>=.0001f;
+        }
+        const float error=std::remainder(target-angle,turn);
+        const float omega=float(std::clamp(angular,-550.,550.));
+        const float limit=.12f*std::abs(omega);
+        step=(omega+std::clamp(14.f*error,-limit,limit))/48000.f;
+    }
+    float tick(float speed,float noise) {
+        if(level+dust+spots+impulse+tap+std::abs(slow)<.00001f)return 0.f;
+        angle+=step;
+        if(angle>=turn || angle<0.f) {
+            angle+=angle<0.f?turn:-turn;
+            impulse=level;
+        }
+        spots+=.0016f*(dust-spots);
+        const float pace=std::clamp(speed*.045f,0.f,1.f);
+        // Sparse hard impacts settle into a lower-frequency casing knock.
+        if(noise>1.f-.0045f*spots*pace)tap=spots;
+        tap*=.987f;
+        impulse*=.993f;
+        slow+=.017f*(impulse-slow);
+        air+=.31f*(noise-air);
+        sand+=.058f*(air-sand);
+        return .19f*(impulse-slow)+.082f*impulse*sand+
+               pace*(.094f*tap*(noise-sand)+.055f*spots*(air-sand));
+    }
+};
+
 struct ContactPatch {
+    TreadImpacts impacts;
     float lock=0.f,shoulder=0.f,lockTarget=0.f,shoulderTarget=0.f;
     float bass=0.f,treble=0.f,phase=0.f;
     float rub=0.f,rubTarget=0.f,resonance=0.f;
@@ -57,7 +102,8 @@ struct ContactPatch {
         treble+=.37f*(grain-treble);
         rub+=(rubTarget-rub)*(rubTarget>rub?.00173f:.00062f);
         resonance+=.115f*(treble-resonance);
-        if(lock+shoulder+rub<.0001f || speed<=0.f)return 0.f;
+        const float contactSound=impacts.tick(speed,grain);
+        if(lock+shoulder+rub<.0001f || speed<=0.f)return contactSound;
         constexpr float circle=6.28318530718f;
         phase+=(circle/48000.f)*(632.f+speed*3.1f+159.f*lock+142.f*bass);
         if(phase>=circle)phase-=circle;
@@ -65,7 +111,7 @@ struct ContactPatch {
         const float scuff=shoulder*(.046f*(treble-bass)+.010f*std::sin(phase));
         const float squeal=lock*(.061f*std::sin(phase)+.089f*(grain-treble)+.058f*bass);
         const float shear=rub*(.145f*(resonance-bass)+.065f*(treble-resonance))*(1.f-.74f*lock);
-        return audible*(1.f-.59f*wet)*(scuff+squeal+shear);
+        return contactSound+audible*(1.f-.59f*wet)*(scuff+squeal+shear);
     }
 };
 } // namespace shsim::sound

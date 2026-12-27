@@ -529,9 +529,7 @@ void AShanghaiCar::ApplyPose()
                 Surface->SetScalarParameterValue(TEXT("Polish"),FMath::Lerp(Gloss[PaintIndex],.073f,Film*.02f));
             }
         };
-        for(const auto& Wheel:Wheels)
-            if(auto* Tread=Cast<UMaterialInstanceDynamic>(Wheel->GetMaterial(0)))
-                Tread->SetScalarParameterValue(TEXT("RainAmount"),Film*.02f);
+        // Tread water is driven per wheel by FShanghaiCasing::Update.
         for(int32 Slot : {0,2,9}) Finish(Body,Slot);
         for(int32 Slot : {0,2}) Finish(RearFlap,Slot);
     }
@@ -559,7 +557,8 @@ void AShanghaiCar::ApplyPose()
         const double CentreY=Car.setup.contactTrack(Index<2)*(Index%2==0 ? -.5 : .5);
         const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - CentreY*FMath::Tan(Contact.roll);
         const double Travel = Contact.wheelZ[Index] - GroundZ;
-        Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel)*100.,
+        const double Squash=Casings[Index].Update(Wheels[Index],Index,Car.wheels[Index]);
+        Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel-Squash*.01)*100.,
             FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));
         if(Index<2)
             Deflectors[Index]->SetRelativeLocationAndRotation(
@@ -735,6 +734,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     auto WheelInput=WheelController.Poll(bFree?DriverView.trail:0.);
     WheelInput.steer=shsim::wheelTravel(WheelInput.steer,WheelRange,WheelLock);
     Demand=shsim::combineInput(Demand,Pad,WheelInput);
+    DriverView.contact(Drive.car);
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
