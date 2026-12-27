@@ -357,7 +357,8 @@ struct Vehicle {
                 wheel.angularSpeed=0.;
             const double loadFactor = wheel.loadSensitivity();
             const double mu = cfg.peakMu * grip * wheel.tyreGrip(compound) * wetGrip;
-            const double budget = mu * (std::max)(.01,ground.friction[i]) * loadFactor * wheel.load;
+            wheel.roadGrip=(std::max)(.01,ground.friction[i]);
+            const double budget = mu * wheel.roadGrip * loadFactor * wheel.load;
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
             const double brakeForce=decelRequest*wheel.brakeEfficiency()*bias*.5;
             const double driveScale=wheel.resolveSpin(forward,across,front?0.:(engine+assist)*.5,
@@ -377,11 +378,7 @@ struct Vehicle {
                     frictionWatts -= recovered;
                 }
             }
-            // During a fast release or reversal the elastic part of the
-            // patch can do positive work. Count only power lost to slip.
-            const double slipWatts = (std::max)(0.,-wheel.lateralForce * across)
-                                   + (std::max)(0.,wheel.longitudinalForce * (tread-forward));
-            wheel.heat(frictionWatts, slipWatts, speed, water, compound, dt);
+            wheel.heat(frictionWatts, wheel.scrubWatts, speed, water, compound, dt);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.
