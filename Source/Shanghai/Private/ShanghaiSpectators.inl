@@ -44,6 +44,7 @@ namespace ShanghaiSpectators
     }
 
 #include "ShanghaiPortrait.inl"
+#include "ShanghaiSupporterClothes.inl"
 
     // First rows and the pit balcony are visible from a low, oblique camera.
     // Keep the articulated poses in the same material batches as the terraces.
@@ -53,8 +54,9 @@ namespace ShanghaiSpectators
     {
         const FVector Right=Half.GetSafeNormal(), Z=FVector::UpVector;
         const bool bStands=(Waist-Root).Z>.2;
-        const bool bPhone=Style%7==4 || Style%11==6;
+        const bool bPhone=Style%7==4 || Style%11==6 || (bClose && Style%11==0);
         const bool bCheer=!bPhone && (Style%4==3 || bStands);
+        const double PhoneHeight=bClose?.026+.024*(Style%5):.123;
         const bool bClap=!bPhone && !bCheer && (Style%5==2 || Style%5==4);
         auto Limb=[&](FSurface& Fabric,FVector A,FVector B,double R0,double R1,FVector Start=FVector(0,0,0),
                       FVector End=FVector(0,0,0),FVector Hinge=FVector(0,0,0)) {
@@ -116,20 +118,46 @@ namespace ShanghaiSpectators
             FVector Elbow=Joint+Arm*.21+Front*.109-Z*.238;
             FVector Wrist=Waist+Arm*.46+Front*.286+Z*.116;
             FVector Palm=Wrist-Arm*.30+Front*.055;
-            if(bPhone || bClap){
+            const bool Wave=bCheer && (!bClose || Style%3==0 || (Style%2==0?S<0.:S>0.));
+            if(bClose && !bPhone && !bClap && !Wave){
+                // Relax the free arm over the thigh or rest the hand near
+                // the opposite elbow. Avoid identical V silhouettes.
+                Elbow=Joint+Arm*.14+Front*(.018+.006*(Style%7))-Z*.241;
+                Wrist=Waist+Arm*.535+Front*.286+Z*(bStands?.093:.124);
+                Palm=Wrist-Arm*.174+Front*.068-Z*.021;
+            }else if(bPhone || bClap){
                 Elbow=Elbow+Front*.081+Z*.062;
-                const FVector Aim=Neck+Front*.295+Z*(bPhone?.123:-.091);
+                const double Level=bClose && !bPhone?.018*(Style%7-3):0.;
+                const FVector Aim=Neck+Front*.295+Z*((bPhone?PhoneHeight:-.091)+Level);
                 Wrist=Aim+Arm*(bPhone?.52:.34)-Z*.053;
                 Palm=Aim+Arm*(bPhone?.36:.12)+Z*.024;
+                if(bClose && bPhone){
+                    Wrist=Aim+Right*(S*.105)-Z*.063-Front*.007;
+                    Palm=Aim+Right*(S*.086)+Z*.004;
+                }
+                if(bClose && bClap){
+                    const FVector Drift=Right*(.012*(Style%5-2))+Z*(S*.016);
+                    Wrist=Wrist+Drift;
+                    Palm=Palm+Drift+Arm*(.033*(Style%5));
+                }
             }else if(bCheer){
                 Elbow=Joint+Arm*.24+Front*.134+Z*(S>0.?.203:.168);
                 Wrist=Elbow-Arm*.15+Front*.055+Z*(.205+.012*(Style%5));
+                if(bClose){
+                    Elbow=Elbow+Front*(.012*(Style%7-3));
+                    Wrist=Wrist+Front*(.023*(Style%7-3))+Z*(.012*(Style%5-2));
+                    if(Style%3==2){
+                        Elbow=Elbow+Front*.083;
+                        Wrist=Wrist-Arm*.054+Front*.132;
+                    }
+                }
                 Palm=Wrist+Z*.085+Arm*.051;
             }
             const double Length=Style%4==0?.52:Style%4==1?.64:Style%4==2?.46:.59;
             if(bClose){
-                FPortrait::Arm(Shirt,Trim,Skin,Joint,Elbow,Wrist,Style,Length);
-                FPortrait::Hand(Skin,Wrist,Palm,Side,Front,bCheer,bClap,bPhone);
+                const FVector Facing=bClap?Right*(-S):Wave||bPhone?Front:-Z;
+                FPortrait::Arm(Shirt,Trim,Skin,Joint,Elbow,Wrist,Palm,Facing,Style,Length);
+                FPortrait::Fingers(Skin,Wrist,Palm,Right*S,Facing,Wave,bClap,bPhone,Style);
             }else{
                 const FVector Cuff=Joint*(1.-Length)+Elbow*Length;
                 const FVector Forearm=Elbow*.43+Wrist*.57;
@@ -158,6 +186,10 @@ namespace ShanghaiSpectators
             const FVector Knee=Root+Arm*.66+Front*(bStands?.029:.293)+Z*(bStands?.026:.032);
             const FVector Foot=Knee+Front*.031-Z*.402;
             const FVector Hip=Waist+Arm*.57-Front*.033;
+            if(bClose){
+                TrousersLeg(Trousers,Trim,Hip,Knee,Foot,Right,Front);
+                continue;
+            }
             const FVector Thigh=(Knee-Hip).GetSafeNormal(),Shin=(Foot-Knee).GetSafeNormal();
             const FVector Pin=FVector::CrossProduct(Thigh,Shin).GetSafeNormal();
             const FVector JointPlane=(Thigh+Shin).GetSafeNormal();
@@ -170,10 +202,32 @@ namespace ShanghaiSpectators
         const FVector Lip=Jaw+Look*.101+Z*.029;
         if(!bClose)Trousers.Quad(Lip-Lateral*.026,Lip+Lateral*.026,Lip+Lateral*.017-Z*.005,Lip-Lateral*.017-Z*.005,Look);
         if(bPhone){
-            const FVector C=Neck+Front*.312+Z*.123,R=Right*.081,H=Z*.043;
+            const FVector C=Neck+Front*(bClose?.319:.312)+Z*PhoneHeight,R=Right*.081,H=Z*.043;
+            if(bClose){
+                const FVector Back=Front*.01;
+                Shades.Quad(C-R-H-Back,C+R-H-Back,C+R+H-Back,C-R+H-Back,-Front);
+                for(double S:{-1.,1.}){
+                    const FVector T=C+R*S,U=C+H*S;
+                    Trousers.Quad(T-H,T+H,T+H-Back,T-H-Back,Right*S);
+                    Trousers.Quad(U-R,U+R,U+R-Back,U-R-Back,Z*S);
+                }
+                for(int32 K=0;K<2;++K){
+                    const FVector V=C+R*.74+H*(.066+.55*K)+Front*.006;
+                    const FVector HalfWidth=Right*.008,HalfHeight=Z*.008;
+                    Trim.Quad(V-HalfWidth-HalfHeight,V+HalfWidth-HalfHeight,
+                        V+HalfWidth+HalfHeight,V-HalfWidth+HalfHeight,Front);
+                    const FVector A=V+Front*.001;
+                    Shades.Quad(A-HalfWidth*.81-HalfHeight*.81,A+HalfWidth*.81-HalfHeight*.81,
+                        A+HalfWidth*.81+HalfHeight*.81,A-HalfWidth*.81+HalfHeight*.81,Front);
+                }
+            }
             Trousers.Quad(C-R-H,C+R-H,C+R+H,C-R+H,Front);
             const FVector O=C+Front*.004+R*.74+H*.4;
             Shades.Quad(O-R*.14-H*.23,O+R*.14-H*.23,O+R*.14+H*.23,O-R*.14+H*.23,Front);
+        }
+        if(bClose){
+            Jersey(Shirt,Trim,Trousers,Skin,Waist,Neck,Half,Front,Style);
+            return;
         }
         // Contrast collar, zipper tape and woven wrist-height credential.
         const FVector A=Neck+Front*.057-Z*.083,B=Waist+Front*.047+Z*.117;
@@ -200,7 +254,7 @@ namespace ShanghaiSpectators
             {Shoulder-Front*.085,Width*1.12,.127,.14},
             {Neck-Front*.072,Width*.59,.102,.8}
         };
-        if(bPortrait)
+        if(bPortrait && !Close)
         {
             const FRing Folds[]={{Waist-Front*.085,Width*.84,.115,-.12},
                 {Waist-Front*.084+Z*.073,Width*.90,.12,.1},
@@ -210,7 +264,7 @@ namespace ShanghaiSpectators
                 {Neck-Front*.069-Z*.015,Width*.51,.09,.92}};
             Shell(Shirt,Right,Front,Folds,6,true,12);
         }
-        else Shell(Shirt,Right,Front,Sweater,3,false);
+        else if(!bPortrait)Shell(Shirt,Right,Front,Sweater,3,false);
 
         // Keep the neck attached, turning the head to follow passing cars.
         const double Angle=(Style%13-6)*.135;
