@@ -18,6 +18,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     AddGrandstandRoof(Circuit,Aluminium,Navy,Cherry,Amber,Crystal);
     ShanghaiTribune::Portals(Circuit,Navy,Pearl,Cherry,Aluminium,Amber,Crystal);
     ShanghaiTribune::Stairs(Circuit,Navy,Pearl,Aluminium,Crystal);
+    ShanghaiTribune::Concourse(Circuit,Navy,Pearl,Aluminium,Crystal,Cherry,Jade);
     ShanghaiGalleries::Detail(Circuit,Aluminium,Navy,Cherry,Pearl,Crystal,Amber);
     const FVector Up = FVector::UpVector;
     // Batch the crowd into the facade draw calls. A staggered row has empty

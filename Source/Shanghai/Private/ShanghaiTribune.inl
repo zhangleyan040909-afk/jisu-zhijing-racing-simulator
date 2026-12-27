@@ -92,6 +92,81 @@ namespace ShanghaiTribune
         }
     }
 
+    // Exterior curtain wall. Reuse the actual stair centres and landing
+    // heights. The service band above the fourth floor has no stair doors.
+    constexpr double Entry=.086,Storey=(Floor-Entry)/3.,LandingX=-3.513;
+    void Concourse(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
+                   FSurface& Metal,FSurface& Glass,FSurface& Cherry,FSurface& Jade)
+    {
+        const FVector Z=FVector::UpVector;
+        for(int32 Bay=0;Bay<31;++Bay) {
+            const double S=-221.+13.*Bay;
+            bool bStair=false;
+            for(int32 I=0;I<16;++I)if(StairStation(I)==S)bStair=true;
+            const auto P=Circuit.at(S);
+            const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+            const FVector Out(X.Y,-X.X,0.);
+            const FVector Wall=At(P,-49.68,Entry);
+            auto Sheet=[&](FSurface& Mat,FVector Centre,double W,double H) {
+                const FVector U=X*W,V=Z*H;
+                Mat.Quad(Centre-U-V,Centre+U-V,Centre+U+V,Centre-U+V,Out);
+            };
+            auto Sill=[&](FSurface& Mat,FVector C,double W,double D) {
+                const FVector L=C-X*W,R=C+X*W;
+                Mat.Quad(L,R,R+Out*D,L+Out*D,Z);
+                Mat.Quad(L-Z*.108,R-Z*.108,R+Out*D-Z*.108,L+Out*D-Z*.108,-Z);
+                Sheet(Metal,C+Out*D-Z*.054,W,.054);
+            };
+            // Deep mullions. The centre mullion is concealed by the primary
+            // roof pier. Run the jambs continuously to the clerestory.
+            for(double Sign:{-1.,1.})for(int32 I=0;I<=3;++I) {
+                const FVector A=Wall+X*(Sign*(.732+I*1.854));
+                const FVector B=A+Z*26.644;
+                for(double Side:{-1.,1.}) {
+                    const FVector U=X*(Side*.058);
+                    Metal.Quad(A+U,B+U,B+U+Out*.18,A+U+Out*.18,X*Side);
+                }
+                Sheet(Pearl,A+Out*.18+Z*13.322,.058,13.322);
+            }
+            for(int32 Level=0;Level<5;++Level) {
+                const FVector Base=Wall+Z*(Level*Storey);
+                for(double Sign:{-1.,1.})for(int32 I=0;I<3;++I) {
+                    const FVector C=Base+X*(Sign*(1.659+I*1.854));
+                    Sheet(Glass,C+Out*.049+Z*3.517,.91,.655);
+                    if(!bStair || Sign>0. || I!=1 || Level==4) {
+                        Sheet(Glass,C+Out*.049+Z*1.736,.91,1.013);
+                        Sheet(Metal,C+Out*.102+Z*.51,.924,.211);
+                        continue;
+                    }
+                    // Twin glazed doors with toe guards, handles, a recessed
+                    // lintel and a projecting eyebrow above the landing.
+                    for(double Edge:{-1.,1.}) {
+                        const FVector Leaf=C+X*(Edge*.403);
+                        Sheet(Metal,C+X*(Edge*.826)+Out*.183+Z*1.195,.055,1.195);
+                        Sheet(Glass,Leaf+Out*.103+Z*1.285,.382,1.039);
+                        Sheet(Pearl,Leaf+Out*.127+Z*.121,.386,.117);
+                        Sheet(Metal,C+X*(Edge*.093)+Out*.189+Z*1.103,.031,.304);
+                        Sheet(Pearl,Leaf+Out*.149+Z*1.11,.32,.035);
+                    }
+                    Sheet(Metal,C+Out*.149+Z*1.186,.023,1.186);
+                    Sheet(Pearl,C+Out*.165+Z*2.37,.889,.048);
+                    Sheet(Jade,C+Out*.172+Z*2.576,.853,.155);
+                    Sheet(Pearl,C+Out*.205+Z*2.574,.279,.041);
+                    Sill(Pearl,C+Z*2.858,1.097,1.192);
+                    Sill(Metal,C+Z*.003,.836,.348);
+                }
+                Sheet(Pearl,Base+Out*.116+Z*2.803,6.49,.05);
+                Sheet(Metal,Base+Out*.078+Z*4.542,6.493,.337);
+                Sheet(Level==3 ? Cherry : Navy,Base+Out*.142+Z*4.994,6.496,.115);
+                Sill(Pearl,Base+Z*5.225,6.494,.421);
+            }
+            // Shadow gap and coping connect the curtain wall to the rear
+            // glazing. The feet of the clerestory fins land on this beam.
+            Sill(Metal,Wall+Z*26.758,6.498,2.112);
+            Sheet(Metal,Wall+Z*26.395+Out*2.112,6.497,.25);
+        }
+    }
+
     // Six return flights connect the four levels. The 16 switchbacks
     // stand outside the main columns, clear of the two bridge drums.
     void Stairs(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
@@ -102,25 +177,29 @@ namespace ShanghaiTribune
             const auto P=Circuit.at(StairStation(Block));
             const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
             const FVector Y(-X.Y,X.X,0.);
-            const FVector Base=At(P,-57.1,.086);
-            constexpr double Run=5.44,Rise=(Floor-.086)/6.;
+            const FVector Base=At(P,-57.1,Entry);
+            constexpr double Run=5.44,Rise=Storey*.5;
             for(double End:{-1.,1.})for(double Edge:{-1.,1.}) {
                 const FVector Post=Base+X*(End*4.23)+Y*(Edge*1.647);
+                Metal.Box(Post-Z*.359,{.312,.312,.608},P.yaw);
                 VenueBrace(Navy,Post-Z*1.18,Post+Z*(6.*Rise+1.11),.126);
             }
             for(int32 FloorIndex=0;FloorIndex<=6;++FloorIndex) {
                 const double Sign=FloorIndex%2 ? -1. : 1.;
                 const FVector Start=Base+Z*(FloorIndex*Rise)-X*(Sign*Run*.5);
-                const FVector Landing=Start-X*(Sign*.793);
+                const FVector Landing=Base+Z*(FloorIndex*Rise)+X*(Sign*LandingX);
                 Metal.Box(Landing-Z*.117,{.794,1.687,.116},P.yaw);
+                const FVector Seat=Landing-X*(Sign*.717)-Z*.298;
+                if(FloorIndex>0)VenueBrace(Navy,Seat-Y*1.771,Seat+Y*1.771,.103);
                 // Every other landing returns to an access door. Support the
                 // landing off the two outside posts, with an exposed parapet.
                 if(FloorIndex%2==0) {
-                    Metal.Box(Landing+Y*4.501-Z*.117,{.794,2.82,.116},P.yaw);
+                    Metal.Box(Landing+Y*4.566-Z*.117,{.794,2.892,.116},P.yaw);
                     for(double Edge:{-1.,1.}) {
                         const FVector L=Landing+X*(Edge*.751);
                         VenueBrace(Navy,L+Y*1.63+Z,L+Y*7.34+Z,.059);
                         VenueBrace(Navy,L+Y*4.45,L+Y*4.45+Z,.059);
+                        if(FloorIndex>0)VenueBrace(Metal,L+Y*1.632-Z*.279,L+Y*7.49-Z*.279,.074);
                     }
                 }
                 const FVector C=Landing-X*(.765*Sign);

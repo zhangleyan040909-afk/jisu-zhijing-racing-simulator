@@ -270,9 +270,10 @@ int main(){
     // 4.4/4.7 add 51,668 vertices and 25,834 triangles in existing batches.
     // 5.2 adds 16 staircases, 14 recessed portals and folded lantern curbs.
     // 5.6 adds PTFE surface meshes, radial steelwork and return aisles.
-    // 5.8 front row and balcony limb silhouettes reuse the terrace batches.
+    // Rear concourse, curtain wall and stair footings, at most 28k vertices.
+    // Front-row spectator anatomy uses indexed limbs in the stand batches.
     constexpr int detailedFans=216000;
-    require(vertices<1795000+detailedFans && triangles<1300000+183000,"venue geometry budget exceeded");
+    require(vertices<1812434+detailedFans && triangles<1306722+183000,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
