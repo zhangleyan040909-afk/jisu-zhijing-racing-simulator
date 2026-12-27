@@ -190,6 +190,8 @@ struct Vehicle {
         const double brakeTransfer=-cfg.mass*contactAccel*cfg.cgHeight/length;
         const double overturn=-cfg.mass*lateralAccel*cfg.cgHeight;
         double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
+        auto bump=road.bump;
+        for(int i=0;i<4;++i)bump[i]-=.0014*wheels[i].flatAt(wheels[i].rollingAngle);
         double sum=0.;
         for(int axle=0;axle<2;++axle) {
             const bool front=axle==0;
@@ -200,7 +202,7 @@ struct Vehicle {
             const double directRoll=overturn*cfg.rollBypass*
                 (front?cfg.frontRollShare:1.-cfg.frontRollShare)/(2.*half);
             const int left=2*axle;
-            const double twist=road.bump[left]-road.bump[left+1]-2.*half*body.lean;
+            const double twist=bump[left]-bump[left+1]-2.*half*body.lean;
             const double bar=twist*(front?cfg.frontBar:cfg.rearBar);
             for(int k=0;k<2;++k) {
                 const int i=left+k;
@@ -209,13 +211,13 @@ struct Vehicle {
                 // Vertical geometry transfers a fraction of the moment
                 // directly at the hub. The rest passes through the springs.
                 const double base=staticLoad+directPitch+side*(directRoll-bar);
-                const double travel=body.travel(offsetX,offsetY)+road.bump[i];
-                const double slew=(road.bump[i]-wheel.lastBump)/dt;
+                const double travel=body.travel(offsetX,offsetY)+bump[i];
+                const double slew=(bump[i]-wheel.lastBump)/dt;
                 const double rate=body.velocity(offsetX,offsetY)+std::clamp(slew,-.85,.85);
                 const double stop=(std::max)(0.,travel-.032);
                 const double spring=cfg.spring*(front?1.:cfg.rearRate)*(travel+66.*stop*stop);
                 wheel.load=(std::max)(0.,base+spring+cfg.damping(rate));
-                wheel.lastBump=road.bump[i];
+                wheel.lastBump=bump[i];
             }
             const double axleLoad=wheels[left].load+wheels[left+1].load;
             sum+=axleLoad;
@@ -241,7 +243,7 @@ struct Vehicle {
             const double offsetY=(i%2==0?-.5:.5)*cfg.contactTrack(i<2);
             auto& wheel=wheels[i];
             wheel.bodyRate=body.velocity(offsetX,offsetY);
-            wheel.compression=std::clamp(body.travel(offsetX,offsetY)+road.bump[i],-.023,.042);
+            wheel.compression=std::clamp(body.travel(offsetX,offsetY)+bump[i],-.023,.042);
             // Preserve vertical force budget used by the planar tyre solver.
             // Redistribute the budget in proportion to compressive reactions.
             wheel.load=sum>1. ? wheel.load*totalLoad/sum :
@@ -422,7 +424,7 @@ struct Vehicle {
                     frictionWatts -= recovered;
                 }
             }
-            wheel.heat(frictionWatts, wheel.scrubWatts, speed, localWater, compound, dt);
+            wheel.heat(frictionWatts,wheel.scrubWatts,std::hypot(forward,across),localWater,compound,dt,side);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.
