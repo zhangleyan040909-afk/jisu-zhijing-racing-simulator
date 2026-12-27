@@ -31,20 +31,32 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(52./PhotoZoom));
         return;
     }
-    if(PhotoSite!=0) {
+    if(PhotoSite==-1) {
+        // Vehicle-relative oblique detail view, also usable on a banked turn.
+        const double B=FMath::DegreesToRadians(FMath::Clamp(PhotoYaw,-65.,65.)+23.);
+        const FVector Aim(-28.,-39.,55.);
+        const FVector Eye=Aim+FVector(287.*FMath::Sin(B),-287.*FMath::Cos(B),63.+(PhotoLift-120.)*.52);
+        Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
+        Camera->SetFieldOfView(float(54./PhotoZoom));
+        return;
+    }
+    if(PhotoSite>0) {
         // Paddock landmarks in world metres. Orbit around a fixed architectural
         // feature independent of the frozen car's orientation or session mode.
         struct FLocation { FVector Eye,Focus; double Lens; };
         static const FLocation Sites[]={
             {{210.,260.,66.},{0.,85.,12.},68.},
             {{65.,169.,12.},{15.,147.,8.},66.},
-            {{-169.,-5.,21.},{-21.,1.4,8.},72.}
+            {{-169.,-5.,21.},{-21.,1.4,8.},72.},
+            {{35.,-102.,24.},{-15.,-53.,14.},73.},
+            {{-72.,7.,6.},{-14.,-27.,22.},79.},
+            {{-33.,-13.7,3.45},{-30.,-16.5,3.52},66.}
         };
         const FLocation& Place=Sites[PhotoSite-1];
         const FVector Ray=Place.Eye-Place.Focus;
         FVector Station=Place.Focus+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
             Ray.X*FMath::Sin(A)+Ray.Y*FMath::Cos(A),Ray.Z*(.64+PhotoLift*.003));
-        Station.Z=FMath::Max(Station.Z,8.);
+        Station.Z=FMath::Max(Station.Z,PhotoSite>3?1.25:8.);
         Camera->SetWorldLocationAndRotation(Station*100.,(Place.Focus-Station).Rotation());
         Camera->SetFieldOfView(float(Place.Lens/PhotoZoom));
         return;
@@ -75,9 +87,15 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
         SetPhotoView(InspectWheel==INDEX_NONE?(bGarage?42.:145.):0.,120.,1.);
         return true;
     }
+    if(Press(EKeys::F6)) {
+        SetInspection(INDEX_NONE);
+        PhotoSite=PhotoSite==-1?4:PhotoSite>=4 && PhotoSite<6?PhotoSite+1:PhotoSite==6?0:-1;
+        SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
+        return true;
+    }
     if(Press(EKeys::F4)) {
         SetInspection(INDEX_NONE);
-        PhotoSite=(PhotoSite+1)%4;
+        PhotoSite=PhotoSite<0 || PhotoSite>3?1:(PhotoSite+1)%4;
         SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }
@@ -86,7 +104,8 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     const double Orbit=Rate*60.*(Down(EKeys::E)-Down(EKeys::Q));
     const double Rise=Rate*155.*(Down(EKeys::Up)-Down(EKeys::Down));
     const int Step=int(Press(EKeys::MouseScrollUp))-int(Press(EKeys::MouseScrollDown));
-    const double AimYaw=InspectWheel==INDEX_NONE?PhotoYaw+Orbit:FMath::Clamp(PhotoYaw+Orbit,-76.,40.);
+    const double AimYaw=InspectWheel!=INDEX_NONE?FMath::Clamp(PhotoYaw+Orbit,-76.,40.):
+        PhotoSite==-1?FMath::Clamp(PhotoYaw+Orbit,-65.,65.):PhotoYaw+Orbit;
     SetPhotoView(AimYaw,PhotoLift+Rise,PhotoZoom+.065*Step);
     if(Press(EKeys::F9) && !FScreenshotRequest::IsScreenshotRequested()) {
         const FString Dir=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Photos"));

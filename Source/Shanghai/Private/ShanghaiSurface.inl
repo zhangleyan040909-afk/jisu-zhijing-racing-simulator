@@ -4,35 +4,17 @@
 struct FTrackLayers
 {
     FSurface Worn, Rubber, Scuff, Apron, Runoff, Gravel, Rail, Turf;
+    struct FRibbon {
+        FSurface* Layer;
+        int32 First;
+        double S, Span, A0, A1, B0, B1;
+    };
+    std::vector<FRibbon> Ribbons;
 };
 
-// A visual rubber line, independent of driving aids. Each knot gives an
-// estimated racing line as a signed fraction of the local half-width.
 double GrooveAt(double Station)
 {
-    struct FKnot { double S, Lateral; };
-    static constexpr FKnot Line[] = {
-        {0.,0.},{365.,-.63},{463.,-.67},{569.,.58},{690.,-.33},
-        {794.,.69},{894.,-.68},{975.,-.32},{1020.,-.52},{1165.,.52},
-        {1350.,.37},{1460.,-.66},{1530.,-.69},{1581.,.70},{1648.,-.57},
-        {1770.,.35},{2023.,-.62},{2180.,.23},{2338.,.55},{2480.,.66},
-        {2548.,-.68},{2600.,.28},{2655.,-.60},{2820.,.48},{3096.,.65},
-        {3142.,-.70},{3214.,.65},{3310.,.17},{3455.,.61},{3580.,-.60},
-        {3920.,-.20},{4515.,-.62},{4748.,-.68},{4795.,.70},{4838.,-.43},
-        {4874.,.30},{4970.,.55},{5118.,.60},{5164.,-.64},{5285.,.36},
-        {5451.,0.}
-    };
-    const FKnot* Last = &Line[0];
-    for (const FKnot& Key : Line)
-    {
-        if (Station < Key.S)
-        {
-            const double T = (Station-Last->S)/(Key.S-Last->S);
-            return Last->Lateral+(Key.Lateral-Last->Lateral)*T*T*(3.-2.*T);
-        }
-        Last = &Key;
-    }
-    return 0.;
+    return shsim::paving::lineFraction(Station);
 }
 
 void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
@@ -146,7 +128,15 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
         auto Strip = [&](FSurface& Skin, double A0, double A1, double B0, double B1)
         {
             const double T0 = (S-Cell)/3., T1 = (S+Step-Cell)/3.;
-            Skin.Quad(Vertex(A,A0,T0),Vertex(A,A1,T0),Vertex(B,B1,T1),Vertex(B,B0,T1),FVector::UpVector);
+            const bool bRacing=(&Skin==&Layers.Rubber || &Skin==&Layers.Scuff ||
+                &Skin==&Layers.Worn || (&Skin==&Road && FMath::Abs(A0)<WA-.16 && FMath::Abs(A1)<WA-.16));
+            if(bRacing)Layers.Ribbons.push_back({&Skin,Skin.Positions.Num(),S,double(Step),A0,A1,B0,B1});
+            auto SkinPoint=[&](const shsim::TrackPoint& P,double D,double Alpha) {
+                FVector V=Vertex(P,D,Alpha);
+                if(bRacing)V.Z+=shsim::paving::ripple(P.station,D);
+                return V;
+            };
+            Skin.Quad(SkinPoint(A,A0,T0),SkinPoint(A,A1,T0),SkinPoint(B,B1,T1),SkinPoint(B,B0,T1),FVector::UpVector);
         };
         const bool bPit = shsim::pitPavement(S);
         const bool bBraking = (S>=395. && S<500.) || (S>=1430. && S<1565.) ||

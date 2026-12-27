@@ -138,12 +138,12 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const float Amount=Level*.01f;
     const int32 Hour=bDawn?1:Daylight;
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
-    const float Flux[]={6.54f,8.14f,7.96f};
-    const float Haze[]={.0112f,.0165f,.0205f};
+    const float Flux[]={6.24f,7.84f,7.53f};
+    const float Haze[]={.0096f,.0152f,.0184f};
     // Warm low direct sun, cool soft sky and neutral distant air. Preserve
     // the regular time-of-day presets when leaving the prologue.
     const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
-    const auto SkyTint=bDawn?FLinearColor(.772f,.861f,1.f):FLinearColor(.98f,.989f,1.f);
+    const auto SkyTint=bDawn?FLinearColor(.772f,.861f,1.f):FLinearColor(.893f,.937f,1.f);
     const auto Air=bDawn?FLinearColor(.363f,.407f,.496f):
         Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f);
     KeyLight->SetLightColor(FMath::Lerp(SunTint,FLinearColor(.78f,.845f,1.f),Amount));
@@ -153,7 +153,7 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*4.35f);
     Skylight->SetLowerHemisphereColor(FMath::Lerp(
         FLinearColor(.065f,.064f,.060f),FLinearColor(.042f,.048f,.057f),Amount));
-    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.64f:1.43f)+.41f*Amount);
+    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.78f:1.58f)+.52f*Amount);
     Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
     Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.047f*Amount);
     Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
@@ -256,21 +256,21 @@ AShanghaiCar::AShanghaiCar()
     Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
     Camera->PostProcessSettings.AutoExposureBias = .1f;
     Camera->PostProcessSettings.bOverride_AmbientOcclusionIntensity=true;
-    Camera->PostProcessSettings.AmbientOcclusionIntensity=.88f;
+    Camera->PostProcessSettings.AmbientOcclusionIntensity=1.08f;
     Camera->PostProcessSettings.bOverride_AmbientOcclusionRadius=true;
-    Camera->PostProcessSettings.AmbientOcclusionRadius=68.f;
+    Camera->PostProcessSettings.AmbientOcclusionRadius=51.f;
     auto& PP=Camera->PostProcessSettings;
     PP.bOverride_AutoExposureSpeedUp=PP.bOverride_AutoExposureSpeedDown=true;
     PP.AutoExposureSpeedUp=5.5f;
     PP.AutoExposureSpeedDown=3.4f;
     PP.bOverride_LocalExposureHighlightContrastScale=PP.bOverride_LocalExposureShadowContrastScale=true;
-    PP.LocalExposureHighlightContrastScale=.85f;
+    PP.LocalExposureHighlightContrastScale=.78f;
     PP.LocalExposureShadowContrastScale=.89f;
     PP.bOverride_ColorGainShadows=PP.bOverride_ColorGainHighlights=true;
     PP.ColorGainShadows=FVector4(.955,1.,1.043,1.);
     PP.ColorGainHighlights=FVector4(1.,.989,.977,1.);
     PP.bOverride_ColorSaturation=true;
-    PP.ColorSaturation=FVector4(1.,1.,1.,.96);
+    PP.ColorSaturation=FVector4(.995,.985,.995,.937);
     PP.bOverride_BloomIntensity=PP.bOverride_VignetteIntensity=true;
     PP.bOverride_ScreenSpaceReflectionIntensity=PP.bOverride_ScreenSpaceReflectionQuality=true;
     PP.ScreenSpaceReflectionIntensity=87.f;
@@ -278,7 +278,7 @@ AShanghaiCar::AShanghaiCar()
     PP.bOverride_ColorContrast=true;
     PP.ColorContrast=FVector4(1.,1.,1.,1.028);
     PP.bOverride_FilmShoulder=true;
-    PP.FilmShoulder=.29f;
+    PP.FilmShoulder=.325f;
     PP.BloomIntensity=.22f;
     PP.VignetteIntensity=.17f;
     RaceAudio = CreateDefaultSubobject<UShanghaiAudio>(TEXT("RaceAudio"));
