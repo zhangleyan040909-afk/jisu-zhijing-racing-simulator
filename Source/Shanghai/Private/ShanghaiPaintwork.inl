@@ -170,19 +170,23 @@ void SplitCooler(FSurface& Paint,FSurface& Carbon,FSurface& Shade,FSurface& Red,
         }
 }
 
+FPrintPoint TapePoint(const shsim::coachwork::studio::Stripe (&Tape)[37],double U,double V)
+{
+    const int32 I=std::clamp(static_cast<int32>(U*36.+.5),0,36);
+    const auto& At=Tape[I];
+    return {At.x,At.z+At.width*V};
+}
+
 void BlueFlank(const FCarPanel& Panel,FSurface& Gold,FSurface& Red,FSurface& Ink,bool Simple)
 {
     const FPanelInk Edge{Panel,Gold,.8},Flash{Panel,Red,.8};
     // Preserve a clear field for the name. In projected metres the letters
     // keep the same stroke width across non-uniform station spacing.
     auto Latch=[](double U,double V){
-        const double X=-.978+1.346*U;
-        const double Arc=.378+.119*U+.051*FMath::Sin(UE_DOUBLE_PI*U);
-        const double Width=.002+.029*FMath::Sin(UE_DOUBLE_PI*U);
-        return FPrintPoint{X,Arc+V*Width};
+        return TapePoint(shsim::coachwork::studio::RB20Tape,U,V);
     };
-    Flash.Stripe(28,[&](double U,double V){return Latch(U,V*.72);});
-    Edge.Stripe(28,[&](double U,double V){return Latch(U,.72+V*.28);});
+    Flash.Stripe(36,[&](double U,double V){return Latch(U,V*.72);});
+    Edge.Stripe(36,[&](double U,double V){return Latch(U,.72+V*.28);});
     const double Side=Panel.Side;
     FPanelInk Name{Panel,Ink,1.22};
     TeamWord(Name,0,[&](double U,double V){
