@@ -13,4 +13,12 @@ if(!$proc.WaitForExit(900000)){throw "Endurance exceeded 15 minutes. Inspect $($
 if($proc.ExitCode){throw "Game exit $($proc.ExitCode)"}
 $result=Get-Content -Raw -LiteralPath "$dest\Saved\ShanghaiCapture\Endurance.txt"
 if($result -notmatch '^PASS cars=6 laps=3 ' -or $result -notmatch 'samples=(\d+)' -or [int]$Matches[1] -lt 4900){throw $result}
+$rivals=@(Import-Csv -LiteralPath "$dest\Saved\ShanghaiCapture\Opponents.csv")
+if($rivals.Count -ne 5){throw 'Missing rival data'}
+foreach($r in $rivals){
+    if(!([double]$r.wear -gt 0 -and [double]$r.wear -le 1 -and [double]$r.distance_m -gt 14000 -and
+         [double]$r.load_N -gt 100 -and [double]$r.speed_ms -gt 1 -and [Math]::Abs([double]$r.offset_m) -lt 10)){
+        throw "Rival check failed $($r.car)"
+    }
+}
 Write-Host $result

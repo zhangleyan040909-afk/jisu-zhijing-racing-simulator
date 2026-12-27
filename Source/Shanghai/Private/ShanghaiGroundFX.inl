@@ -173,7 +173,9 @@ struct FShanghaiGroundFX
         const FVector Velocity(E.vx,E.vy,0.);
         const FVector Side=FVector(-E.vy,E.vx,0.).GetSafeNormal();
         Sprays.Player(E);
-        SparkDebt+=E.spark*H*(Sprays.Ready(FShanghaiSprays::Metal)?176.:455.);
+        static const bool bIsolate=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiContactReview")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("ShanghaiNiagaraOnly"));
+        if(!bIsolate)SparkDebt+=E.spark*H*(Sprays.Ready(FShanghaiSprays::Metal)?176.:455.);
         while(SparkDebt>=1.)
         {
             --SparkDebt;
@@ -186,6 +188,7 @@ struct FShanghaiGroundFX
             const FVector At(P.x,P.y,P.z);
             const double Peak=FMath::Max3(P.dust,P.smoke,P.spray);
             const int32 K=Peak==P.smoke?0:Peak==P.dust?1:2;
+            if(bIsolate && K==0)continue;
             F.Haze+=H*Peak*(K==0?84.:K==1?41.:62.);
             if(F.Haze>=1.)
             {
@@ -292,12 +295,34 @@ struct FShanghaiGroundFX
     }
     void RivalSpray(const shsim::Drive& Drive,const shsim::RaceControl& Race,double Elapsed)
     {
-        if(Drive.wetness<.12 || !Race.showField() || Elapsed<=0.)return;
+        if(!Race.showField() || Elapsed<=0.)return;
         for(const auto& Car:Race.bots)
         {
             const double Gap=FMath::Abs(std::remainder(Car.s-Drive.road.s,shsim::Circuit::Length));
-            if(Gap>86. || Car.speed<8.)continue;
-            const double Strength=FEvent::unit((Drive.wetness-.12)*1.6)*FEvent::unit((Car.speed-8.)/38.);
+            if(Gap>86.)continue;
+            const auto& V=Car.car;
+            const FVector Heading(FMath::Cos(V.yaw),FMath::Sin(V.yaw),0.);
+            const FVector Side(-Heading.Y,Heading.X,0.);
+            double Strength=0.;
+            for(int32 I=0;I<4;++I)
+            {
+                FEvent::Foot Foot;
+                FEvent::classify(Foot,V.wheels[I],V.speed);
+                if(I>=2)Strength+=Foot.spray*.5;
+                const double X=I<2?V.setup.frontArm:-V.setup.rearArm;
+                const double Y=V.setup.contactTrack(I<2)*(I%2? .5:-.5);
+                Sprays.Feed(1+Car.color,I,Foot.smoke,Elapsed,
+                    FVector(V.x,V.y,Car.contact.wheelZ[I]+.033)+Heading*X+Side*Y,Heading);
+            }
+            double Spark=0.,Z=0.;
+            for(int32 K=0;K<3;++K)
+                if(Car.contact.solidSkid[K] && V.skidX==shsim::GroundForces::skidStations[K])
+                {
+                    Spark=FMath::Sqrt(FEvent::unit(V.skidWatts/28500.));
+                    Z=Car.contact.skidZ[K];
+                }
+            Sprays.Feed(1+Car.color,4,Spark,Elapsed,FVector(V.x,V.y,Z+.012)+Heading*V.skidX,Heading);
+            if(Strength<=0.)continue;
             auto& Debt=SprayDebt[Car.color];
             Debt+=Strength*Elapsed*22.;
             while(Debt>=1.)

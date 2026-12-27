@@ -294,6 +294,12 @@ private:
             if(w.load<=1.)continue;
             RoadEvent::Foot strip;
             RoadEvent::classify(strip,w,velocity);
+            if(w.gravelCover>0.) {
+                const double arm=i<2?b.car.setup.frontArm:-b.car.setup.rearArm;
+                const double side=b.car.setup.contactTrack(i<2)*(i%2==0?-.5:.5);
+                const double travel=std::hypot(b.car.speed-b.car.yawRate*side,b.car.lateralSpeed+b.car.yawRate*arm);
+                history.gravel.press(b.contact.wheelS[i],b.contact.wheelOffset[i],travel*Vehicle::dt,w,i);
+            }
             history.deposit(b.contact.wheelS[i],b.contact.wheelOffset[i],velocity*Vehicle::dt,
                 w.waterFilm,strip.mark,strip.shed);
         }

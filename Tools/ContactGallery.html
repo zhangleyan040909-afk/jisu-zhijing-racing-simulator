@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>极速之境 · 12.0 接地实测</title>
+<style>
+:root{--ink:#f4f5f3;--weak:#acb4bf;--rule:#353a42;--field:#1a1e23;--accent:#ff6147;--teal:#80ddd2;--mono:Consolas,"SFMono-Regular",monospace;--gap:clamp(16px,2.1vw,34px);background:#111418;color:var(--ink);font:16px/1.65 "Microsoft YaHei UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure,dl,dd{margin:0}
+a{color:inherit;text-decoration:none}
+button{background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid var(--teal);outline-offset:4px}
+img{display:block;width:100%;background:#22272e;color:var(--weak)}
+svg{display:block;flex:none}
+.shell{width:min(94%,1550px);margin:auto}
+.mono,output,.series b,.big,.plate{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mono,.note,dt,small,figcaption{color:var(--weak)}
+.note,figcaption{font-size:14px}
+header{border-bottom:1px solid var(--rule)}
+.top,.brand,nav,.heading,.line,.hint,.tabs,.tools,.shotbar,.status,.bottom,.viewer-top,.viewer-foot{display:flex;align-items:center;gap:14px}
+.top,.heading,.line,.hint,.shotbar,.status,.bottom,.viewer-top,.viewer-foot{justify-content:space-between}
+.top{min-height:72px}
+.brand{gap:12px;font-weight:800;letter-spacing:.12em;font-size:19px;white-space:nowrap}
+.brand svg{color:var(--accent)}
+.brand small{font-size:13px;letter-spacing:.07em;border-left:1px solid var(--rule);padding-left:16px;font-weight:500;margin-left:3px}
+nav{gap:clamp(16px,2.5vw,38px);font-size:14px;letter-spacing:.04em}
+nav a{display:flex;align-items:center;gap:7px;color:#d3d7db;white-space:nowrap}
+nav a:hover,.tool:hover,.tool.active{color:var(--accent)}
+nav b,.index{font:13px var(--mono);color:var(--accent)}
+section{padding:clamp(32px,4.1vw,65px) 0;border-bottom:1px solid var(--rule)}
+section:first-of-type{padding-top:clamp(22px,2.35vw,37px)}
+.heading{margin-bottom:20px;align-items:end;flex-wrap:wrap;gap:10px}
+.heading p{text-wrap:pretty;max-width:650px}
+.index{text-transform:uppercase;display:flex;align-items:center;gap:10px;letter-spacing:.12em;margin-bottom:9px}
+.index:before{display:inline-block;content:"";height:2px;width:24px;background:var(--accent)}
+h1,h2{font-size:clamp(25px,2.5vw,40px);letter-spacing:.025em;line-height:1.22;font-weight:750}
+h3{font-size:18px;line-height:1.42;font-weight:650}
+h1{font-size:clamp(29px,3vw,48px)}
+.plate{font-size:13px;color:#bcc2cb;letter-spacing:.07em}
+.hero,.gravel,.pack{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(305px,1fr);gap:var(--gap);align-items:start}
+.compare,.photo{aspect-ratio:16/9;position:relative;isolation:isolate;overflow:hidden;background:#20252b}
+.compare{--split:50%;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+.compare img,.photo img{height:100%;width:100%;object-fit:contain}
+.compare img{position:absolute;inset:0;pointer-events:none}
+#new{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.cut{position:absolute;left:var(--split);top:0;height:100%;width:2px;background:#faffff;transform:translateX(-50%);box-shadow:0 0 8px #0007;pointer-events:none}
+.handle{background:#f8f9fa;color:#111418;display:grid;place-items:center;position:absolute;left:50%;top:50%;width:40px;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 4px 16px #0006}
+.compare:focus-within .handle{outline:3px solid var(--teal);outline-offset:4px}
+.compare input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;touch-action:pan-y}
+.tag,.expand{background:#11151be8;color:#f6f9ff;position:absolute;padding:5px 11px;top:15px;font-size:13px;letter-spacing:.04em;pointer-events:none}
+.tag[hidden]{display:none}
+.tag{display:flex;align-items:center;gap:7px}
+.tag:before{width:7px;height:7px;content:"";background:var(--teal)}
+#oldtag{right:15px}#oldtag:before{background:var(--accent)}
+#newtag{left:15px}
+.hint{margin-top:11px;flex-wrap:wrap;gap:9px;font-size:13px;color:var(--weak)}
+.tools{gap:6px;flex-wrap:wrap}
+.tool{border:1px solid #494e55;padding:5px 12px;font-size:13px;line-height:1.5;color:#e1e5ea}
+.panel{min-width:0;background:var(--field);border-top:2px solid var(--accent);padding:clamp(18px,1.9vw,30px)}
+.panel small{font-size:13px}
+.series{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 21px}
+.series b{font-size:clamp(25px,2.35vw,40px);display:block;line-height:1.25;white-space:nowrap;font-weight:500}
+.series>div:first-child b{color:var(--teal)}
+.series>div:last-child b{color:var(--accent)}
+.band{margin-bottom:17px}
+.band .line{margin-bottom:4px;font-size:14px}
+.band output{font-size:15px;color:#f2f4f7}
+.band output span{font-size:12px;color:var(--teal);margin-right:9px}
+.meter{height:6px;background:#393e45;position:relative}
+.meter i,.meter b{display:block;width:0;height:100%;position:absolute;top:0;left:0;background:var(--accent)}
+.meter b{background:var(--teal);height:2px}
+.status{border-top:1px solid var(--rule);padding-top:15px;font-size:14px}
+.status output{font-size:17px}
+.panel p{margin-top:16px;line-height:1.65}
+.twins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.photo{display:block;width:100%;cursor:zoom-in}
+.expand{top:auto;right:13px;bottom:13px;padding:9px}
+.photo:hover .expand{background:var(--accent)}
+.shotbar{margin:15px 0 5px;align-items:baseline;gap:10px;flex-wrap:wrap}
+.shotbar .mono{font-size:14px}
+.readings{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-top:16px}
+.readings>div{border-top:1px solid var(--rule);padding-top:10px}
+dt{font-size:13px}
+dd{font:clamp(21px,1.8vw,28px)/1.5 var(--mono)}
+dd small{font-size:12px;margin-left:5px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.tabs button{border-bottom:2px solid var(--rule);position:relative;text-align:left;padding-bottom:7px;color:var(--weak);font-size:13px}
+.tabs img{opacity:.6;aspect-ratio:16/9;object-fit:contain;margin-bottom:7px}
+.tabs button:hover img,.tabs button[aria-pressed="true"] img{opacity:1}
+.tabs button[aria-pressed="true"]{border-color:var(--accent);color:white}
+.tabs span{font:13px var(--mono);color:var(--accent);margin-right:6px}
+#gravelStats{display:grid;grid-template-columns:1fr;gap:0}
+#gravelStats div{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--rule);padding:10px 0}
+#gravelStats dd{font-size:21px}
+.pack .panel{border-color:var(--teal)}
+.big{font-size:clamp(50px,6vw,90px);line-height:1.2;letter-spacing:-.055em;color:var(--teal);margin:11px 0 17px}
+.big small{font:20px var(--mono);letter-spacing:0;margin-left:12px}
+footer{padding:24px 0 36px;font-size:13px}
+.bottom{align-items:baseline}
+.bottom p{max-width:880px;color:var(--weak)}
+.bottom a{white-space:nowrap}
+dialog{width:100%;max-width:none;height:100%;max-height:none;border:none;background:#090b0e;color:#f3f6f8;padding:0}
+dialog::backdrop{background:#090b0e}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.viewer-top,.viewer-foot{padding:12px clamp(12px,3vw,45px);min-height:62px;flex-wrap:wrap}
+.viewer-top .mono,.viewer-foot{font-size:14px}
+.viewport{overflow:auto;display:grid;grid-template:100% / 100%;min-width:0;min-height:0;place-items:center}
+.viewport img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;background:#090b0e;cursor:zoom-in}
+.viewport.zoom{display:block}
+.viewport.zoom img{width:auto;margin:auto;height:auto;max-width:none;cursor:zoom-out}
+.viewer-foot .tools{margin-left:auto}
+.viewer-foot a{font-size:13px;color:var(--teal);margin-right:8px}
+html:has(dialog[open]){overflow:hidden}
+@media(max-width:1080px){
+  .brand small{display:none}.hero,.gravel,.pack{grid-template-columns:minmax(0,1.85fr) minmax(282px,1fr)}
+  .panel{padding:16px}.panel p{font-size:13px}.series{margin:9px 0 17px}.band{margin-bottom:13px}.panel .line{gap:6px}
+}
+@media(max-width:880px){
+  .hero,.gravel,.pack{grid-template-columns:minmax(0,1fr)}
+  .twins{grid-template-columns:1fr;gap:30px}.hero .panel{display:grid;grid-template-columns:1fr 1.3fr;column-gap:25px}
+  .hero .panel>.line:first-child,.series,.hero .status,.hero .panel p{grid-column:1}
+  #bands{grid-column:2;grid-row:1/span 4}.panel p{margin-top:10px}
+  #gravelStats{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:23px}.big{font-size:55px}.heading{display:grid}
+}
+@media(max-width:660px){
+  .shell{width:92%}.top{display:grid;gap:0}.brand{padding:16px 0 12px}.brand small{display:inline;font-size:12px}
+  nav{gap:22px;font-size:13px;overflow-x:auto;padding-bottom:13px}nav a{gap:5px}
+  .top{grid-template-columns:minmax(0,1fr)}.heading{margin-bottom:15px}
+  .hero .panel{display:block}.hero .panel>.line:first-child{margin-bottom:5px}
+  .series b{font-size:30px}.tools{gap:8px}.hint .tools{width:100%}.hint .tool{flex:1}
+  .tag{top:9px;font-size:12px;padding:3px 8px}#oldtag{right:9px}#newtag{left:9px}
+  .handle{width:33px}.viewer-top,.viewer-foot{gap:8px}.viewer-foot .tools{margin:0}
+  .bottom{flex-wrap:wrap}.tabs{gap:7px}.tabs button{font-size:12px}.tabs span{margin-right:4px}
+  #gravelStats{grid-template-columns:1fr}.plate{font-size:12px}.note,figcaption{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}.tabs img{transition:opacity .15s}}
+</style>
+</head>
+<body id="home">
+<header><div class="shell top">
+  <div class="brand"><svg viewBox="0 0 53 22" width="44" height="22" aria-hidden="true" fill="currentColor"><path d="M0 22 13 0h6L6 22Zm11 0L24 0h9L20 22Zm14 0L38 0h15L40 22Z"/></svg>极速之境<small>上海国际赛车场</small></div>
+  <nav aria-label="实测分组"><a href="#tyres"><b>01</b>轮胎</a><a href="#effects"><b>02</b>烟雾与火星</a><a href="#bed"><b>03</b>砂石</a><a href="#field"><b>04</b>车阵</a></nav>
+</div></header>
+<main class="shell">
+<section id="tyres">
+  <div class="heading">
+    <div><div class="index">01　/　左前轮</div><h1>新旧胎对照</h1></div>
+    <div class="plate">V12.0　/　游戏实机截帧　/　上海</div>
+  </div>
+  <div class="hero">
+    <figure>
+      <div class="compare" id="compare">
+        <img id="aged" src="Aged.png" alt="滚筒台架测试后的左前轮">
+        <img id="new" src="Fresh.png" alt="相同机位的新左前轮">
+        <span id="newtag" class="tag">新胎</span><span id="oldtag" class="tag">旧胎</span>
+        <span class="cut"><span class="handle"><svg width="24" height="18" viewBox="0 0 24 18" aria-hidden="true"><path d="m8 4-5 5 5 5m8-10 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></span>
+        <input id="split" aria-label="新胎画面占比" type="range" min="0" max="100" step="1" value="50">
+      </div>
+      <figcaption class="hint">
+        <span>左右拖动分界线，观察胎肩和胎冠纹理。</span>
+        <div class="tools">
+          <button type="button" class="tool" data-open="Fresh">新胎原图</button>
+          <button type="button" class="tool" id="reset">居中</button>
+          <button type="button" class="tool" data-open="Aged">旧胎原图</button>
+        </div>
+      </figcaption>
+    </figure>
+    <aside class="panel">
+      <div class="line"><h3>胎面磨损</h3><small>同一机位</small></div>
+      <div class="series">
+        <div><small>新胎</small><b id="freshWear">—</b></div>
+        <div><small>旧胎</small><b id="agedWear">—</b></div>
+      </div>
+      <div id="bands"></div>
+      <div class="status"><span>已完成热循环</span><output id="cycles">—</output></div>
+      <p class="note">新旧胎均承受 3,400 牛顿轮载。旧胎在模拟滚筒上反复侧滑和冷却。每条胎分三带，每带沿圆周记录 64 个位置。</p>
+    </aside>
+  </div>
+</section>
+<section id="effects">
+  <div class="heading">
+    <div><div class="index">02　/　接地瞬间</div><h2>抱死烟雾与底板火星</h2></div>
+    <p class="note">点击图片查看细节。下方记录 Niagara 已启动的批次，每个批次可包含多颗粒子。</p>
+  </div>
+  <div class="twins">
+    <figure>
+      <button type="button" class="photo" data-open="Lock"><img loading="lazy" src="Lock.png" alt="制动抱死时的接地烟雾"></button>
+      <figcaption><div class="shotbar"><h3>轮胎抱死</h3><span class="mono" id="lockSpeed"></span></div>
+        全力制动并轻微转向，观察轮胎接地区域向后拖出的烟带。</figcaption>
+      <dl class="readings" id="lockStats"></dl>
+    </figure>
+    <figure>
+      <button type="button" class="photo" data-open="Skid"><img loading="lazy" src="Skid.png" alt="金属护块擦过硬路面时产生的火星"></button>
+      <figcaption><div class="shotbar"><h3>底板擦地</h3><span class="mono" id="skidSpeed"></span></div>
+        测试车的底板静态离地高度设为 29 毫米。观察高速行驶时车底护块擦过路面的光迹。</figcaption>
+      <dl class="readings" id="skidStats"></dl>
+    </figure>
+  </div>
+</section>
+<section id="bed">
+  <div class="heading">
+    <div><div class="index">03　/　砂石缓冲区</div><h2>车辙与飞石</h2></div>
+    <p class="note">三次通过同一路段。切换下方画面，比较同一采样点的车辙和压实程度。</p>
+  </div>
+  <div class="gravel">
+    <figure>
+      <button type="button" class="photo" id="gravelOpen" data-open="Gravel1"><img loading="lazy" id="gravelPhoto" alt="砂石区第一幅实测图" src="Gravel1.png"></button>
+      <div class="tabs" aria-label="选择砂石画面">
+        <button type="button" data-gravel="1" aria-pressed="true"><img loading="lazy" src="Gravel1.png" alt=""><span>01</span>首次通过</button>
+        <button type="button" data-gravel="2" aria-pressed="false"><img loading="lazy" src="Gravel2.png" alt=""><span>02</span>第二次</button>
+        <button type="button" data-gravel="3" aria-pressed="false"><img loading="lazy" src="Gravel3.png" alt=""><span>03</span>第三次</button>
+      </div>
+    </figure>
+    <aside class="panel" aria-live="polite">
+      <div class="line"><h3 id="gravelHeading">砂石区 01</h3><span id="gravelSpeed" class="mono"></span></div>
+      <div class="series">
+        <div><small>车辙深度</small><b id="depth">—</b></div>
+        <div><small>压实程度</small><b id="packing">—</b></div>
+      </div>
+      <dl id="gravelStats"></dl>
+      <p class="note">同一颗石子可能反弹多次。落地按接触地面的次数累计，碰车包含石子撞击车体和轮胎的次数。</p>
+    </aside>
+  </div>
+</section>
+<section id="field">
+  <div class="heading"><div><div class="index">04　/　多车同场</div><h2>对手车轮载</h2></div></div>
+  <div class="pack">
+    <button type="button" class="photo" data-open="Pack"><img loading="lazy" src="Pack.png" alt="同场多车与对手车辆接地实测"></button>
+    <aside class="panel">
+      <div class="line"><h3>对手车受载轮数</h3><small>截帧时刻</small></div>
+      <div class="big" id="loaded">—</div>
+      <div class="status"><span>玩家车速</span><output id="packSpeed">—</output></div>
+      <p class="note">五辆对手车共 20 个轮位。计数包含法向载荷大于 1 牛顿的对手车轮，不含玩家车轮。</p>
+    </aside>
+  </div>
+</section>
+</main>
+<footer class="shell bottom">
+  <p>画面来自《极速之境》游戏实测。车速由米每秒换算为公里每小时。磨损、车辙和载荷均为游戏物理模型的计算结果。</p>
+  <a href="#home">回到顶部 ↑</a>
+</footer>
+<dialog id="viewer" aria-labelledby="title">
+  <div class="viewer-top"><strong id="title"></strong><span class="mono" id="position"></span><button class="tool" id="close" type="button">关闭　×</button></div>
+  <div class="viewport" id="viewport"><img id="full" alt=""></div>
+  <div class="viewer-foot"><span id="detail" class="mono"></span><div class="tools">
+    <a id="original" target="_blank" rel="noopener">打开原图 ↗</a>
+    <button class="tool" id="scale" type="button">原始尺寸</button>
+    <button class="tool" id="prev" type="button" aria-label="上一幅">←</button>
+    <button class="tool" id="next" type="button" aria-label="下一幅">→</button>
+  </div></div>
+</dialog>
+<script>
+const rows=__RESULTS__;
+const id = key => document.getElementById(key);
+const data = Object.fromEntries(rows.map(r => [r.name, r]));
+const number = value => value == null || String(value).trim() === '' ? NaN : Number(value);
+function format(value, digits=0, suffix='', multiplier=1) {
+  const v = number(value) * multiplier;
+  return Number.isFinite(v) ? v.toFixed(digits) + suffix : '—';
+}
+const percent = value => format(value, 1, '%', 100);
+const speed = row => format(row.speed, 1, ' km/h', 3.6);
+const stat = (label,value,unit) =>
+  '<div><dt>'+label+'</dt><dd>'+format(value)+'<small>'+unit+'</small></dd></div>';
+const pad = n => String(n).padStart(2,'0');
+
+const fresh = data.Fresh, aged = data.Aged;
+id('freshWear').textContent = percent(fresh.wear);
+id('agedWear').textContent = percent(aged.wear);
+id('cycles').textContent = format(fresh.cycles)+' → '+format(aged.cycles)+' 次';
+for (const [field,label] of [['inner','内肩'],['mid','胎冠'],['outer','外肩']]) {
+  const before = percent(fresh[field]), after = percent(aged[field]);
+  id('bands').insertAdjacentHTML('beforeend',
+    '<div class="band"><div class="line"><span>'+label+'</span>'
+    +'<output><span>'+before+' →</span>'+after+'</output></div>'
+    +'<div class="meter" aria-hidden="true"><i style="width:'+after+'"></i>'
+    +'<b style="width:'+before+'"></b></div></div>');
+}
+const slider = id('split');
+function updateSplit() {
+  const value = Number(slider.value);
+  id('compare').style.setProperty('--split', value+'%');
+  slider.setAttribute('aria-valuetext','左侧新胎 '+value+'%，右侧旧胎 '+(100-value)+'%');
+  id('newtag').hidden = value < 20;
+  id('oldtag').hidden = value > 80;
+}
+slider.addEventListener('input',updateSplit);
+id('reset').addEventListener('click',() => { slider.value = '50'; updateSplit(); });
+updateSplit();
+
+for (const [key,name] of [['lock','Lock'],['skid','Skid']]) {
+  const r = data[name];
+  id(key+'Speed').textContent = speed(r);
+  id(key+'Stats').innerHTML = stat('烟雾',r.smoke,'批')+stat('火星',r.spark,'批');
+}
+const tabs = document.querySelectorAll('[data-gravel]');
+function showPass(pass) {
+  const name = 'Gravel'+pass, r = data[name];
+  for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.gravel === pass));
+  id('gravelOpen').dataset.open = name;
+  id('gravelPhoto').src = name+'.png';
+  id('gravelPhoto').alt = '赛车第 '+pass+' 次通过该砂石区';
+  id('gravelHeading').textContent = '第 '+pass+' 次通过';
+  id('gravelSpeed').textContent = speed(r);
+  id('depth').innerHTML = format(r.depth,2)+'<small> mm</small>';
+  id('packing').textContent = percent(r.packing);
+  id('gravelStats').innerHTML = stat('累计抛出',r.grains,'颗')+stat('累计落地',r.ground,'次')
+    +stat('累计碰车',r.body,'次');
+}
+for (const tab of tabs) tab.addEventListener('click',() => showPass(tab.dataset.gravel));
+showPass('1');
+id('loaded').innerHTML = format(data.Pack.loaded)+'<small>/ 20 轮</small>';
+id('packSpeed').textContent = speed(data.Pack);
+
+const shots = [
+  ['Fresh','左前轮 · 新胎'],['Aged','左前轮 · 旧胎'],
+  ['Lock','制动抱死'],['Skid','底板擦地'],
+  ['Gravel1','砂石区 · 首次通过'],['Gravel2','砂石区 · 第二次通过'],
+  ['Gravel3','砂石区 · 第三次通过'],['Pack','对手车轮载']
+];
+function caption(name) {
+  const r = data[name];
+  if (name === 'Fresh' || name === 'Aged') return '磨损 '+percent(r.wear)+'　热循环 '+format(r.cycles)+' 次';
+  if (name.startsWith('Gravel')) return speed(r)+'　车辙 '+format(r.depth,2,' mm')+'　压实 '+percent(r.packing);
+  if (name === 'Pack') return '玩家 '+speed(r)+'　对手车受载 '+format(r.loaded)+' / 20 轮';
+  return speed(r)+'　烟雾 '+format(r.smoke)+' 批　火星 '+format(r.spark)+' 批';
+}
+const viewer = id('viewer'), viewport = id('viewport'), full = id('full');
+let current = 0;
+function setZoom(zoom, x=.5, y=.5) {
+  viewport.classList.toggle('zoom',zoom);
+  id('scale').textContent = zoom ? '适应窗口' : '原始尺寸';
+  viewport.scrollLeft = zoom ? x*full.naturalWidth - viewport.clientWidth/2 : 0;
+  viewport.scrollTop = zoom ? y*full.naturalHeight - viewport.clientHeight/2 : 0;
+}
+function openShot(index) {
+  current = (index + shots.length) % shots.length;
+  const [name,label] = shots[current];
+  const path = name+'.png';
+  if (!viewer.showModal) { window.open(path,'_blank','noopener'); return; }
+  id('position').textContent = pad(current+1)+' / '+pad(shots.length);
+  id('title').textContent = label;
+  id('detail').textContent = caption(name);
+  id('original').href = path;
+  full.alt = label;
+  full.src = path;
+  setZoom(false);
+  if (!viewer.open) viewer.showModal();
+}
+for (const button of document.querySelectorAll('[data-open]')) {
+  if (button.classList.contains('photo')) button.insertAdjacentHTML('beforeend',
+    '<span class="expand" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16">'
+    +'<path d="M10 1h5v5M6 15H1v-5M1 15l5-5m9-9-5 5" stroke="currentColor" fill="none" stroke-width="1.6"/></svg></span>');
+  button.addEventListener('click',() => openShot(shots.findIndex(([name]) => name === button.dataset.open)));
+}
+id('close').addEventListener('click',() => viewer.close());
+id('prev').addEventListener('click',() => openShot(current-1));
+id('next').addEventListener('click',() => openShot(current+1));
+id('scale').addEventListener('click',() => setZoom(!viewport.classList.contains('zoom')));
+full.addEventListener('click',event => {
+  if (viewport.classList.contains('zoom')) { setZoom(false); return; }
+  if (!full.naturalWidth || !full.naturalHeight) return;
+  const box = full.getBoundingClientRect();
+  const scale = Math.min(box.width/full.naturalWidth,box.height/full.naturalHeight);
+  setZoom(true, .5+(event.clientX-box.left-box.width/2)/(scale*full.naturalWidth),
+    .5+(event.clientY-box.top-box.height/2)/(scale*full.naturalHeight));
+});
+viewer.addEventListener('keydown',event => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    openShot(current+(event.key === 'ArrowLeft' ? -1 : 1));
+  }
+});
+</script>
+</body>
+</html>
