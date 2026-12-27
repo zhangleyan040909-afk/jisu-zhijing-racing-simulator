@@ -45,6 +45,13 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             if(bNear)
             {
                 ShanghaiSpectators::Person(Shirt,Ochre,Hat,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
+                // Front two rows and pit balcony receive full limbs. The
+                // other banks keep the cheap spectator silhouette.
+                if((Count==19 && (Seat.Z<2.7 || (Seat.Z<3.7 && Style%4==0))) || Count==12){
+                    ShanghaiSpectators::Fan(Shirt,Ochre,Navy,Style%5==3?Amber:Pearl,Crystal,
+                        Root,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
+                    continue;
+                }
             }
             else
             {

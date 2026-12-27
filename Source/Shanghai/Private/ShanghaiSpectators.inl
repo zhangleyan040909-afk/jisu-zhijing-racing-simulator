@@ -44,6 +44,90 @@ namespace ShanghaiSpectators
         }
     }
 
+    // First rows and the pit balcony are visible from a low, oblique camera.
+    // Keep the articulated poses in the same material batches as the terraces.
+    void Fan(FSurface& Shirt,FSurface& Skin,FSurface& Trousers,FSurface& Trim,FSurface& Shades,
+             FVector Root,FVector Waist,FVector Shoulder,FVector Neck,FVector Head,
+             FVector Half,FVector Front,int32 Style)
+    {
+        const FVector Right=Half.GetSafeNormal(), Z=FVector::UpVector;
+        const bool bStands=(Waist-Root).Z>.2;
+        const bool bPhone=Style%7==4 || Style%11==6;
+        const bool bCheer=!bPhone && (Style%4==3 || bStands);
+        const bool bClap=!bPhone && !bCheer && (Style%5==2 || Style%5==4);
+        auto Limb=[&](FSurface& Fabric,FVector A,FVector B,double R0,double R1) {
+            const FVector Axis=(B-A).GetSafeNormal();
+            const FVector U=FVector::CrossProduct(Axis,FMath::Abs(Axis.Z)>.81?Front:Z).GetSafeNormal();
+            const FVector V=FVector::CrossProduct(Axis,U);
+            const FVector Section[]={U,V,-U,-V};
+            for(int32 J=0;J<4;++J){
+                const FVector L=Section[J],R=Section[(J+1)%4];
+                Fabric.Quad(A+L*R0,A+R*R0,B+R*R1,B+L*R1,L+R);
+            }
+        };
+        const double Angle=(Style%13-6)*.135;
+        const FVector Look=Front*FMath::Cos(Angle)+Right*FMath::Sin(Angle);
+        const FVector Lateral=Right*FMath::Cos(Angle)-Front*FMath::Sin(Angle);
+        const FVector Jaw=Neck-Front*.063+Look*.022;
+        const FVector Brow=Jaw+(Head-Neck)*.81;
+        const FVector Nose=Brow-Z*.052+Look*.106;
+        const FVector Chin=Jaw+Look*.083;
+        const FVector Bridge=Nose+Look*.021;
+        // Wrap the visor and edge of the jaw across the hexagonal head.
+        for(double S:{-1.,1.}){
+            const FVector Side=Lateral*S;
+            const FVector Inner=Brow+Look*.12-Z*.019;
+            const FVector Outer=Brow+Look*.054+Side*.093-Z*.019;
+            FSurface& Lens=Style%4==0?Shades:Trousers;
+            Lens.Quad(Inner,Outer,Outer-Z*.037,Inner-Z*.043,Look+Side*.3);
+            Skin.Quad(Bridge,Bridge-Z*.017,Chin+Side*.024,Nose+Side*.016,Look+Side*.5);
+            const FVector Arm=Half*S;
+            const FVector Joint=Shoulder+Arm*.87-Front*.065;
+            FVector Elbow=Joint+Arm*.21+Front*.109-Z*.238;
+            FVector Wrist=Waist+Arm*.61+Front*.211+Z*.13;
+            FVector Palm=Wrist-Arm*.30+Front*.055;
+            if(bPhone || bClap){
+                Elbow=Elbow+Front*.081+Z*.062;
+                const FVector Aim=Neck+Front*.295+Z*(bPhone?.123:-.091);
+                Wrist=Aim+Arm*(bPhone?.52:.34)-Z*.053;
+                Palm=Aim+Arm*(bPhone?.36:.12)+Z*.024;
+            }else if(bCheer){
+                Elbow=Joint+Arm*.24+Front*.134+Z*(S>0.?.203:.168);
+                Wrist=Elbow-Arm*.15+Front*.055+Z*(.205+.012*(Style%5));
+                Palm=Wrist+Z*.085+Arm*.051;
+            }
+            Limb(Shirt,Joint,Elbow,.09,.059);
+            Limb(Style%3==0?Shirt:Skin,Elbow,Wrist,.057,.036);
+            Limb(Skin,Wrist,Palm,.043,.037);
+            const FVector PalmSide=Right*.033;
+            Skin.Quad(Palm-PalmSide-Z*.019,Palm+PalmSide-Z*.019,Palm+PalmSide+Z*.029,Palm-PalmSide+Z*.029,Front);
+            const FVector Knee=Root+Arm*.66+Front*(bStands?.029:.293)+Z*(bStands?.026:.032);
+            const FVector Foot=Knee+Front*.031-Z*.402;
+            Limb(Trousers,Waist+Arm*.57-Front*.033,Knee,.094,.074);
+            Limb(Trousers,Knee,Foot,.074,.049);
+            const FVector Toe=Foot+Front*.136;
+            Trim.Quad(Foot-Right*.065,Foot+Right*.065,Toe+Right*.057-Z*.045,Toe-Right*.057-Z*.045,Z);
+            Trim.Quad(Toe-Right*.057,Toe+Right*.057,Toe+Right*.057-Z*.057,Toe-Right*.057-Z*.057,Front);
+        }
+        if(bPhone){
+            const FVector C=Neck+Front*.312+Z*.123,R=Right*.081,H=Z*.043;
+            Trousers.Quad(C-R-H,C+R-H,C+R+H,C-R+H,Front);
+            const FVector O=C+Front*.004+R*.74+H*.4;
+            Shades.Quad(O-R*.14-H*.23,O+R*.14-H*.23,O+R*.14+H*.23,O-R*.14+H*.23,Front);
+        }
+        // Contrast collar, zipper tape and woven wrist-height credential.
+        const FVector A=Neck+Front*.057-Z*.083,B=Waist+Front*.047+Z*.117;
+        for(double S:{-1.,1.}){
+            const FVector C=Neck+Right*(S*.099)+Front*.032-Z*.026;
+            Trim.Quad(C,C-Z*.022,A-Z*.022,A,Front);
+        }
+        if(Style%3!=0){
+            Trim.Quad(A-Right*.006,A+Right*.006,B+Right*.006,B-Right*.006,Front);
+            const FVector Badge=B+Z*.018+Front*.009;
+            Shades.Quad(Badge-Right*.031,Badge+Right*.031,Badge+Right*.031-Z*.084,Badge-Right*.031-Z*.084,Front);
+        }
+    }
+
     void Person(FSurface& Shirt,FSurface& Face,FSurface& Cap,
                 FVector Waist,FVector Shoulder,FVector Neck,FVector Head,
                 FVector Span,FVector Front,int32 Style)

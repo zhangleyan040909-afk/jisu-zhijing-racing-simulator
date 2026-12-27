@@ -400,8 +400,8 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         const double Radius=Size*((Narrow?.19:.31)+.047*FMath::Cos(P*1.71));
         Decorate(Base,Size,Radius,P,D);
         // Recess the opaque leaf mass behind the individually cut branches.
-        const double H=Size*.84;
-        const double Spread=Radius*.60;
+        const double H=Size*(Narrow?.822:.784);
+        const double Spread=Radius*(Narrow?.54:.503);
         const double Top = Base.Z+H*.67;
         Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);

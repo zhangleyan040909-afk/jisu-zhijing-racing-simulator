@@ -127,6 +127,23 @@ int main(){
             for(int index:person.Indices)require(index>=0 && index<42,"spectator index");
         }
     }
+    // Exercise every pose and orientation separately. These probes are
+    // outside the emitted venue and must not consume its mesh budget.
+    {
+        const int before=quads;
+        for(int style=0;style<613;++style)for(double side:{-1.,1.}){
+            FSurface m;
+            const double rise=style%13==3 || style%11==5?.327:0.;
+            ShanghaiSpectators::Fan(m,m,m,m,m,{0,0,0},{0,0,rise},{0,0,.40+rise},
+                {0,.065*side,.464+rise},{0,.07*side,.671+rise},{.22*side,0,0},{0,side,0},style);
+            require(m.emittedQuads>=48 && m.emittedQuads<=64,"fan detail budget");
+            for(auto v:m.Positions) require(v.Z> -55. && v.Z<156. && std::abs(v.X)<38.,
+                "arm or foot beyond seat envelope");
+            for(auto n:m.Normals)require(std::abs(n.Size()-1.)<1.e-6,"invalid fan face");
+        }
+        std::printf("Checked 1226 spectator poses, %d probe quads\n",quads-before);
+        quads=before;
+    }
     // Inspect all gantry and marshal stand triangles, including interpolated
     // centres. Low structures stay behind barriers and cross-track beams clear cars.
     {
@@ -249,7 +266,9 @@ int main(){
     // No added per-guest draw calls. The lake has its own material.
     // 4.4/4.7 add 51,668 vertices and 25,834 triangles in existing batches.
     // 5.2 adds 16 staircases, 14 recessed portals and folded lantern curbs.
-    require(vertices<1780000 && triangles<1270000,"venue geometry budget exceeded");
+    // Front row and balcony limb silhouettes reuse the terrace batches.
+    constexpr int detailedFans=178000;
+    require(vertices<1780000+detailedFans && triangles<1270000+detailedFans/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
