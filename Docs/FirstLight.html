@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>极速之境 · 从车库到发车</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101314;color:#f2eee4;font:15px/1.65 'Microsoft YaHei',sans-serif}main{max-width:1460px;padding:0 4%;margin:auto}header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:16px}header,footer{border-bottom:1px solid #414241;padding:24px 0;letter-spacing:2px;font:13px/1.6 'Segoe UI',sans-serif}header b{border-left:7px solid #e85032;padding-left:14px;letter-spacing:2px}h1,h2{font:normal clamp(31px,4.4vw,60px)/1.26 'STSong','SimSun',serif;margin:38px 0 20px}h2{font-size:clamp(24px,3.2vw,40px)}p,small,footer{color:#c2c2ba}.row p{max-width:560px}nav{display:flex;gap:24px;overflow:auto;margin:12px 0 14px;scrollbar-width:thin}button,a{color:inherit;background:none;font:inherit;border:none;padding:9px 0;white-space:nowrap;cursor:pointer;text-decoration:none}button{border-bottom:2px solid transparent}button:hover,a:hover,button[aria-pressed=true]{border-color:#f5643c;color:#ff8b6c}figure{aspect-ratio:16/9;margin:0;position:relative;overflow:hidden;background:#070707;--x:40%}figure img{width:100%;height:100%;display:block;position:absolute;inset:0}#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}#divide{position:absolute;top:0;left:var(--x);height:100%;width:2px;background:white;pointer-events:none}#divide:after{content:"◀　▶";display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#111;background:#fff;border-radius:50%;font:12px/46px sans-serif;text-align:center;width:46px}figure:focus-within{outline:2px solid #ff8b6c}input{width:100%;height:100%;opacity:0;position:absolute;inset:0;cursor:ew-resize;margin:0}figure b{position:absolute;top:5%;left:3%;background:#101314dc;padding:2px 11px;pointer-events:none;letter-spacing:1px;font:600 13px/2 'Segoe UI'}figure b:last-child{left:auto;right:3%}.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}.strip img{width:100%;display:block;margin-bottom:9px}.audio{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5vw;border-top:1px solid #414241;margin:44px 0 24px}audio{width:100%}footer{border-top:1px solid #414241;margin-top:50px}video{width:100%;background:black} @media(max-width:780px){.row{display:block}.audio,.strip{grid-template-columns:1fr 1fr}.audio{display:block}nav{gap:15px}.row a{display:inline-block}header{font-size:11px}figure b{font-size:10px}}
+</style></head><body><main>
+<header><b>PROJECT SHANGHAI</b><span>上海　/　极速之境　　v5.0</span></header>
+<div class="row"><h1>从车库到发车</h1><p>沿着相同的镜头，拖动白线对比两个版本。点选下方标签，查看轮毂、技师动作与三辆赛车的细节。</p></div>
+<nav id="views" aria-label="对比机位"></nav>
+<figure id="stage"><img id="right" alt="新版"><img id="left" alt="前版"><div id="divide"></div><input id="split" type="range" aria-label="4.1 画面所占比例" value="40"><b>4.1</b><b>5.0</b></figure>
+<div class="row"><p id="caption"></p><a id="full" href="#">查看新版原图 ↗</a></div>
+<h2>车手视角</h2><div class="strip" id="sequence"></div>
+<p>继续查看　<a href="Scale.html">三车结构</a>　<a href="DriveLab.html">操控测试</a>　<a href="v5-opening.md">制作说明</a></p>
+<footer><span>上海国际赛车场　/　UE5 实机画面</span><span>06:12 CST</span></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id),nav=el('views'),split=el('split')
+const data=[['Crew','技师','观察头盔、肩袖、工装褶皱与保温毯下垂的轮廓。'],['Grip','手套','观察手套的指节与搭扣的接触。'],['Tyre','前轮','观察轮盖锁止结构和各层材料的反光。'],['Intake','进气口','观察进气唇、侧箱边缘与车身字标。'],['Select','RB20','红牛 RB20　/　车库三分之四视角'],['W15','W15','梅赛德斯 W15　/　车库三分之四视角'],['SF24','SF-24','法拉利 SF-24　/　车库三分之四视角'],['Grandstand','主直道','观察维修楼立面、看台轮廓及步廊。'],['Brace','入舱','观察手腕支撑和拆下方向盘后的座舱开口。'],['Hands','握持','方向盘装回转向柱之前，镜头随车手视线下移。']]
+for (const [name,title,text] of data){const b=document.createElement('button');b.textContent=title;b.onclick=()=>{for(const c of nav.children)c.setAttribute('aria-pressed',String(c===b));el('left').src='Checks/v4.1/'+name+'.jpg';el('right').src=el('full').href='Checks/v5-opening/'+name+'.jpg';el('caption').textContent=text};nav.appendChild(b)} nav.firstChild.click()
+split.oninput=()=>el('stage').style.setProperty('--x',split.value+'%')
+for(const [name,title] of [['LeadBoot','右脚跨入'],['TrailBoot','左脚跟进'],['RimLift','提起方向盘'],['Couple','装回转向柱']]){const a=document.createElement('a');a.href='Checks/v5-opening/'+name+'.jpg';a.innerHTML='<img src="'+a.href+'" alt="'+title+'">'+title+' ↗';el('sequence').appendChild(a)}
+
+</script></body></html>
