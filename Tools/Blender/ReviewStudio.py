@@ -53,7 +53,7 @@ def build(name):
     bpy.context.preferences.filepaths.save_version=0
     assemble(name)
     scene=bpy.context.scene
-    scene.name=name+' · v14 审模'
+    scene.name=name+' · v15 审模'
     scene['source_revision']=commit
     scene['model_space']='metres, X nose, Y left, Z up'
     scene['purpose']='Static geometry inspection with Blender materials. Not an Unreal capture.'
@@ -230,7 +230,7 @@ def build(name):
                 space.region_3d.view_perspective='CAMERA'
                 space.region_3d.view_camera_zoom=17.
     text=bpy.data.texts.new('00 · 审模说明.txt')
-    text.write(f'''急速之境   /   {name}   /   v14 静态审模
+    text.write(f'''急速之境   /   {name}   /   v15 静态审模
 这份文件供检查游戏网格与曲面接缝。车辆来自项目主树 {commit[:10]} 的生成器。
 整车共 70 个网格，{triangles:,} 个三角形。单位为米，X 朝车头，Y 朝车手左侧，Z 向上。
 
@@ -240,7 +240,7 @@ def build(name):
 
 轮胎处于平地静载状态，使用模拟器默认 800 kg 配置、22 psi 初始胎压，磨损与滑移均为零。
 轮胎接地点为 Z=0，四角的局部原点移至对应轮轴。不要把分帧机位当作行驶动画。
-模型采用三角网格和分裂法线。涂装与车身共用游戏导出参数，近似还原至 Blender 着色器。
+模型采用三角网格和分裂法线。Panel metres 保存部分车身的曲面展开坐标。涂装与车身共用游戏导出参数，近似还原至 Blender 着色器。
 打开时使用实体视图和材质颜色。灯光和地面供自行预览，无法再现 UE 的实时光照、镜面视频与湿膜效果。
 几何依据项目造型拟合，未按车队 CAD 数据验证。无外链、无实时物理绑定。
 ''')
