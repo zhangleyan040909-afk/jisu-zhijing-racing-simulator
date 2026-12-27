@@ -56,3 +56,42 @@ void SculptMirror(FSurface& Shell,FSurface& Accent,FSurface& Carbon,FSurface& Da
     SculptLink(Carbon,Dark,{.071,Side*.291,.600},{.238,Side*.505,.713},.023,.009);
     SculptLink(Carbon,Dark,Foot,{.240,Side*.596,.702},.016,.006);
 }
+
+// The lower cup is centred on the actual rail spline. A short cut-back
+// at the top sinks the return inside the tube, hiding the end of the cup.
+void RailSocket(FSurface& Halo,FSurface& Gasket,double Side)
+{
+    auto AxisAt=[&](double T){
+        const auto P=shsim::coachwork::HaloPoint::at(T);
+        return FVector(P.x,Side*P.y,P.z);
+    };
+    auto At=[&](int32 K,int32 J){
+        constexpr double Span[]={.014,.021,.036,.046,.052,.059,.064,.067,.070,.077,.082,.084};
+        constexpr double Radius[]={.053,.053,.052,.050,.048,.045,.044,.041,.041,.038,.034,.030};
+        const double T=Span[K+1],Angle=J*UE_DOUBLE_PI/12.;
+        const auto U=(AxisAt(T+.0001)-AxisAt(T-.0001)).GetSafeNormal(1.e-18);
+        const auto X=FVector::CrossProduct({0.,1.,0.},U).GetSafeNormal(1.e-18);
+        const auto Y=FVector::CrossProduct(U,X);
+        return AxisAt(T)+(X*std::sin(Angle)+Y*std::cos(Angle))*Radius[K+1];
+    };
+    const auto Axis=(AxisAt(.085)-AxisAt(.081)).GetSafeNormal(1.e-18);
+    ReturnSkin<11,24>(1.,Halo,Gasket,5,Halo,At,false,Axis);
+}
+
+// Flush central pillar. Keep the view past the centre narrower than the
+// round post. The upper and lower fillets disappear into their mating parts.
+void HaloPillar(FSurface& Halo,FSurface& Gasket)
+{
+    auto At=[](int32 K,int32 J){
+        struct FRow {double X,Z,Chord,Width;};
+        constexpr FRow Rows[]={{.202,.614,.048,.041},{.201,.634,.048,.040},
+            {.199,.668,.046,.037},{.198,.674,.043,.036},{.198,.677,.040,.033},
+            {.197,.680,.039,.032},{.197,.688,.035,.029},{.192,.712,.030,.024},
+            {.183,.774,.027,.021},{.171,.848,.027,.020},{.167,.878,.028,.022},
+            {.165,.892,.030,.026},{.163,.904,.031,.034},{.163,.919,.027,.039}};
+        const auto& P=Rows[K+1];
+        const double A=J*UE_DOUBLE_PI/12.;
+        return FVector(P.X+P.Chord*std::sin(A),P.Width*std::cos(A)*(1.+.11*std::sin(A)),P.Z);
+    };
+    ReturnSkin<13,24>(1.,Gasket,Halo,4,Halo,At,true,{0.,0.,1.});
+}

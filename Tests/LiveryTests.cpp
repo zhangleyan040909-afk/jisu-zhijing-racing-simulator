@@ -1,6 +1,7 @@
 // Cross-platform recorder for the actual paint and panel clipping functions.
 // All visible geometry arrives through surface indices, including both mirrors.
 #include "../Source/Shanghai/Sim/Livery.h"
+#include "../Source/Shanghai/Sim/CockpitFit.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -57,6 +58,8 @@ struct FSurface {
         Indices.Append({i,i+1,i+2,i,i+2,i+3});
     }
 };
+#include "../Source/Shanghai/Private/ShanghaiCarRing.inl"
+#include "../Source/Shanghai/Private/ShanghaiSurvivalCell.inl"
 #include "../Source/Shanghai/Private/ShanghaiPodShell.inl"
 #include "../Source/Shanghai/Private/ShanghaiPodEdges.inl"
 #include "../Source/Shanghai/Private/ShanghaiSupports.inl"
@@ -119,6 +122,49 @@ void inspectTop(){
         area+=n.Z*.5;
     }
     require(std::abs(area-540.)<1.e-7,"top transfer lost area or leaked to another component");
+}
+void inspectCell(){
+    const auto& car=profiles[0];
+    const double z=.398;
+    const FRing hood{1.056,0,z+.024,car.nose.waist+.061,.147,.39};
+    const FRing end{1.702,0,z-.007,car.nose.waist+.022,.112,.40};
+    const FCellGrid grid(car,hood,end);
+    FSurface body,accent,lining,joint;
+    grid.Emit(body,accent,lining,joint,15);
+    for(int i=0;i<FCellGrid::Count;++i){
+        const double arc=i<=25?grid.Arc(i):40.-grid.Arc(50-i);
+        const int a=int(arc);
+        const auto p=end.Point(a)*(1.-(arc-a))+end.Point(a+1)*(arc-a);
+        require((p-grid.Skin.back()[i]).size()<1.e-10,"gap in nose seam");
+        require(std::abs(grid.Normals.back()[i].size()-1.)<1.e-8,"invalid seam normal");
+    }
+    FSurface halo,seal;
+    for(double side:{-1.,1.})RailSocket(halo,seal,side);
+    HaloPillar(halo,seal);
+    int triangles=0,bad=0;
+    for(const auto* s:{&body,&accent,&lining,&joint,&halo,&seal}){
+        require(s->Indices.Num()>0,"missing survival-cell section");
+        for(int j=0;j<s->Indices.Num();j+=3){
+            const auto a=s->Positions[s->Indices[j]],b=s->Positions[s->Indices[j+1]],c=s->Positions[s->Indices[j+2]];
+            const auto n=FVector::CrossProduct(c-a,b-a);
+            require(n.size()>1.e-7,"degenerate coaming triangle");
+            for(int k=0;k<3;++k){
+                const auto v=s->Normals[s->Indices[j+k]];
+                require(std::abs(v.size()-1.)<1.e-8,"invalid coaming normal");
+                const double dot=FVector::dot(n,v)/n.size();
+                if(dot<.01 && bad++<12)
+                    std::fprintf(stderr,"cell x=%f y=%f z=%f dot=%f\n",a.X,a.Y,a.Z,dot);
+            }
+            ++triangles;
+        }
+    }
+    require(!bad,"back-facing coaming normal");
+    for(int k=grid.Row[6];k<=grid.Row[10];++k)for(int i=0;i<=5;++i){
+        const auto p=grid.Skin[k][i];
+        const auto well=shsim::cockpit::well[i];
+        require(std::hypot(p.Y-well.y,p.Z-well.z)<1.e-9,"seat opening changed");
+    }
+    std::printf("PASS %d survival cell and halo triangles, 50 nose joins\n",triangles);
 }
 void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
     FSurface lip,inner,back,fences,mirror,cap,stalk,seal,arm,socket;
@@ -189,6 +235,7 @@ void inspectAnchors(){
     }
 }
 void run(){
+    inspectCell();
     inspectTop();
     inspectAnchors();
     // Clip a square onto two triangles with opposite windings. The projected
