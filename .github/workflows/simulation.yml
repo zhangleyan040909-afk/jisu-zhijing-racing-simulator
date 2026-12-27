@@ -17,6 +17,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          # The simulation uses source plus the same baked site as the game.
+          # Avoid transferring years of screenshots, audio and authoring scenes.
+          sparse-checkout: |
+            Source
+            Tests
+            Content/Survey
       - name: Compile and run every simulation test
         shell: bash
         run: |
