@@ -26,8 +26,8 @@ function Test-OpeningInk {
 }
 # Check both the red seal and the lettering, excluding the red starting lights.
 Test-OpeningInk Title 332 276 620 124 345 1150
-Test-OpeningInk Weekend 54 29 231 54 16 107
+Test-OpeningInk Weekend 39 13 190 53 16 107
 Test-OpeningInk Qualifying 415 32 174 54 10 74
 Test-OpeningInk Grid 400 109 181 54 10 74
-foreach($car in 'Select','W15','SF24') {Test-OpeningInk $car 60 284 306 108 0 410}
+foreach($car in 'Select','W15','SF24') {Test-OpeningInk $car 39 230 272 123 0 410}
 Write-Host 'PASS First Light seal, Tangent qualifying/grid/weekend and three chassis plates'
