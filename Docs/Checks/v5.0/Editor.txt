@@ -1,13 +1,13 @@
 UE 5.9 Win64 Development Editor
 PASS Shanghai.Simulation.FixedStepAndPit
 55 screenshots, 1280 x 720, audio mixer enabled
-PASS cars=6 racing_s=10.07 wet=0.12 vsc=12.40 station=181.04 frames=241 p50_ms=7.16 p95_ms=8.23
+PASS cars=6 racing_s=10.07 wet=0.12 vsc=12.40 station=181.04 frames=241 p50_ms=7.63 p95_ms=8.72
 T1 road and verge samples 330/330
 T6 road and verge samples 330/330
 T11 road and verge samples 330/330
 T13 road and verge samples 329/330
 Hairpin road and verge samples 330/330
 Lotus road and verge samples 330/330
-Side views RB20Profile W15Profile mean delta 17.04
+Side views RB20Profile W15Profile mean delta 17.02
 Side views W15Profile SF24Profile mean delta 13.78
-Side views SF24Profile RB20Profile mean delta 12.83
+Side views SF24Profile RB20Profile mean delta 12.82

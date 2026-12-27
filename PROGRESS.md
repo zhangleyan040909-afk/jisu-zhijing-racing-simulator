@@ -2,6 +2,25 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 5.0.0 · 三车与上赛精修
+
+[车辆、场景和驾驶验收](Docs/v5.0.md) · [集成审查 #14](../../pull/14) · [私有发行版](../../releases/tag/v5.0.0) · [三车同机位](Docs/Scale.html) · [转向数据](Docs/DriveLab.html) · [车库对照](Docs/FirstLight.html)
+
+| 阶段 | 并行分支 | 审查内容 |
+|---|---|---|
+| 4.1 | opening/integration | 从已发行的 4.1 和主分支 7ccadce 继续，保留原片头及驾驶入口 |
+| 4.2 | feature/v50-physics、v5/crew | 快速反打、胎体响应、四名技师与保温毯 |
+| 4.3 | feature/v50-wheel、v5/cars | RB20 进气、前翼、轮端、轮胎和卡钳样板 |
+| 4.4 | feature/v50-road、v5/venue | 主看台与维修楼、发车框、胎印和障碍物净空 |
+| 4.5 | feature/v50-delivery | 干湿涂层、材质切线、胎面、日光、阴影和草地 |
+| 4.6 | feature/v50-wheel、v5/cars | 复核 RB20 后推广至 W15 与 SF-24，各自调整翼片、风道和轮盖 |
+| 4.7 | feature/v50-road、v5/venue | 全圈排水、路肩接缝、护栏零件、开翼标牌和分层树冠 |
+| 4.8 | v5/driver、v5/sound、feature/v50-delivery | 分步入舱、车轮接触与引擎回声、F5 轮端观察、遥测扩展 |
+| 4.9 | feature/v50-physics、v5/integration | 后轴限滑、360 组转向、54 组设备交接、三车与五个开场分支联调 |
+| 5.0 | feature/v50-delivery | 集成所有分支，复核 Windows 和 Linux 测试、UE、安装程序、三圈及两档分辨率 |
+
+构建源为 `93aeebd`。从该版本到合并提交仅有说明、图片及验收记录变化。项目仍需真实高程、三车独立尺寸、轮胎及悬架实测、更多现场材质和实车对比。
+
 ## 4.1.0 · 晨印与切线
 
 [开发分支与实机检查](Docs/v4.1.md) · [集成审查 #13](../../pull/13) · [私有发行版](../../releases/tag/v4.1.0)

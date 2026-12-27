@@ -7,7 +7,7 @@
 | 目标 | 源码 | 安装与运行 |
 |---|---|---|
 | 当前开发 | 私有仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
-| 5.0.0 三车与上赛精修 | [构建提交 4edf8a3](https://github.com/zhangleyan040909-afk/project-shanghai/tree/4edf8a3c9da145914a9585a42ea44c44cee9c7fe) · [实机画面与验收](v5.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v5.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
+| 5.0.0 三车与上赛精修 | [构建提交 93aeebd](https://github.com/zhangleyan040909-afk/project-shanghai/tree/93aeebd964cfb0d52effef32455a7bb45398e2a2) · [实机画面与验收](v5.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v5.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 4.1.0 晨印与切线 | [构建提交 d5206a9](https://github.com/zhangleyan040909-afk/project-shanghai/tree/d5206a9145daa6e62310c2b183c382dcc0edfd54) · [实机截图与验收记录](v4.1.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v4.1.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 4.0.0 上赛与四轮动力学 | [构建提交 d9256b4](https://github.com/zhangleyan040909-afk/project-shanghai/tree/d9256b44b959015b94201a5e07b384dfc40ef4a3) · [验收记录](v4.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v4.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 3.0.0 驾驶与光影 | [交付提交 8c278a1](https://github.com/zhangleyan040909-afk/project-shanghai/tree/8c278a19d25974d0d7a81a7f5ed8492fa3d99f31) · [验收记录](v3.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/project-shanghai/releases/tag/v3.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
