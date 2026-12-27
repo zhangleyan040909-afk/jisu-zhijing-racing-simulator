@@ -1,0 +1,7 @@
+setup 0 wet 0.0 five services station 5347.295 offset 14.0017
+setup 0 wet 0.7 five services station 5347.297 offset 14.0018
+setup 1 wet 0.0 five services station 5347.295 offset 14.0014
+setup 1 wet 0.7 five services station 5347.298 offset 14.0015
+setup 2 wet 0.0 five services station 5347.294 offset 14.0017
+setup 2 wet 0.7 five services station 5347.297 offset 14.0017
+PASS 30 services, 54 mixed source cases at 30/60/120/240 Hz
