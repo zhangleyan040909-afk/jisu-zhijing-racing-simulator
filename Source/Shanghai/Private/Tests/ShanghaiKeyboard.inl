@@ -62,11 +62,75 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
             Write(TEXT("FAIL contact and workshop views")); return;
         }
     }
+    // Keep the steering measurement at the original sample frame. Subsequent
+    // inputs reset the drive and must not change the reported return angle.
+    if(Frame<193)return;
+    static FString SteeringResult;
     if(Frame==193) {
         const bool Ok=FMath::Abs(TapTime-.1)<.005 && TapPeak>.45 && TapPeak<2. &&
             HoldPeak>12. && FMath::Abs(Deg)<.12 && Drive.keyHoldSeconds()==0. &&
             !bSettings && !bPhoto && PhotoSite==0 && Drive.keyResponse==0;
-        Write(FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5"),
-            Ok?TEXT("PASS"):TEXT("FAIL"),TapTime*1000.,TapPeak,HoldPeak,Deg,Drive.keyResponse));
+        SteeringResult=FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5"),
+            Ok?TEXT("PASS"):TEXT("FAIL"),TapTime*1000.,TapPeak,HoldPeak,Deg,Drive.keyResponse);
+        if(!Ok)Write(SteeringResult);
+        return;
     }
+
+    // Key events are consumed by the regular player controller on the next
+    // tick. Allow two ticks down, release, then verify before the next key.
+    int32 NextFrame=194;
+    auto CheckKey=[&](const FKey& Code,bool Expected,const TCHAR* Action){
+        const int32 Phase=Frame-NextFrame;
+        NextFrame+=4;
+        if(Phase==0 || Phase==2)Key(Code,Phase==0);
+        if(Phase==3 && !Expected){
+            SteeringResult=FString::Printf(TEXT("FAIL %s at frame %d"),Action,Frame);
+            Write(SteeringResult);
+        }
+    };
+    const bool OnTrack=Screen==EDriveScreen::Racing && !bGarage;
+    const bool Paused=OnTrack && bHolding && !bSettings;
+    const bool Configuring=OnTrack && bHolding && bSettings;
+    const bool Driving=OnTrack && !bHolding && !bSettings;
+    CheckKey(EKeys::Escape,Paused && PauseChoice==0,TEXT("pause"));
+    CheckKey(EKeys::Down,Paused && PauseChoice==1,TEXT("pause settings focus"));
+    CheckKey(EKeys::Enter,Configuring && SettingRow==0 && Drive.keyResponse==0,TEXT("pause settings"));
+
+    // The steering profile is already soft. Move each other setting away
+    // from default so a partial restore cannot pass by coincidence.
+    const int32 Values[]={Drive.keyResponse,SessionLight,Quality,CockpitFov,Motion,Hands,EngineLevel,AmbientLevel,RadioLevel};
+    constexpr int32 Edits[]={0,1,0,92,0,0,9,8,9};
+    constexpr int32 Defaults[]={1,0,1,94,1,1,10,9,10};
+    for(int32 Row=1;Row<9;++Row){
+        CheckKey(EKeys::Down,Configuring && SettingRow==Row,TEXT("settings focus"));
+        CheckKey(Row==1?EKeys::Right:EKeys::Left,Configuring && Values[Row]==Edits[Row],TEXT("settings edit"));
+    }
+    CheckKey(EKeys::Down,Configuring && SettingRow==0,TEXT("settings wrap"));
+    bool Restored=true;
+    for(int32 Row=0;Row<9;++Row)if(Values[Row]!=Defaults[Row])Restored=false;
+    CheckKey(EKeys::R,Configuring && Restored,TEXT("restore all defaults"));
+    CheckKey(EKeys::Left,Configuring && Drive.keyResponse==0,TEXT("soft steering"));
+    CheckKey(EKeys::Enter,Paused && PauseChoice==1 && Drive.keyResponse==0,TEXT("save to pause"));
+    CheckKey(EKeys::Escape,Driving && !Drive.run.requested && Drive.run.selected==1,TEXT("resume"));
+
+    CheckKey(EKeys::M,Driving && WheelMenu>0.f && Drive.run.selected==2 && Drive.run.compound==1 &&
+        !Drive.run.requested,TEXT("select hard tyres"));
+    CheckKey(EKeys::P,Driving && Drive.run.requested && Drive.run.selected==2,TEXT("request pit"));
+    CheckKey(EKeys::P,Driving && !Drive.run.requested && Drive.run.selected==2,TEXT("cancel pit"));
+    CheckKey(EKeys::Escape,Paused && PauseChoice==0 && Drive.run.clock>1.,TEXT("pause before restart"));
+    CheckKey(EKeys::R,Driving && Practice==1 && Drive.run.clock<.1 && Drive.run.selected==1 &&
+        WheelMenu==0.f && Drive.keyResponse==0,TEXT("restart practice"));
+
+    const bool GarageView=bGarage && Screen==EDriveScreen::Select && !bHolding && !bSettings;
+    const bool Modes=GarageView && bModeList;
+    CheckKey(EKeys::G,GarageView && !bModeList && Practice==1,TEXT("garage"));
+    CheckKey(EKeys::Tab,Modes && Practice==1,TEXT("mode list"));
+    CheckKey(EKeys::Up,Modes && Practice==0,TEXT("previous mode"));
+    CheckKey(EKeys::Up,Modes && Practice==5,TEXT("wrap to prologue"));
+    CheckKey(EKeys::Down,Modes && Practice==0,TEXT("wrap to time trial"));
+    CheckKey(EKeys::Escape,GarageView && !bModeList && Practice==0,TEXT("close mode list"));
+    CheckKey(EKeys::Tab,Modes && Practice==0,TEXT("reopen mode list"));
+    CheckKey(EKeys::Down,Modes && Practice==1,TEXT("next mode"));
+    CheckKey(EKeys::Enter,Driving && Practice==1 && Drive.keyResponse==0,TEXT("start selected mode"));
+    if(Frame==NextFrame)Write(SteeringResult+TEXT(" pause=ok settings=9 pit=ok restart=ok garage=ok"));
 }
