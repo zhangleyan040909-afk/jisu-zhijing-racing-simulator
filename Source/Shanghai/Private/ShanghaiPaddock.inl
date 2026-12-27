@@ -14,6 +14,7 @@ void VenueBrace(FSurface& Skin, FVector Root, FVector End, double Radius)
 }
 
 #include "ShanghaiGalleryBake.inl"
+#include "ShanghaiStraightModels.inl"
 
 namespace GalleryBake
 {
@@ -186,6 +187,13 @@ void AddGrandstandRoof(const shsim::Circuit& Circuit, FSurface& Skin, FSurface& 
                 const double D=R>0. ? R : 6.5/(FMath::Abs(U)>FMath::Abs(W)?FMath::Abs(U):FMath::Abs(W));
                 return Roof(D*U,Centre+D*W,V);
             };
+            // The lathed bell in the Blender module is a unit radius.
+            // Match the oblique bore on the rake and keep its centre open.
+            FSurface* Bell[]={&Skin,&Steel,&Skin,&Glass,Bay%2?&Red:&Gold,&Gold};
+            StraightBake::Instance(StraightBake::LanternNodes,StraightBake::LanternFaces,Bell,
+                [&](double U,double W,double V){
+                    return Roof(U*Radius,Centre+W*Radius,V);
+                },-1.);
             for(int32 K=0;K<32;++K)
             {
                 for(double V:{0.,1.})

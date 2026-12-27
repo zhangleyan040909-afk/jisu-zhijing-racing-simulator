@@ -21,11 +21,10 @@ namespace ShanghaiPitShell
         auto Strip=[&](FSurface& Mat,double D0,double H0,double D1,double H1,FVector N){
             Mat.Quad(Pt(-6.493,D0,H0),Pt(6.493,D0,H0),Pt(6.493,D1,H1),Pt(-6.493,D1,H1),N);
         };
-        // Rolled roof nose with a recessed shadow gap and a standing seam.
-        Strip(Aluminium,18.62,14.946,17.856,15.074,-Z);
-        Strip(Navy,17.856,15.074,17.847,15.188,-Y);
-        Strip(Pearl,17.847,15.188,18.264,15.423,-Y+Z);
-        Strip(Aluminium,18.264,15.423,19.64,15.174,Z);
+        // Deploy the shaped canopy, canted window band and balcony frames
+        // over all 31 bays, including the active garage's upper terrace.
+        FSurface* Terrace[]={&Aluminium,&Navy,&Pearl,&Crystal,&Navy,&Pearl};
+        StraightBake::Instance(StraightBake::PitTerraceNodes,StraightBake::PitTerraceFaces,Terrace,Pt);
         Strip(Navy,29.96,15.196,30.238,15.196,Z);
         Strip(Aluminium,30.249,15.163,30.249,15.517,Y);
         Strip(Pearl,30.249,15.517,29.92,15.517,Z);
@@ -142,6 +141,11 @@ namespace ShanghaiPitShell
         for(double Sign:{-1.,1.}) {
             const double U=3.*Sign;
             const bool Open=Raised(Bay,Sign);
+            FSurface* Trim[]={&Aluminium,&Navy,&Pearl,&Crystal,&Cherry,&Amber};
+            const auto Place=[&](double Offset,double D,double H){return Pt(U+Offset,D,H);};
+            StraightBake::Instance(StraightBake::GarageNodes,StraightBake::GarageFaces,Trim,Place);
+            if(!Open)
+                StraightBake::Instance(StraightBake::ShutterNodes,StraightBake::ShutterFaces,Trim,Place);
             const double Depth=Open ? 23.84 : 20.49;
             for(double Side:{-1.,1.}) {
                 const double Edge=U+2.49*Side;

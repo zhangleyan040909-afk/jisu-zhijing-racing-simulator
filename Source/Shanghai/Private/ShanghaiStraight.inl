@@ -23,6 +23,15 @@ namespace ShanghaiStraight
             Mat.Quad(C-R-U,C+R-U,C+R+U,C-R+U,Out);
         };
 
+        // Mirror the terminal frames about their bay centre. Preserve
+        // the positive Z datum and the existing backlit building lettering.
+        if(Bay==0 || Bay==30){
+            FSurface* ReturnFinish[]={&Aluminium,&Navy,&Pearl,&Crystal,&Cherry,&Amber};
+            const double End=Bay==0?-1.:1.;
+            StraightBake::Instance(StraightBake::EndFrameNodes,StraightBake::EndFrameFaces,ReturnFinish,
+                [&](double Along,double D,double H){return Point(End*Along,D,H);},End);
+        }
+
         // Tinted front guard on the stand's raised front row. Leave every
         // stair clear and allow for the existing knee rail at 2.54 m.
         for(int32 I=-2;I<=2;++I) {
