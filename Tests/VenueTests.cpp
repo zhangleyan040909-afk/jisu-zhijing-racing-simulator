@@ -107,12 +107,14 @@ FVector At(const shsim::TrackPoint& p,double d,double h){
 #include "../Source/Shanghai/Private/ShanghaiVenue.inl"
 #include "TrackDetailChecks.inl"
 #include "TribuneChecks.inl"
+#include "LotusChecks.inl"
 }
 
 int main(){
     const shsim::Circuit circuit;
     CheckTrackDetail(circuit);
     CheckTribune(circuit);
+    CheckLotus(circuit);
     // Gate all thirteen head turns and both stand orientations independently
     // of the seat occupancy hash in AddVenue.
     {
@@ -249,7 +251,8 @@ int main(){
     // No added per-guest draw calls. The lake has its own material.
     // 4.4/4.7 add 51,668 vertices and 25,834 triangles in existing batches.
     // 5.2 adds 16 staircases, 14 recessed portals and folded lantern curbs.
-    require(vertices<1780000 && triangles<1270000,"venue geometry budget exceeded");
+    // 5.6 adds PTFE surface meshes, radial steelwork and return aisles.
+    require(vertices<1795000 && triangles<1300000,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
     std::puts("PASS: venue generation, material slots, trackside clearance and budget");
 }
