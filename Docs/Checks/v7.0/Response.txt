@@ -1,0 +1,1 @@
+PASS tap_ms=100.00 right_peak_deg=1.183 left_held_deg=22.141 return_deg=-0.0000 profile=0 f7_sites=5
