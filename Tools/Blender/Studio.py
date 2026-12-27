@@ -13,7 +13,7 @@ SLOTS = {
     "Body": ["Enamel","Twill","Stripe","Alloy","Aperture","Helmet","Visor","Halo",
              "Mirror","Flash","Plate","Lamp","Print","Helmet print","Beading",
              "Pad","Belt","Release"],
-    "Wheel": ["Slick","Forging","Hub","Compound"],
+    "Wheel": ["Slick","Forging","Hub","Compound","Crown","Pickup","Gravel"],
     "Caliper": ["Backing","Casting","Retainer"],
     "Rotor": ["Brake disc","Bell","Drilling"],
     "DRS": ["Enamel","Twill","Stripe","Print"],
@@ -34,7 +34,7 @@ def surface(label, rgb, layer, rough, metal, tyre):
     p.inputs['Metallic'].default_value = metal
     p.inputs['Roughness'].default_value = rough
     enamel = label in {"Enamel","Flash","Stripe","Helmet","Print","Visor","Plate"}
-    carbon = layer == 2
+    carbon = label in {"Twill", "Halo", "Carbon"}
     if enamel or carbon:
         p.inputs['Coat Weight'].default_value = .32 if enamel else .18
         p.inputs['Coat Roughness'].default_value = rough*.75
