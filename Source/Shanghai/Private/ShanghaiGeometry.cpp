@@ -27,7 +27,7 @@ namespace ShanghaiMesh
         TArray<FLinearColor> Swatches;
         TArray<int32> QuadStarts;
 
-        void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone)
+        void Dress(FSurface& Part,const FVector& Waist,int32 Style,FLinearColor Tone,const FVector* Neck=nullptr)
         {
             const int32 Base=Positions.Num();
             const float Vary=.84f+.034f*float((Style*43)%10);
@@ -41,9 +41,27 @@ namespace ShanghaiMesh
                     +.08f*float(Part.Normals[I].Z);
                 // Occlusion in the lap and under the chin is cooler than the top lighting.
                 const float Shade=1.f-FMath::SmoothStep(-.35f,.56f,float(H)+.22f*float(Part.Normals[I].Z));
-                const float Lit=Fold*Vary;
-                Swatches.Emplace(Tone.R*Lit*(1.f-.15f*Shade),Tone.G*Lit*(1.f-.075f*Shade),
-                    Tone.B*Lit*(1.f+.035f*Shade),Tone.A);
+                float Lit=Fold*Vary;
+                float Warmth=0.f;
+                if(Neck){
+                    const FVector D=P*.01-*Neck;
+                    if(D.SizeSquared()<.066){
+                        const float Elevation=float(D.Z);
+                        const auto Band=[&](float Centre,float Span){
+                            return 1.f-FMath::SmoothStep(0.f,Span,FMath::Abs(Elevation-Centre));
+                        };
+                        // Wrap the socket and under-jaw cavity. Vary the red
+                        // channel across the cheek and ear, leaving hands alone.
+                        const float Brim=Style%5>=2?.22f:.08f;
+                        Lit*=.91f-.29f*Band(.106f,.022f)-.23f*Band(-.008f,.039f)
+                            -Brim*FMath::SmoothStep(.064f,.15f,Elevation);
+                        Warmth=.155f*Band(.075f,.034f);
+                    }
+                }
+                if(Tone.A>.70f && Tone.A<.74f)
+                    Lit*=.74f+.14f*float(Part.Normals[I].Z)+.095f*FMath::Sin(float(P.X*1.73+P.Y*1.61+P.Z*.54));
+                Swatches.Emplace(Tone.R*Lit*(1.f-.15f*Shade+.49f*Warmth),Tone.G*Lit*(1.f-.075f*Shade-Warmth),
+                    Tone.B*Lit*(1.f+.035f*Shade-Warmth),Tone.A);
                 SealUV.Emplace(Phase,Sway*FMath::Clamp(H*2.1,0.,2.64));
             }
             Positions.Append(Part.Positions);
