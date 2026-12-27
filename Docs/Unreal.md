@@ -1,6 +1,6 @@
 # UE 5.9 本地运行与验证
 
-## 10.0.0 片头和比赛回归
+## 12.0.0 片头和比赛回归
 
 片头以车辆状态和场景时间驱动。默认首次完整播放，完整看完后写入当前用户的 FirstLightSeen 标记。再次启动播放约 10 秒，按 0 随时重播完整片头。命令行参数 `-FullIntro` 强制完整版，`-ShortIntro` 强制短版，`-SkipIntro` 直接进入车库。
 
@@ -45,7 +45,7 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Tools/Bl
 
 ### 车辆和赛道检查
 
-整合版测试覆盖 49 组独立程序、UE 进站自动化与 91 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
+10.0 版测试覆盖 49 组独立程序、UE 进站自动化与 91 张实时截图。三辆车的侧面机位距离车身中线 11.9 米，视场角 31°。脚本比较每一对车型的画面差异，避免镜头被同一面带纹理的护墙挡住仍然通过检查。
 
 已提交 Content/Finishes 下的材质与贴图，通常直接构建。8.0 增加 M_SafetyNet，并在 M_Surface 内用单独的坐标范围标记防撞墙。旧材质与新几何混用时，请先同步两个资源。首次从零生成树叶和草丛图集时，先执行 `node Tools/Foliage.cjs` 和 `node Tools/Aggregate.cjs`，再用 UE 的 PythonScript 命令行工具执行 `Tools/MakeFinishes.py`。脚本会复用已有的 T_Bough 贴图和 M_Spray 材质。刷新树冠时可在运行脚本的进程中设定 `SHANGHAI_REFRESH_BOUGH=1`。更新 T_Aggregate 仍需重新导入。10.0 的 M_Surface 与几何代码必须一起更新，UV3 传递纵向相位与周期编号，顶点色传递滞水趋势、横坡和路宽。T_Aggregate 使用线性 BC7，红、绿两通道编码坡度，蓝色编码石料明暗，透明通道编码粗糙度。叶冠、草叶和近景人物各用独立材质。车辆曲面和九组车漆参数的重新导出步骤见 [Blender 影棚](CarStudio.md)。
 
@@ -64,13 +64,15 @@ $arc = "$PWD\Builds\UE-Shipping-Candidate\Windows"
 .\Tools\ReviewOpening.ps1 -StageDir $arc
 .\Tools\SmokeWin64.ps1 -Archive $arc -Launcher -CoreLimit 0
 .\Tools\KeyboardWin64.ps1 -Archive $arc
+.\Tools\ContactWin64.ps1 -Archive $arc
+.\Tools\GroundWin64.ps1 -Archive $arc
 .\Tools\EnduranceWin64.ps1 -Archive $arc
-$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\10.0.0"
+$out = "$PWD\Builds\上海 · 极速之境 - Windows 发行版\12.0.0"
 .\Tools\Distribution.ps1 -StageDir $arc -OutputDir $out
 .\Tools\Distribution\TestPackage.ps1 -ReleaseDir $out -Launch
 ```
 
-CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 69 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9 和 F10，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [10.0 验收](v10.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
+CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，记录场地加载、路肩反馈和比赛结果并验图，输出到 .local/gallery-checks。检查音频混音器初始化日志仍需编辑器模式。TestDrive 以 MSVC 编译运行独立模拟测试。ReviewOpening 运行实际的 Shipping 程序，检查片名、三车切换、进车库、座舱通电、电台确认、起步、回到车库和六车发车位，证据在 `.local/opening-checks`。SmokeWin64 另测正赛、雨天和 105 列遥测。KeyboardWin64 在独立用户目录中回放短按、长按、回正、F2、F3、F4、F5、F6、F7、F8、F9、F10 和 J，第二次启动检查转向设置保留。EnduranceWin64 用加速的控制输入连续跑完三圈，记录 1080p 离屏帧时间和进程物理内存，详见 [12.0 验收](v12.0.md)。TestPackage 仅在当前账户没有本作安装记录和同名快捷方式时执行试装，检查文件一致性、启动和卸载。离线打包需缓存 NSIS 或提供 -MakeNSIS 参数。
 
 ## 运行
 
@@ -156,10 +158,10 @@ CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，
 
 ## 技术边界
 
-三维车身包含金属度、车漆和清漆材质，路面使用程序化粗糙度与湿度。两侧后视镜共用 640 × 192 的后方画面，最高每秒更新 30 次。每队两辆车，五名对手按车队复用对应的车身网格与涂装，采用预采样弯道速度、跟车和变线逻辑，不逐车求解完整四轮悬挂。手指贴合轮圈，前臂朝向由固定肩位和手腕目标解算。方向盘转角超过半圈时没有重新抓握动作。
+三维车身包含金属度、车漆和清漆材质，路面使用程序化粗糙度与湿度。两侧后视镜共用 640 × 192 的后方画面，最高每秒更新 30 次。每队两辆车，五名对手按车队复用对应的车身网格与涂装，每辆对手车独立计算四轮受力、轮温、磨损和车身运动，使用路径预瞄、跟车与变线控制。手指贴合轮圈，前臂朝向由固定肩位和手腕目标解算。方向盘转角超过半圈时没有重新抓握动作。
 
 - 模拟层和渲染层共用一份以米为单位的中心线、护墙和车辆状态。UE 侧将坐标换算为厘米。驾驶模型自己逐步求解四轮受力和护墙碰撞，未启用额外的 Chaos 车辆刚体求解。
-- 赛道为估算曲面，植被和建筑仍是程序化原型。UE 端最佳成绩仅保留在本次游戏会话中。独立 Windows 预览程序保留 v0.1 车身和界面。
+- 赛道为估算曲面，植被和建筑仍是程序化原型。UE 端最佳成绩仅保留在本次游戏会话中。
 - 当前验收范围为 Win64 单机。实车数据、方向盘与力反馈的实体校验、车队授权资产、联网和开放世界仍需独立开发。
 
 ## Win64 构建和验证
@@ -168,7 +170,7 @@ CaptureUE 的 -Archive 模式在独立用户目录中运行已打包的游戏，
 
 运行 `Tools/Release.ps1` 依次进行编辑器构建、资产验证、Shipping 目标编译、Cook、Stage 和 Archive。运行 `Tools/SmokeWin64.ps1` 在独立输出目录启动打包程序并检查当次生成的报告和 CSV。默认请求 1920 × 1080 离屏渲染，统计一段短赛过程的帧间隔，包含引擎和脚本开销，不能等同于长期实玩性能。
 
-4.0.0 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。旧试车版还需要 9 条语音，若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
+4.0.0 使用本文开头的 `Tools/Distribution.ps1`，发行目录中有安装程序、免安装 ZIP 和校验清单。保留 `Content/Radio` 的 18 条语音。构建和验证还会检查 `Builds/radio` 下的 9 条语音。若本地缺失，构建脚本会尝试用 Windows 英语桌面语音生成。详见[恢复与版本管理](Releases.md)。
 
 历史版本 1.0.0 使用 `Tools/ArchiveWin64.ps1` 打包，解压后入口是 `Windows/Shanghai.exe`。该脚本默认文件名固定为 1.0.0，仅用于复现旧版。
 

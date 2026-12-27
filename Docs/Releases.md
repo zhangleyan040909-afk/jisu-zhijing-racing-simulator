@@ -7,6 +7,7 @@
 | 目标 | 源码 | 安装与运行 |
 |---|---|---|
 | 当前开发 | 公开仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
+| 12.0.0 胎面、砂石与六车竞逐 | [构建提交 599c2ab](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/599c2aba7a66e133ea22bfd90b258d2a1effaba3) · [接地实测](v12.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v12.0.0)。解压后打开 `Shanghai/Shanghai.exe` |
 | 10.0.0 上赛起伏 | [构建提交 096762e](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/096762ea397e09b38dec6b155ba9e0f6ceb00c6e) · [实机画面与验收](v10.0.md) · [高程与四轮接地](Profile100.html) · [同机位对照](Compare100.html) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v10.0.0)。解压后打开 `Shanghai/Shanghai.exe` |
 | 9.0.0 安亭赛场 | [构建提交 ee25418](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/ee25418bde5737a95091235640f55366b3888a4c) · [实机画面与验收](v9.0.md) · [卫星叠图](Site90.html) · [同机位对照](Compare90.html) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v9.0.0)。解压后打开 `Shanghai/Shanghai.exe` |
 | 8.0.0 赛道内外 | [构建提交 ed36cf0](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/ed36cf0785800759880e17cfeeb394e3dc9788e4) · [实机画面与验收](v8.0.md) · [同机位对照](Compare80.html) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v8.0.0)。解压后打开 `Shanghai/Shanghai.exe` |
@@ -23,11 +24,11 @@
 | 1.0.0 比赛周末 | [v1.0.0](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/v1.0.0) | [ZIP 和校验文件](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v1.0.0)。解压入口为 `Windows/Shanghai.exe` |
 | 开场独立试驾版 RC1 | [开场源码归档分支](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/archive/first-drive-rc1) | [独立开场仓库与 RC1 附件（需访问权限）](https://github.com/zhangleyan040909-afk/jisu-zhijing-opening/releases/tag/v1.0.0-rc1) |
 
-只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 6.0.0 时，可用已登录的 GitHub CLI 和 PowerShell 7。
+只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 12.0.0 时，可用已登录的 GitHub CLI 和 PowerShell 7。
 
 ```powershell
-gh release download v6.0.0 -R zhangleyan040909-afk/jisu-zhijing-racing-simulator -p "Shanghai-6.0.0-Win64.zip" -p "SHA256SUMS.txt"
-$zip = "Shanghai-6.0.0-Win64.zip"
+gh release download v12.0.0 -R zhangleyan040909-afk/jisu-zhijing-racing-simulator -p "Shanghai-12.0.0-Win64.zip" -p "SHA256SUMS.txt"
+$zip = "Shanghai-12.0.0-Win64.zip"
 $expected = (Get-Content SHA256SUMS.txt | Where-Object { $_.EndsWith("  $zip") }) -split "\s+"
 if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[0]) { throw "Checksum mismatch" }
 Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
@@ -36,8 +37,8 @@ Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
 ## 目录与保留范围
 
 - `Source`、`Content`、`Config`、`Build`、`ThirdParty`、`Tools`、`Tests`、`Docs` 和工程入口由 Git 管理。UE 的材质、品牌图和声音资产仍放在 `Content`，维持游戏内引用。
-- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版/6.0.0`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
-- 编辑器、编译工具、NSIS、预览用的 Zig 和 raylib 留在本机。保留项目的 `.git`、`.local/tools`、`.local/distribution`、`Saved/Config`、遥测、存档、测试证据及原始创作文件。
+- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版/12.0.0`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
+- 编辑器、编译工具、NSIS、共享测试用的 Zig 留在本机。保留项目的 `.git`、`.local/tools`、`.local/distribution`、`Saved/Config`、遥测、存档、测试证据及原始创作文件。
 - 停止游戏、编辑器和构建后，可按实际需要清理 `Intermediate`、`DerivedDataCache`、`.local/DDC`、`Saved/Cooked`、`Saved/StagedBuilds` 和着色器缓存。下次编译和烘焙会重建。不要整目录删除 `.local`、`Saved` 或 `Builds`。
 
 ## 每次出版本

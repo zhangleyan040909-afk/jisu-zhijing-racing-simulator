@@ -1,78 +1,105 @@
 # 急速之境-赛车模拟器
 
-《上海 · 极速之境》是一款以上海国际赛车场为背景的单人方程式赛车模拟器，使用 Unreal Engine 5.9 开发，支持 Windows x64。
+**上海国际赛车场 · 5.451 公里 · 六车三圈 · Windows x64 单人离线**
 
-**UE v12.0.0 · 本地构建**　双击 [StartRace.cmd](StartRace.cmd)。[12.0 胎面、砂石与对手实测](Docs/v12.0.md) · [11.0 接地实测](Docs/v11.0.md) · [驾驶手册](Docs/FirstDrive.md) · [此前的 10.0.0 公开发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v10.0.0)。开发版用 [PlayUE.cmd](PlayUE.cmd) 或 [Shanghai.uproject](Shanghai.uproject)。克隆源码后按 [UE 构建说明](Docs/Unreal.md) 生成程序。
+从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-驾驶时按 **F3** 暂停，连续按 **J** 查看左前胎面、刹车区、底板拖尾和后轮飞石，再按一次回到整车。按 **H** 打开遥测。摄影模式下的机位只改变观察角度，烟雾、火星和飞石都取自暂停那一刻的接地状态。
+[**下载 v12.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v12.0.0/Shanghai-12.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v12.0.0/Shanghai-12.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v12.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v12.0.md)
 
-**[10.0 上赛起伏 · 实机与验收](Docs/v10.0.md)**　[全圈高程与四轮接地](Docs/Profile100.html) · [9.0 与 10.0 滑动对照](Docs/Compare100.html) · [卫星叠图](Docs/Site90.html) · [集成审查 #20](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/20)
+![v12.0 游戏实机画面，六台方程式赛车在上海国际赛车场主直道发车](Docs/Images/V120-Pack.png)
 
-![主直道与维修楼](Docs/Images/V100-PitRooftop.png)
+## 第一次上赛道
 
-车库或驾驶中按 **F3 → F10**。第 1 至 8 次依次为安亭全景、入口广场、水岸、训练场、连廊、看台外侧、前排观众和沥青。第 9 至 12 次近看主看台天窗、维修楼露台、二号弯坡顶和一至三号弯。第 13 次回到赛车。F9 保存，F3 或 Esc 退出。HTML 对照页可在项目本地打开。
+1. **启动游戏**　安装版运行 `Shanghai-12.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
+2. **在车库选车**　用 **A / D** 切换红牛 RB20、梅赛德斯 W15 和法拉利 SF-24，**Q / E** 环绕观察，**B** 查看白模。按 **Tab** 展开模式列表，也可按下表的数字键选择，再按 **Enter** 出发。
+3. **先试后直道**　选 **2**，按 **W** 加速。轻点 **A / D** 修线，持续按住逐渐增加转角，松开后回正。按 **H** 查看按键时长和实际前轮角。觉得方向太灵敏时，到 **F2** 把「渐进」调成「柔和」。
+4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-场区平面参考 [Planet Labs 2018 年 4 月 7 日的 SkySat 影像](https://commons.wikimedia.org/wiki/File:Shanghai_International_Circuit,_April_7,_2018_SkySat.jpg)。标注、配准和重建数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 分享，详见 [来源与变更](Content/Survey/Attribution.txt)。外围地形采用经过滤波的 [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/)。纵坡用公开高差、坡度与比赛位置趋势拟合，建筑断面、绿化和抓地参数仍有估计。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v12.0.0/SHA256SUMS.txt) 核验文件。
 
-**[9.0 安亭赛场实机与验收](Docs/v9.0.md)**　[卫星图与赛道叠图](Docs/Site90.html) · [8.0 与 9.0 滑动对照](Docs/Compare90.html) · [集成审查 #19](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/19)
+## 六种驾驶模式
 
-**[8.0 赛场实机与验收](Docs/v8.0.md)**　[7.0.1 与 8.0 滑动对照](Docs/Compare80.html) · [集成审查 #18](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/18)
+| 按键 | 模式 | 这一节可以做什么 |
+| --- | --- | --- |
+| **1** | 整圈计时 | 记录有效圈，比较三个计时段，找到丢时间的弯道。 |
+| **2** | 后直道练习 | 在相同制动标记处刹车，比较三辆车的转向、制动和载荷变化。 |
+| **3** | 停车换胎 | 练习进站限速、对准车位、停稳和放行后的并线。 |
+| **4** | 排位与正赛 | 跑一个计时圈，与五个预设排位基准比较，决定三圈正赛的发车顺序。无效圈从末位发车。 |
+| **5** | 直接正赛 | 从 P6 出发，与五台对手同场比赛。正赛会经历降雨和回干，进站时机由你决定。 |
+| **6** | 车库序章 | 跟随车手进入座舱，完成电台确认、出站、暖胎、计时和回站换胎。按 **T** 回应工程师。 |
 
-进入车库后按 F3，再按 F8 查看赛道救援点。继续按 F8，依次切换保障车与遮棚、赛道全景和看台防护网。F7 可以近看重新布置的维修间。按 F3 或 Esc 返回。
+首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。启动时传入 `-SkipIntro` 可直接进入车库。
 
-**[沉浸视野 · 7.0.1 实机截图](Docs/Immersive.md)**　[离线图集](Docs/Immersive.html) · [驾驶手册](Docs/FirstDrive.md) · [集成审查 #17](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/17)
+## v12.0 的四个观察点
 
-车库按 Tab 选择模式。正赛默认显示名次、圈数和过线圈速差，H 展开四轮遥测与三个计时段。按 Esc 暂停后可用方向键选择继续、设置、重开或回车库。进站按 M 选胎、P 确认或取消、L 切换限速器。驾驶中按 R 回正，暂停时按 R 重开，在设置页按 R 恢复默认值。
+这一版将轮胎损伤、路面变化和视觉特效接到同一套接地计算上。下图均为 Windows 版在受控工况下的实机截图，点击可查看原图。
 
-**键盘试驾**　进车库按 F2，第一行左右切换柔和、渐进或快速，第二行选择赛道光照。Enter 保存，按 2 再按 Enter 进入后直道。轻点 A / D 修线，持续按住逐渐增加转角，松开回正。按 H 查看按键时间和前轮中心角。S 制动会随轴荷和抓地逐步调压。F3 进入摄影模式，F4 切换围场、水上会所、主直道和本车，F5 查看左前制动、左后制动和整车，F6 轮换侧箱、主看台外墙、顶棚与前排，F7 近看接地、座舱与维修楼，F8 切换赛道周边，F9 保存，F3 或 Esc 返回。
+| 抱死制动 | 第三次驶过砂床 |
+| --- | --- |
+| ![RB20 车轮滑移时沿地面留下的烟带](Docs/Images/V120-Lock.png) | ![RB20 从砂石区驶过，后方留下压实车辙](Docs/Images/V120-Gravel3.png) |
 
-**[7.0 实机图与验收](Docs/v7.0.md)** · [6.0 与 7.0 滑动对照](Docs/Compare70.html) · [轮胎试验台](Docs/TyreLab.html) · [车身与 Blender 影棚](Docs/CarStudio.md) · [场馆构造](Docs/Venue70.md)
+- **观察旧胎**　每条轮胎分为内肩、胎冠、外肩，每带沿圆周记录 64 个位置。平斑、橡胶拾取、过热起泡与热循环会影响胎面纹理和抓地。可查看[相同载荷下的新旧胎对比](Docs/v12.0.md#新旧胎对比)。
+- **重走车辙**　砂床按 25 × 10 厘米记录压实、凹陷和两侧堆积。飞石按 240 Hz 计算抛射、回弹及与轮胎和底板的接触。在十四号弯外侧的滑行测试中，连续三次驶过后，同一采样点的凹陷从 11.88 毫米增至 17.22 毫米。
+- **看烟雾和火星**　轮载、滑移、耗散功率和水膜共同决定烟量。只有受压的底板护块擦过硬路面才会产生火星。查看[降低车高后的触底测试](Docs/Images/V120-Skid.png)。
+- **跟车过弯**　五辆对手各自计算转向、油刹、轮速、轮载、轮温和磨耗。车身碰撞考虑两车的朝向与接触点，车辆也会改变同一片路面的橡胶、水膜和砂石状态。
 
-在后直道试驾中，以相同的初速分别沿中线和纵向补缝刹车，再到湿地压右侧边线制动。按 H 开启遥测，比较四轮抓地、合力上限与耗散功率。[轮胎实验说明](Docs/TyreLab.md) 提供固定条件下的停车距离和联合滑移数据。HTML 对照页可在本地浏览器打开。
+想自己检查这些细节时，按 **F3** 定格，再连续按 **J**。镜头依次移到左前胎、刹车区、底板拖尾和后轮飞石，第五次回到整车。滚轮缩放，**F9** 保存照片，**F3** 或 **Esc** 返回。
 
-[6.0 实机图与验收](Docs/v6.0.md) · [5.0 与 6.0 滑动对照](Docs/Compare60.html) · [底盘遥测](Docs/PlatformLab.html) · [看台复核](Docs/Tribune.md) · [5.0 记录](Docs/v5.0.md) · [三车分屏对照](Docs/Scale.html) · [车库今昔对照](Docs/FirstLight.html) · [转向和反打数据](Docs/DriveLab.html) · [4.0 赛道和驾驶验收](Docs/v4.0.md) · [3.0 三车实机画面和短按前后对比](Docs/v3.0.md) · [2.0 验收](Docs/v2.0.md) · [开场与发行提案](Docs/Opening/README.md) · [版本、空间管理与恢复](Docs/Releases.md) · [驾驶手册](Docs/FirstDrive.md)
+## 驾驶与比赛策略
 
-[4.1 晨印片头与切线赛事界面](Docs/v4.1.md)　首次完整观看后，下次改为短版。车库按 **Tab** 或手柄 **Y** 展开驾驶模式。片头播放至车库后，默认选择 **6 序章 · 第一圈**。按 Enter 上车，等工程师呼叫后按 **T** 回答，W 起步。空格跳过当前片段，G 回车库，车库按 0 重播片头。也可以直接选 1 到 5 进入原有驾驶模式。
+| 动作 | 键盘 | Xbox 布局手柄 |
+| --- | --- | --- |
+| 加速、刹车、转向 | W、S、A / D | RT、LT、左摇杆 |
+| 切换座舱与跟车视角、回正 | C、R | Y、B |
+| 请求 ERS 辅助、打开 DRS | 左 Shift、空格 | RB、LB |
+| 请求或取消进站、选胎、开关限速器 | P、M、L | X、十字键右、十字键左 |
+| 详细遥测、无线电回应 | H、T | 十字键上、十字键下 |
+| 设置、暂停、回车库 | F2、Esc、G | 按下右摇杆、Start、Back |
 
-在车库用 A / D 在红牛 RB20、梅赛德斯 W15 和法拉利 SF-24 之间切换，B 查看白模，Q / E 环绕。外形参考 2024 年发布车，调校为游戏模拟值。按 **4** 参加排位和三圈正赛，按 **5** 直接从末位发车，Enter 确认。1、2、3 分别为计时圈、后直道和换胎练习。W 加速，S 制动，A / D 转向，C 切换座舱，F 开关镜头惯性，H 开关遥测，G 返回车库。F2 打开设置。按 M 在软、中、硬、半雨和全雨胎间选择，P 请求或取消进站，L 开关限速。更多操作见 [中文驾驶手册](Docs/FirstDrive.md)。
+**进站换胎**　用 **M** 在软胎、中性胎、硬胎、半雨胎和全雨胎之间选择，按 **P** 预约。靠右进入维修区，按 **L** 启用 80 km/h 限速器。对准青色车位停稳约 2.5 秒，放行后再起步。通过限速终点后解除限速并向左并线。维修开始时锁定选胎。
 
-![红牛 RB20 主直道实机画面](Docs/Images/V70-RB20Shoulder.png)
-![上海站主看台与维修区](Docs/Images/V70-Vault.png)
+**天气与能量**　按 **N** 切换手动天气，雨势和水膜逐渐变化。制动时可以回收能量。干地顺向行驶且车速达到 72 km/h 后，可在指定区间请求 DRS。当前采用练习规则，未实现前车时间差判定。正赛按 **K** 可演练 18 秒虚拟安全车控速。
 
-[进度与验收](PROGRESS.md) · [项目看板](../../issues/1) · [赛道数据与局限](Docs/Circuit.md) · [核心测试](../../actions/workflows/simulation.yml)
+**数据与外设**　按 **H** 展开三个计时段、小地图和四轮状态，并记录 105 列 CSV。独立版记录通常位于 `%LOCALAPPDATA%\Shanghai\Saved\Telemetry`，摄影截图位于同级的 `Photos`。DirectInput 方向盘与力反馈仍处于试验阶段，默认关闭。配置方式见[驾驶手册](Docs/FirstDrive.md)。
 
-## 独立 Windows 预览版 v0.1
+## 上海国际赛车场如何重建
 
-下方图片和试车说明适用于原有预览版。UE 的新车身、仪表和高程场景请从顶部的 PlayUE.cmd 进入。
+![上海国际赛车场主直道与维修楼，v10.0 实机存档](Docs/Images/V100-PitRooftop.png)
 
-![Windows 试车版车库](Docs/Images/Garage.png)
+- **中心线**　路面、车辆投影和小地图共用一条 5,451 米的赛道曲线，基础数据来自 [Tomislav Bacinger 的 f1-circuits](https://github.com/bacinger/f1-circuits)。保留[原始许可](ThirdParty/f1-circuits/LICENSE.md)与[坐标说明](Docs/Circuit.md)。
+- **平面与高程**　使用 [Planet Labs 的 SkySat 影像](https://commons.wikimedia.org/wiki/File:Shanghai_International_Circuit,_April_7,_2018_SkySat.jpg)配准场区，外围地形参考 [Copernicus GLO-30](https://registry.opendata.aws/copernicus-dem/)。影像衍生的平面数据按 CC BY-SA 4.0 分享，详见[来源与变更](Content/Survey/Attribution.txt)。
+- **赛车与场馆**　车辆参考 2024 年公开发布车独立建模。主看台、维修楼和场地结合 Blender 与 UE 程序化几何生成。赛道纵坡、建筑尺寸和轮胎参数包含估计，尚无赛道激光扫描或车队实测遥测。项目为个人模拟作品，未获赛事或车队官方授权。
 
-双击 `Builds/Shanghai.exe`。如果使用压缩包，请先完整解压，保留程序旁的 DLL、字形文件和 radio 目录。此版本使用 raylib 快速验证共享 C++ 驾驶模型，画面、声音和操作入口独立于 UE 编辑器。
+## 实测结果与限制
 
-| 场景 | 操作 |
-|---|---|
-| 车库 | A / D 切换赛车，鼠标拖动旋转，滚轮缩放 |
-| 开始 | 1 整圈计时，2 后直道练习，3 换胎练习。按 Enter 或点击开始驾驶 |
-| 行驶 | W 油门，S 刹车，A / D 转向。C 切换跟车、座舱、车载俯视。R 回正会使行驶中的圈无效 |
-| 维修区 | M 选软胎、中性胎或硬胎，P 请求或取消，L 开关限速器 |
-| 其他 | T 无线电测试，V 静音，F11 切换无边框全屏，Esc 暂停。暂停后 Enter 继续，G 回车库，R 重开 |
+v12.0.0 在 Windows 打包版上跑了两次自动驾驶三圈测试。每次都从 P6 起步，以 P4 完赛，用时 8 分 37.668 秒。五辆对手的里程与过线记录均与独立 C++ 回放吻合。另有 55 个 C++ 测试程序、UE 进站自动化、八种路况和键盘设置回归。
 
-第一次建议选 **3 换胎练习**。车在停车位前约 110 米，已请求更换软胎并开启 80 km/h 限速。按 M 可以改胎。直行到离车位约 16 米时松 W 并按住 S。纵向误差不超过 4 米、横向误差不超过 1.75 米且速度低于 0.2 m/s 时开始 2.5 秒换胎。放行后沿通道行驶，通过限速终点后轻按 A 向左并线，按 L 解除限速。
+在这台测试机的 1080p 离屏复测中，7,781 个样本有 16 帧超过 33.33 毫秒。95 分位帧间隔从 v11.0 的 16.30 毫秒增至 19.16 毫秒，仍有偶发卡顿。测试采用加速驾驶输入，不能直接换算为正常游玩的帧率。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-![Windows 试车版赛道](Docs/Images/Track.png)
+[测试条件与逐车结果](Docs/v12.0.md) · [轮胎与路面演进](Docs/v11.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 
-在 Windows PowerShell 7 中进入仓库根目录。首次构建需要 Python 和 pip。脚本在本仓库的 .local 目录安装固定版本 Zig 和校验过的 raylib，使用系统字体。安装英语桌面语音后可本地生成九条工程师通话。
+开发环境为 Windows x64、Unreal Engine 5.9、MSVC C++、Windows SDK 和 PowerShell 7.2 或更高版本。仓库已包含运行所需的材质、赛道数据和语音资产。使用下列命令构建独立候选版，按本机安装位置调整 `$engine`。
 
 ```powershell
-.\Tools\Build.ps1 -Setup
-.\Tools\Build.ps1 -TestsOnly
-.\Tools\PackagePreview.ps1
+$engine = 'E:\EpicGames\UE_5.9'
+.\Tools\TestDrive.ps1
+.\Tools\VerifyUE.ps1 -EngineRoot $engine -Jobs 2
+.\Tools\Release.ps1 -EngineRoot $engine -Candidate -SkipEditor
+$stage = Join-Path $PWD 'Builds\UE-Shipping-Candidate\Windows'
+.\Tools\SmokeWin64.ps1 -Archive $stage -Launcher
+.\Tools\ContactWin64.ps1 -Archive $stage
+.\Tools\EnduranceWin64.ps1 -Archive $stage
 ```
 
-关闭试车程序后可以用 `-PreviewOnly` 更新程序。切换到其他电脑时，最佳圈速可从程序旁的 best.txt 单独迁移。分发时保留赛道数据和 raylib 许可文件。
+候选版可从 `$stage\Shanghai.exe` 启动。根目录 [StartRace.cmd](StartRace.cmd) 使用 `Builds/UE-Shipping/Windows`，仅适用于已有正式构建的工作区。编辑器打开 [Shanghai.uproject](Shanghai.uproject) 后，进入播放模式才会生成赛道与车辆。
 
-## 协作约定
-核心模块使用标准 C++17，单位为米、秒、弧度。UE 渲染边界换算为厘米。平面坐标 X 向前、Y 向右，正转角表示右转。
-每个开发分支带独立验证，集成前检查差异并重跑测试。只跟踪代码、来源明确的必要数据和文档。安装器、引擎、构建产物、缓存和登录凭据留在本机。
+| 目录 | 内容 |
+| --- | --- |
+| [Source/Shanghai/Sim](Source/Shanghai/Sim) | C++17 驾驶物理、轮胎、赛道与比赛规则 |
+| [Source/Shanghai/Private](Source/Shanghai/Private) | UE 场景、动态网格、镜头、音频与界面 |
+| [Content](Content) · [Art](Art) | 材质、Niagara 特效、无线电、场地数据与建模工程 |
+| [Tests](Tests) · [Tools](Tools) | 共享物理测试、资产制作、打包与离屏验收 |
+
+[UE 构建与验证](Docs/Unreal.md) · [车辆建模](Docs/CarStudio.md) · [开发进度](PROGRESS.md) · [持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml) · [反馈问题](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues)

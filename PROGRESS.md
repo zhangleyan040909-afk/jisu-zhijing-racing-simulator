@@ -2,6 +2,14 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 12.0 · 胎面、砂石与六车竞逐
+
+[Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v12.0.0) · [驾驶手册](Docs/FirstDrive.md) · [逐车数据与实测](Docs/v12.0.md) · [11.0 接地系统](Docs/v11.0.md)
+
+- 轮胎分区磨耗、砂床压实、飞石碰撞、Niagara 烟雾和护块火星已接入 Windows 版。五辆对手各自运行四轮模型。
+- 55 个共享模拟测试程序通过。六车三圈打包回放与独立 C++ 仿真的五车里程和冲线记录一致。按 F3 再按 J 可复查接地细节。
+- 待改进项包括长帧、方向盘硬件验证、烟雾尾流和砂石间的碰撞。1080p 离屏复测中有 16 帧超过 33.33 毫秒。
+
 ## 10.0 · 上赛起伏
 
 [实机与验收](Docs/v10.0.md) · [高程和四轮接地](Docs/Profile100.html) · [同机位对照](Docs/Compare100.html) · [集成审查 #20](../../pull/20) · [Windows 发行](../../releases/tag/v10.0.0)
