@@ -566,14 +566,16 @@ void AShanghaiCar::ApplyPose()
         const double CentreY=Car.setup.contactTrack(Index<2)*Side;
         const FVector Patch(C*X-S*CentreY,S*X+C*CentreY,Contact.wheelZ[Index]-Contact.z);
         const double Squash=Casings[Index].Update(Wheels[Index],Index,Tyre,Drive.run.servicing());
-        const FQuat HubFrame=RoadInBody*FRotator(0.,FMath::RadiansToDegrees(Car.roadWheelAngle(Index)),0.).Quaternion();
+        const FRotator Steering(0.,FMath::RadiansToDegrees(Car.roadWheelAngle(Index)),0.);
+        const FQuat HubFrame=RoadInBody*Steering.Quaternion();
         const FVector Hub=ToBody.RotateVector(Patch*100.)+
             HubFrame.RotateVector(FVector(0.,(Car.setup.track*Side-CentreY)*100.,36.-Squash));
         const FQuat Spin=FRotator(-FMath::RadiansToDegrees(Tyre.rollingAngle),0.,0.).Quaternion();
         Wheels[Index]->SetRelativeLocationAndRotation(Hub,HubFrame*Spin);
         Calipers[Index]->SetRelativeLocationAndRotation(Hub,HubFrame);
         Rotors[Index]->SetRelativeRotation(Spin);
-        if(Index<2) Deflectors[Index]->SetRelativeLocationAndRotation(Hub,HubFrame);
+        // The upright aero guard tracks steering without tyre pitch or spin.
+        if(Index<2) Deflectors[Index]->SetRelativeLocationAndRotation(Hub,Steering);
     }
     UpdateAeroHardware();
     UpdateCockpit();
