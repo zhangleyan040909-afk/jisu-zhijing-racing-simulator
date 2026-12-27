@@ -1,3 +1,5 @@
+#include "UObject/StrongObjectPtr.h"
+
 // Nine pooled three-metre cells. A stable seed per physical metre keeps the
 // same aggregate when the camera reverses or goes into photo mode.
 struct FShanghaiLooseStone
@@ -12,15 +14,17 @@ struct FShanghaiLooseStone
     static constexpr int32 CellCount=9;
     FCell Cells[CellCount]{};
     uint64 Frame=0;
+    TStrongObjectPtr<UMaterialInterface> Scree;
     UMaterialInterface* Base=nullptr; // owned by AShanghaiCar
     void Init(AActor* Owner,UMaterialInterface* Material,TArray<TObjectPtr<UProceduralMeshComponent>>& Parts)
     {
         Base=Material;
+        Scree.Reset(LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_TrapBed.M_TrapBed")));
         for(auto& C:Cells)
         {
             C.Part=ShanghaiStage::Part(Owner);
             Parts.Add(C.Part);
-            C.Part->SetCastShadow(false);
+            C.Part->SetCastShadow(true);
             C.Part->SetVisibility(false);
         }
     }
@@ -45,8 +49,9 @@ struct FShanghaiLooseStone
         {
             Stones.Ochre.Upload(Cell.Part,0,Base,{.138f,.095f,.064f},0.f,.91f);
             Stones.Flint.Upload(Cell.Part,1,Base,{.383f,.319f,.225f},0.f,.86f);
-            Surface.Upload(Cell.Part,2,Base,{.241f,.189f,.138f},5.f,.91f);
-            Stones.Dark.Upload(Cell.Part,3,Base,{.161f,.125f,.089f},5.f,.84f);
+            UMaterialInterface* Grain=Scree.IsValid()?Scree.Get():Base;
+            Surface.Upload(Cell.Part,2,Grain,{.241f,.189f,.138f},5.f,.91f);
+            Stones.Dark.Upload(Cell.Part,3,Grain,{.161f,.125f,.089f},5.f,.84f);
         }
         else
         {

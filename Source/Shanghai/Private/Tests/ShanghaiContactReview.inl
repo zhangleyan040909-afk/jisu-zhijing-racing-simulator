@@ -20,8 +20,7 @@
                 SelectSetup(0);StartDrive(Index==7?4:0);
             }
             bPhoto=true;
-            FVector Eye(338.,-180.,66.),Aim(182.,-80.,38.);
-            float Fov=31.f;
+            SetInspection(INDEX_NONE);
             if(Index<2)
             {
                 Drive.run.compound=0;
@@ -33,30 +32,30 @@
             else if(Index==2)
             {
                 Drive.place(4570.,-2.,46.);
-                Eye={415.,-565.,115.};Aim={-25.,0.,33.};Fov=53.f;
             }
             else if(Index==3)
             {
                 Drive.place(4090.,1.,87.);Drive.car.setup.staticFloor=.029;
-                Eye={-832.,-225.,78.};Aim={-246.,0.,33.};Fov=49.f;
             }
             else if(Index<7)
             {
                 Drive.place(4727.,-15.13,27.);
-                Eye={-498.,-293.,95.};Aim={-109.,5.,27.};Fov=58.f;
             }
             else
             {
                 for(int32 I=0;I<453;++I)Race.advance(Drive,1./60.,ShanghaiEndurance::pilot(Drive));
-                Fov=57.f;
+                Camera->SetFieldOfView(57.f);
             }
             if(Index<7)
             {
                 Drive.running=true;WetTarget=Drive.wetness=0.;Raceway->SetWeather(0.);
             }
             ApplyPose();
-            Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
-            Camera->SetFieldOfView(Fov);
+            if(Index<7)
+            {
+                PhotoSite=Index<2?-4:Index==2?-5:Index==3?-6:-7;
+                SetPhotoView(0.,120.,1.);
+            }
         }
         if(Index==7)
         {

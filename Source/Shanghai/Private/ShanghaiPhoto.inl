@@ -31,6 +31,22 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(52./PhotoZoom));
         return;
     }
+    if(PhotoSite<=-4 && PhotoSite>=-7)
+    {
+        // J cycles through four live, vehicle-relative inspection angles.
+        struct FContactAngle { FVector Eye,Aim;double Lens; };
+        static const FContactAngle Views[]={
+            {{338.,-180.,66.},{182.,-80.,38.},31.},
+            {{415.,-565.,115.},{-25.,0.,33.},53.},
+            {{-832.,-225.,78.},{-246.,0.,33.},49.},
+            {{-498.,-293.,95.},{-109.,5.,27.},58.}
+        };
+        const auto& V=Views[-PhotoSite-4];
+        const FVector Eye=V.Aim+FRotator(0.,PhotoYaw,0.).RotateVector(V.Eye-V.Aim)+FVector(0.,0.,(PhotoLift-120.)*.4);
+        Camera->SetRelativeLocationAndRotation(Eye,(V.Aim-Eye).Rotation());
+        Camera->SetFieldOfView(float(V.Lens/PhotoZoom));
+        return;
+    }
     if(PhotoSite==-2 || PhotoSite==-3) {
         // Low left rear contact patch, then the helmet restraint.
         const bool bRoad=PhotoSite==-2;
@@ -140,6 +156,7 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     if(Press(EKeys::F3) || (bPhoto && Press(EKeys::Escape))) {
         SetInspection(INDEX_NONE);
         bPhoto=!bPhoto;
+        FreezeSprays(bPhoto || bHolding || bSettings);
         PhotoSite=0;
         ReleaseControls();
         AdjustCamera();
@@ -162,6 +179,12 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     if(Press(EKeys::F8)) {
         SetInspection(INDEX_NONE);
         PhotoSite=PhotoSite>=9 && PhotoSite<12?PhotoSite+1:PhotoSite==12?0:9;
+        SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
+        return true;
+    }
+    if(Press(EKeys::J)) {
+        SetInspection(INDEX_NONE);
+        PhotoSite=PhotoSite<=-4 && PhotoSite>-7?PhotoSite-1:PhotoSite==-7?0:-4;
         SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }

@@ -19,7 +19,7 @@ foreach($pass in 1,2) {
     Write-Host $result
     if($result -notmatch '^PASS'){throw "Keyboard check failed in $test"}
     if($pass -eq 1){
-        if($result -notmatch 'f7_sites=5 f8_sites=5 f10_sites=13'){throw 'Photo presets not exercised'}
+        if($result -notmatch 'f7_sites=5 f8_sites=5 f10_sites=13 j_sites=5'){throw 'Photo presets not exercised'}
         if((Get-Item -LiteralPath "$test\Saved\Steering.png").Length -lt 15000){throw 'Missing steering frame'}
         $photos=@(Get-ChildItem -LiteralPath "$test\Saved\Photos" -Filter 'Shanghai-*.png' -File)
         if($photos.Count -ne 1 -or $photos[0].Length -lt 15000){throw 'Photo mode did not produce a single still'}

@@ -422,6 +422,7 @@ void AShanghaiCar::FreezeSprays(bool bFrozen)
 }
 void AShanghaiCar::SprayReport(int32& Smoke,int32& Spark,int32& Finished,int32& Alive) const
 {
+    Smoke=Spark=Finished=Alive=0;
     if(GroundFX)GroundFX->Sprays.Report(Smoke,Spark,Finished,Alive);
 }
 void AShanghaiCar::BuildStage()

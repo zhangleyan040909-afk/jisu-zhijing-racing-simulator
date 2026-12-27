@@ -4,7 +4,7 @@
 void AShanghaiCar::KeyboardReview(APlayerController* PC)
 {
     const int32 TickNumber=++ReviewFrame;
-    const int32 Frame=TickNumber>=252?TickNumber-72:TickNumber;
+    const int32 Frame=TickNumber>=272?TickNumber-92:TickNumber;
     auto Key=[PC](const FKey& Code,bool Down){
         PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),Code,
             Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,FPlatformTime::Cycles64()));
@@ -14,6 +14,15 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         FPlatformMisc::RequestExit(false);
     };
+    if(TickNumber>=252 && TickNumber<272){
+        const int32 Phase=(TickNumber-252)%4;
+        if(Phase==0 || Phase==2)Key(EKeys::J,Phase==0);
+        constexpr int32 Sites[]={-4,-5,-6,-7,0};
+        if(Phase==3 && (PhotoSite!=Sites[(TickNumber-252)/4] || InspectWheel!=INDEX_NONE || !bPhoto)){
+            Write(TEXT("FAIL live tyre and contact cameras"));
+        }
+        return;
+    }
     if(TickNumber>=200 && TickNumber<252){
         const int32 Phase=(TickNumber-200)%4;
         if(Phase==0 || Phase==2)Key(EKeys::F10,Phase==0);
@@ -89,7 +98,7 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
         const bool Ok=FMath::Abs(TapTime-.1)<.005 && TapPeak>.45 && TapPeak<2. &&
             HoldPeak>12. && FMath::Abs(Deg)<.12 && Drive.keyHoldSeconds()==0. &&
             !bSettings && !bPhoto && PhotoSite==0 && Drive.keyResponse==0;
-        SteeringResult=FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5 f8_sites=5 f10_sites=13"),
+        SteeringResult=FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5 f8_sites=5 f10_sites=13 j_sites=5"),
             Ok?TEXT("PASS"):TEXT("FAIL"),TapTime*1000.,TapPeak,HoldPeak,Deg,Drive.keyResponse);
         if(!Ok)Write(SteeringResult);
         return;

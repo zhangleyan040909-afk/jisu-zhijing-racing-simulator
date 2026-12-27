@@ -96,7 +96,7 @@ void AShanghaiCar::WriteTelemetry()
         const FString Folder=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Telemetry"));
         IFileManager::Get().MakeDirectory(*Folder,true);
         TelemetryFile=FPaths::Combine(Folder,FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S-%s"))+TEXT(".csv"));
-        FFileHelper::SaveStringToFile(TEXT("world_s,session_s,lap,position,station_m,offset_m,kph,gear,rpm,throttle,brake,steer,ers_fraction,ers_kw,drs,wetness,floor_mm,fl_C,fr_C,rl_C,rr_C,fl_brake_C,fr_brake_C,rl_brake_C,rr_brake_C,fl_psi,fr_psi,rl_psi,rr_psi,fl_wear,fr_wear,rl_wear,rr_wear,compound,fl_slip,fr_slip,rl_slip,rr_slip,floor_contact,key_hold_ms,rack_deg,key_profile,diff_nm,rear_delta_rad_s,fl_load_n,fr_load_n,rl_load_n,rr_load_n,heave_mm,dive_deg,lean_deg,aero_front_n,aero_rear_n,fl_road_grip,fr_road_grip,rl_road_grip,rr_road_grip,fl_limit_n,fr_limit_n,rl_limit_n,rr_limit_n,fl_usage,fr_usage,rl_usage,rr_usage,fl_scrub_w,fr_scrub_w,rl_scrub_w,rr_scrub_w\n"),
+        FFileHelper::SaveStringToFile(TEXT("world_s,session_s,lap,position,station_m,offset_m,kph,gear,rpm,throttle,brake,steer,ers_fraction,ers_kw,drs,wetness,floor_mm,fl_C,fr_C,rl_C,rr_C,fl_brake_C,fr_brake_C,rl_brake_C,rr_brake_C,fl_psi,fr_psi,rl_psi,rr_psi,fl_wear,fr_wear,rl_wear,rr_wear,compound,fl_slip,fr_slip,rl_slip,rr_slip,floor_contact,key_hold_ms,rack_deg,key_profile,diff_nm,rear_delta_rad_s,fl_load_n,fr_load_n,rl_load_n,rr_load_n,heave_mm,dive_deg,lean_deg,aero_front_n,aero_rear_n,fl_road_grip,fr_road_grip,rl_road_grip,rr_road_grip,fl_limit_n,fr_limit_n,rl_limit_n,rr_limit_n,fl_usage,fr_usage,rl_usage,rr_usage,fl_scrub_w,fr_scrub_w,rl_scrub_w,rr_scrub_w,fl_inner,fl_mid,fl_outer,fl_blister,fl_heat_age,fl_cycles,fl_rut_mm,fl_packing,fr_inner,fr_mid,fr_outer,fr_blister,fr_heat_age,fr_cycles,fr_rut_mm,fr_packing,rl_inner,rl_mid,rl_outer,rl_blister,rl_heat_age,rl_cycles,rl_rut_mm,rl_packing,rr_inner,rr_mid,rr_outer,rr_blister,rr_heat_age,rr_cycles,rr_rut_mm,rr_packing,skid_w,grains,ground_hits,body_hits\n"),
             *TelemetryFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     }
     const auto& C=Drive.car;
@@ -119,7 +119,20 @@ void AShanghaiCar::WriteTelemetry()
     for (int32 K=0;K<4;++K)
         for (const auto& W:C.wheels)
             Line+=FString::Printf(TEXT(",%.5f"),K==0?W.roadGrip:K==1?W.capacity:K==2?W.utilization:W.scrubWatts);
-    Line+=TEXT("\n");
+    // Keep the first 69 columns stable. The remaining channels are grouped by wheel.
+    const auto Contact=shsim::contactAt(Drive.track,C,Drive.wetness);
+    for(int32 I=0;I<4;++I)
+    {
+        const auto& W=C.wheels[I];
+        const auto Bed=Drive.history.gravel.sample(Contact.wheelS[I],Contact.wheelOffset[I]);
+        Line+=FString::Printf(TEXT(",%.6f,%.6f,%.6f,%.6f,%.6f,%d,%.4f,%.6f"),
+            W.wearBand[0],W.wearBand[1],W.wearBand[2],
+            FMath::Max3(W.blisterBand[0],W.blisterBand[1],W.blisterBand[2]),
+            W.heatAge,W.heatCycles,Bed.depth*1000.,Bed.packing);
+    }
+    const auto& G=Drive.history.fragments;
+    Line+=FString::Printf(TEXT(",%.2f,%llu,%llu,%llu\n"),C.skidWatts,static_cast<unsigned long long>(G.emitted),
+        static_cast<unsigned long long>(G.groundHits),static_cast<unsigned long long>(G.bodyHits));
     FFileHelper::SaveStringToFile(Line,*TelemetryFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
         &IFileManager::Get(),FILEWRITE_Append);
 }

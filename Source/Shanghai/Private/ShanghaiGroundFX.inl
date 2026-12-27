@@ -81,7 +81,6 @@ struct FShanghaiGroundFX
     {
         FVector At,Velocity;
         double Age=0.,Life=0.,Floor=0.,Slope=0.,Size=0.,Exposure=0.;
-        bool Metal=false;
         int32 Bounces=0;
     } Chips[ChipCount]{};
     struct FContact
@@ -155,18 +154,18 @@ struct FShanghaiGroundFX
         }
         F.Prev=L;F.Left=A;F.Right=B;
     }
-    void EmitChip(FVector Point,FVector Velocity,FVector Side,double Grade,bool bHot)
+    void EmitEmber(FVector Point,FVector Velocity,FVector Side,double Grade)
     {
         auto& S=Chips[ChipIndex];
         ChipIndex=(ChipIndex+1)%ChipCount;
         S.At=Point;S.Floor=Point.Z;S.Slope=Grade;
-        S.At.Z+=.015;S.Metal=bHot;S.Age=0.;S.Bounces=0;
-        S.Life=bHot?.12+.28*Rand():.38+.55*Rand();
-        S.Size=bHot?.0028+.0054*Rand():.006+.014*Rand();
+        S.At.Z+=.015;S.Age=0.;S.Bounces=0;
+        S.Life=.12+.28*Rand();
+        S.Size=.0028+.0054*Rand();
         S.Exposure=.0014+.0051*Rand();
-        S.Velocity=Velocity*(bHot?.40+.46*Rand():.04+.24*Rand())
-            +Side*((Rand()-.5)*(bHot?5.8:6.4));
-        S.Velocity.Z=.44+(bHot?4.8:4.9)*Rand();
+        S.Velocity=Velocity*(.40+.46*Rand())
+            +Side*((Rand()-.5)*5.8);
+        S.Velocity.Z=.44+4.8*Rand();
     }
     void Emit(const FEvent& E)
     {
@@ -179,7 +178,7 @@ struct FShanghaiGroundFX
         while(SparkDebt>=1.)
         {
             --SparkDebt;
-            EmitChip(FVector(E.x,E.y,E.z)+Side*((Rand()-.5)*.16),Velocity,Side,E.slope,true);
+            EmitEmber(FVector(E.x,E.y,E.z)+Side*((Rand()-.5)*.16),Velocity,Side,E.slope);
         }
         for(int32 I=0;I<4;++I)
         {
@@ -220,7 +219,7 @@ struct FShanghaiGroundFX
             S.Velocity.Z-=9.81*H;
             S.At+=S.Velocity*H;
             S.Floor+=S.Slope*S.Velocity.Size2D()*H;
-            S.Velocity*=1.-H*(S.Metal?2.6:1.34);
+            S.Velocity*=1.-H*2.6;
             if(S.At.Z<S.Floor+S.Size)
             {
                 S.At.Z=S.Floor+S.Size;
@@ -233,7 +232,6 @@ struct FShanghaiGroundFX
     void RenderChips(const FVector& Eye,int32 Quality,const shsim::GravelFlight& Fragments)
     {
         for(int32 L=Stone;L<LayerCount;++L)Batch[L].Clear();
-        const FVector Up=FVector::UpVector;
         for(int32 I=0;I<ChipCount;++I)
         {
             const auto& S=Chips[I];
@@ -241,28 +239,11 @@ struct FShanghaiGroundFX
             const FVector View=Eye-S.At;
             if(View.SizeSquared()>19600.)continue;
             const double Size=S.Size*(1.-.72*S.Age/S.Life);
-            if(S.Metal)
-            {
-                const FVector Dir=S.Velocity.GetSafeNormal();
-                const FVector W=FVector::CrossProduct(Dir,View).GetSafeNormal()*Size;
-                const FVector Tail=S.At-S.Velocity*S.Exposure;
-                auto& Glow=Batch[S.Age<S.Life*.36?Hot:Ember];
-                Glow.Quad(Tail-W*.18,Tail+W*.18,S.At+W,S.At-W,View);
-            }
-            else
-            {
-                // Four faceted sides. Twist as each fragment tumbles.
-                const double A=I*2.417+S.Age*18.;
-                const FVector X=FVector(FMath::Cos(A),FMath::Sin(A),0.)*(1.23*Size);
-                const FVector Y=FVector::CrossProduct(Up,X)*.68;
-                const FVector T=S.At+Up*Size;
-                const FVector B=S.At-Up*Size*.74;
-                auto& Rock=Batch[Stone];
-                Rock.Quad(T,S.At+X,B,S.At+Y,X+Y);
-                Rock.Quad(T,S.At-X,B,S.At+Y,-X+Y);
-                Rock.Quad(T,S.At-X,B,S.At-Y,-X-Y);
-                Rock.Quad(T,S.At+X,B,S.At-Y,X-Y);
-            }
+            const FVector Dir=S.Velocity.GetSafeNormal();
+            const FVector W=FVector::CrossProduct(Dir,View).GetSafeNormal()*Size;
+            const FVector Tail=S.At-S.Velocity*S.Exposure;
+            auto& Glow=Batch[S.Age<S.Life*.36?Hot:Ember];
+            Glow.Quad(Tail-W*.18,Tail+W*.18,S.At+W,S.At-W,View);
         }
         Aggregate.RenderFragments(Fragments,Eye,Quality,Batch[Stone],Batch[StoneLight],Batch[StoneDark]);
         for(auto& B:Batch)B.Flush();
