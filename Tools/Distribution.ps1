@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$StageDir,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='8.0.0',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='9.0.0',
     [ValidatePattern('^([A-Za-z0-9]+)?$')][string]$Channel='',
     [string]$OutputDir=(Join-Path $PSScriptRoot '..\Builds\Release'),
     [string]$RedistPath='E:\EpicGames\UE_5.9\Engine\Extras\Redist\en-us\vc_redist.x64.exe',
@@ -62,7 +62,7 @@ function Assert-ShippingFile([string]$FilePath) {
     }
 }
 
-$required=@('Shanghai.exe','Shanghai\Binaries\Win64\Shanghai-Win64-Shipping.exe',
+$required=@('Shanghai.exe','Shanghai\Content\Survey\Anting.sic','Shanghai\Content\Survey\Attribution.txt','Shanghai\Binaries\Win64\Shanghai-Win64-Shipping.exe',
             'Shanghai\Content\Brand\Logo.png','Shanghai\Content\Brand\Wordmark-A.png','Shanghai\Content\Brand\Wordmark-B.png',
             'Shanghai\Content\Brand\Shade.png','Shanghai\Content\Brand\SoftEdge.png','Shanghai\Content\Brand\Chassis.png',
             'Shanghai\Content\Brand\Location.png','Shanghai\Content\Brand\FirstLight.png')
