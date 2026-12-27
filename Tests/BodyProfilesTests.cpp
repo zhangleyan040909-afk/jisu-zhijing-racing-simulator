@@ -86,7 +86,7 @@ int main() {
                         "actual rendered pod envelope");
                 if(std::abs(p.x+chassis.rearArm)<.36)require(p.y<chassis.track*.5-rearWidth,
                         "smoothed pod clears rear tyre");
-                if(k==24)require(std::abs(p.x-duct.x)<1e-10,"intake registration");
+                if(k+1==static_cast<int>(mesh.rings.size()))require(std::abs(p.x-duct.x)<1e-10,"intake registration");
                 ++loftSamples;
             }
         }
