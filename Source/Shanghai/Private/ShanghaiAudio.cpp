@@ -204,7 +204,7 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     for(int32 WheelId=0;WheelId<4;++WheelId)
     {
         const auto& Tyre=Drive.car.wheels[WheelId];
-        Scene.wheel(WheelId,Tyre.brakeLock,Tyre.slip,Tyre.load);
+        Scene.wheel(WheelId,Tyre.brakeLock,Tyre.slip,Tyre.load,Tyre.scrubWatts,Tyre.utilization);
     }
     const double Duration = shsim::Session::serviceTicks / shsim::Session::hz;
     Mixer.serviceTime = Drive.run.servicing() ? static_cast<float>(Duration - Drive.run.serviceLeft) : -1.f;

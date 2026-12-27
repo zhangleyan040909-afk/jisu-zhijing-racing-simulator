@@ -32,7 +32,7 @@ $csv=Get-ChildItem -LiteralPath (Join-Path (Split-Path (Split-Path $report)) 'Te
     Where-Object LastWriteTimeUtc -gt $start | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if(!$csv){throw "No telemetry recorded"}
 $data=@(Import-Csv -LiteralPath $csv.FullName)
-if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 53){throw "Bad telemetry data"}
+if($data.Count -lt 2 -or $data[0].PSObject.Properties.Name.Count -ne 69){throw "Bad telemetry data"}
 $prev=-1.
 foreach ($row in $data) {
     foreach ($field in 'fl_slip','fr_slip','rl_slip','rr_slip','floor_contact','diff_nm','rear_delta_rad_s') {
@@ -57,6 +57,15 @@ foreach ($row in $data) {
         [double]$row.wetness -le 0 -or [double]$row.ers_fraction -lt 0 -or
         [double]$row.ers_fraction -gt 1 -or [double]$row.fl_psi -le 0) {
         throw "Unusable sample in $($csv.FullName)"
+    }
+    foreach ($tyre in 'fl','fr','rl','rr'){
+        foreach ($field in 'road_grip','limit_n','usage','scrub_w'){
+            $key=$tyre+'_'+$field
+            if($row.$key -notmatch '^\d+\.\d{5}$') {throw "Invalid tyre channel $key"}
+        }
+        if ([double]$row.($tyre+'_usage') -gt 1.00001 -or [double]$row.($tyre+'_road_grip') -le 0) {
+            throw "Contact outside friction circle $tyre"
+        }
     }
     $prev=[double]$row.world_s
 }
