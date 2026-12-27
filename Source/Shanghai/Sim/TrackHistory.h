@@ -1,5 +1,5 @@
 #pragma once
-#include "Contact.h"
+#include "GravelFlight.h"
 #include <cstdint>
 #include <vector>
 
@@ -59,12 +59,14 @@ class TrackHistory {
         return c;
     }
 public:
+    GravelBed gravel;
+    GravelFlight fragments;
     static constexpr unsigned Count=32; // 30 steps even at Drive's 125 ms catch-up cap
     std::uint64_t serial=0, generation=0, session=0;
     struct Layer {double rubber=0.,displaced=0.,grit=0.;};
     const RoadEvent& event(std::uint64_t n)const{return events[n%Count];}
-    void disconnect(){++generation;serial=0;}
-    void reset(){disconnect();++session;time=0.;grid.clear();}
+    void disconnect(){++generation;serial=0;fragments.disconnect();}
+    void reset(){disconnect();++session;time=0.;grid.clear();gravel.reset();fragments.reset();}
     Layer sample(double s,double d) const {
         Layer out;
         if(!grid.empty())visit(s,d,[&](int k,double weight){
@@ -88,6 +90,7 @@ public:
         });
     }
     void apply(Contact& contact) const {
+        gravel.apply(contact);
         if(grid.empty())return;
         auto& ground=contact.forces;
         for(int i=0;i<4;++i) {
@@ -96,11 +99,12 @@ public:
             ground.friction[i]*=1.+(.028-.086*ground.film(i))*lane.rubber-.095*lane.grit;
         }
     }
-    void record(const Contact& contact,const Vehicle& car,double x,double y,double yaw,bool moving) {
+    void record(const Contact& contact,const Vehicle& car,double x,double y,double yaw,bool moving,const Circuit* track=nullptr) {
         time+=Vehicle::dt;
         if(events.empty())events.resize(Count);
         auto& e=events[(++serial)%Count];
         e={};
+        if(track)fragments.advance(*track,gravel,contact,car,x,y,yaw,moving);
         if(!moving)return;
         const double c=std::cos(yaw),d=std::sin(yaw);
         const double speed=std::hypot(car.speed,car.lateralSpeed);
@@ -125,6 +129,16 @@ public:
             p.z=contact.wheelZ[i]-e.slope*patch;
             p.slope=contact.forces.riseRight;
             RoadEvent::classify(p,w,speed);
+            if(w.gravelCover>0. && w.load>1.){
+                const auto bed=gravel.sample(contact.wheelS[i],contact.wheelOffset[i]);
+                const double loose=1.-.64*bed.packing;
+                p.stones*=loose;
+                p.dust*=loose;
+                const double travel=std::hypot(car.speed-car.yawRate*b,car.lateralSpeed+car.yawRate*a);
+                gravel.press(contact.wheelS[i],contact.wheelOffset[i],travel*Vehicle::dt,w,i);
+            }
+            if(track && p.stones+p.shed>0.)
+                fragments.release(i,contact,car,p.x,p.y,p.heading,p.stones,p.shed);
             e.scrubJoules+=w.scrubWatts*Vehicle::dt;
             if(w.load>1.)deposit(contact.wheelS[i],contact.wheelOffset[i],speed*Vehicle::dt,
                 w.waterFilm,p.mark,p.shed);

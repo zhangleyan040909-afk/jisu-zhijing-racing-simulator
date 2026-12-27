@@ -90,6 +90,7 @@ struct GroundForces {
     std::array<double,3> skidRise{}; // m above the bed plane at the sliders
     bool hasSkidSamples=false;
     double normalAccel = 0.; // upward road-bed acceleration, m/s^2
+    std::array<double,4> gravelYield{}; // fractional change in bulldozing resistance
     std::array<double,4> rollingLoss{}; // localized drag coefficients, s^-1
 };
 
@@ -429,7 +430,7 @@ struct Vehicle {
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.
             const double resistance=ground.rollingLoss[i];
-            const double cap=.40*wheel.load;
+            const double cap=.40*wheel.load*(1.+std::clamp(ground.gravelYield[i],-.30,.18));
             const double loss=resistance>0. && totalLoad>1. ?
                 cap*std::tanh(cfg.mass*vx*resistance/(.40*totalLoad)) : 0.;
             // Split braking and soft shoulders pull on the steering pivots.
