@@ -3,13 +3,13 @@
 namespace WheelStudy {
 namespace Study=shsim::coachwork::wheelstudy;
 
-void Bead(FSurface& Rubber,const FVector& A,const FVector& B,FVector Axis,double Width,int32 Slice)
+void Bead(FSurface& Rubber,const FVector& A,const FVector& B,FVector Axis,double Width,int32 Slice,bool bFlex=false)
 {
     auto Point=[&](FVector Ray,Study::Band Band) {
         return Ray*Band.radius+Axis*(Width-Band.recess);
     };
     const auto& Bands=Study::sidewall;
-    for(int32 I=1;I<static_cast<int32>(UE_ARRAY_COUNT(Bands));++I)
+    for(int32 I=bFlex?Study::flexibleBands+1:1;I<static_cast<int32>(UE_ARRAY_COUNT(Bands));++I)
     {
         const auto L=Bands[I-1],R=Bands[I];
         Rubber.Quad(Point(A,L),Point(B,L),Point(B,R),Point(A,R),Axis);

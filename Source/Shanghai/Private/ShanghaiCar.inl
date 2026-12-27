@@ -385,10 +385,12 @@ namespace ShanghaiCoachwork
                     }
                 }
                 if(!bRival && S==Side)
-                    WheelStudy::Bead(Tyre,A,B,Axis,W,J);
+                    WheelStudy::Bead(Tyre,A,B,Axis,W,J,true);
                 else
                 {
-                    Ring(Tyre,.321,W,.257,W,Axis);
+                    const auto Edge=WheelStudy::Study::sidewall[WheelStudy::Study::flexibleBands];
+                    if(bRival) Ring(Tyre,.321,W,.257,W,Axis);
+                    else Ring(Tyre,Edge.radius,W-Edge.recess,.257,W,Axis);
                     Ring(Tyre,.257,W,.231,W-.011,Axis);
                 }
                 if(S!=Side && !bRival)
@@ -1154,9 +1156,6 @@ void AShanghaiCar::UpdateAeroHardware()
     FlapRam->SetRelativeScale3D({Stroke.Size()/.2,1.,1.});
     for(int32 I=0;I<4;++I)
     {
-        Calipers[I]->SetRelativeLocationAndRotation(Wheels[I]->GetRelativeLocation(),
-            FRotator(0.,FMath::RadiansToDegrees(Car.roadWheelAngle(I)),0.));
-        Rotors[I]->SetRelativeRotation(FRotator(-FMath::RadiansToDegrees(Car.wheels[I].rollingAngle),0.,0.));
         if(!bClay)
         {
             const float Heat=static_cast<float>(FMath::SmoothStep(530.,1050.,Car.wheels[I].brakeTemp));

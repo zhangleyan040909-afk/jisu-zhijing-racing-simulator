@@ -549,21 +549,31 @@ void AShanghaiCar::ApplyPose()
     SetActorLocationAndRotation(FVector(Car.x*100, Car.y*100, Contact.z*100),
         FRotator(FMath::RadiansToDegrees(Contact.pitch), FMath::RadiansToDegrees(Car.yaw),
             FMath::RadiansToDegrees(Contact.roll)));
+    // Place the patch on the sampled road. A wheel inherits steering and
+    // spin, not sprung body pitch/roll. The tyre and its brake hardware share
+    // a hub frame. This keeps both shoulders seated under brake dive.
+    const double Grade=FMath::Atan(Contact.forces.uphill);
+    const double Bank=-FMath::Atan(Contact.forces.riseRight*FMath::Cos(Grade));
+    const FQuat ToBody=GetActorQuat().Inverse();
+    const FQuat RoadInBody=ToBody*FRotator(FMath::RadiansToDegrees(Grade),
+        FMath::RadiansToDegrees(Car.yaw),FMath::RadiansToDegrees(Bank)).Quaternion();
+    const double C=FMath::Cos(Car.yaw),S=FMath::Sin(Car.yaw);
     for (int32 Index = 0; Index < Wheels.Num(); ++Index)
     {
-        const double Yaw = FMath::RadiansToDegrees(Car.roadWheelAngle(Index));
-        // Fit residual wheel travel after the support plane accounts for pitch and roll.
-        const double X = Index<2 ? Car.setup.frontArm : -Car.setup.rearArm;
-        const double Y = Car.setup.track*(Index%2==0 ? -.5 : .5);
-        const double CentreY=Car.setup.contactTrack(Index<2)*(Index%2==0 ? -.5 : .5);
-        const double GroundZ = Contact.z + X*FMath::Tan(Contact.pitch) - CentreY*FMath::Tan(Contact.roll);
-        const double Travel = Contact.wheelZ[Index] - GroundZ;
-        const double Squash=Casings[Index].Update(Wheels[Index],Index,Car.wheels[Index]);
-        Wheels[Index]->SetRelativeLocationAndRotation(FVector(X,Y,.36+Travel-Squash*.01)*100.,
-            FRotator(-FMath::RadiansToDegrees(Car.wheels[Index].rollingAngle), Yaw, 0));
-        if(Index<2)
-            Deflectors[Index]->SetRelativeLocationAndRotation(
-                Wheels[Index]->GetRelativeLocation(),FRotator(0.,Yaw,0.));
+        const auto& Tyre=Car.wheels[Index];
+        const double X=Index<2?Car.setup.frontArm:-Car.setup.rearArm;
+        const double Side=Index%2==0?-.5:.5;
+        const double CentreY=Car.setup.contactTrack(Index<2)*Side;
+        const FVector Patch(C*X-S*CentreY,S*X+C*CentreY,Contact.wheelZ[Index]-Contact.z);
+        const double Squash=Casings[Index].Update(Wheels[Index],Index,Tyre,Drive.run.servicing());
+        const FQuat HubFrame=RoadInBody*FRotator(0.,FMath::RadiansToDegrees(Car.roadWheelAngle(Index)),0.).Quaternion();
+        const FVector Hub=ToBody.RotateVector(Patch*100.)+
+            HubFrame.RotateVector(FVector(0.,(Car.setup.track*Side-CentreY)*100.,36.-Squash));
+        const FQuat Spin=FRotator(-FMath::RadiansToDegrees(Tyre.rollingAngle),0.,0.).Quaternion();
+        Wheels[Index]->SetRelativeLocationAndRotation(Hub,HubFrame*Spin);
+        Calipers[Index]->SetRelativeLocationAndRotation(Hub,HubFrame);
+        Rotors[Index]->SetRelativeRotation(Spin);
+        if(Index<2) Deflectors[Index]->SetRelativeLocationAndRotation(Hub,HubFrame);
     }
     UpdateAeroHardware();
     UpdateCockpit();
