@@ -12,6 +12,7 @@ constexpr double UE_DOUBLE_PI=Study::pi;
 #define UE_ARRAY_COUNT(x) (sizeof(x)/sizeof((x)[0]))
 struct FVector {
     double X{},Y{},Z{};
+    static const FVector ZeroVector;
     FVector()=default;
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
@@ -22,6 +23,7 @@ struct FVector {
         return dot(*this)>eps ? *this*(1./std::sqrt(dot(*this))) : FVector{};
     }
 };
+const FVector FVector::ZeroVector{};
 namespace FMath { using std::sin; using std::cos;
     double Cos(double t){return cos(t);}
     double Sin(double t){return sin(t);}
