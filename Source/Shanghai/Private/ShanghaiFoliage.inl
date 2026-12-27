@@ -6,6 +6,7 @@ struct FCanopyMesh {
     TArray<FVector2D> UV,Wind;
     TArray<int32> Triangles;
     TArray<FLinearColor> Tint;
+    int32 BentSprays=0;
     void Card(const FVector& Base,const FVector& Across,const FVector& Growth,
               const FVector& Normal,int32 Tile,double Bend,double L,double Phase,double Flex,double Warmth=0.) {
         const int32 Start=Points.Num();
@@ -39,9 +40,57 @@ struct FCanopyMesh {
         else
             Triangles.Append({Start,Start+2,Start+1,Start,Start+3,Start+2});
     }
+    // A near-field spray is a curved 3 x 3 patch. Its centreline arcs
+    // over the twig, the two margins roll away, and the petiole stays
+    // anchored to the woody endpoint under wind. Coordinates in metres.
+    void LeafSpray(const FVector& Root,const FVector& Across,const FVector& Rise,
+                   const FVector& Normal,int32 Tile,double Tone,double Phase,double Flex,double Warm){
+        const FVector Up=FVector::UpVector;
+        const FVector Side=Across.GetSafeNormal();
+        ++BentSprays;
+        const double Width=Across.Size();
+        const double X=(Tile%2)*.5,Y=(Tile/2)*.5;
+        const double Breeze=shsim::ambient::phase(Root.X,Root.Y,Phase);
+        const double Light=shsim::ambient::exposure(Root.X,Root.Y,Phase);
+        const double Flip=FMath::Sin(Phase*2.84+Rise.X)>0.?1.:-1.;
+        const double Curl=.115+.055*FMath::Sin(Phase*2.36);
+        const int32 First=Points.Num();
+        const bool Reverse=FVector::DotProduct(FVector::CrossProduct(Across,Rise),Normal)>=0.;
+        for(int32 J=0;J<3;++J){
+            const double T=.5*J;
+            const double Arch=.22*Width*T*(1.-T)*4.;
+            for(int32 K=-1;K<=1;++K){
+                const double U=double(K);
+                const double Roll=Width*T*(.105*Flip*U-Curl*U*U);
+                const FVector V=Root+Rise*(T-.004)+Across*(U*(.57+.43*T))+Up*(Arch+Roll);
+                Points.Add(V*100.);
+                Normals.Add((Normal+Side*(.31*U)+Up*(.17+.37*T)).GetSafeNormal());
+                // The stem root in T_Bough lands at (256,488) in a 512 tile.
+                UV.Emplace(X+.25+Flip*U*.247,Y+.478-.475*T);
+                Wind.Emplace(Breeze,Flex*T*(.37+.63*T));
+                const float Value=float(FMath::Clamp(Tone*(.65+.43*T+.061*Light-.045*U*U),.20,1.));
+                const float Hue=float(Warm+.26*Light+.24*T-.16);
+                Tint.Emplace(Value*(.974f+.15f*Hue),Value,Value*(1.008f-.21f*Hue),1.f);
+                if(J && K>-1){
+                    const int32 D=First+J*3+K+1,C=D-1,B=D-3,A=B-1;
+                    if(Reverse)Triangles.Append({A,D,B,A,C,D});
+                    else Triangles.Append({A,B,D,A,D,C});
+                }
+            }
+        }
+    }
+
+    // The caller selects only individually visible specimens. All branches
+    // share the existing bark and spray batches; no per-tree components.
+    template<class Ground,class Wood>
+    void Specimen(const FVector& Base,double Height,double Radius,double P,
+                  const Ground& Soil,bool Raised,Wood Stem){
+        Avenue<true>(Base,Height,Radius,P,Soil,Raised,Stem);
+    }
+
     // Near the promenade the entire crown is made of cut leaves, without
     // a solid shell behind it. Six shoots emerge from each actual fork.
-    template<class Ground,class Wood>
+    template<bool Detailed=false,class Ground,class Wood>
     void Avenue(const FVector& Base,double Height,double Radius,double P,
                 const Ground& Soil,bool Raised,Wood Stem){
         const FVector Up=FVector::UpVector;
@@ -52,7 +101,7 @@ struct FCanopyMesh {
         for(double Level:{.071,.279,.494,.744}){
             const FVector End=Point(shsim::leader(Height,Radius,P,Level));
             const double R=Stub*(1.13-1.25*Level);
-            Stem(Prior,End,Thick,R,P,Level<.3?9:6);
+            Stem(Prior,End,Thick,R,P,Level<.3?(Detailed?12:9):(Detailed?8:6));
             Prior=End;Thick=R;
         }
         // A few flared buttresses prevent a cylindrical trunk meeting a
@@ -61,7 +110,12 @@ struct FCanopyMesh {
             const double A=P+1.257*J;
             FVector Foot=Base+FVector(FMath::Cos(A),FMath::Sin(A),0.)*(Stub*(2.43+.46*FMath::Sin(A*3.)));
             Foot.Z=(Raised?Base.Z:Soil.Height(Foot.X,Foot.Y))-.084;
-            Stem(Base+Up*(.37+.12*FMath::Cos(A)),Foot,Stub*.72,.082,A,4);
+            const FVector Heel=Base+Up*(.37+.12*FMath::Cos(A));
+            if constexpr(Detailed){
+                const FVector Flare=Heel+(Foot-Heel)*.48-Up*.084;
+                Stem(Heel,Flare,Stub*.73,Stub*.58,A,6);
+                Stem(Flare,Foot,Stub*.60,Stub*.27,A+.31,5);
+            } else Stem(Heel,Foot,Stub*.72,.082,A,4);
         }
         const double Warmth=.16+.34*FMath::Sin(P*.79);
         const double Gust=std::fmod(.67*P,6.28318530718);
@@ -70,26 +124,69 @@ struct FCanopyMesh {
             Stem(Point(B.stem),Joint,Stub*.68,Stub*.38,B.direction,5);
             for(int32 K=0;K<2;++K){
                 const FVector End=Point(K?B.inside:B.outside);
-                Stem(Joint,End,Stub*.395,Stub*.108,B.direction,4);
-                for(int32 J=0;J<6;++J){
-                    const double T=B.direction+J*2.399963+K*1.724;
-                    const double A=T+.29*FMath::Sin(T*1.11+P);
+                if constexpr(Detailed){
+                    // The elbow, knee and end make a tapering scaffold. A
+                    // secondary twig grows from the knee toward the gap
+                    // between its siblings, below the terminal leaf cloud.
+                    const double A=B.direction+(K?.63:-.15);
                     const FVector Out(FMath::Cos(A),FMath::Sin(A),0.);
                     const FVector Side(-Out.Y,Out.X,0.);
-                    // Outboard tips droop along the underside of lateral
-                    // boughs. Inner shoots continue upwards into the light.
-                    const double Rise=Height*((!K && J==1?-.052:.154)+.054*FMath::Sin(T*.87)+.037*K);
-                    const double Reach=Radius*(.358+.125*FMath::Sin(T*1.67));
-                    const double Width=Radius*(.307+.077*FMath::Cos(T*1.91));
-                    const FVector Growth=Up*Rise+Out*Reach;
-                    const FVector Start=J==0?Joint*.55+End*.45:End;
-                    const double Bias=.31*FMath::Sin(1.37*A);
-                    const double Aloft=.51+.51*FMath::Cos(T*.73);
-                    const FVector N=(End-Base-Up*(Height*.45)).GetSafeNormal();
-                    Card(Start-Growth*.045,(Side+Out*Bias)*Width,Growth,
-                         N*.72+Out*.43+Up*(.21+.38*Aloft),B.tile,
-                         Width*(.36*FMath::Cos(T)),B.light*(.87+.22*Aloft),
-                         Gust+.27*FMath::Sin(A)+.23*K,1.94+1.97*Aloft,Warmth);
+                    const double Turn=K?1.:-1.;
+                    const FVector Knee=Joint+(End-Joint)*.53+Side*(.047*Radius*Turn);
+                    const FVector Spur=Knee+Side*(Turn*Radius*.18)+Out*(.142*Radius)
+                                     +Up*(Height*(.034+.039*FMath::Cos(2.12*A)));
+                    Stem(Joint,Knee,Stub*.40,Stub*.266,A,4);
+                    Stem(Knee,End,Stub*.275,Stub*.106,A+.43,4);
+                    Stem(Knee,Spur,Stub*.191,Stub*.047,A-.48,3);
+                    // Place six different sprays across three points on
+                    // each scaffold. Keep sky holes between adjacent limbs.
+                    const FVector N=(End-Base-Up*(Height*.46)).GetSafeNormal();
+                    for(int32 J=0;J<6;++J){
+                        const double T=A+J*2.399963+.21*FMath::Sin(A*1.24+J);
+                        const FVector Dir(FMath::Cos(T),FMath::Sin(T),0.);
+                        const FVector Cross(-Dir.Y,Dir.X,0.);
+                        const double Sun=.5+.5*FMath::Sin(T*.89+.4*P);
+                        const bool Below=!K && J==1;
+                        const FVector Start=(J==1 || J==4)?Spur:J==5?Knee:End;
+                        const double Reach=Radius*((J==5?.25:.357)+.088*FMath::Cos(1.49*T));
+                        const double Rise=Height*(Below?-.069:.128+.036*K+.061*Sun);
+                        const FVector Growth=Dir*Reach+Up*Rise;
+                        const double Width=Radius*((J<2?.352:.281)+.082*FMath::Cos(T*1.31));
+                        const double GustPhase=Gust+.22*FMath::Sin(T)+.27*K;
+                        const double Tone=B.light*(J==5?.82:.91+.17*Sun)*(Below?.87:1.);
+                        const double Warm=Warmth+.12*Sun-.13*K;
+                        const FVector Facing=N*.67+Dir*.48+Up*(.20+.29*Sun);
+                        const int32 Tile=J==4 && FMath::Sin(T*3.12)>.35?2:B.tile;
+                        if(J<2)
+                            LeafSpray(Start,Cross*Width,Growth,Facing,Tile,Tone,
+                                      GustPhase,1.63+1.45*Sun,Warm);
+                        else
+                            Card(Start-Growth*.044,(Cross+Dir*(.21*FMath::Cos(T)))*Width,
+                                 Growth,Facing,Tile,.34*Width*FMath::Sin(T*1.7),Tone,
+                                 GustPhase,1.7+1.95*Sun,Warm);
+                    }
+                } else {
+                    Stem(Joint,End,Stub*.395,Stub*.108,B.direction,4);
+                    for(int32 J=0;J<6;++J){
+                        const double T=B.direction+J*2.399963+K*1.724;
+                        const double A=T+.29*FMath::Sin(T*1.11+P);
+                        const FVector Out(FMath::Cos(A),FMath::Sin(A),0.);
+                        const FVector Side(-Out.Y,Out.X,0.);
+                        // Outboard tips droop along the underside of lateral
+                        // boughs. Inner shoots continue upwards into the light.
+                        const double Rise=Height*((!K && J==1?-.052:.154)+.054*FMath::Sin(T*.87)+.037*K);
+                        const double Reach=Radius*(.358+.125*FMath::Sin(T*1.67));
+                        const double Width=Radius*(.307+.077*FMath::Cos(T*1.91));
+                        const FVector Growth=Up*Rise+Out*Reach;
+                        const FVector Start=J==0?Joint*.55+End*.45:End;
+                        const double Bias=.31*FMath::Sin(1.37*A);
+                        const double Aloft=.51+.51*FMath::Cos(T*.73);
+                        const FVector N=(End-Base-Up*(Height*.45)).GetSafeNormal();
+                        Card(Start-Growth*.045,(Side+Out*Bias)*Width,Growth,
+                             N*.72+Out*.43+Up*(.21+.38*Aloft),B.tile,
+                             Width*(.36*FMath::Cos(T)),B.light*(.87+.22*Aloft),
+                             Gust+.27*FMath::Sin(A)+.23*K,1.94+1.97*Aloft,Warmth);
+                    }
                 }
             }
         });
@@ -291,7 +388,7 @@ struct FCanopyMesh {
         if(Slot==33) {
             UE_LOG(LogTemp,Display,TEXT("Shanghai verge blades %d"),Points.Num()/3);
         } else {
-            UE_LOG(LogTemp,Display,TEXT("Shanghai foliage section %d cards %d"),Slot,Points.Num()/4);
+            UE_LOG(LogTemp,Display,TEXT("Shanghai foliage section %d cards %d"),Slot,(Points.Num()-9*BentSprays)/4+BentSprays);
         }
     }
 };
