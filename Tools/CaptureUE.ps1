@@ -45,7 +45,8 @@ try {
                       'WetGrid','StartBoxes','Gantry','BackStraight','Verge','DRSBack','DRSMain',
                       'RB20Shoulder','W15Shoulder','SF24Shoulder','Forecourt','Vault','Supporters',
                       'Paving','WetPaving','BrakingLine','Turf','Tail','LotusRow','LotusAerial',
-                      'ContactDry','ContactWet','Harness','Workshop','PitRooftop') {
+                      'ContactDry','ContactWet','Harness','Workshop','PitRooftop',
+                      'ModeList','PauseMenu') {
         $image = Get-Item -LiteralPath "$folder\$name.png"
         if ($image.Length -lt 10000 -or $image.LastWriteTimeUtc -lt $start) { throw "Bad frame $name" }
         $bmp = [Drawing.Bitmap]::new($image.FullName)
