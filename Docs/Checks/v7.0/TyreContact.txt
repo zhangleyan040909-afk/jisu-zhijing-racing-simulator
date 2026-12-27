@@ -1,0 +1,4 @@
+10902 joint samples, largest wet multiplier loss 0.13208, paint 0.74517 gap 1.00000
+isolated hub 3392.000 J, midpoint work 3392.000 J, tyre heat 3392.000 J
+cyclic demand work 8979.161 J scrub 8979.161 J
+PASS: sealed seams, paint, static brake, hub energy and mirrored combined slip
