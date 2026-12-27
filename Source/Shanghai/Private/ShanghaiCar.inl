@@ -273,7 +273,7 @@ namespace ShanghaiCoachwork
             Frames[K].Delta=R.Chord-L.Chord;
         }
         const int32 Last=FProfile::steps-(bRival?2:0);
-        auto Step=[&](int32 J){return bRival?(J==0?0:J==1?2:J+2):J;};
+        auto Step=[&](int32 J){return FProfile::station(J,bRival);};
         using FRib=std::array<FVector,FProfile::steps+1>;
         FRib RootTop{},RootBottom{};
         for(double S:{-1.,1.})

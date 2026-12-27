@@ -8,7 +8,17 @@ int main() {
     auto check=[](bool ok,const char* desc) {
         if(!ok){std::fprintf(stderr,"FAIL: %s\n",desc);std::exit(1);}
     };
-    int samples=0;
+    int samples=0,edges=0;
+    auto checkLip=[&](double chord,double rise,double thickness) {
+        // Unit +X is the shared leading-edge normal. For each side, the
+        // projected normal of the first face must stay in the same hemisphere.
+        for(bool rival:{false,true}) for(double side:{-1.,1.}) {
+            const auto p=RolledFoil::sample(RolledFoil::station(1,rival),side,thickness);
+            const double dx=chord*p.u,dz=rise*p.u+p.z;
+            check(side*dz/std::hypot(dx,dz)>.15,"rolled lip normal facing away from first face");
+            ++edges;
+        }
+    };
     for(int team=0;team<3;++team) {
         for(FinishKind kind:{FinishKind::paint,FinishKind::carbon,FinishKind::alloy,FinishKind::ink}) {
             auto prev=Lacquer::sample(team,kind,-1.f);
@@ -25,6 +35,7 @@ int main() {
         for(int k=0;k<=28;++k) for(int blade=0;blade<car.front.blades;++blade) {
             const auto a=frontFlap(car,k/28.,blade,false),b=frontFlap(car,k/28.,blade,true);
             const double h=blade==0?.008:.005;
+            checkLip(a.x-b.x,b.z-a.z,h);
             double last=-1.;
             for(int j=0;j<=RolledFoil::steps;++j) {
                 const auto up=RolledFoil::sample(j,1.,h),down=RolledFoil::sample(j,-1.,h);
@@ -41,7 +52,12 @@ int main() {
                 ++samples;
             }
         }
+        for(int k=0;k<=40;++k) for(bool flap:{false,true}) {
+            const auto a=car.tail.edge(k/20.-1.,flap,false),b=car.tail.edge(k/20.-1.,flap,true);
+            checkLip(a.x-b.x,b.z-a.z,car.tail.skin);
+        }
     }
+    checkLip(.176,.095,.005);
     const auto matte=Lacquer::sample(0,FinishKind::paint,0.f);
     const auto silver=Lacquer::sample(1,FinishKind::paint,0.f);
     const auto red=Lacquer::sample(2,FinishKind::paint,0.f);
@@ -56,5 +72,5 @@ int main() {
     }
     check(ExhaustLip::axis(-2.269)-.063>.363+.029,"exhaust clears the diffuser crown");
     check(ExhaustLip::axis(-2.321)+.063<.598-.066,"exhaust clears the central support");
-    std::printf("PASS: %d front-wing samples, dry/wet coating curves, exhaust lip and clearances\n",samples);
+    std::printf("PASS: %d front-wing samples, %d edge normals, dry/wet coatings and exhaust clearances\n",samples,edges);
 }

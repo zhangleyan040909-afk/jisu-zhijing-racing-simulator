@@ -23,6 +23,12 @@ struct Lacquer {
 // each chord. Beyond the lip, the existing loft and the DRS locus are exact.
 struct RolledFoil {
     static constexpr int steps=9;
+    // The first arc point is mandatory on both levels of detail. On
+    // steeply inclined foils, jumping to station 2 makes the first lower
+    // chord face away from its shared leading-edge normal.
+    static constexpr int station(int j,bool rival) {
+        return rival && j>=2 ? j+2 : j;
+    }
     static constexpr double start=.035;
     static constexpr double t(int j) {
         return j==0 ? 0. : j==1 ? .003 : j==2 ? .014 : j==3 ? start : (j-3)/6.;
