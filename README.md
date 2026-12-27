@@ -4,18 +4,18 @@
 
 从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-[**下载 v13.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v13.0.0/Shanghai-13.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v13.0.0/Shanghai-13.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v13.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v13.0.md)
+[**下载 v14.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v14.0.0/Shanghai-14.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v14.0.0/Shanghai-14.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v14.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v14.0.md)
 
-![v12.0 游戏实机画面，六台方程式赛车在上海国际赛车场主直道发车](Docs/Images/V130-Pack.png)
+![v14.0 游戏实机画面，六台方程式赛车在上海国际赛车场主直道发车](Docs/Images/V140-Pack.png)
 
 ## 第一次上赛道
 
-1. **启动游戏**　安装版运行 `Shanghai-13.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
+1. **启动游戏**　安装版运行 `Shanghai-14.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
 2. **在车库选车**　用 **A / D** 切换红牛 RB20、梅赛德斯 W15 和法拉利 SF-24，**Q / E** 环绕观察，**B** 查看白模。按 **Tab** 展开模式列表，也可按下表的数字键选择，再按 **Enter** 出发。
 3. **先试后直道**　选 **2**，按 **W** 加速。轻点 **A / D** 修线，持续按住逐渐增加转角，松开后回正。按 **H** 查看按键时长和实际前轮角。觉得方向太灵敏时，到 **F2** 把「渐进」调成「柔和」。
 4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v13.0.0/SHA256SUMS.txt) 核验文件。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v14.0.0/SHA256SUMS.txt) 核验文件。
 
 ## 六种驾驶模式
 
@@ -30,31 +30,41 @@
 
 首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。启动时传入 `-SkipIntro` 可直接进入车库。
 
-## v13.0 先看这三处
+## v14.0 先看这三处
 
-### 左前胎怎样贴地
+### 从制动到松刹，轮胎怎样回弹
 
 在后直道低速和高速各按一次 **F3** 定格，每次连续按五次 **J**。第五个机位贴近左前轮地面，试着比较轮心高度、胎肩外鼓和接地段。**Q / E** 环绕，滚轮缩放，**F9** 保存照片。第六次 **J** 返回整车，**F3** 或 **Esc** 继续驾驶。
 
 | 前轮载荷 1,700 N | 前轮载荷 8,500 N |
 | --- | --- |
-| ![22 psi 轻载前胎](Docs/Images/V130-Light.png) | ![22 psi 重载前胎](Docs/Images/V130-Loaded.png) |
+| ![22 psi 轻载前胎](Docs/Images/V140-Light.png) | ![22 psi 重载前胎](Docs/Images/V140-Loaded.png) |
 
-上图为打包版的受控测试。相同胎压下，轮心压缩由 **4.97 毫米**增至 **15.33 毫米**，实机中央胎面接地跨度由 **62.75 毫米**增至 **186.35 毫米**。每个轮胎的接地长度还会影响转向响应、跨材质时的抓地和回正力矩。四轮分别计算滚动阻力。查看[测量方法、侧向剪切及模型限制](Docs/v13.0.md)。
+打包版台架固定在 22 psi。突然加载后，约 4 毫秒时轮心下沉 **12.40 毫米**，200 毫秒时达到 **15.33 毫米**。卸载 4 毫秒后还保留 7.33 毫米压缩，约 200 毫秒后回到静载的 4.97 毫米。轮速提高时胎冠会变硬。接地长度参与轮胎力的建立、路面跨材质取样和回正响应。查看[网格实测、载荷步骤与模型限制](Docs/v14.0.md)。
 
-### 三款赛车怎样反光
+### 比较三辆车的进气口和车漆
 
 | 红牛 RB20 | 梅赛德斯 W15 | 法拉利 SF-24 |
 | --- | --- | --- |
-| ![红牛实机画面](Docs/Images/V130-RB20.png) | ![梅赛德斯实机画面](Docs/Images/V130-W15.png) | ![法拉利实机画面](Docs/Images/V130-SF24.png) |
+| ![红牛实机画面](Docs/Images/V140-RB20.png) | ![梅赛德斯实机画面](Docs/Images/V140-W15.png) | ![法拉利实机画面](Docs/Images/V140-SF24.png) |
 
-车漆、斜纹碳纤维、金属和贴花分别响应雨膜。三辆车的前后翼及可动尾翼前缘加入圆弧过渡，排气口有开孔及回折内壁。可以在车库切换白模观察轮廓，或看[湿车身近景](Docs/Images/V130-Rain.png)。
+**F3 → F6** 查看侧箱。RB20 参考车采用上悬入口，W15 和 SF-24 参考车各自调整唇口下探和冷却通道。沿着车身往前看，可见镜架支脚、悬挂接头和四片弯曲的底板导流片。三车分别调整了干漆清漆层，碳纤维、金属和水膜按屏幕像素覆盖范围过滤细纹。[进气口近景](Docs/Images/V140-Detail.png) · [雨膜近景](Docs/Images/V140-Rain.png)
 
-### 刹车区与弯心有什么不同
+[打开三份 Blender 工程与影棚图](Docs/CarStudio.md)　·　[座舱和侧箱实机近景](Docs/Images/V140-Blue.png)
+
+### 同一条主直道，不同的日光和湿度
+
+| 日间 | 低角度日光 | 潮湿 |
+| --- | --- | --- |
+| ![日间](Docs/Images/V140-Gantry.png) | ![斜阳](Docs/Images/V140-Sun.png) | ![雨后](Docs/Images/V140-Cloud.png) |
+
+**F3 → F10** 巡看场地。主直道重新布置发车灯架及检修结构，增加维修楼领奖台、指挥台雨棚和 8 处转播机位模型。全赛道使用分层雾、随天气变化的直射光和天空补光。树冠沿风向分片摆动，前排观众的拍摄和挥手动作按座位错开。
+
+键盘出弯时，后轮有明显驱动滑移会放慢新增油门，湿滑路面更明显。持续按住 **W** 仍可达到全油门，松油和模拟踏板保留原有响应。
 
 九段制动区的旧胶和红白路肩磨损直接沿路面着色。沿同一条线反复驶过砂石缓冲区，车辙会逐渐加深。试试一侧轮胎压过湿滑标线或砂床时的制动，留意左右抓地变化。键盘带刹入弯会按实际建立的制动压力调整转向余量。
 
-前四个 **J** 机位依次查看左前胎、刹车区、底板拖尾和后轮飞石。烟雾与火星由滑移、轮载、路面与护块接触触发。[轮胎磨耗、车辙与五辆对手](Docs/v12.0.md) · [上赛主直道实机](Docs/Images/V130-Straight.png)
+前四个 **J** 机位依次查看左前胎、刹车区、底板拖尾和后轮飞石。烟雾与火星由滑移、轮载、路面与护块接触触发。[轮胎磨耗、车辙与五辆对手](Docs/v12.0.md) · [上赛主直道实机](Docs/Images/V140-Straight.png)
 
 ## 驾驶与比赛策略
 
@@ -83,13 +93,13 @@
 
 ## 实测结果与限制
 
-Windows 打包版完成三次自动驾驶六车三圈测试，SF-24 从 P6 到 P4，五位对手的里程和过线数据均与独立回放相符。60 个 C++ 测试程序、UE 进站、四组轮胎测量、键盘与八种路况回归均通过。
+64 个独立 C++ 测试程序全部通过。UE 固定步长与进站测试通过。打包版另行验证了键盘、静态与动态轮胎、8 种路况的 288 个采样、片头、电台、排位和正式发车。六车三圈重复三次，SF-24 均从 P6 到 P4，用时 517.775 秒，车辆接触次数为零。每场的五辆对手都与独立 C++ 回放吻合。
 
-本机 1080p 离屏测试中，三次 P95 帧间隔的中值从 v12.0 的 16.01 毫秒降到 15.79 毫秒，典型帧间隔从 10.94 增至 11.05 毫秒。v13.0 的 23,346 个样本里没有超过 33.33 毫秒的帧。测试使用加速输入，正常驾驶表现仍取决于实际硬件和设置。
+本机 1080p 跟车视角离屏测试，每个版本各跑三次，每次 7,782 帧。三次的 P50 中值从 v13.0 的 11.05 变为 v14.0 的 11.21 毫秒，P95 从 15.79 变为 13.88 毫秒，P99 从 16.63 变为 14.48 毫秒。新版的 23,346 个样本均未超过 33.33 毫秒。测试采用加速控制输入，实际驾驶表现取决于设备和画质选项。
 
 轮胎、底盘和漆面还有拟合参数。玩家四轮具备动态变形，对手使用简化轮胎外形。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-[本版实测记录](Docs/v13.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
+[本版实测记录](Docs/v14.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 
@@ -103,6 +113,8 @@ $engine = 'E:\EpicGames\UE_5.9'
 $stage = Join-Path $PWD 'Builds\UE-Shipping-Candidate\Windows'
 .\Tools\SmokeWin64.ps1 -Archive $stage -Launcher
 .\Tools\FlexWin64.ps1 -Archive $stage
+.\Tools\TransientWin64.ps1 -Archive $stage
+.\Tools\GroundWin64.ps1 -Archive $stage
 .\Tools\ContactWin64.ps1 -Archive $stage
 .\Tools\EnduranceWin64.ps1 -Archive $stage
 ```
