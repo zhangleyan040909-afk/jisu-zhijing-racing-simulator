@@ -28,8 +28,8 @@ static void checkEdges(){
         }
     }
     require(shrubs>1000 && leaves>100000,"missing shrub or paired branch layer");
-    int tufts=0;
-    shsim::vergeClusters([&](const shsim::GrassCluster& c){
+    int tufts=0,fill=0;
+    auto checkClearance=[](const shsim::GrassCluster& c){
         const int side=c.offset<0?-1:1;
         for(int end:{-1,1}){
             const double s=c.station+c.along*end;
@@ -39,9 +39,18 @@ static void checkEdges(){
             const double r=std::abs(c.offset+c.lateral*end);
             require(r>edge+.21*c.height+.01 && r<13.,"mowing line clearance");
         }
-        require(c.height>.044 && c.height<.16 && c.along>.08 && c.tone>.5,"grass cluster");
+        require(c.height>.039 && c.height<.16 && c.along>.08 && c.tone>.5,"grass cluster");
+    };
+    shsim::vergeClusters([&](const shsim::GrassCluster& c){
+        checkClearance(c);
+        require(c.height>.044,"primary cluster");
+        shsim::GrassCluster patch;
+        if(shsim::vergeFill(c,patch)){checkClearance(patch);++fill;}
         ++tufts;
     });
+    // Fill cards replace 39,582 individual blade vertices at high detail.
+    require(fill>8800 && 4*fill<39582,"verge fill budget");
+    std::printf("PASS: %d angled grass clumps replacing sparse blades\n",fill);
     // Up to 650 trackside trees plus two 25-tree garden rows.
     const int vertices=4*(tufts+700*peak);
     require(tufts>17000 && vertices<=120000,"world vegetation vertex allowance");
