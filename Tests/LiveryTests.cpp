@@ -76,6 +76,8 @@ void require(bool ok,const char* message){
 }
 double verify(const FCarPanel& panel,const FSurface& ink,double maxLift,int& count){
     require(ink.Positions.Num()==ink.Normals.Num() && ink.Indices.Num()>=9,"empty transfer");
+    for(const auto& normal:ink.Normals)
+        require(std::isfinite(normal.size()) && std::abs(normal.size()-1.)<1.e-8,"projected shading normal");
     double area=0.;
     for(int k=0;k<ink.Indices.Num();k+=3){
         const auto a=ink.Positions[ink.Indices[k]],b=ink.Positions[ink.Indices[k+1]],c=ink.Positions[ink.Indices[k+2]];
@@ -97,7 +99,45 @@ double verify(const FCarPanel& panel,const FSurface& ink,double maxLift,int& cou
     }
     return area;
 }
+void inspectTop(){
+    FSurface bridge,ink;
+    bridge.Quad({1.,.2,.55},{1.6,.2,.47},{1.6,-.2,.49},{1.,-.2,.53},{0.,0.,1.});
+    // The bridge and later details can share a section. A top transfer must
+    // project only onto the specified index window, and must face upwards.
+    const int end=bridge.Indices.Num();
+    bridge.Quad({1.,.2,.7},{1.6,.2,.7},{1.6,-.2,.7},{1.,-.2,.7},{0.,0.,1.});
+    FCarPanel panel(bridge,0,1.,true,end);
+    FPanelInk paint{panel,ink,.95};
+    paint.Quad({1.2,-.09},{1.5,-.09},{1.5,.09},{1.2,.09});
+    double area=0.;
+    for(int i=0;i<ink.Indices.Num();i+=3){
+        const auto a=ink.Positions[ink.Indices[i]],b=ink.Positions[ink.Indices[i+1]],c=ink.Positions[ink.Indices[i+2]];
+        const auto n=FVector::CrossProduct(c-a,b-a);
+        require(n.Z>0. && a.Z<56. && b.Z<56. && c.Z<56.,"bridge number top winding and bounds");
+        area+=n.Z*.5;
+    }
+    require(std::abs(area-540.)<1.e-7,"top transfer lost area or leaked to another component");
+}
+void inspectAnchors(){
+    for(const auto& body:profiles)for(double side:{-1.,1.}){
+        FPod pod(body);
+        FSurface skin;
+        SculptPod(skin,pod,side,false);
+        for(int i=0;i<8*FPod::divisions;++i)for(int j=0;j<FPod::around;++j){
+            const int first=4*(i*FPod::around+j);
+            const auto a=skin.Positions[first],b=skin.Positions[first+1],c=skin.Positions[first+2],d=skin.Positions[first+3];
+            for(double v:{.15,.77}){
+                const double u=.35;
+                const auto expected=u<v?a*(1.-v)+b*(v-u)+c*u:a*(1.-u)+c*v+d*(u-v);
+                const auto actual=PodAt(pod,(i+u)/FPod::divisions,(j+(side>0.?v:1.-v))*.5,side,0.);
+                require((actual*100.-expected).size()<1.e-5,"vent anchor crossed panel diagonal");
+            }
+        }
+    }
+}
 void run(){
+    inspectTop();
+    inspectAnchors();
     // Clip a square onto two triangles with opposite windings. The projected
     // area is invariant even for strokes exactly on an edge or shared vertex.
     using namespace transfer;
