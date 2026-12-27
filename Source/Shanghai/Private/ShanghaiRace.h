@@ -25,6 +25,27 @@ class UMaterialInterface;
 class UProceduralMeshComponent;
 class UShanghaiAudio;
 
+// Only the outer casing and embedded debris flex. Bead, brake, rim and
+// lettering remain rigid on the original rotating assembly.
+struct FShanghaiCasing
+{
+    struct FPoint {
+        FVector Point,Normal;
+        double Band,Flex,Seed,CellAlpha;
+        int32 Cell;
+    };
+    struct FLayer {
+        TArray<FPoint> Rest;
+        TArray<FVector> Position,Normal;
+        bool bShown=false;
+    };
+    FLayer Layers[3];
+    double LastAngle=-100.,LastCrush=-1.,LastDamage=-1.;
+    int32 Film=-1;
+    void Build(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,int32 Id);
+    double Update(UProceduralMeshComponent* Mesh,int32 Id,const shsim::WheelState& Tyre);
+};
+
 UCLASS()
 class SHANGHAI_API AShanghaiGameMode : public AGameModeBase
 {
@@ -171,6 +192,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> ClayPaint;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BodyMaterials;
     UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> RimMaterials;
+    FShanghaiCasing Casings[4];
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Wheels;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Deflectors;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Forearms;

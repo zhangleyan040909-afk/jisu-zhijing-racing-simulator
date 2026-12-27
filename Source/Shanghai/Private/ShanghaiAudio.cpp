@@ -1,4 +1,5 @@
 #include "ShanghaiAudio.h"
+#include "Sim/TreadView.h"
 #include "Audio.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
@@ -198,12 +199,15 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     DetectCall(Drive);
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.profile=Drive.paint;
-    Scene.venue(Drive.road.s,Drive.wetness,Drive.car.floorContact,bSeated,Drive.road.offset);
+    Scene.venue(Drive.road.s,Drive.wetness,shsim::treadview::grind(Drive.car.skidWatts),bSeated,Drive.road.offset);
+    Scene.skidFront=static_cast<float>(FMath::Clamp(.5+Drive.car.skidX*.25,0.,1.));
     Mixer.setGear(Drive.car.gear);
     Mixer.roadContact(Drive.kerbSound, Drive.looseSound);
     for(int32 WheelId=0;WheelId<4;++WheelId)
     {
         const auto& Tyre=Drive.car.wheels[WheelId];
+        Scene.patches[WheelId].impacts.aim(Tyre.rollingAngle,Tyre.angularSpeed,Tyre.flatPhase,
+            Tyre.flatSpot,Tyre.gravelCover+.14*Tyre.pickup,Tyre.grassCover,Tyre.load);
         Scene.wheel(WheelId,Tyre.brakeLock,Tyre.slip,Tyre.load,Tyre.scrubWatts,Tyre.utilization);
     }
     const double Duration = shsim::Session::serviceTicks / shsim::Session::hz;

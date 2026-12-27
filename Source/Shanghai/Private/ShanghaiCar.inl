@@ -345,14 +345,19 @@ namespace ShanghaiCoachwork
         {
             const FVector A=Radial(J*2.*UE_DOUBLE_PI/Segments);
             const FVector B=Radial((J+1)*2.*UE_DOUBLE_PI/Segments);
-            const FVector Edge(0,Casing.halfTread,0);
-            Tyre.Quad(A*.36-Edge,A*.36+Edge,B*.36+Edge,B*.36-Edge,A+B);
-            const int32 First=Tyre.Normals.Num()-4;
-            for (int32 K=0; K<4; ++K)
+            // Rivals are baked as one mesh. The player streams the crown
+            // and both shoulders independently in FShanghaiCasing.
+            if(bRival)
             {
-                FVector Normal=Tyre.Positions[First+K];
-                Normal.Y=0;
-                Tyre.Normals[First+K]=Normal.GetSafeNormal();
+                const FVector Edge(0,Casing.halfTread,0);
+                Tyre.Quad(A*.36-Edge,A*.36+Edge,B*.36+Edge,B*.36-Edge,A+B);
+                const int32 First=Tyre.Normals.Num()-4;
+                for (int32 K=0; K<4; ++K)
+                {
+                    FVector Normal=Tyre.Positions[First+K];
+                    Normal.Y=0;
+                    Tyre.Normals[First+K]=Normal.GetSafeNormal();
+                }
             }
             for (double S : {-1.,1.})
             {
@@ -363,7 +368,7 @@ namespace ShanghaiCoachwork
                 };
                 // A rounded shoulder with radial normals blending into the
                 // sidewall. Keep the rolling radius used by the simulation.
-                const int32 Steps=bRival?4:9;
+                const int32 Steps=bRival?4:0;
                 for(int32 K=0;K<Steps;++K)
                 {
                     const auto L=Casing.corner(double(K)/Steps),R=Casing.corner(double(K+1)/Steps);
@@ -1104,7 +1109,10 @@ void AShanghaiCar::BuildCar(bool bRival)
         const double Side=Lateral>0.?1.:-1.;
         BuildWheel(Wheel,Paint,bFront,Style,Variant,Side,bRival);
         if(!bRival)
+        {
+            Casings[Index].Build(Wheel,Paint,Index);
             BuildBrakes(Calipers[Index],Rotors[Index],Paint,bFront,Side,Variant);
+        }
     }
     ShownCompound=INDEX_NONE;
 }
