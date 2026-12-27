@@ -31,6 +31,19 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(52./PhotoZoom));
         return;
     }
+    if(PhotoSite==-8 && Calipers.IsValidIndex(0))
+    {
+        // Ground-level inspection. Follow the upright, never the spinning
+        // rim, so the loaded shoulder does not rotate the camera.
+        const FTransform Hub=Calipers[0]->GetRelativeTransform();
+        const FVector Aim=Hub.TransformPosition(FVector(0.,-9.,-24.));
+        const FVector Boom=FRotator(0.,FMath::Clamp(PhotoYaw,-50.,52.),0.).RotateVector(
+            FVector(53.,-124.,1.+(PhotoLift-120.)*.085));
+        const FVector Eye=Aim+Hub.TransformVectorNoScale(Boom);
+        Camera->SetRelativeLocationAndRotation(Eye,(Aim-Eye).Rotation());
+        Camera->SetFieldOfView(float(37./PhotoZoom));
+        return;
+    }
     if(PhotoSite<=-4 && PhotoSite>=-7)
     {
         // J cycles through four live, vehicle-relative inspection angles.
@@ -184,7 +197,7 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     }
     if(Press(EKeys::J)) {
         SetInspection(INDEX_NONE);
-        PhotoSite=PhotoSite<=-4 && PhotoSite>-7?PhotoSite-1:PhotoSite==-7?0:-4;
+        PhotoSite=PhotoSite<=-4 && PhotoSite>-8?PhotoSite-1:PhotoSite==-8?0:-4;
         SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }
