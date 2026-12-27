@@ -291,8 +291,8 @@ private:
                 return paving::smooth((wheel.relaxedRatio-.047)/.113)
                      * paving::smooth((wheel.load-300.)/1100.);
             };
-            const double spin=(std::max)(excess(car.wheels[2]),excess(car.wheels[3]));
-            rise*=1.-(.32+.19*rearFilm)*spin*paving::smooth((car.speed-2.)/5.);
+            const double powerSlip=(std::max)(excess(car.wheels[2]),excess(car.wheels[3]));
+            rise*=1.-(.32+.19*rearFilm)*powerSlip*paving::smooth((car.speed-2.)/5.);
         }
         input.throttle=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
         double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed

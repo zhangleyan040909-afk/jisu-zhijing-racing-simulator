@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>急速之境 · 轮胎形变与赛道摄影</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101213;color:#eee;font:15px/1.65 "Microsoft YaHei UI",sans-serif}
+main{max-width:1480px;padding:2.3vw 4vw;margin:auto}
+header,nav,.ctrl,.title,footer{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{letter-spacing:.12em;font-weight:bold;margin-bottom:22px;border-bottom:1px solid #333;padding-bottom:14px}
+header span:before{content:"";display:inline-block;width:5px;height:15px;background:#f05437;transform:skew(-15deg);margin-right:9px;vertical-align:-2px}
+small,footer{color:#a4abae;font-size:12px}h1{font-size:clamp(22px,2vw,33px);letter-spacing:.04em;margin:0 0 10px}
+button{font:inherit;background:none;border:1px solid #444;padding:6px 14px;color:#ccd2d5;cursor:pointer;border-radius:3px}
+button:hover{border-color:#bbb}button[aria-pressed=true]{color:#fff;background:#8d2e20;border-color:#d74427}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 273px;gap:25px;align-items:start;margin:10px 0 19px}
+figure{margin:0;overflow:hidden;position:relative;background:black}img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+aside{border-top:2px solid #cc452d}dl{margin:4px 0}dt,dd{padding:9px 0;border-bottom:1px solid #323537}
+dt{float:left;width:46%;color:#b5bdc1}dd{text-align:right;font:18px/24.75px Consolas,monospace;margin:0}
+p{color:#aeb7bc;font-size:14px}nav{justify-content:flex-start;gap:6px;margin:10px 0 23px}nav button{font-size:14px}
+input{flex:1;min-width:80px;accent-color:#f05437;cursor:pointer}.ctrl{margin-top:14px}
+a{color:inherit}footer{border-top:1px solid #333;padding-top:14px;margin-top:25px}
+[hidden]{display:none!important}@media(max-width:960px){.stage{grid-template-columns:1fr;gap:12px}header{margin:0 0 12px}dt,dd{padding:4px 0}nav{gap:6px}button{padding:5px 9px}}
+</style>
+<main><header><span>急速之境　 /　上海国际赛车场</span><small>WIN64　14.0.0　 ·　1920 × 1080</small></header>
+<div class="title"><h1 id="label"></h1><small id="index"></small></div>
+<div class="stage"><div><figure><img id="photo" alt=""></figure>
+<div class="ctrl"><button id="prev" aria-label="上一张">←</button><input id="seek" type="range" min="0" max="21" value="0" aria-label="实测画面"><button id="next" aria-label="下一张">→</button><a id="full" target="_blank" rel="noopener">查看原图</a></div></div>
+<aside><dl id="values"></dl><p id="note"></p></aside></div>
+<strong>01　左前轮 · 固定 22 psi</strong><nav id="bench"></nav>
+<strong>02　车身与环境 · 实机摄影</strong><nav id="scenes"></nav>
+<footer><span>左右键切换　·　采样间隔不等　·　台架使用设定载荷，非赛道遥测</span><a href="Flex.csv">原始 CSV 数据</a></footer></main>
+<script>
+const data=`@@DATA@@`.trim().split(/\r?\n/).map(row=>row.split(','));
+const shots=[
+ ['Blue','蓝车侧箱'],['Silver','银车侧箱'],['Red','红车侧箱'],['Gantry','主直道'],['Sun','低角度日光'],
+ ['Cloud','湿路'],['Terrace','维修楼'],['Crowd','前排观众'],['Grove','水岸植被'],['Bank','二号弯'],['Detail','进气口'],['Grid','路面视角']
+];
+const steps=['静载','加压 4 ms','加压 17 ms','加压 50 ms','加压 200 ms','卸载 4 ms','卸载 17 ms','卸载 50 ms','卸载 200 ms','高速稳态'];
+const $=id=>document.getElementById(id), all=data.map((row,k)=>[row[0],steps[k]]).concat(shots);
+let current=0;
+const buttons=all.map(([file,title],i)=>{
+ const b=document.createElement('button');b.textContent=title;b.onclick=()=>go(i);$(i<10?'bench':'scenes').append(b);return b;
+});
+function go(i){
+ current=(i+all.length)%all.length;
+ const [file,title]=all[current],d=data[current];
+ $('label').textContent=(d?'左前轮　':'上海　')+title;
+ $('index').textContent=String(current+1).padStart(2,'0')+' / '+all.length;
+ $('photo').alt=title;$('photo').src=$('full').href=file+'.png';$('seek').value=current;
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',k===current));
+ $('values').replaceChildren();
+ if(d)for(const [name,key,unit] of [['轮载',1,'N'],['轮毂下沉',3,'mm'],['模型接地长',4,'mm'],['网格接地长',5,'mm'],['胎侧外扩',6,'mm'],['离地误差',7,'mm'],['侧向剪切',9,'mm'],['轮速',11,'rad/s']]){
+    const dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=name;dd.textContent=(+d[key]).toFixed(key===1||key===11?0:2)+' '+unit;$('values').append(dt,dd);
+ }
+ $('note').textContent=d?'从 1,700 N 加载至 8,500 N，同时施加侧向力，再卸回静载。高速项单独以 240 rad/s 受压。网格按胎面顶点测量，端点位置受网格间距限制。':'画面取自 Windows 游戏摄影模式。三辆车使用同一取景位置，主直道三张使用相同镜位。建筑、车身与自然光均为游戏建模与渲染。';
+}
+$('prev').onclick=()=>go(current-1);$('next').onclick=()=>go(current+1);$('seek').oninput=e=>go(+e.target.value);
+document.addEventListener('keydown',e=>{if(e.target===$('seek'))return;if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();go(current+(e.key==='ArrowLeft'?-1:1));}});
+go(0);
+</script></html>
