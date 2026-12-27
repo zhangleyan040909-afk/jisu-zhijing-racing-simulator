@@ -46,6 +46,18 @@ int main() {
         }
         require(nose.rings.back().x<wing.sample(0.,0,false).x,"nose stays behind mainplane");
         require(wing.blades==4,"four-element front wing");
+        for(double height:{.064,.114,.128,.105,.067}){
+            double last=.010;
+            for(int n=0;n<=100;++n){
+                const double v=n/100.;
+                const auto width=wing.panelWidth(.010,height,v);
+                require(width<=last && width>=0.,"front fence rollover");
+                if(v<.85)require(width==.010,"front fence planar field");
+                require(width==wing.panelWidth(.010,height,-v),"front fence symmetry");
+                last=width;
+            }
+            require(last==0.,"front fence top closure");
+        }
         for (int blade=0;blade<wing.blades;++blade) {
             // The actual renderer interpolates each edge over six chord
             // segments. Both surfaces should seat within the 9 mm minimum
