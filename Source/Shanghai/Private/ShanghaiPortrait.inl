@@ -152,7 +152,7 @@ struct FPortrait
             const double A=.97+I*(2.*UE_DOUBLE_PI-1.94)/13.;
             const double X=FMath::Sin(A),Y=FMath::Cos(A);
             const FVector N=(Side*X+Look*Y).GetSafeNormal();
-            const double End=.112-(Long?.246:.068)*FMath::Sin(I*UE_DOUBLE_PI/13.)+.006*FMath::Cos(I*4.);
+            const double End=.112-(Long?.206:.068)*FMath::Sin(I*UE_DOUBLE_PI/13.)+.011*FMath::Cos(I*4.);
             for(int32 K=0;K<3;++K){
                 const double Height=K==0?End:K==1?.129:.15;
                 const double Width=K==0 && !Long?.079:K==2?.084:.089;
@@ -170,6 +170,19 @@ struct FPortrait
             {P(.005,-.012,.222+Lift),.015,.024,2.8}};
         Shell(Bare?Hair:Cap,Side,Look,Crown,6,true,24);
         if(Bare){
+            // A scalloped temple follows the forehead down towards the ears.
+            // Stagger the roots on the side part to soften the straight band.
+            for(double Sign:{-1.,1.})for(int32 J=0;J<12;++J){
+                auto Lock=[&](double U,double T){
+                    const double A=.48+U*.125-.12*T+.08*FMath::Sin(2.*T+Sign);
+                    const double Length=.046+.027*FMath::Sin(.54*U)+.009*FMath::Cos(J+Style);
+                    const double Depth=1.-.027*T;
+                    return P(Sign*.094*FMath::Sin(A)*Depth,.111*FMath::Cos(A)*Depth-.005,.169-T*Length);
+                };
+                Hair.Quad(Lock(J,0.),Lock(J+1.1,0.),Lock(J+.69,1.),Lock(J+.26,.87),Side*Sign);
+            }
+        }
+        if(Bare){
             // Low ridges flow from the off-centre part to a broken hairline.
             // Each lock follows the crown instead of protruding straight out.
             const double Sweep=Style%2?1.:-1.;
@@ -179,9 +192,9 @@ struct FPortrait
                     const double Wave=FMath::Sin(I*8.51+.79*Style);
                     const double Wind=Sweep*(.47+.062*Wave)*FMath::Sin(T*1.94);
                     const double A=L*.117+Wind+.033*FMath::Sin(7.*T+I);
-                    const double End=.151+.019*FMath::Cos(A*2.13)
-                        -.022*FMath::Sin(A*3.6+Sweep*1.1)+.005*Wave+.005*FMath::Abs(double(K));
-                    const double H=.218+Lift+T*(End-.218-Lift);
+                    const double End=.136+.016*FMath::Cos(A*2.13)
+                        -.018*FMath::Sin(A*3.6+Sweep*1.1)+.007*Wave+.004*FMath::Abs(double(K));
+                    const double H=.224+Lift+T*(End-.224-Lift);
                     const double U=(H-.15-Lift*.42)/(.077+Lift*.65);
                     const double R=FMath::Sqrt(FMath::Max(.07,1.-U*U))*(1.051+.012*Wave-(K==0?0.:.018));
                     return P(.096*R*FMath::Sin(A),.113*R*FMath::Cos(A)-.006,H);

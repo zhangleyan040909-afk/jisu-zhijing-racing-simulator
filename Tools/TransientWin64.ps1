@@ -31,7 +31,7 @@ foreach($i in 0..9){
     if($row.name -ne $labels[$i] -or [int]$row.vertices -lt 4 -or
        [math]::Abs([double]$row.gap_mm) -gt .25 -or
        [math]::Abs([double]$row.crush_mm-[double]$row.radial_mm) -gt .05 -or
-       [math]::Abs([double]$row.mesh_mm-[double]$row.target_mm) -gt 32.){
+       [math]::Abs([double]$row.mesh_mm-[double]$row.target_mm) -gt 16.){
         throw "Rendered contact mismatch $($row.name)"
     }
     if($i -in 1..8){

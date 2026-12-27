@@ -31,7 +31,7 @@ foreach($i in 0..3){
     # radius). Each end of a continuous patch falls between two rows.
     if($row.name -ne $labels[$i] -or [int]$row.vertices -lt 4 -or
        [math]::Abs([double]$row.gap_mm) -gt .25 -or
-       [math]::Abs([double]$row.mesh_mm-[double]$row.target_mm) -gt 32.){
+       [math]::Abs([double]$row.mesh_mm-[double]$row.target_mm) -gt 8.){
         throw "Rendered contact mismatch $($row.name)"
     }
     if($i -in 1,2){
