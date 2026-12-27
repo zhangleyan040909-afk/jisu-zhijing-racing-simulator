@@ -17,7 +17,7 @@ namespace ShanghaiCoachwork
     {
         double X,Y,Z,Width,Height;
         double Round=.72, Taper=0;
-        bool bOpenCockpit=false;
+        bool bOpenCockpit=false,bFlatPanel=false;
         FVector Point(int32 Index) const
         {
             if (bOpenCockpit)
@@ -35,6 +35,11 @@ namespace ShanghaiCoachwork
                 return std::copysign(std::pow(std::abs(Value),Round),Value);
             };
             const double V=Shape(FMath::Cos(A));
+            if(bFlatPanel)
+            {
+                const double Span=shsim::coachwork::FrontWing::panelWidth(Width,Height,V);
+                return {X,Y+std::copysign(Span,FMath::Sin(A)),Z+Height*V};
+            }
             return {X,Y+Shape(FMath::Sin(A))*Width*(1+Taper*V),Z+Height*V};
         }
     };
@@ -844,14 +849,17 @@ void AShanghaiCar::BuildCar(bool bRival)
         const auto Start=Wing.sample(1.,0,false);
         const double FenceTop=End.z+.036;
         const int32 FenceIndex=Shell.Indices.Num();
-        Loft(Shell,{{End.x-.012,S*.969,FenceTop-.066,.009,.064,.44},
-                {End.x+.035,S*.969,FenceTop-.114,.011,.114,.49},
-                {2.418,S*.972,FenceTop-.136,.011,.128,.47},
-                {2.548,S*.967,Start.z+.049,.012,.105,.52},
-                {Start.x+.003,S*.954,Start.z+.015,.009,.067,.68}},&Accent,4);
+        auto FenceRing=[&](double X,double Z,double Width,double Height,double Round){
+            return FRing{X,S*Wing.flange(X),Z,Width,Height,Round,0.,false,true};
+        };
+        Loft(Shell,{FenceRing(End.x-.012,FenceTop-.066,.010,.064,.44),
+                FenceRing(End.x+.035,FenceTop-.114,.010,.114,.49),
+                FenceRing(2.418,FenceTop-.136,.010,.128,.47),
+                FenceRing(2.548,Start.z+.049,.010,.105,.52),
+                FenceRing(Start.x+.003,Start.z+.015,.010,.067,.68)},&Accent,4);
         Loft(Carbon,{{End.x-.034,S*.96,.083,.031,.011,.38},{2.471,S*.964,.075,.03,.008,.39},
                      {Start.x,S*.951,.094,.034,.009,.36}});
-        Tube(Carbon,{End.x+.061,S*.941,.243},{End.x+.179,S*.978,.23},.009);
+        Tube(Carbon,{End.x+.061,S*.941,.243},{End.x+.179,S*(Wing.flange(End.x+.179)-.002),.23},.006);
         // Lower endplate return and tapered outwash vane.
         Loft(Carbon,{{End.x+.045,S*.969,.114,.005,.004},
                      {2.429,S*.981,.128,.017,.007},

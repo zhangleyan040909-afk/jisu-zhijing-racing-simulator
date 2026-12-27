@@ -15,6 +15,13 @@ struct FrontWing {
     // The fence converges towards its leading edge. Land the tip just
     // inside its mid-plane at both ends of every flap, instead of running
     // straight through the thin shell at a constant half-span.
+    // Flat vertical faces, with a rounded shoulder only in the last
+    // few millimetres next to the edge. Keep the existing XZ silhouette.
+    static double panelWidth(double width,double height,double v){
+        const double radius=width*.84;
+        const double drop=std::clamp(1.-height*(1.-std::abs(v))/radius,0.,1.);
+        return width*std::sqrt(1.-drop*drop);
+    }
     double flange(double x) const {
         const double root=sample(1.,blades-1,true).x+.035;
         const double tip=sample(1.,0,false).x;
