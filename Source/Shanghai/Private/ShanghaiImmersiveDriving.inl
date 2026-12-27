@@ -155,28 +155,7 @@
 
         Box(40,488,307,181,Base);
         {
-            struct FTrackPlan{
-                TArray<FVector2D> Points;
-                FVector2D Origin;
-                double Span;
-                explicit FTrackPlan(const shsim::Circuit& Track){
-                    double X0=1.e7,Y0=1.e7,X1=-1.e7,Y1=-1.e7;
-                    for(int32 I=0;I<=200;++I){
-                        const auto P=Track.at(shsim::Circuit::Length*I/200.);
-                        X0=FMath::Min(X0,-P.x);Y0=FMath::Min(Y0,-P.y);
-                        X1=FMath::Max(X1,-P.x);Y1=FMath::Max(Y1,-P.y);
-                        Points.Emplace(-P.x,-P.y);
-                    }
-                    Origin=FVector2D(X0,Y0);
-                    Span=FMath::Max(X1-X0,Y1-Y0);
-                }
-            };
-            static const FTrackPlan Plan(Sim.track);
-            auto XY=[&](FVector2D P){return FVector2D(54,509)+(P-Plan.Origin)*(120./Plan.Span);};
-            for(int32 I=1;I<Plan.Points.Num();++I){
-                const auto A=XY(Plan.Points[I-1]),B=XY(Plan.Points[I]);
-                Segment(A.X,A.Y,B.X,B.Y,Soft,2);
-            }
+            auto XY=TrackOutline(54,509,120,120,Soft,2);
             for(double Station:{0.,1430.,2999.}){
                 const auto Gate=Sim.track.at(Station);
                 const auto P=XY({-Gate.x,-Gate.y});

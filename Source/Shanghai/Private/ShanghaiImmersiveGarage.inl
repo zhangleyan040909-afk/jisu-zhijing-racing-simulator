@@ -54,7 +54,7 @@
             Label(Modes[Mode],540,520,37,White);
             Text(Details[Mode],540,579,19,White);
             Hint(TEXT("1 - 6"),TEXT("直接选择"),46,45);
-            Text(TEXT("手柄    上下选模式    左右选车    A 出发    Y 收起"),230,683,15,Soft);
+            Text(TEXT("上下选模式   /   左右选车          手柄   A 出发    Y 收起"),230,683,15,Soft);
             Hint(TEXT("TAB / ESC"),TEXT("收起"),961,84);
             Hint(TEXT("ENTER"),Start,1098,60);
         }
