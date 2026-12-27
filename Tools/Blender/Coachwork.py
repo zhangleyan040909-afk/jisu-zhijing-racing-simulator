@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
 from mathutils.geometry import interpolate_bezier
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,11 +14,17 @@ WORK = ROOT / ".local/v70"
 CONF = {
     # axial centre & breadth, undercut depth and lift, shoulder and water slide
     'RB20': (1, 33., 10., .029, .014, .019, .017, .65),
+    'W15': (44, 29., 13., .018, .009, .011, .014, .58),
+    'SF24': (16, 36., 9., .025, .012, .014, .007, .71),
 }
 STRIPE = {
     # X, lower edge Z, dry-transfer width. Handles are editable in side elevation.
     'RB20': [(-.978,.378,.002),(-.78,.414,.014),(-.50,.463,.028),
              (-.16,.497,.032),(.072,.504,.024),(.28,.507,.008),(.368,.504,.001)],
+    'W15': [(-1.037,.369,.006),(-.82,.406,.014),(-.56,.451,.022),
+            (-.31,.487,.031),(-.068,.501,.023),(.115,.508,.016),(.362,.504,.006)],
+    'SF24': [(-1.09,.389,.016),(-.93,.420,.024),(-.68,.457,.030),
+             (-.33,.487,.034),(-.016,.497,.031),(.283,.493,.023),(.495,.489,.016)],
 }
 NX, NY = 49, 80
 CUTOFF = 10

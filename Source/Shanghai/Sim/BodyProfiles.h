@@ -262,9 +262,11 @@ struct PodLoft {
     // Use the very same carrier for the distant mesh and transfer clipping.
     Point vertex(int i,int j,double offset=0.) const {
         auto p=cageVertex(i,j,offset);
-        if(i>10 && i<48 && number==1) {
+        if(i>10 && i<48) {
             static_assert(around==80 && divisions==6 && sizeof(studio::RB20)/sizeof(studio::Offset)==37*around);
-            const auto& d=studio::RB20[(i-11)*around+((j%around+around)%around)];
+            static_assert(sizeof(studio::RB20)==sizeof(studio::W15) && sizeof(studio::W15)==sizeof(studio::SF24));
+            const auto* skin=number==1?studio::RB20:(number==44?studio::W15:studio::SF24);
+            const auto& d=skin[(i-11)*around+((j%around+around)%around)];
             p.y+=d.y*.00001;
             p.z+=d.z*.00001;
         }
