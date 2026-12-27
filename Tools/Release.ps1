@@ -70,6 +70,10 @@ try {
         foreach($plate in 'Logo','Wordmark-A','Wordmark-B','Shade','SoftEdge','Chassis','Location','FirstLight') {
             if (!(Test-Path -LiteralPath "$archive\Shanghai\Content\Brand\$plate.png")) {throw "Missing opening texture $plate"}
         }
+        # Keep the unpacked desktop build and both portable distributions
+        # self-contained, including the current key map and track attribution.
+        Copy-Item -LiteralPath "$root\Docs\FirstDrive.md" -Destination "$archive\FirstDrive.md"
+        Copy-Item -LiteralPath "$root\ThirdParty\f1-circuits\LICENSE.md" -Destination "$archive\Circuit-LICENSE.md"
         Write-Host "Win64 package ready at $archive"
     }
 } finally {
