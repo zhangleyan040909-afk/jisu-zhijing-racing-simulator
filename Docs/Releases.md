@@ -7,6 +7,7 @@
 | 目标 | 源码 | 安装与运行 |
 |---|---|---|
 | 当前开发 | 公开仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
+| 8.0.0 赛道内外 | [构建提交 ed36cf0](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/ed36cf0785800759880e17cfeeb394e3dc9788e4) · [实机画面与验收](v8.0.md) · [同机位对照](Compare80.html) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v8.0.0)。解压后打开 `Shanghai/Shanghai.exe` |
 | 7.0.1 沉浸视野 | [构建提交 d44ce64](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/d44ce642cf0ff91c9547aad8a327851732baa6c1) · [实机画面](Immersive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.1)。解压后打开 `Shanghai/Shanghai.exe` |
 | 7.0.0 轮胎、车身与主直道 | [构建提交 0dc4049](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/0dc40496e4f1b6d39140ef0272e7412935265b99) · [实机画面与验收](v7.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
 | 6.0.0 车身与上赛 | [构建提交 1d09ba0](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/1d09ba09d060ffe492848d63345bda0c33d69751) · [实机画面与验收](v6.0.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v6.0.0)。解压入口为 `Shanghai/Shanghai.exe` |
