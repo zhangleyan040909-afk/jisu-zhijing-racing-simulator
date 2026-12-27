@@ -7,6 +7,14 @@
 #include <array>
 #include <iomanip>
 #include <string>
+#include <random>
+#include <stdexcept>
+#include <cstdio>
+#include "Sim/Vehicle.h"
+#include "Sim/CasingShape.h"
+
+using TCHAR=char;
+using FName=const char*;
 
 using int32=int;
 constexpr double UE_DOUBLE_PI=3.141592653589793;
@@ -22,9 +30,11 @@ struct FVector {
     FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
     FVector operator-()const{return {-X,-Y,-Z};}
+    FVector& operator+=(FVector p){return *this=*this+p;}
     FVector& operator-=(FVector p){return *this=*this-p;}
     double Size()const{return std::sqrt(X*X+Y*Y+Z*Z);}
     FVector GetSafeNormal(double eps=1.e-8)const{return Size()*Size()>eps?*this*(1./Size()):ZeroVector;}
+    FVector GetSafeNormal(double eps,FVector fallback)const{return Size()*Size()>eps?*this*(1./Size()):fallback;}
     static FVector CrossProduct(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
     static double DotProduct(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
 };
@@ -43,6 +53,14 @@ namespace FMath {
     double Sin(double t){return std::sin(t);}
     double Abs(double t){return std::abs(t);}
     double Square(double t){return t*t;}
+    int Abs(int n){return std::abs(n);}
+    double Sqrt(double x){return std::sqrt(x);}
+    int RoundToInt(double x){return int(std::round(x));}
+    double Clamp(double x,double low,double high){return std::clamp(x,low,high);}
+    double SmoothStep(double low,double high,double x){
+        const double t=Clamp((x-low)/(high-low),0.,1.);
+        return t*t*(3.-2.*t);
+    }
     double Pow(double x,double y){return std::pow(x,y);}
     template<class T>T Lerp(T a,T b,double t){return a+(b-a)*t;}
     template<class T>T Min(T a,T b){return std::min(a,b);}
@@ -50,22 +68,40 @@ namespace FMath {
     int CeilToInt(double p){return int(std::ceil(p));}
 }
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
-template<class T> struct TArray:std::vector<T>{
+template<int> struct TInlineAllocator{};
+template<class T,class Allocator=void> struct TArray:std::vector<T>{
+    void Reserve(int count){this->reserve(count);}
+    void Reset(){this->clear();}
+    void Init(T value,int count){this->assign(count,value);}
+    bool IsEmpty()const{return this->empty();}
     void Add(const T& value){this->push_back(value);}
     template<class... A>void Emplace(A... a){this->emplace_back(a...);}
     int Num()const{return static_cast<int>(this->size());}
     void Append(std::initializer_list<T> args){this->insert(this->end(),args);}
     void Append(const TArray<T>& args){this->insert(this->end(),args.begin(),args.end());}
 };
+struct FColor {FColor(int,int,int,int){}};
 struct FLinearColor {
+    static const FLinearColor Black;
     float r,g,b;
     FLinearColor(float R,float G,float B):r(R),g(G),b(B){}
 };
+const FLinearColor FLinearColor::Black(0,0,0);
 struct FRotator{enum {ZeroRotator};};
 struct UMaterialInterface{};
-struct FProcMeshTangent{};
+struct FProcMeshTangent{FProcMeshTangent(FVector,bool){}};
+// Seeded only to construct the hidden pickup and gravel sections. A fresh
+// parked tread does not export either of these random meshes.
+struct FRandomStream {
+    std::minstd_rand gen;
+    explicit FRandomStream(int seed):gen(seed){}
+    double FRand(){return std::generate_canonical<double,24>(gen);}
+};
+template<class T>T* LoadObject(void*,const char*){return nullptr;}
 struct UMaterialInstanceDynamic{
     template<class... Args>static auto* Create(Args...){static UMaterialInstanceDynamic instance; return &instance;}
+    float K2_GetScalarParameterValue(const char*)const{return 3.f;}
+    template<class... Args>void SetVectorParameterValue(Args...){}
     template<class... Args>void SetTextureParameterValue(Args...){}
     template<class... Args>void SetScalarParameterValue(Args...){}
 };
@@ -77,6 +113,7 @@ struct Section {
     bool tyre;
     TArray<FVector> pos,normals;
     TArray<int> indices;
+    bool visible=true;
 };
 struct UProceduralMeshComponent {
     FVector origin;
@@ -84,7 +121,26 @@ struct UProceduralMeshComponent {
     void SetRelativeLocation(FVector v){origin=v;}
     void SetRelativeLocationAndRotation(FVector v,int){origin=v;}
     auto* GetMaterial(int){return UMaterialInstanceDynamic::Create();}
-    void SetMaterial(int,UMaterialInstanceDynamic*){}
+    void SetMaterial(int,UMaterialInstanceDynamic*)const{}
+    const UProceduralMeshComponent* operator->()const{return this;}
+    Section& section(int slot){
+        for(auto& s:sections)if(s.slot==slot)return s;
+        throw std::runtime_error("unregistered component slot");
+    }
+    void CreateMeshSection(int slot,const TArray<FVector>& p,const TArray<int>& ix,
+        const TArray<FVector>& n,const TArray<FVector2D>&,const TArray<FColor>&,
+        const TArray<FProcMeshTangent>&,bool){
+        // The same dry rubber as the sidewall. Copy before vector growth.
+        const auto& side=section(0);
+        sections.push_back({slot,side.color,side.layer,side.rough,side.metal,true,p,n,ix});
+    }
+    void SetMeshSectionVisible(int slot,bool visible){section(slot).visible=visible;}
+    void UpdateMeshSection(int slot,const TArray<FVector>& p,const TArray<FVector>& n,
+        const TArray<FVector2D>&,const TArray<FColor>&,const TArray<FProcMeshTangent>&){
+        auto& s=section(slot);
+        if(s.pos.size()!=p.size())throw std::runtime_error("topology changed during casing update");
+        s.pos=p; s.normals=n;
+    }
     void CreateMeshSection_LinearColor(int slot,const TArray<FVector>& p,const TArray<int>& ix,
         const TArray<FVector>& n,const TArray<FVector2D>&,const TArray<FLinearColor>&,
         const TArray<FProcMeshTangent>&,bool,bool){
@@ -92,7 +148,11 @@ struct UProceduralMeshComponent {
     }
     void write(std::ofstream& out,std::string name){
         for (auto& s:sections) {
-            if(s.indices.empty())continue;
+            if(!s.visible || s.indices.empty())continue;
+            if(s.indices.size()%3)throw std::runtime_error("incomplete triangle");
+            for(int i:s.indices)if(i<0 || i>=s.pos.Num())throw std::runtime_error("index outside mesh");
+            for(auto p:s.pos)if(!std::isfinite(p.Size()))throw std::runtime_error("invalid position");
+            for(auto n:s.normals)if(!(std::abs(n.Size()-1.)<1.e-5))throw std::runtime_error("invalid normal");
             if(s.pos.size()!=s.normals.size())throw std::runtime_error("normal stream mismatch");
             auto c=s.color;
             out << name <<' '<<s.slot<<' '<<c.r<<' '<<c.g<<' '<<c.b<<' '<<s.layer<<' '<<s.rough<<' '
@@ -120,10 +180,14 @@ struct FSurface {
     }
 };
 }
+#include "Casing.inl"
+
 struct AShanghaiCar {
+    FShanghaiCasing Casings[4];
     struct {
         int paint;
-        struct {struct {double frontArm=1.84,rearArm=1.56,track=1.61;} setup;} car;
+        double wetness=0.;
+        struct {shsim::VehicleSetup setup;} car;
         struct {double clock=0;} run;
     } Drive;
     TArray<UProceduralMeshComponent> Wheels,Deflectors,Calipers,Rotors;
@@ -134,11 +198,39 @@ struct AShanghaiCar {
     int ShownCompound{};
     void BuildCar(bool);
     void actuator(int team);
-    void record(int team,std::string name){
+    void park(){
+        // Static axle balance on level ground. Use the game's own load ->
+        // shape -> normal update and hub drop. No wheel spin or slip.
+        const auto& cfg=Drive.car.setup;
+        for(int i=0;i<4;++i){
+            auto& wheel=Wheels[i];
+            shsim::WheelState tyre{};
+            tyre.load=.5*cfg.mass*9.81*(i<2?cfg.rearArm:cfg.frontArm)/(cfg.frontArm+cfg.rearArm);
+            const double drop=Casings[i].Update(&wheel,i,tyre,false);
+            wheel.origin.Z-=drop;
+            if(i<2){
+                Deflectors[i].origin=wheel.origin;
+                // UE binds the body's carbon instance after this guard
+                // is created. Copy the same finish into the baked stream.
+                auto& guard=Deflectors[i].section(0);
+                const auto& carbon=chassis.section(1);
+                guard.color=carbon.color; guard.layer=carbon.layer;
+                guard.metal=carbon.metal; guard.rough=carbon.rough;
+            }
+            const auto& crown=wheel.section(4);
+            if(!crown.visible || crown.pos.empty() || wheel.section(5).visible || wheel.section(6).visible)
+                throw std::runtime_error("inconsistent fresh tyre visibility");
+            double low=1000.;
+            for(auto p:crown.pos)low=std::min(low,p.Z+wheel.origin.Z);
+            if(!(drop>0. && std::abs(low)<.015))throw std::runtime_error("wheel not seated on ground");
+        }
+    }
+    void record(int team,std::string name,const std::string& folder){
         Wheels.resize(4);Deflectors.resize(2);Calipers.resize(4);Rotors.resize(4);
         Drive.paint=team;
         BuildCar(false);
-        std::ofstream out(".local/v70/"+name+".mesh",std::ios::binary);
+        park();
+        std::ofstream out(folder+"/"+name+".mesh",std::ios::binary);
         out<<std::setprecision(7);
         chassis.write(out,"Body");flap.write(out,"DRS");
         actuator(team);
@@ -169,7 +261,16 @@ void AShanghaiCar::actuator(int team){
         for(auto& n:mesh.normals)n=(x*(n.X/stretch)+y*n.Y+z*n.Z).GetSafeNormal(1.e-18);
     }
 }
-int main(){
+int main(int argc,char** argv){
+    const std::string folder=argc>1?argv[1]:".local/v70";
     int i=0;
-    for(auto name:{"RB20","W15","SF24"})AShanghaiCar{}.record(i++,name);
+    try{
+        for(auto name:{"RB20","W15","SF24"}){
+            AShanghaiCar{}.record(i++,name,folder);
+            std::printf("PASS %s parked assembly, all four contact patches\n",name);
+        }
+    }catch(const std::exception& e){
+        std::fprintf(stderr,"Export failed: %s\n",e.what());
+        return 1;
+    }
 }

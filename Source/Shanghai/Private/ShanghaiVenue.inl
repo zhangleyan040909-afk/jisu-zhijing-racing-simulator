@@ -5,6 +5,7 @@
 #include "ShanghaiPavilions.inl"
 #include "ShanghaiGalleries.inl"
 #include "ShanghaiStraight.inl"
+#include "ShanghaiStartLine.inl"
 #include "ShanghaiLotus.inl"
 #include "ShanghaiOperations.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
@@ -167,6 +168,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Facing(-Along.Y,Along.X,0);
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
+        if(Bay==16) ShanghaiStartLine::Rostrum(P,Navy,Pearl,Aluminium,Crystal,Cherry);
+        if(Bay%4==2) ShanghaiStartLine::Platform(P,Navy,Pearl,Aluminium,Crystal,Amber);
         ShanghaiPitShell::Deck(P,Bay,Navy,Pearl,Aluminium,Crystal);
         ShanghaiPitShell::Build(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         ShanghaiStraight::Facades(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
@@ -541,6 +544,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     const auto Line=Circuit.at(0.);
     const FVector Front(-FMath::Cos(Line.yaw),-FMath::Sin(Line.yaw),0);
     const FVector Across(Front.Y,-Front.X,0);
+    ShanghaiStartLine::Gantry(Line,Navy,Pearl,Aluminium,Crystal,Jade,Amber);
     // Timing arch. The central recess contains the original five light pairs.
     const FVector Arch=At(Line,0.,7.4)+Front*.641;
     for(double Sign:{-1.,1.})
@@ -556,15 +560,6 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     C+Across*.13+Up*.13,C-Across*.13+Up*.13,Front);
             }
     }
-    for(int32 J=-10;J<=19;++J)
-    {
-        const FVector Hook=Arch+Across*J+Up*.57-Front*.57;
-        VenueBrace(Aluminium,Hook,Hook+Up*.98,.034);
-        const double Z=J%2==0?.94:.11;
-        VenueBrace(Aluminium,Hook+Up*Z,Hook+Across+Up*(1.05-Z),.026);
-    }
-    for(double H:{.64,1.52})
-        VenueBrace(Aluminium,Arch-Across*10.+Up*H-Front*.57,Arch+Across*20.+Up*H-Front*.57,.045);
     for (int32 K=0; K<5; ++K)
     {
         for (double H : {5.73,6.37})

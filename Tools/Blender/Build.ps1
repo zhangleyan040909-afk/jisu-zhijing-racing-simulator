@@ -56,7 +56,10 @@ try {
         & python "Tools/Blender/Sections.py"
         if ($LASTEXITCODE) { throw "Section extraction failed" }
         Invoke-CarStudioBuild "Tools/Blender/Showroom.cpp" "Showroom"
-        $render = @("--python","Tools/Blender/Studio.py","--") + $Cars
+        $studioScript = if ($Task -eq "Render" -and $Angle -eq "Studio") {
+            "Tools/Blender/ReviewStudio.py"
+        } else { "Tools/Blender/Studio.py" }
+        $render = @("--python",$studioScript,"--") + $Cars
         if ($Task -eq "Quick") { $render += "--quick" }
         if ($Angle -ne "Studio") { $render += "--" + $Angle.ToLowerInvariant() }
         Invoke-CarStudioBlender $render

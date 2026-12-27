@@ -8,6 +8,7 @@
 #include "InputKeyEventArgs.h"
 #include "HAL/PlatformTime.h"
 #include "Sim/Controls.h"
+#include "Sim/Daylight.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -137,8 +138,15 @@ void AShanghaiCircuit::SetDaylight(int32 Preset)
     Daylight=FMath::Clamp(Preset,0,2);
     const FRotator Direction[]={FRotator(-36.,-41.,0.),FRotator(-22.,62.,0.),FRotator(-13.,-122.,0.)};
     KeyLight->SetRelativeRotation(bDawn?FRotator(-18,57,0):Direction[Daylight]);
-    Mist->SetStartDistance(bDawn?2250.f:4150.f);
-    Mist->SetFogMaxOpacity(bDawn?.68f:.76f);
+    // Keep close shadows stable under the car across focal lengths, limiting
+    // screen ray length to 18 cm instead of a fraction of the whole frame.
+    // Restore the authored prologue shadow settings on every return to dawn.
+    KeyLight->ContactShadowLengthInWS=!bDawn;
+    KeyLight->ContactShadowLength=bDawn?.063f:18.f;
+    KeyLight->SetCascadeDistributionExponent(bDawn?3.6f:3.88f);
+    KeyLight->SetCascadeTransitionFraction(bDawn?.13f:.17f);
+    KeyLight->SetShadowBias(bDawn?.34f:.309f);
+    KeyLight->SetShadowSlopeBias(bDawn?.43f:.411f);
     const double Wetness=FMath::Max(0,Moisture)*.01;
     Moisture=INDEX_NONE;
     SetWeather(Wetness);
@@ -146,35 +154,32 @@ void AShanghaiCircuit::SetDaylight(int32 Preset)
 
 void AShanghaiCircuit::SetWeather(double Wetness)
 {
-    const int32 Level=FMath::RoundToInt(Wetness*100.);
+    const int32 Level=FMath::RoundToInt(FMath::Clamp(Wetness,0.,1.)*100.);
     if (Moisture==Level) return;
     Moisture=Level;
     const float Amount=Level*.01f;
-    const int32 Hour=bDawn?1:Daylight;
-    const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
-    const float Flux[]={5.86f,7.52f,7.42f};
-    const float Haze[]={.0082f,.0122f,.0164f};
-    // Pull the haze toward the camera as spray builds. Distant silhouettes
-    // diffuse in rain while the braking boards keep their local contrast.
-    Mist->SetStartDistance((bDawn?2250.f:4800.f)*(1.f-.74f*Amount));
-    Mist->SetFogMaxOpacity((bDawn?.68f:.73f)+.155f*Amount);
-    // Warm low direct sun, cool soft sky and neutral distant air. Preserve
-    // the regular time-of-day presets when leaving the prologue.
-    const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
-    const auto SkyTint=bDawn?FLinearColor(.772f,.861f,1.f):FLinearColor(.893f,.937f,1.f);
-    const auto Air=bDawn?FLinearColor(.363f,.407f,.496f):
-        Hour==2?FLinearColor(.44f,.28f,.18f):FLinearColor(.384f,.456f,.546f);
-    KeyLight->SetLightColor(FMath::Lerp(SunTint,FLinearColor(.78f,.845f,1.f),Amount));
-    KeyLight->SetIntensity((bDawn?8.16f:Flux[Hour])*(1.f-.88f*Amount));
-    // Soften shadows and lift the ambient lobe as overcast replaces direct sun.
-    const float Penumbra[]={.79f,1.12f,1.32f};
-    KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*5.15f);
-    Skylight->SetLowerHemisphereColor(FMath::Lerp(
-        FLinearColor(.083f,.089f,.071f),FLinearColor(.049f,.053f,.061f),Amount));
-    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.76f:1.41f)+.77f*Amount);
-    Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
-    Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.037f*Amount+.012f*Amount*Amount);
-    Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
+    const auto Light=shsim::daylight::sample(Daylight,Amount,bDawn);
+    const auto Linear=[](shsim::daylight::Colour C){return FLinearColor(C.r,C.g,C.b);};
+    KeyLight->SetLightColor(Linear(Light.sun));
+    KeyLight->SetIntensity(Light.beam);
+    KeyLight->SetLightSourceAngle(Light.sourceDegrees);
+    Skylight->SetLowerHemisphereColor(Linear(Light.ground));
+    Skylight->SetIntensity(Light.ambient);
+    Skylight->SetLightColor(Linear(Light.fill));
+
+    // One analytic two-layer fog component. Water accumulates in the low
+    // layer, while distant roofs take a directional tint toward the sun.
+    Mist->SetStartDistance(Light.startCm);
+    Mist->SetFogMaxOpacity(Light.opacity);
+    Mist->SetFogDensity(Light.density);
+    Mist->SetFogHeightFalloff(Light.falloff);
+    Mist->SetSecondFogDensity(Light.lowDensity);
+    Mist->SetSecondFogHeightFalloff(1.46f);
+    Mist->SetSecondFogHeightOffset(75.f);
+    Mist->SetFogInscatteringColor(Linear(Light.air));
+    Mist->SetDirectionalInscatteringStartDistance(Light.forwardStartCm);
+    Mist->SetDirectionalInscatteringExponent(Light.forwardExponent);
+    Mist->SetDirectionalInscatteringColor(Linear(Light.forward));
     for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30,35,38,39,40})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
@@ -507,12 +512,10 @@ void AShanghaiCar::StartDrive(int32 Mode)
 
 void AShanghaiCar::UpdateMirrors()
 {
-    if (!InCockpit() || !RearFeed || !RightMirrorFeed) return;
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (Now-MirrorLast<1./(Quality==0?20.:Quality==1?30.:45.)) return;
-    RearCamera->CaptureScene();
-    RightMirrorCamera->CaptureScene();
-    MirrorLast=Now;
+    if (!InCockpit() || !RearFeed || !RightMirrorFeed) { Mirrors={};return; }
+    const auto Due=Mirrors.next(GetWorld()->GetTimeSeconds(),Quality);
+    if(Due.left)RearCamera->CaptureScene();
+    if(Due.right)RightMirrorCamera->CaptureScene();
 }
 
 void AShanghaiCar::ApplyPose()

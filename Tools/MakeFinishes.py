@@ -915,3 +915,5 @@ if not venue_only:
     import runpy
     runpy.run_path(os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
                                 'Tools', 'MakeCoachwork.py'))
+    runpy.run_path(os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
+                                'Tools', 'MakeLiving.py'))

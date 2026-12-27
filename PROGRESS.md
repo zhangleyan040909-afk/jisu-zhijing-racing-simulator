@@ -1,6 +1,19 @@
 # Project Shanghai 开发看板
 
-[GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
+[GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
+
+## 14.0 · 主直道、车身与轮胎动态形变
+
+[Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v14.0.0) · [实机测量](Docs/v14.0.md) · [三车 Blender 影棚](Docs/CarStudio.md)
+
+- [x] 13.1 至 13.3　重做三车入口、导流片、镜架和悬挂接头，区分清漆、斜纹碳布及合金高光。
+- [x] 13.4 至 13.5　四轮在静载、制动、回弹和高速下改变接地长度及剪切，三车统一使用 240 Hz 轮胎求解。
+- [x] 13.6 至 13.8　发车灯架净空、维修墙雨棚、弧形领奖台、三档日光与近地雾、看台人物和树冠风场。
+- [x] 13.9 至 14.0　键盘起油、踏板合并、后视镜分时和路面复用。完成静载与混输交叉审查。
+
+64 个独立 C++ 测试程序全部通过。UE 固定步长与进站测试通过。打包版另行验证了键盘、静态与动态轮胎、8 种路况的 288 个采样、片头、电台、排位和正式发车。六车三圈重复三次，SF-24 均从 P6 到 P4，用时 517.775 秒，车辆接触次数为零。每场的五辆对手都与独立 C++ 回放吻合。
+
+本机 1080p 跟车视角离屏测试，每个版本各跑三次，每次 7,782 帧。三次的 P50 中值从 v13.0 的 11.05 变为 v14.0 的 11.21 毫秒，P95 从 15.79 变为 13.88 毫秒，P99 从 16.63 变为 14.48 毫秒。新版的 23,346 个样本均未超过 33.33 毫秒。
 
 ## 13.0 · 胎肩受力与车身表面
 
@@ -21,7 +34,7 @@
 
 ## 10.0 · 上赛起伏
 
-[实机与验收](Docs/v10.0.md) · [高程和四轮接地](Docs/Profile100.html) · [同机位对照](Docs/Compare100.html) · [集成审查 #20](../../pull/20) · [Windows 发行](../../releases/tag/v10.0.0)
+[实机与验收](Docs/v10.0.md) · [高程和四轮接地](Docs/Profile100.html) · [同机位对照](Docs/Compare100.html) · [集成审查 #20](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/20) · [Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v10.0.0)
 
 - 9.1 至 9.3 用公开位置趋势校核纵坡，基于 Copernicus 数字表面模型重建外场地形。[两份 Blender 工程](Art/World100) 保留地形、路面和主直道六组构件。
 - 9.4 至 9.7 并行审查人物、植被和建筑。端墙与卷帘覆盖分别验收。9.8 至 9.9 改进干湿路面、四轮接地、键盘输入和环境光照。
@@ -30,7 +43,7 @@
 
 ## 9.0 · 安亭赛场
 
-[实机与验收](Docs/v9.0.md) · [卫星对照](Docs/Site90.html) · [九组同机位对照](Docs/Compare90.html) · [集成审查 #19](../../pull/19) · [Windows 发行](../../releases/tag/v9.0.0)
+[实机与验收](Docs/v9.0.md) · [卫星对照](Docs/Site90.html) · [九组同机位对照](Docs/Compare90.html) · [集成审查 #19](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/19) · [Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v9.0.0)
 
 | 阶段 | 实现 | 审查要点 |
 |---|---|---|
@@ -48,7 +61,7 @@
 
 ## 8.0 · 赛道内外
 
-[实机画面与验收](Docs/v8.0.md) · [九组同机位对照](Docs/Compare80.html) · [集成审查 #18](../../pull/18) · [发行包](../../releases/tag/v8.0.0) · [驾驶手册](Docs/FirstDrive.md)
+[实机画面与验收](Docs/v8.0.md) · [九组同机位对照](Docs/Compare80.html) · [集成审查 #18](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/18) · [发行包](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v8.0.0) · [驾驶手册](Docs/FirstDrive.md)
 
 | 阶段 | 已集成工作 | 复核依据 |
 |---|---|---|
@@ -64,19 +77,19 @@
 
 ## 7.0.1 · 沉浸视野
 
-[实机画面与验收](Docs/Immersive.md) · [集成审查 #17](../../pull/17) · [发行包](../../releases/tag/v7.0.1) · [驾驶手册](Docs/FirstDrive.md)
+[实机画面与验收](Docs/Immersive.md) · [集成审查 #17](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/17) · [发行包](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.1) · [驾驶手册](Docs/FirstDrive.md)
 
 选定的 B 版界面通过车库、驾驶、暂停设置三个工作分支接入 UE。集成分支负责圈速差、停车策略、换胎和操作。复核后修正自动驻车期间的制动显示、实时超速告警及放行后误弹的选胎菜单。
 
 ## 7.0.0 · 轮胎接地、Blender 车身与主直道
 
-[验收记录](Docs/v7.0.md) · [集成审查 #16](../../pull/16) · [发行包](../../releases/tag/v7.0.0) · [新旧实机](Docs/Compare70.html) · [轮胎试验台](Docs/TyreLab.html) · [三车影棚](Docs/CarStudio.md) · [场馆结构](Docs/Venue70.md)
+[验收记录](Docs/v7.0.md) · [集成审查 #16](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/16) · [发行包](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.0) · [新旧实机](Docs/Compare70.html) · [轮胎试验台](Docs/TyreLab.html) · [三车影棚](Docs/CarStudio.md) · [场馆结构](Docs/Venue70.md)
 
 车辆、物理、建筑三个工作分支逐次并入集成分支。操作界面在单独的设计评审中比较两套交互稿，游戏继续使用既有菜单。
 
 ## 6.0.0 · 车身、看台与底盘
 
-[实机图与验收](Docs/v6.0.md) · [集成审查 #15](../../pull/15) · [发行版](../../releases/tag/v6.0.0) · [实机对照](Docs/Compare60.html) · [车型对照](Docs/Scale.html) · [底盘回放](Docs/PlatformLab.html)
+[实机图与验收](Docs/v6.0.md) · [集成审查 #15](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/15) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v6.0.0) · [实机对照](Docs/Compare60.html) · [车型对照](Docs/Scale.html) · [底盘回放](Docs/PlatformLab.html)
 
 | 分支 | 审查范围 | 复核 |
 |---|---|---|
@@ -89,7 +102,7 @@
 
 ## 5.0.0 · 三车与上赛精修
 
-[车辆、场景和驾驶验收](Docs/v5.0.md) · [集成审查 #14](../../pull/14) · [发行版](../../releases/tag/v5.0.0) · [三车同机位](Docs/Scale.html) · [转向数据](Docs/DriveLab.html) · [车库对照](Docs/FirstLight.html)
+[车辆、场景和驾驶验收](Docs/v5.0.md) · [集成审查 #14](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/14) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v5.0.0) · [三车同机位](Docs/Scale.html) · [转向数据](Docs/DriveLab.html) · [车库对照](Docs/FirstLight.html)
 
 | 阶段 | 并行分支 | 审查内容 |
 |---|---|---|
@@ -108,7 +121,7 @@
 
 ## 4.1.0 · 晨印与切线
 
-[开发分支与实机检查](Docs/v4.1.md) · [集成审查 #13](../../pull/13) · [发行版](../../releases/tag/v4.1.0)
+[开发分支与实机检查](Docs/v4.1.md) · [集成审查 #13](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/13) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v4.1.0)
 
 | 并行分支 | 工作范围 |
 |---|---|
@@ -120,7 +133,7 @@
 
 ## 4.0.0 · 上赛与四轮动力学
 
-[集成审查 #12](../../pull/12) · [实机与性能验收](Docs/v4.0.md) · [三车对照页](Docs/Scale.html) · [发行版](../../releases/tag/v4.0.0)
+[集成审查 #12](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/12) · [实机与性能验收](Docs/v4.0.md) · [三车对照页](Docs/Scale.html) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v4.0.0)
 
 以 3.0.0 的 `8e394e2` 为基线。v3.1 至 v3.9 为开发里程碑，由 4.0.0 统一交付。构建提交 `d9256b4`。
 
@@ -136,7 +149,7 @@
 
 ## 3.0.0 · 驾驶与光影
 
-[集成审查 #11](../../pull/11) · [实机图与操控实测](Docs/v3.0.md) · [发行版](../../releases/tag/v3.0.0)
+[集成审查 #11](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/11) · [实机图与操控实测](Docs/v3.0.md) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v3.0.0)
 
 v2.1 至 v2.9 为开发里程碑，由 v3.0.0 统一交付。三条分支以 v2.0.0 的 `de5afd3` 为基线。
 
@@ -152,7 +165,7 @@ v2.1 至 v2.9 为开发里程碑，由 v3.0.0 统一交付。三条分支以 v2.
 
 ## 2.0.0 · 上海比赛周末
 
-[集成审查 #10](../../pull/10) · [实机画面、分段时间与长测](Docs/v2.0.md) · [发行版](../../releases/tag/v2.0.0)
+[集成审查 #10](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/10) · [实机画面、分段时间与长测](Docs/v2.0.md) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v2.0.0)
 
 1.2 至 1.5 为开发里程碑，由 2.0.0 统一交付。分支从 1.1.0 主线并行开发。
 
@@ -166,7 +179,7 @@ v2.1 至 v2.9 为开发里程碑，由 v3.0.0 统一交付。三条分支以 v2.
 
 ## 1.1.0 · 三车与上赛道
 
-[集成审查 #9](../../pull/9) · [实机画面、三段圈速与验收范围](Docs/v1.1.md) · [发行版](../../releases/tag/v1.1.0)
+[集成审查 #9](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/9) · [实机画面、三段圈速与验收范围](Docs/v1.1.md) · [发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v1.1.0)
 
 | 分支 | 实际交付 | 验收 |
 |---|---|---|

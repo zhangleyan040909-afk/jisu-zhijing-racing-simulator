@@ -93,6 +93,10 @@ struct State {
     double rubber;    // blended tyre path and broad band
     double seal;      // point sample, tyre solver integrates both ribbon edges
 };
+inline double gripAt(double rubber,double repair,double water) {
+    const double film=smooth(std::clamp(water,0.,1.)*1.9);
+    return 1.+rubber*(.013-film*(.061+.029*repair));
+}
 inline State sample(double s,double d,double width,double water) {
     s=profile::station(s);
     const double r=d-width*lineFraction(s);
@@ -105,8 +109,7 @@ inline State sample(double s,double d,double width,double water) {
     const double rubber=.47*band+.53*rolling;
     // Dry rubber increases adhesion slightly. In the wet it polishes over
     // before the more textured unused lanes. No change to the pit or verge.
-    const double film=smooth(std::clamp(water,0.,1.)*1.9);
-    const double grip=1.+rubber*(.013-film*(.061+.029*repair));
+    const double grip=gripAt(rubber,repair,water);
     const double seal=std::abs(std::abs(d)-sealCentre(s))<sealHalf ? 1. : 0.;
     return {r,rolling,repair,grip,rubber,seal};
 }

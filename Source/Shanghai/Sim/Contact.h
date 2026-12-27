@@ -92,7 +92,8 @@ inline double lineCoverage(double s,double along,int side) {
 // running along it. Use projected pressure widths (matching second moments)
 // for longitudinal seams and edge paint, including a steering or yaw angle.
 inline double pavementGrip(double s,double offset,double width,double water,
-                           double length,double half,double angle,double base) {
+                           double length,double half,double angle,double base,
+                           const paving::State* drained=nullptr) {
     const double d=std::abs(offset);
     if(d>width+.25)return base;
     const double c=std::cos(angle), sn=std::sin(angle);
@@ -105,13 +106,16 @@ inline double pavementGrip(double s,double offset,double width,double water,
         base-=painted*.34*paving::smooth(water);
     }
     if(d>=width)return base;
-    const auto finish=paving::sample(s,offset,width,water);
+    // The retention pass already found this contact's rubber and repair
+    // levels. Evaluate only their water response after drainage.
+    const auto finish=drained?*drained:paving::sample(s,offset,width,water);
+    const double grip=drained?paving::gripAt(finish.rubber,finish.repair,water):finish.grip;
     const double joint=paving::sealCentre(s);
     const double overlap=tread.band(joint-paving::sealHalf,joint+paving::sealHalf);
     // Sealant replaces the local surface, it does not inherit an extra
     // layer of dry or wet rubber. Binder-rich repairs retain a thicker film.
     const double sealed=.957-(.128+.065*finish.repair)*paving::smooth(water);
-    return base*finish.grip+overlap*(sealed-finish.grip);
+    return base*grip+overlap*(sealed-grip);
 }
 
 // Normal acceleration from the smooth elevation profile. A centred grade
@@ -173,16 +177,17 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         }
         // Keep the absolute kerb signal separate from signed settlement.
         paving::Drainage field{};
+        paving::State layer{};
         if(std::abs(p.offset)<tyre.halfWidth){
             const double bump=paving::ripple(p.s,p.offset);
             result.forces.bump[i]+=bump;
-            const auto layer=paving::sample(p.s,p.offset,tyre.halfWidth,result.forces.wetness);
+            layer=paving::sample(p.s,p.offset,tyre.halfWidth,result.forces.wetness);
             field=paving::drainage(p.offset,tyre,layer,bump);
             result.forces.filmCorrection[i]=field.wet(result.forces.wetness)-result.forces.wetness;
         }
         const double film=result.forces.film(i);
         result.forces.friction[i]=pavementGrip(p.s,p.offset,tyre.halfWidth,film,
-                     length,half,angle,result.forces.friction[i])*(1.-(.038+.018*film)*field.debris);
+                     length,half,angle,result.forces.friction[i],&layer)*(1.-(.038+.018*film)*field.debris);
         result.wheelZ[i] = bed[i]+result.forces.bump[i];
         // The rendered wheel is at the current sample. Suspension travel
         // belongs to the previous one and may be at a mechanical stop.

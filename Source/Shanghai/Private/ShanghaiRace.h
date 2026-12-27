@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/MirrorCadence.h"
 #include "Sim/DriverFeedback.h"
 #include "Sim/RaceControl.h"
 #include "ShanghaiWheel.h"
@@ -46,7 +47,7 @@ struct FShanghaiCasing
     };
     FLayer Layers[3];
     double LastAngle=-100.,LastCrush=-1.,LastDamage=-1.;
-    double LastShearY=0.,LastShearX=0.,LastPatch=0.,LastWear=-1.;
+    double LastShearY=0.,LastShearX=0.,LastPatch=0.,LastRecovery=0.,LastWear=-1.;
     int32 Film=-1,LastGrain=-1,LastCure=-1,LastDebris=-1;
     float LastPattern=-1.f;
     void Build(UProceduralMeshComponent* Mesh,UMaterialInterface* Paint,int32 Id);
@@ -165,7 +166,7 @@ private:
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> RightMirrorFeed;
     UPROPERTY() TObjectPtr<UMaterialInterface> MirrorPaint;
     UPROPERTY() TObjectPtr<UMaterialInterface> CoachPaint;
-    double MirrorLast = -1.;
+    shsim::MirrorCadence Mirrors;
     void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearFlap;
