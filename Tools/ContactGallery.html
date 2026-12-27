@@ -41,7 +41,7 @@ h1{font-size:clamp(29px,3vw,48px)}
 .plate{font-size:13px;color:#bcc2cb;letter-spacing:.07em}
 .hero,.gravel,.pack{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(305px,1fr);gap:var(--gap);align-items:start}
 .compare,.photo{aspect-ratio:16/9;position:relative;isolation:isolate;overflow:hidden;background:#20252b}
-.compare{--split:50%;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+.compare{--split:33%;user-select:none;-webkit-user-select:none;cursor:ew-resize}
 .compare img,.photo img{height:100%;width:100%;object-fit:contain}
 .compare img{position:absolute;inset:0;pointer-events:none}
 #new{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
@@ -156,10 +156,10 @@ html:has(dialog[open]){overflow:hidden}
         <img id="new" src="Fresh.png" alt="相同机位的新左前轮">
         <span id="newtag" class="tag">新胎</span><span id="oldtag" class="tag">旧胎</span>
         <span class="cut"><span class="handle"><svg width="24" height="18" viewBox="0 0 24 18" aria-hidden="true"><path d="m8 4-5 5 5 5m8-10 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></span>
-        <input id="split" aria-label="新胎画面占比" type="range" min="0" max="100" step="1" value="50">
+        <input id="split" aria-label="新胎画面占比" type="range" min="0" max="100" step="1" value="33">
       </div>
       <figcaption class="hint">
-        <span>左右拖动分界线，观察胎肩和胎冠纹理。</span>
+        <span>拖动分界线比较胎面。在游戏里按 F3，再按 J 切换接地机位。</span>
         <div class="tools">
           <button type="button" class="tool" data-open="Fresh">新胎原图</button>
           <button type="button" class="tool" id="reset">居中</button>

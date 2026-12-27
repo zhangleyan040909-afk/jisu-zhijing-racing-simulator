@@ -192,7 +192,19 @@ struct Vehicle {
         const double overturn=-cfg.mass*lateralAccel*cfg.cgHeight;
         double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
         auto bump=road.bump;
-        for(int i=0;i<4;++i)bump[i]-=.0014*wheels[i].flatAt(wheels[i].rollingAngle);
+        for(int i=0;i<4;++i) {
+            const auto& w=wheels[i];
+            bump[i]-=.0014*w.flatAt(w.rollingAngle);
+            // The bed itself yields under the loaded tyre. Feeding each 4 ms
+            // cut straight into the damper as a rigid step unloads the wheel,
+            // followed by a rebound on the next step. Let the tyre and loose
+            // layer follow that relief over a finite settling time. No delay
+            // is applied to hard pavement, kerbs, or the contact geometry.
+            if(road.gravelCover[i]>0.) {
+                const double response=dt/(dt+.024*road.gravelCover[i]);
+                bump[i]=w.lastBump+response*(bump[i]-w.lastBump);
+            }
+        }
         double sum=0.;
         for(int axle=0;axle<2;++axle) {
             const bool front=axle==0;

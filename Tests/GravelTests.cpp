@@ -71,6 +71,27 @@ Trace simulate(int fps,int setup,int passes) {
     check(!g.activeTiles() && !f.emitted,"restart clears bed");
     return t;
 }
+void settlingTest(){
+    // Watch individual physics steps, not only the last sample of a 60 Hz
+    // frame. A period-two load oscillation looks like a missing right tyre.
+    for(double offset:{-15.13,-15.55,-14.05}){
+        Drive d;d.reset(0,0);d.place(4727.,offset,27.);d.running=true;
+        DriverInput demand{0.,.16,0.};demand.axisBrake=true;
+        int loaded[2]{},both=0;
+        for(int i=0;i<144;++i){
+            d.advance(1./240.,demand);
+            const auto& e=d.history.event(d.history.serial);
+            if(e.tyre[0].stones>.01)++loaded[0];
+            if(e.tyre[1].stones>.01)++loaded[1];
+            if(i%4==3 && e.tyre[0].stones>.01 && e.tyre[1].stones>.01)++both;
+        }
+        std::printf("Gravel %.2f m: left %d right %d of 144 steps, both %d of 36 frames\n",
+                    offset,loaded[0],loaded[1],both);
+        check(loaded[0]>128,"left front maintains contact through raked gravel");
+        if(offset< -15.)check(loaded[1]>128 && both>=32,"stable two-wheel contact");
+        else check(!loaded[1] && !both,"no stones on paved side");
+    }
+}
 void flightTest() {
     Circuit track;GravelBed bed;GravelFlight f;Vehicle car;
     Contact c;
@@ -91,7 +112,7 @@ void flightTest() {
 }
 }
 int main(){
-    bedTest();flightTest();
+    bedTest();flightTest();settlingTest();
     for(int car=0;car<3;++car){
         const auto first=simulate(60,car,1),again=simulate(60,car,3);
         std::printf("T14 car %d: 1s speed %.4f -> %.4f m/s, depth %.2f -> %.2f mm, first emitted %llu ground %llu body %llu\n",
