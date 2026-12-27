@@ -1,4 +1,4 @@
-# 上海 · 极速之境 9.0.0 · 驾驶手册
+# 上海 · 极速之境 10.0.0 · 驾驶手册
 
 本机双击 `E:\游戏\Builds\UE-Shipping\Windows\Shanghai.exe`，压缩包用户请完整解压后打开 Shanghai.exe。请保留 Engine 和 Shanghai 子目录。独立版面向支持 DirectX 12 和 Shader Model 6 的 Windows x64 电脑，使用已有显卡驱动及 VC++ 运行库。第一次进入请等待资源初始化。车库与序章使用中文，电台提供英文语音和序章双语字幕。比赛界面提供中文指引，常用仪表保留 DRS、ERS、RPM 等缩写。
 
