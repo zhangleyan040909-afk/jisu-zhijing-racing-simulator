@@ -110,4 +110,33 @@ inline State sample(double s,double d,double width,double water) {
     const double seal=std::abs(std::abs(d)-sealCentre(s))<sealHalf ? 1. : 0.;
     return {r,rolling,repair,grip,rubber,seal};
 }
+
+// A dimensionless potential field shared by the road vertex shader inputs
+// and individual contact patches. No out-of-band reference to the next corner.
+// Negative is quick drainage, positive retains water. Inputs are model
+// coefficients, not measured depths, and are continuous at timing control.
+struct Drainage {
+    double bias;
+    double debris;
+    double wet(double rain) const {
+        rain=std::clamp(rain,0.,1.);
+        return rain+rain*(1.-rain)*bias;
+    }
+};
+inline double retentionBase(const Surface& bed,double rippleHeight){
+    return .38*std::clamp(-rippleHeight/.0019,-1.,1.)-.23*smooth(std::abs(bed.grade)*23.)+.065;
+}
+inline Drainage drainage(double d,const Surface& bed,const State& road,double rippleHeight) {
+    const double asphalt=smooth((bed.halfWidth-std::abs(d))/.78);
+    if(asphalt==0.)return {};
+    const double downhill=std::clamp(-d*bed.bank/.245,-1.,1.);
+    const double bias=.23*downhill+retentionBase(bed,rippleHeight)-.10*road.rolling
+        +.115*(road.repair-.5);
+    // Rubber balls collect off line around prolonged cornering. Keep the
+    // paved shoulder, kerbs, pit lane and straights out of this estimate.
+    const double outside=smooth((std::abs(road.offset)-2.05)/1.2);
+    const double debris=outside*asphalt*smooth((d*bed.bank-.012)/.064)*smooth((std::abs(bed.bank)-.012)/.029)
+        *(.55+.45*road.repair);
+    return {asphalt*std::clamp(bias,-.84,.84),debris};
+}
 } // namespace shsim::paving
