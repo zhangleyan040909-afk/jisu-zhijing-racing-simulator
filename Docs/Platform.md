@@ -1,14 +1,14 @@
-# 主直道底盘遥测 · v6.0
+# 主直道底盘遥测 · v7.0
 
-[打开交互回放](PlatformLab.html)　[下载 786 行样本](Checks/v6.0/Platform.csv)　[查看采样代码](Checks/v6.0/Platform.cpp)　[对照渐进转向](DriveLab.html)
+[打开交互回放](PlatformLab.html)　[下载 786 行样本](Checks/v7.0/Platform.csv)　[查看采样代码](Checks/v6.0/Platform.cpp)　[对照渐进转向](DriveLab.html)
 
 先选 **RB20、干地**。拖动图中的竖线可对准任意一帧。用阶段按钮定位，再用左右小箭头每次前进或后退 25 毫秒。切换车型或路面时会保留时间点。图表直接读取页面内嵌数据，离线可用。
 
 | 时间 | 选择曲线 | 可观察到的现象 |
 |---|---|---|
 | 1.025 至 1.075 秒 | 路面起伏 | 计时线后约 72 米有一处缓坡状凹陷。左前轮先到谷底，约 50 毫秒后左后轮接近同一深度。 |
-| 1.825 秒 | 俯仰与侧倾 | 从 D 切到 A 已过 75 毫秒，前轮中心角已向左 0.018°，车身仍向左倾 0.029°。轮胎和车身的响应有先后。 |
-| 2.200 至 2.400 秒 | 前后轴载荷 | 制动前车速 235.06 km/h，前轴占四轮总载荷的 44.4%。按住 S 200 毫秒后车速降至 215.04 km/h，前轴占比升至 56.9%。 |
+| 1.825 秒 | 俯仰与侧倾 | 从 D 切到 A 已过 75 毫秒，前轮中心角已向左 0.011°，车身仍向左倾 0.028°。轮胎和车身的响应有先后。 |
+| 2.200 至 2.400 秒 | 前后轴载荷 | 制动前车速 235.06 km/h，前轴占四轮总载荷的 44.4%。按住 S 200 毫秒后车速降至 215.05 km/h，前轴占比升至 56.9%。 |
 
 ## 试车方法
 
@@ -33,12 +33,12 @@
 | 车型 | 总下压力 N | 前部气动占比 | 干地停车距离 m | 水膜 0.7 停车距离 m |
 |---|---:|---:|---:|---:|
 | RB20 | 9187.50 | 43.2% | 83.47 | 118.52 |
-| W15 | 8526.00 | 41.0% | 85.43 | 123.77 |
-| SF-24 | 9996.00 | 42.5% | 81.71 | 114.65 |
+| W15 | 8526.00 | 41.0% | 85.44 | 123.77 |
+| SF-24 | 9996.00 | 42.5% | 81.72 | 114.66 |
 
-按住 S 时，程序根据上一物理步的轮荷、胎况、水膜和每轴较低一侧的路面摩擦系数估算制动压力，保留 1.5% 余量，低速时逐渐解除上限。上述 6 次直线停车在车速高于 5 m/s 时，任一车轮严重锁死指标超过 0.8 的累计时间均为 0 秒。弯中卸载的内轮仍有可能锁死。手柄扳机和实体踏板保留全行程，深踩可锁死前轮。
+按住 S 时，程序根据上一物理步的轮荷、横向力占用、胎况、水膜和每轴较低一侧的路面摩擦系数估算制动压力，保留 1.5% 余量，低速时逐渐解除上限。上述 6 次直线停车在车速高于 5 m/s 时，任一车轮严重锁死指标超过 0.8 的累计时间均为 0 秒。弯中卸载的内轮仍有可能锁死。手柄扳机和实体踏板保留全行程，深踩可锁死前轮。
 
-[转向数据](Checks/v6.0/Steering.csv) 另有 360 组输入。RB20 干地 75 m/s 时，按 D 100 毫秒的前轮中心角峰值为 0.049676°，按 300 毫秒的峰值为 0.642821°。独立反打试验在按 D 300 毫秒后立即换 A，转向机在 70.833 毫秒时过零，偏航角速度在 150 毫秒时过零。[输入交接记录](Checks/v6.0/DriverChecks.txt) 覆盖 30 次换胎和 54 组混合输入。以上两项均用 [v5.0 转向采样器](Checks/v5.0/Steering.cpp) 和 [v5.0 交接采样器](Checks/v5.0/DriverChecks.cpp) 对本版物理核心重新编译测得。
+[转向数据](Checks/v7.0/Steering.csv) 另有 360 组输入。RB20 干地 75 m/s 时，按 D 100 毫秒的前轮中心角峰值为 0.042182°，按 300 毫秒的峰值为 0.642180°。独立反打试验在按 D 300 毫秒后立即换 A，转向机在 75 毫秒时过零，偏航角速度在 154.167 毫秒时过零。[输入交接记录](Checks/v7.0/DriverChecks.txt) 覆盖 30 次换胎和 54 组混合输入。以上两项均用 [v5.0 转向采样器](Checks/v5.0/Steering.cpp) 和 [v5.0 交接采样器](Checks/v5.0/DriverChecks.cpp) 对本版物理核心重新编译测得。
 
 ## 模型与验证范围
 
@@ -51,29 +51,4 @@
 
 ## 复测
 
-在仓库根目录的 x64 Visual Studio 开发者 PowerShell 中运行。采样结果写入 `.local`，逐项比对存档及页面内嵌数据。完整核心回归见 [TestDrive.ps1](../Tools/TestDrive.ps1)。
-
-```powershell
-New-Item -ItemType Directory -Force .local | Out-Null
-$cases = @(
-    'v6.0/Platform.cpp'
-    'v5.0/Steering.cpp'
-    'v5.0/DriverChecks.cpp'
-)
-foreach ($case in $cases) {
-    $name = [IO.Path]::GetFileNameWithoutExtension($case)
-    $file = if ($name -eq 'DriverChecks') { "$name.txt" } else { "$name.csv" }
-    cl.exe /nologo /utf-8 /std:c++17 /Zc:lambda /O2 /EHsc /ISource/Shanghai/Sim "/Fo.local/$name.obj" "/Fe.local/$name.exe" "Docs/Checks/$case"
-    if ($LASTEXITCODE) { throw $case }
-    & ".local/$name.exe" | Set-Content ".local/$file" -Encoding ascii
-    if ($LASTEXITCODE) { throw $case }
-    $saved = Get-Content "Docs/Checks/v6.0/$file" -Raw
-    $actual = Get-Content ".local/$file" -Raw
-    if (($actual -replace '\r','').Trim() -cne ($saved -replace '\r','').Trim()) { throw $file }
-    if ($name -eq 'Platform') {
-        $page = Get-Content Docs/PlatformLab.html -Raw -Encoding utf8
-        if (!($page -replace '\r','').Contains(($saved -replace '\r','').Trim())) { throw 'PlatformLab.html' }
-    }
-    Write-Output "Verified $file"
-}
-```
+在仓库根目录运行 `./Docs/Checks/v7.0/Replay.ps1`。脚本使用 MSVC 重新编译台架，核对 786 帧底盘数据、360 组转向记录和[轮胎试验](TyreLab.md)。[旧版底盘样本](Checks/v6.0/Platform.csv)和[旧版键盘数据](Checks/v6.0/Steering.csv)保留供对照。完整核心回归见 [TestDrive.ps1](../Tools/TestDrive.ps1)。

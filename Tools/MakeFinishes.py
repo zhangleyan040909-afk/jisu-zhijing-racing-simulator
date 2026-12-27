@@ -4,6 +4,44 @@ m = u.MaterialEditingLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
 directory = '/Game/Finishes'
 
+# Linear packed map. The normal and colour functions share the same texture
+# object, derivatives and world coordinates, including over ribbon seams.
+def road_texture():
+    import os
+    name=directory+'/T_Aggregate'
+    if not u.EditorAssetLibrary.does_asset_exist(name):
+        source=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
+                            '.local','texture-source','T_Aggregate.tga')
+        if not os.path.isfile(source):
+            raise RuntimeError('Run node Tools/Aggregate.cjs before first import')
+        task=u.AssetImportTask()
+        for key,val in dict(filename=source,destination_path=directory,automated=True,save=True).items():
+            task.set_editor_property(key,val)
+        tools.import_asset_tasks([task])
+    tex=u.load_asset(name)
+    assert tex
+    tex.set_editor_property('srgb',False)
+    tex.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7)
+    assert u.EditorAssetLibrary.save_loaded_asset(tex,False)
+    return tex
+
+stone_tex=road_texture()
+
+def stone_input(custom):
+    pins=list(custom.get_editor_property('inputs'))
+    if any(str(p.get_editor_property('input_name'))=='StoneMap' for p in pins):
+        return
+    src=next((e for e in m.get_material_expressions(mat)
+              if isinstance(e,u.MaterialExpressionTextureObject) and e.get_editor_property('desc')=='Road aggregate'),None)
+    if not src:
+        src=node('TextureObject',-1640,1890,texture=stone_tex,
+                 sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        src.set_editor_property('desc','Road aggregate')
+    pin=u.CustomInput()
+    pin.set_editor_property('input_name','StoneMap')
+    custom.set_editor_property('inputs',pins+[pin])
+    assert m.connect_material_expressions(src,'',custom,'StoneMap')
+
 def create(name, model):
     global mat
     path = directory+'/'+name
@@ -58,6 +96,11 @@ float3 c = Tint.rgb;
 float r = BaseRough;
 if(Layer>.5 && Layer<1.5)
 {
+    float2 uv=p/102.4;
+    float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ddx(uv),ddy(uv));
+    float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
+    float4 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,ddx(uv2),ddy(uv2));
+    float clasts=(chips.b-.496)*1.71+(chip2.b-.496)*.67;
     float stone = n.Grain(p*.33)*saturate(1.4-px*.19);
     float pebbles=n.Grain(q*.117)*saturate(1.32-px*.073);
     float pores=smoothstep(.23,.44,stone-.4*pebbles)*saturate(1.35-px*.18);
@@ -71,12 +114,12 @@ if(Layer>.5 && Layer<1.5)
     float course=n.Grain(float2(q.x*.00093,q.y*.008)+coarse*.32);
     float tar=1.-smoothstep(.001,.025+.009*px,abs(course+.24*patch+.056*seams));
     tar*=smoothstep(.17,.4,coarse+.4*seams)*saturate(1.-px*.083);
-    float tint = 1.+.23*coarse+.17*patch+.114*seams+.54*stone+.62*fine+.285*pebbles-.19*pores+.096*course-.28*tar;
+    float tint = 1.+.23*coarse+.17*patch+.114*seams+.32*stone+.27*fine+.24*pebbles+clasts-.19*pores+.096*course-.28*tar;
     // Paint aggregate wears away in occasional small chips; skid marks have
     // a polished, less diffuse finish, instead of large solid black strips.
     float paint = smoothstep(.15,.65,max(max(c.r,c.g),c.b));
-    float chips = smoothstep(.39,.56,stone+.28*fine+.33*seams);
-    float reflectance = lerp(tint,1.+.09*patch+.12*stone-.55*chips,paint);
+    float flakes = smoothstep(.39,.56,stone+.28*fine+.33*seams-.33*clasts);
+    float reflectance = lerp(tint,1.+.09*patch+.12*stone-.55*flakes+.29*clasts,paint);
     float grit=smoothstep(.28,.49,pebbles+.52*seams)*saturate(1.1-px*.055);
     c *= max(.32,reflectance)*(1.-.48*wet)*(1.+polish*.12*patch);
     c += (1.-paint)*(.009+.019*grit)*float3(.84,.77,.67)*(1.-wet);
@@ -85,9 +128,11 @@ if(Layer>.5 && Layer<1.5)
     r = lerp(r+.15*stone+.09*fine+.12*patch-.09*polish-.13*tar,.165+.24*(1.-puddles)+.12*pebbles,wet);
     r = lerp(r,.083+.019*rainGrain,standing);
     c *= 1.-.17*standing;
+    float binder=(chips.a-.69)*.62+(chip2.a-.69)*.24;
+    r+=binder*(1.-wet);
     // Signed racing-line distance, not a world-space noise mask. A common
     // pigment removes hard colour breaks at the old quad boundaries.
-    if(RoadFrame.x>6. && RoadFrame.x<26. && RoadSeal.y>0.) {
+    if(RoadFrame.x>5. && RoadFrame.x<27.) {
         float lane=RoadFrame.x-16.;
         float phase=RoadSeal.x*(6.28318530718*90./5451.);
         float seal=saturate(RoadSeal.y);
@@ -104,18 +149,23 @@ if(Layer>.5 && Layer<1.5)
         float abrasion=wheelMask*(.17+.28*dragging+.33*strands*saturate(1.24-px*.22));
         float filmEdge=smoothstep(.34,.62,.52*coarse+.5*seal+.38*patch+.26*seams);
         float unsealed=saturate(wash*.83+filmEdge*.29+.089*pebbles);
-        float jointDist=abs(abs(lane+.022*seams+.035*patch)-3.46);
-        float joint=(1.-smoothstep(.008,.026+.006*px,jointDist))*saturate(1.3-.043*px);
+        // Same 120 mm seal band as the wheel footprint in Pavement.h.
+        float seamAxis=3.48+.075*sin(6.28318530718*RoadSeal.x*(90./5451.));
+        float jointDist=abs(abs(lane)-seamAxis)+.008*seams+.004*stone;
+        float fw=min(.26,.005+.56*fwidth(lane));
+        float joint=(1.-smoothstep(.06-fw,.06+fw,jointDist))*saturate(.07/fw);
+        float seamLip=(1.-smoothstep(.004,.013+fw,abs(jointDist-.065)))*saturate(.017/fw);
         float roller=saturate(.66*seal+.48*coarse+.31*patch-.12);
         float pools=saturate(puddles*.72+roller*.26+wheelMask*.23);
         float waterFilm=saturate(RainAmount*(.53+.86*pools));
         float glint=smoothstep(.59,.975,waterFilm+.14*rainGrain)*smoothstep(.37,.94,pools);
         float3 asphalt=lerp(float3(.033,.037,.043),float3(.052,.054,.055),unsealed);
-        asphalt*=max(.35,tint)*(1.-.166*roller-.36*joint-abrasion);
+        asphalt*=max(.18,tint)*(1.-.16*roller-.34*joint+.109*seamLip-abrasion);
+        asphalt+=float3(.019,.015,.011)*smoothstep(.24,.48,clasts)*(.87-.55*joint);
         asphalt+=float3(.009,.008,.006)*grit*(.72+.45*wash);
         float scuffed=step(1.21,Layer)*smoothstep(.04,.24,wheelMask);
         c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.20*scuffed);
-        float baseR=.79-.09*wash+.09*patch+.15*stone+.11*fine-.12*roller-.085*joint-.072*scuffed;
+        float baseR=.79-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
     }
 } else if(Layer>1.5 && Layer<2.5) {
@@ -176,7 +226,11 @@ if(Layer>.5 && Layer<1.5)
             float patches=smoothstep(.14,.46,.8*bank+regrowth+.39*tufts);
             c*=float3(.86,.95,.94)*(1.+.101*swath+.29*regrowth+.23*crown);
             c=lerp(c,float3(.132,.112,.049)*(1.+.41*tufts+.19*blades),patches*.59);
-            r+=.036*swath-.07*patches;
+            float stem=n.Grain(float2(q.x*.74,q.y*.157)+.35*tufts)*saturate(1.21-.24*px);
+            float sage=n.Grain(float2(p.x*.003,p.y*.0017)+.47*regrowth);
+            c*=float3(.93,.952,1.09)*(1.+.38*stem+.22*sage);
+            c+=float3(.024,.022,.009)*smoothstep(.27,.56,stem+.47*blades+.17*tufts);
+            r+=.036*swath-.07*patches+.08*stem;
         }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.
@@ -208,6 +262,16 @@ if(Layer>.5 && Layer<1.5)
         c*=tone*lerp(float3(.64,.65,.69),float3(.96,.94,.92),track);
         r=clamp(r+.08*wear-.17*track+.16*score+.07*turn,.25,.78);
     }
+    else if(Layer>.03 && Layer<.05) {
+        float2 wood=RoadFrame*100.;
+        float knots=n.Grain(wood*.079);
+        float bark=n.Grain(float2(wood.x*.86+knots*.56,wood.y*.091));
+        float ridges=n.Grain(wood*float2(.21,.015)+.46*knots);
+        c*=1.+.59*ridges+.42*bark*saturate(1.4-.12*px)+.21*knots;
+        c+=float3(.029,.033,.009)*smoothstep(.28,.52,knots+.21*ridges);
+        r-=.17*RainAmount;
+        c*=1.-.23*RainAmount;
+    }
     else if(Layer>.05 && Layer<.39) {
         float variation=n.Grain(q*.0032);
         float pitting=n.Grain(p*.56)*saturate(1.15-.38*px);
@@ -217,7 +281,25 @@ if(Layer>.5 && Layer<1.5)
         float alloy=n.Grain(q*float2(.072,1.51))*saturate(1.12-px*.86);
         c*=1.+.086*variation+.059*patina+.077*pitting+.106*alloy*anodised;
         r+=.091*pitting+.054*variation+.12*anodised*alloy;
-        r=lerp(r,.156+.065*variation+.056*patina,glazing);
+        // Facade metadata is in metres along the wall and above ground.
+        // A weak sky gradient and slatted interior remain behind the
+        // screen-space reflections even at grazing incidence.
+        float2 wall=RoadFrame;
+        float band=n.Hash(floor(wall*float2(.52,.285)))-.5;
+        float2 frame=abs(frac(wall*float2(.52,.285))-.5);
+        float edge=1.-smoothstep(.42,.498,max(frame.x,frame.y));
+        float slopeLight=smoothstep(-.28,.43,-ViewDir.z+.11*variation);
+        float shade=smoothstep(.12,.81,frac(wall.y*4.3)) * saturate(1.-px*.083);
+        float streak=n.Grain(wall*float2(15.7,.81)+band*.32)*saturate(1.24-.1*px);
+        float3 lining=lerp(float3(.52,.65,.81),float3(1.23,1.17,1.16),slopeLight);
+        c*=lerp(1.,lining*(.84+.23*edge+.46*band+.089*shade+.062*streak),glazing);
+        r=lerp(r,.139+.06*variation+.035*patina+.05*band+.081*(1.-edge),glazing);
+        float chalk=1.-step(.15,Layer);
+        float run=smoothstep(.18,.42,streak+.25*patina);
+        float pit=smoothstep(.28,.46,pitting+.31*patina);
+        c*=1.-chalk*(.107*run+.077*streak+.32*pit+.14*variation);
+        r+=chalk*(.072*streak+.17*pit);
+        c*=1.+anodised*(.13*band+.09*streak);
         c*=1.-.23*RainAmount;
         r=lerp(r,max(.08,r*.64),RainAmount);
     }
@@ -233,13 +315,15 @@ if u.EditorAssetLibrary.does_asset_exist(surface_path):
     if len(nodes)!=1:
         raise RuntimeError("Surface graph changed, expected one custom node")
     base=nodes[0]
-    for channel,name in [(2,'RoadFrame'),(3,'RoadSeal')]:
+    for channel,name in [(2,'RoadFrame'),(3,'RoadSeal'),(4,'ViewDir')]:
         inputs=list(base.get_editor_property('inputs'))
         if not any(str(x.get_editor_property('input_name'))==name for x in inputs):
             pin=u.CustomInput()
             pin.set_editor_property('input_name',name)
             base.set_editor_property('inputs',inputs+[pin])
-            assert m.connect_material_expressions(node('TextureCoordinate',-1650,-1040-channel*210,coordinate_index=channel),'',base,name)
+            src=node('CameraVectorWS',-1650,-1960) if name=='ViewDir' else node('TextureCoordinate',-1650,-1040-channel*210,coordinate_index=channel)
+            assert m.connect_material_expressions(src,'',base,name)
+    stone_input(base)
     base.set_editor_property("code",code)
     save()
 else:
@@ -247,6 +331,7 @@ else:
     inputs = {
         'Tint':node('VectorParameter',-1100,-500,parameter_name='Color',default_value=u.LinearColor(.15,.15,.15,1)),
         'Coords':node('TextureCoordinate',-1100,-180),
+        'ViewDir':node('CameraVectorWS',-1650,-1960),
         'RoadFrame':node('TextureCoordinate',-1650,-1460,coordinate_index=2),
         'RoadSeal':node('TextureCoordinate',-1650,-1670,coordinate_index=3),
         'Layer':scalar('Layer',0,0), 'RainAmount':scalar('RainAmount',0,190),
@@ -261,6 +346,7 @@ else:
     n=node('Custom',-600,0,inputs=pins,code=code,output_type=u.CustomMaterialOutputType.CMOT_FLOAT4)
     for key,expression in inputs.items():
         assert m.connect_material_expressions(expression,'',n,key),key
+    stone_input(n)
     for selector, prop, y in [(False,'BASE_COLOR',-110),(True,'ROUGHNESS',210)]:
         mask=node('ComponentMask',-300,y,r=not selector,g=not selector,b=not selector,a=selector)
         assert m.connect_material_expressions(n,'',mask,'')
@@ -302,7 +388,8 @@ def micro_normal(asset, mark, kind):
         expr.set_editor_property('inputs',list(props)+[pin])
         rain=scalar('RainFilm' if asset=='M_Coachwork' else 'RainAmount',0.,1660)
         assert m.connect_material_expressions(rain,'',expr,'Moisture')
-    expr.set_editor_property('code',"""
+    # The same HLSL is compiled for the paint pass. Bind only the road node.
+    normal_code="""
 float2 xy=P;
 if(Kind>2.5 && Kind<3.5) xy.y*=226.19467;
 float span=max(length(ddx(xy)),length(ddy(xy)));
@@ -318,7 +405,8 @@ if(Kind>.39 && Kind<.49) {
 } else if(Kind>.5 && Kind<1.5) {
     // Stone microfacets disappear under a water film. A stochastic
     // travelling ring is confined to the interior of its 32 cm cell.
-    slope=grain*.31*(1.-.68*Moisture)*saturate(1.2-span*.68);
+    slope=grain*.135*(1.-.68*Moisture)*saturate(1.2-span*.68);
+    // AGGREGATE
     float2 cell=xy/32.;
     float2 tile=floor(cell);
     float3 h=frac(tile.xyx*float3(.11369,.13787,.129));
@@ -356,7 +444,18 @@ else {
     slope+=.005*float2(sin(xy.x*4.12),sin(xy.y*4.55));
 }
 return normalize(float3(slope*saturate(1.22-span*1.5),1.));
+"""
+    if asset=='M_Surface':
+        stone_input(expr)
+        normal_code=normal_code.replace('// AGGREGATE',"""
+    float2 uv=xy/102.4;
+    float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ddx(uv),ddy(uv));
+    float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
+    float2 chip2=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv2,ddx(uv2),ddy(uv2)).rg-.5;
+    float2 chipSlope=(chips.rg-.5)*1.18+float2(.8*chip2.x-.6*chip2.y,.6*chip2.x+.8*chip2.y)*.45;
+    slope+=chipSlope*(1.-.83*Moisture)*saturate(1.36-.34*span);
 """)
+    expr.set_editor_property('code',normal_code)
     save()
 
 if not u.EditorAssetLibrary.does_asset_exist(directory+'/M_RearView'):
@@ -521,3 +620,73 @@ return float3(gust,.33*gust+.23*sin(Clock*2.53+Twig.x),.105*gust)*Twig.y;""")
     output(sway,'WORLD_POSITION_OFFSET')
     save()
 make_bough()
+
+# All articulated supporters share one draw. The linear vertex colours
+# encode diffuse reflectance and material roughness. UV3 contains phase and
+# flexibility in cm above the pelvis, so adjacent pieces move together.
+def supporters():
+    global mat
+    if u.EditorAssetLibrary.does_asset_exist(directory+'/M_Supporters'):
+        mat=u.load_asset(directory+'/M_Supporters')
+        return
+    create('M_Supporters',u.MaterialShadingModel.MSM_DEFAULT_LIT)
+    vertex=node('VertexColor',-1160,-560)
+    output(vertex,'BASE_COLOR')
+    output(vertex,'ROUGHNESS','A')
+    output(scalar('Specular',.255,-120),'SPECULAR')
+    pins=[]
+    sources={'Motion':node('TextureCoordinate',-1260,100,coordinate_index=3),
+             'Clock':node('Time',-1260,365)}
+    for key in sources:
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name',key)
+        pins.append(pin)
+    motion=node('Custom',-650,86,inputs=pins,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
+        code="""
+float beat=Clock*(1.44+.42*sin(Motion.x*4.3))+Motion.x;
+float reach=max(0.,Motion.y-1.31);
+float wave=sin(beat*3.68)*sin(beat*.51);
+return Motion.y*float3(.75*sin(beat),.52*cos(beat*.86),.39*sin(beat*1.85))
+     + reach*float3(1.86*wave,.84*sin(beat*2.37),1.49*cos(beat*3.14));""")
+    for key,value in sources.items():
+        assert m.connect_material_expressions(value,'',motion,key)
+    output(motion,'WORLD_POSITION_OFFSET')
+    save()
+supporters()
+
+def blade_shader():
+    global mat
+    if u.EditorAssetLibrary.does_asset_exist(directory+'/M_GrassBlade'):
+        return
+    create('M_GrassBlade',u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    mat.set_editor_property('two_sided',True)
+    colour=node('VertexColor',-1270,-350)
+    output(colour,'BASE_COLOR')
+    gain=node('Multiply',-820,-240,const_b=.72)
+    assert m.connect_material_expressions(colour,'',gain,'A')
+    output(gain,'SUBSURFACE_COLOR')
+    output(scalar('Roughness',.836,140),'ROUGHNESS')
+    output(scalar('Specular',.173,310),'SPECULAR')
+    # Use the upward growth normal on both sides of the thin blade.
+    sign=node('TwoSidedSign',-1360,544)
+    axis=node('Constant3Vector',-1360,718,constant=u.LinearColor(0.,0.,1.,1.))
+    direction=node('Multiply',-650,586)
+    assert m.connect_material_expressions(axis,'',direction,'A')
+    assert m.connect_material_expressions(sign,'',direction,'B')
+    output(direction,'NORMAL')
+    pins=[]
+    wires={'Sway':node('TextureCoordinate',-1340,984,coordinate_index=1),
+           'T':node('Time',-1340,1208)}
+    for key in wires:
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name',key)
+        pins.append(pin)
+    flex=node('Custom',-690,1080,inputs=pins,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
+        code="""float p=Sway.x+T*2.27;
+return float3(sin(p)+.16*cos(2.6*p),.33*cos(p*1.32),.05*sin(2.*p))*Sway.y;""")
+    for key,src in wires.items():
+        assert m.connect_material_expressions(src,'',flex,key)
+    output(flex,'WORLD_POSITION_OFFSET')
+    save()
+
+blade_shader()

@@ -170,19 +170,23 @@ void SplitCooler(FSurface& Paint,FSurface& Carbon,FSurface& Shade,FSurface& Red,
         }
 }
 
+FPrintPoint TapePoint(const shsim::coachwork::studio::Stripe (&Tape)[37],double U,double V)
+{
+    const int32 I=std::clamp(static_cast<int32>(U*36.+.5),0,36);
+    const auto& At=Tape[I];
+    return {At.x,At.z+At.width*V};
+}
+
 void BlueFlank(const FCarPanel& Panel,FSurface& Gold,FSurface& Red,FSurface& Ink,bool Simple)
 {
     const FPanelInk Edge{Panel,Gold,.8},Flash{Panel,Red,.8};
     // Preserve a clear field for the name. In projected metres the letters
     // keep the same stroke width across non-uniform station spacing.
     auto Latch=[](double U,double V){
-        const double X=-.978+1.346*U;
-        const double Arc=.378+.119*U+.051*FMath::Sin(UE_DOUBLE_PI*U);
-        const double Width=.002+.029*FMath::Sin(UE_DOUBLE_PI*U);
-        return FPrintPoint{X,Arc+V*Width};
+        return TapePoint(shsim::coachwork::studio::RB20Tape,U,V);
     };
-    Flash.Stripe(28,[&](double U,double V){return Latch(U,V*.72);});
-    Edge.Stripe(28,[&](double U,double V){return Latch(U,.72+V*.28);});
+    Flash.Stripe(36,[&](double U,double V){return Latch(U,V*.72);});
+    Edge.Stripe(36,[&](double U,double V){return Latch(U,.72+V*.28);});
     const double Side=Panel.Side;
     FPanelInk Name{Panel,Ink,1.22};
     TeamWord(Name,0,[&](double U,double V){
@@ -213,22 +217,21 @@ void W15Flank(const FCarPanel& Panel,FSurface& Silver,FSurface& Aqua,
 {
     const FPanelInk Belt{Panel,Aqua,1.0},Top{Panel,Silver,.65},Edge{Panel,Alloy,.82};
     auto Arch=[](double T,double V){
-        const double End=std::sin(UE_DOUBLE_PI*T);
-        const double Rise=.369+.135*T+.049*End;
-        return FPrintPoint{-1.037+1.399*T,Rise+(.006+.021*End)*V};
+        return TapePoint(shsim::coachwork::studio::W15Tape,T,V);
     };
-    Belt.Stripe(32,Arch);
-    Top.Stripe(32,[&](double T,double V){
+    Belt.Stripe(36,Arch);
+    Top.Stripe(36,[&](double T,double V){
         const auto At=Arch(T,1.);
         return FPrintPoint{At.x,At.y+V*(.04+.02*std::sin(UE_DOUBLE_PI*T))};
     });
-    Edge.Stripe(32,[&](double T,double V){
+    Edge.Stripe(36,[&](double T,double V){
         const auto At=Arch(T,0.);
         return FPrintPoint{At.x,At.y-V*.003};
     });
     FPanelInk Name{Panel,Ink,1.24};
     TeamWord(Name,1,[&](double U,double V){
-        const double X=-.296+Panel.Side*((U-.5)*.929+.021*(1.-V*.1));
+        // Retain clear space ahead of the name at the lower intake flash.
+        const double X=-.320+Panel.Side*((U-.5)*.890+.021*(1.-V*.1));
         return FPrintPoint{X,.459+X*.075-.0107*V};
     },{0.,Panel.Side,0.});
     auto Spear=[](double T,double V){
@@ -257,13 +260,11 @@ void SF24Flank(const FCarPanel& Panel,FSurface& Gold,FSurface& White,
 {
     const FPanelInk Line{Panel,White,.93},Key{Panel,Gold,.93},Base{Panel,Carbon,.76};
     auto Sweep=[](double U,double V){
-        const double T=U*UE_DOUBLE_PI;
-        return FPrintPoint{-1.09+1.585*U,.389+.100*U+.049*std::sin(T)
-                           +(.016+.019*std::sin(T))*V};
+        return TapePoint(shsim::coachwork::studio::SF24Tape,U,V);
     };
-    Key.Stripe(32,[&](double U,double V){return Sweep(U,.61+.39*V);});
-    Line.Stripe(32,[&](double U,double V){return Sweep(U,.61*V);});
-    Base.Stripe(32,[&](double U,double V){return Sweep(U,-.12*V);});
+    Key.Stripe(36,[&](double U,double V){return Sweep(U,.61+.39*V);});
+    Line.Stripe(36,[&](double U,double V){return Sweep(U,.61*V);});
+    Base.Stripe(36,[&](double U,double V){return Sweep(U,-.12*V);});
     FPanelInk Name{Panel,Ink,1.26};
     TeamWord(Name,2,[&](double U,double V){
         const double X=-.265+Panel.Side*((U-.5)*.880+.016*(1.-V*.1));

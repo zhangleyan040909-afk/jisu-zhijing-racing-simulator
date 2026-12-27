@@ -2,6 +2,12 @@
 
 [GitHub 任务 #1](../../issues/1) · [变更审查](../../pulls) · [共享核心持续集成](../../actions/workflows/simulation.yml)
 
+## 7.0.0 · 轮胎接地、Blender 车身与主直道
+
+[验收记录](Docs/v7.0.md) · [集成审查 #16](../../pull/16) · [发行包](../../releases/tag/v7.0.0) · [新旧实机](Docs/Compare70.html) · [轮胎试验台](Docs/TyreLab.html) · [三车影棚](Docs/CarStudio.md) · [场馆结构](Docs/Venue70.md)
+
+车辆、物理、建筑三个工作分支逐次并入集成分支。操作界面在单独的设计评审中比较两套交互稿，游戏继续使用既有菜单。
+
 ## 6.0.0 · 车身、看台与底盘
 
 [实机图与验收](Docs/v6.0.md) · [集成审查 #15](../../pull/15) · [发行版](../../releases/tag/v6.0.0) · [实机对照](Docs/Compare60.html) · [车型对照](Docs/Scale.html) · [底盘回放](Docs/PlatformLab.html)

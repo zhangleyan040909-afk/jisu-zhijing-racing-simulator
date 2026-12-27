@@ -2,6 +2,7 @@
 // Dimensions in metres are an architectural approximation, not survey data.
 #include "ShanghaiPaddock.inl"
 #include "ShanghaiTribune.inl"
+#include "ShanghaiPitShell.inl"
 
 void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                   FSurface& Teal, FSurface& Graphite, FSurface& Glass)
@@ -17,23 +18,22 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             Surface.Box(At(Point,Y,Z)+Along*X,{DX,DY,DZ},Point.yaw);
         };
-        if (Bay>=22)
+        // Use the same datum and recesses for every bay, including the
+        // historical first 22 that were built in the renderer only.
+        const bool bTeam = Bay >= 8 && Bay <= 10;
+        if(!bTeam) Block(Graphite,0,27.9,3.3,6.45,4.1,3.3);
+        Block(White,0,25,7.3,6.45,6.8,1.1);
+        Block(Glass,0,18.15,7.3,6.3,.08,.71);
+        Block(Red,0,19.9,4.8,6.35,.18,.105);
+        for (int32 Row=0; Row<7; ++Row)
         {
-            Block(Graphite,0,26,3.3,6.45,6,3.3);
-            Block(White,0,25,7.3,6.45,6.8,1.1);
-            Block(Glass,0,18.15,7.3,6.3,.08,.71);
-            Block(Red,0,19.9,4.8,6.35,.18,.105);
-            for (int32 Row=0; Row<7; ++Row)
-            {
-                const double Height = 1+Row*.66;
-                Block(Row%2 ? White : Graphite,0,-16-Row*1.45,Height,6.4,.72,Height);
-            }
+            const double Height = 1+Row*.66;
+            Block(Row%2 ? White : Graphite,0,-16-Row*1.45,Height,6.4,.72,Height);
         }
         Block(Glass,0,26.,10.25,6.47,5.85,1.85);
         Block(White,0,25.1,12.2,6.5,7.4,.19);
         Block(Graphite,0,18.05,8.34,6.5,.3,.09);
         Block(White,0,19.68,5.83,6.5,.48,.16);
-        const bool bTeam = Bay >= 8 && Bay <= 10;
         for (double X : {-6.,0.,6.})
         {
             if (!bTeam) Block(White,X,19.87,2.8,.22,.25,2.85);
@@ -43,7 +43,8 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             if (!bTeam)
             {
-                Block(Glass,X,19.94,2.1,2.66,.09,1.86);
+                if(!ShanghaiPitShell::Raised(Bay,X))
+                    Block(Glass,X,20.54,2.1,2.66,.09,1.86);
                 Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
             }
             Block(White,X,19.17,5.5,1.56,.14,.085);
@@ -374,10 +375,27 @@ void AddBough(FSurface& Skin,FVector Origin,double Azimuth,double Width,double L
     }
 }
 
+// Leaning segmented stems and tapered forks. Use the ground skirt below
+// the sloping bank to prevent daylight appearing under the root.
+void Sapwood(FSurface& Bark,FVector A,FVector B,double Root,double End,double Seed,int32 Facets)
+{
+    const FVector Axis=(B-A).GetSafeNormal();
+    const FVector Across=FVector::CrossProduct(Axis,FVector(1.,0.,0.)).GetSafeNormal();
+    const FVector Other=FVector::CrossProduct(Axis,Across);
+    auto Radius=[&](int32 I){
+        const double R=Seed+2.*UE_DOUBLE_PI*I/Facets;
+        return Across*FMath::Cos(R)+Other*FMath::Sin(R);
+    };
+    for(int32 I=0;I<Facets;++I){
+        const FVector U=Radius(I),V=Radius(I+1);
+        Bark.Quad(A+U*Root,A+V*Root,B+V*End,B+U*End,U+V);
+    }
+}
+
 struct FNoBranches { void operator()(const FVector&,double,double,double,double) const {} };
 template<class Emit=FNoBranches,class EmitCrown=FNoBranches>
 void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Foliage,
-              FSurface& LeafShade, FSurface& LeafLight, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{})
+              FSurface& LeafShade, FSurface& LeafLight, FSurface& Bark, Emit Decorate=Emit{},EmitCrown Skyline=EmitCrown{})
 {
     // Plant in loose rows. Test clearance against the nearest road, which
     // can be the opposite side of a hairpin, as well as the seating blocks.
@@ -402,9 +420,17 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         // Recess the opaque leaf mass behind the individually cut branches.
         const double H=Size*(Narrow?.822:.784);
         const double Spread=Radius*(Narrow?.54:.503);
-        const double Top = Base.Z+H*.67;
-        Graphite.Box({Base.X,Base.Y,(Top-7.)*.5},{.16,.16,(Top+7.)*.5},P);
         const FVector Branch(FMath::Cos(P)*Spread*.72,FMath::Sin(P)*Spread*.72,0.);
+        const FVector Elbow=Base+Branch*.17+FVector(0.,0.,H*.32);
+        const double Stub=.135+.052*FMath::Cos(P*.67);
+        Sapwood(Bark,{Base.X,Base.Y,-7.},Elbow,Stub*1.98,Stub,P,7);
+        Sapwood(Bark,Elbow,Base+FVector(0,0,H*.72),Stub,Stub*.35,P,7);
+        if(D<90.)for(double Side:{-1.,1.}){
+            const FVector Limb=Elbow+Branch*(Side*.72)+FVector(0.,0.,H*.193);
+            Sapwood(Bark,Elbow,Limb,Stub*.69,Stub*.42,P,5);
+            Sapwood(Bark,Limb,Limb+Branch*(Side*.61)+FVector(0,0,H*.152),
+                    Stub*.42,Stub*.19,P,4);
+        }
         AddLeafClump(Seed%4 ? Foliage : LeafLight,Base+FVector(0,0,H*.79),
                      {Spread,.92*Spread,H*.305},P,false,D<105.);
         AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Branch+FVector(0,0,H*.67),
@@ -433,7 +459,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
         {
             // Uneven sunlit crown, broken outer contour and a shaded fork.
             const FVector Fork=Base+FVector(0,0,H*.39);
-            VenueBrace(Graphite,Fork,Fork+Branch+FVector(0,0,H*.23),.084);
+            Sapwood(Bark,Fork+Branch*.135,Fork+Branch+FVector(0,0,H*.23),.072,.031,P,4);
             const FVector Tuft(-Branch.Y,Branch.X,H*.71);
             AddLeafClump(Seed%3 ? LeafShade : Foliage,Base+Tuft,
                 {Spread*.69,Spread*.68,H*.226},P+.35);
@@ -524,7 +550,7 @@ void AddTrees(const shsim::Circuit& Circuit, FSurface& Graphite, FSurface& Folia
             if(FMath::Abs(Circuit.project(Base.X,Base.Y).offset)<62.)continue;
             const double H=7.9+2.22*FMath::Cos(P)+.85*FMath::Sin(3.*P);
             const double R=H*(I%4==0?.24:.38);
-            Graphite.Box({Base.X,Base.Y,(Base.Z+H*.69-7.6)*.5},{.14,.14,(Base.Z+H*.69+7.6)*.5},P);
+            Sapwood(Bark,{Base.X,Base.Y,-7.6},Base+FVector(.16,.12,H*.69),.236,.085,P,6);
             AddLeafClump(I%3?Foliage:LeafLight,Base+FVector(0.,0.,H*.64),{R*.59,R*.66,H*.31},P);
             AddLeafClump(LeafShade,Base+FVector(R*.29,R*.12,H*.54),{R*.54,R*.5,H*.27},P+.35);
             Decorate(Base,H,R,P,86.);

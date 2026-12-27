@@ -68,6 +68,15 @@ AShanghaiCircuit::AShanghaiCircuit()
     Sun->SetMobility(EComponentMobility::Movable);
     Sun->SetRelativeRotation(FRotator(-39, -37, 0));
     Sun->SetAtmosphereSunLight(true);
+    // Low-frequency direct shadow under the same clouds as the sky capture.
+    // Extent is in km. Keep the shadow footprint around the whole circuit.
+    Sun->bCastCloudShadows=true;
+    Sun->CloudShadowExtent=6.f;
+    Sun->CloudShadowStrength=.64f;
+    Sun->CloudShadowOnSurfaceStrength=.61f;
+    Sun->CloudShadowOnAtmosphereStrength=.38f;
+    Sun->CloudShadowMapResolutionScale=.65f;
+    Sun->CloudShadowRaySampleCountScale=.52f;
     Sun->SetLightSourceAngle(1.14f);
     Sun->SetDynamicShadowDistanceMovableLight(19200.f);
     Sun->SetDynamicShadowCascades(4);
@@ -86,8 +95,8 @@ AShanghaiCircuit::AShanghaiCircuit()
     if (Vapour.Succeeded()) Clouds->SetMaterial(Vapour.Object);
     Clouds->SetLayerBottomAltitude(1.7f);
     Clouds->SetLayerHeight(3.1f);
-    Clouds->SetViewSampleCountScale(.46f);
-    Clouds->SetReflectionViewSampleCountScale(.24f);
+    Clouds->SetViewSampleCountScale(.69f);
+    Clouds->SetReflectionViewSampleCountScale(.37f);
     Clouds->SetShadowViewSampleCountScale(.36f);
     auto* Fill = CreateDefaultSubobject<USkyLightComponent>(TEXT("Ambient"));
     Skylight=Fill;
@@ -96,6 +105,11 @@ AShanghaiCircuit::AShanghaiCircuit()
     Fill->SetIntensity(1.13f);
     Fill->SetLowerHemisphereColor(FLinearColor(.038f,.041f,.044f));
     Fill->SetRealTimeCaptureEnabled(true);
+    Fill->bCloudAmbientOcclusion=true;
+    Fill->CloudAmbientOcclusionStrength=.38f;
+    Fill->CloudAmbientOcclusionExtent=6.f;
+    Fill->CloudAmbientOcclusionMapResolutionScale=.57f;
+    Fill->CloudAmbientOcclusionApertureScale=.84f;
     Mist=CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("CircuitHaze"));
     Mist->SetupAttachment(RootComponent);
     Mist->SetMobility(EComponentMobility::Movable);
@@ -106,7 +120,6 @@ AShanghaiCircuit::AShanghaiCircuit()
 
 void AShanghaiCircuit::SetDetail(int32 Level)
 {
-    Pavement->SetMeshSectionVisible(33,Level>0);
     KeyLight->SetDynamicShadowCascades(Level==0?3:4);
     KeyLight->SetDynamicShadowDistanceMovableLight(Level==0?12500.f:Level==1?19300.f:25400.f);
 }
@@ -139,7 +152,7 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     const int32 Hour=bDawn?1:Daylight;
     const FLinearColor Tints[]={{1.f,.936f,.838f},{1.f,.76f,.53f},{1.f,.548f,.29f}};
     const float Flux[]={6.24f,7.84f,7.53f};
-    const float Haze[]={.0096f,.0152f,.0184f};
+    const float Haze[]={.0109f,.0148f,.0171f};
     // Warm low direct sun, cool soft sky and neutral distant air. Preserve
     // the regular time-of-day presets when leaving the prologue.
     const auto SunTint=bDawn?FLinearColor(1.f,.692f,.401f):Tints[Hour];
@@ -149,15 +162,15 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     KeyLight->SetLightColor(FMath::Lerp(SunTint,FLinearColor(.78f,.845f,1.f),Amount));
     KeyLight->SetIntensity((bDawn?8.16f:Flux[Hour])*(1.f-.844f*Amount));
     // Soften shadows and lift the ambient lobe as overcast replaces direct sun.
-    const float Penumbra[]={.76f,1.11f,1.39f};
+    const float Penumbra[]={.91f,1.17f,1.41f};
     KeyLight->SetLightSourceAngle((bDawn?1.55f:Penumbra[Hour])+Amount*4.35f);
     Skylight->SetLowerHemisphereColor(FMath::Lerp(
-        FLinearColor(.065f,.064f,.060f),FLinearColor(.042f,.048f,.057f),Amount));
-    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.78f:1.58f)+.52f*Amount);
+        FLinearColor(.081f,.078f,.067f),FLinearColor(.049f,.053f,.061f),Amount));
+    Skylight->SetIntensity((bDawn?1.42f:Hour==2?1.83f:1.69f)+.46f*Amount);
     Skylight->SetLightColor(FMath::Lerp(SkyTint,FLinearColor(.68f,.742f,.84f),Amount));
     Mist->SetFogDensity((bDawn?.0175f:Haze[Hour])+.047f*Amount);
     Mist->SetFogInscatteringColor(FMath::Lerp(Air,FLinearColor(.36f,.432f,.506f),Amount));
-    for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30})
+    for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30,35})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
             Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
 }
@@ -270,15 +283,15 @@ AShanghaiCar::AShanghaiCar()
     PP.ColorGainShadows=FVector4(.955,1.,1.043,1.);
     PP.ColorGainHighlights=FVector4(1.,.989,.977,1.);
     PP.bOverride_ColorSaturation=true;
-    PP.ColorSaturation=FVector4(.995,.985,.995,.937);
+    PP.ColorSaturation=FVector4(.98,.978,.987,.908);
     PP.bOverride_BloomIntensity=PP.bOverride_VignetteIntensity=true;
     PP.bOverride_ScreenSpaceReflectionIntensity=PP.bOverride_ScreenSpaceReflectionQuality=true;
-    PP.ScreenSpaceReflectionIntensity=87.f;
-    PP.ScreenSpaceReflectionQuality=66.f;
+    PP.ScreenSpaceReflectionIntensity=92.f;
+    PP.ScreenSpaceReflectionQuality=76.f;
     PP.bOverride_ColorContrast=true;
     PP.ColorContrast=FVector4(1.,1.,1.,1.028);
     PP.bOverride_FilmShoulder=true;
-    PP.FilmShoulder=.325f;
+    PP.FilmShoulder=.293f;
     PP.BloomIntensity=.22f;
     PP.VignetteIntensity=.17f;
     RaceAudio = CreateDefaultSubobject<UShanghaiAudio>(TEXT("RaceAudio"));

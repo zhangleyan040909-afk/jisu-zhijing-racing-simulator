@@ -12,8 +12,8 @@ struct AcousticScene {
     std::array<PassingCar,5> field{};
     std::array<ContactPatch,4> patches{};
     float wake=0.f;
-    void wheel(int id,double brake,double slip,double load) {
-        if(id>=0&&id<4) patches[id].aim(brake,slip,load);
+    void wheel(int id,double brake,double slip,double load,double work=0.,double use=0.) {
+        if(id>=0&&id<4) patches[id].aim(brake,slip,load,work,use);
     }
     std::array<float,8192> early{};
     // First return from each wall in PCM frames. Interpolate the fractional

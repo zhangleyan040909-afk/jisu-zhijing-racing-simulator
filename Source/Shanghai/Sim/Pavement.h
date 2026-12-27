@@ -72,11 +72,26 @@ inline double ripple(double s,double d) {
     return height*smooth((7.-std::abs(d))*.5);
 }
 
+// Both sealant ribbons repeat after an integer number of mesh UV periods.
+// The width here is physical. Only the view shader feathers their edges.
+inline constexpr double sealHalf=.06, stripeWidth=.17;
+inline double sealCentre(double s) {
+    return 3.48+.075*std::sin(profile::station(s)*(90.*6.283185307179586/Circuit::Length));
+}
+
+inline bool edgePaint(double s,int side) {
+    s=profile::station(s);
+    const bool dashed=side>0 && pitPavement(s) && s>=150. && s<5160.;
+    return !dashed || int(s/3.)%3==0;
+}
+
 struct State {
     double offset;    // signed metres from the line
     double rolling;   // two broad, pressure-weighted tyre paths
     double repair;    // local differences in binder coverage
-    double grip;      // multiplies the compound's existing wet response
+    double grip;      // rubber-only multiplier before finite-width features
+    double rubber;    // blended tyre path and broad band
+    double seal;      // point sample, tyre solver integrates both ribbon edges
 };
 inline State sample(double s,double d,double width,double water) {
     s=profile::station(s);
@@ -92,6 +107,7 @@ inline State sample(double s,double d,double width,double water) {
     // before the more textured unused lanes. No change to the pit or verge.
     const double film=smooth(std::clamp(water,0.,1.)*1.9);
     const double grip=1.+rubber*(.013-film*(.061+.029*repair));
-    return {r,rolling,repair,grip};
+    const double seal=std::abs(std::abs(d)-sealCentre(s))<sealHalf ? 1. : 0.;
+    return {r,rolling,repair,grip,rubber,seal};
 }
 } // namespace shsim::paving

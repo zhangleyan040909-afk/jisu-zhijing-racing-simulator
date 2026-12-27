@@ -29,6 +29,7 @@ void check(bool pass,const char* name){
 struct FSurface {
     const shsim::Circuit& circuit;
     int stand=0,courtyard=0,shutters=0;
+    bool roof=false,recess=false;
     void Quad(FVector a,FVector b,FVector c,FVector d,FVector n){
         const auto u=b-a,v=d-a;
         const double dot=(u.Y*v.Z-u.Z*v.Y)*n.X+(u.Z*v.X-u.X*v.Z)*n.Y+(u.X*v.Y-u.Y*v.X)*n.Z;
@@ -37,17 +38,32 @@ struct FSurface {
             const auto p=circuit.project(pt.X,pt.Y);
             const double dz=pt.Z-shsim::surfaceAt(p.s,p.offset).z;
             check(std::isfinite(dz) && dz>0.,"below grade");
+            if(roof) {
+                check(p.offset>17.54 && dz>7.1,"roof or service plant headroom");
+                ++courtyard;
+                continue;
+            }
             check(p.offset< -14.95 || p.offset>19.02,"pit or road intrusion");
             if(p.offset<0.){++stand;continue;}
             // Rear wall and floor of the player garage span from -22.65
             // to +16.65 m relative to the pit station. Add half a metre.
             const double s=p.s-shsim::Session::boxS+(p.s<250.?shsim::Circuit::Length:0.);
-            check(s< -23.15 || s>17.15 || dz>8.2,"player workshop");
+            // The recessed piers share the exact jambs of modules 8..10.
+            // Keep the extra 50 cm setback for the original outer facades.
+            if(recess) {
+                // The six doors extend 3 + 2.49 m from each bay centre.
+                // Test their full clear span in the straight workshop frame.
+                const auto origin=circuit.at(shsim::Session::boxS);
+                const double x=(pt.X-origin.x)*std::cos(origin.yaw)+(pt.Y-origin.y)*std::sin(origin.yaw);
+                check(std::abs(x+3.)>13.+3.+2.49,"recess crosses player door");
+            }
+            else check(s< -23.15 || s>17.15 || dz>8.2,"player workshop");
             if(p.offset>31.) ++courtyard;
             else ++shutters;
         }
     }
 };
+#include "../Source/Shanghai/Private/ShanghaiPitShell.inl"
 #include "../Source/Shanghai/Private/ShanghaiStraight.inl"
 }
 
@@ -60,8 +76,18 @@ int main(){
         ShanghaiStraight::Facades(station,bay,skin,skin,skin,skin,skin,skin);
         check(skin.stand>=120 && skin.courtyard>=85,"missing terrace or service elevation");
         const bool open=bay>=8 && bay<=10;
-        check(open ? skin.shutters==0 : skin.shutters>=150,"unexpected shutter coverage");
+        const int expected=open ? 0 : (bay%2==0 ? 115 : 160);
+        check(skin.shutters==expected,"unexpected shutter coverage");
         samples+=skin.stand+skin.courtyard+skin.shutters;
+        // Also test the centres of the new overhead and recessed panels.
+        // Keep independent counters so they cannot hide a missing facade.
+        FSurface deck{circuit}, garage{circuit};
+        deck.roof=true;
+        garage.recess=true;
+        ShanghaiPitShell::Deck(station,bay,deck,deck,deck,deck);
+        check(deck.courtyard>0,"empty roof bay");
+        ShanghaiPitShell::Build(station,bay,garage,garage,garage,garage,garage,garage);
+        check((garage.shutters==0)==open,"wrong player workshop recess");
     }
     check(samples<=13000,"main straight facade budget");
     std::printf("PASS: %d facade corner and centre samples, 31 bays, three clear garage openings\n",samples);

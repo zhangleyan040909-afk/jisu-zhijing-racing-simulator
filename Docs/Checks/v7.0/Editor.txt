@@ -1,0 +1,15 @@
+PASS Shanghai.Simulation.FixedStepAndPit
+PASS cars=6 racing_s=10.07 wet=0.12 vsc=12.40 station=180.79 frames=241 p50_ms=9.27 p95_ms=10.52
+T1 road and verge samples 330/330
+T6 road and verge samples 330/330
+T11 road and verge samples 330/330
+T13 road and verge samples 329/330
+Hairpin road and verge samples 330/330
+Lotus road and verge samples 330/330
+Side views RB20Profile W15Profile mean delta 14.16
+Side views W15Profile SF24Profile mean delta 12.27
+Side views SF24Profile RB20Profile mean delta 11.02
+UE capture passed. 73 frames, 1280 by 720, audio mixer enabled with muted output.
+Shanghai foliage section 32 cards 61047
+Shanghai verge blades 132309
+Shanghai T13 kerb=0.343 roll=3.65

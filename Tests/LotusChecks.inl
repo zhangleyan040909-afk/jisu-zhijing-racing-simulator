@@ -40,7 +40,71 @@ std::vector<LotusFacet> LotusTriangles(const FSurface& assembly) {
     }
     return result;
 }
+void CheckLotusBanks(const shsim::Circuit& circuit) {
+    int levels=0,towers=0,treads=0,probes=0,people=0;
+    double setback=1.e9;
+    for(double side:{-1.,1.})for(int i=0;i<ShanghaiLotus::Count;++i) {
+        const auto p=circuit.at(ShanghaiLotus::Station(i,side));
+        const ShanghaiLotus::Section layout(p,side,true);
+        const auto roof=layout.Roof(i);
+        const int seed=side>0.?901+11*i:700+7*i;
+        FSurface bank;
+        int count=0,nearby=0,steps=0,rows=0;
+        auto audience=[&](FVector seat,FVector along,FVector facing,int n,int,bool nearRow){
+            require((facing+layout.Away).Size()<1.e-7,"spectators must face the track");
+            for(int j=0;j<n;++j) {
+                const auto u=seat+along*((j-(n-1)*.5)*.601)-roof.Base;
+                const double x=u.X*along.X+u.Y*along.Y;
+                require(std::abs(x)>1.29 && std::abs(x)<layout.Half-.34,"aisle or stand edge blocked");
+                require(std::hypot(u.X,u.Y)>1.46,"spectator clips mast");
+            }
+            count+=n;
+            if(nearRow)nearby+=n;
+        };
+        ShanghaiLotus::Terrace(layout,i,seed,bank,bank,bank,bank,bank,bank,audience);
+        require(nearby==56 && count>=228 && count<=244,"guest count per module");
+        people+=count;
+        for(int j=0;j<bank.Positions.Num();j+=4) {
+            const auto* v=bank.Positions.data()+j;
+            const auto a=FVector::CrossProduct(v[1]-v[0],v[2]-v[0]);
+            const auto b=FVector::CrossProduct(v[2]-v[0],v[3]-v[0]);
+            require(a.X*b.X+a.Y*b.Y+a.Z*b.Z>0.,"folded sub-stand face");
+            const double width=(v[1]-v[0]).Size()*.01,run=(v[3]-v[0]).Size()*.01;
+            if(std::abs(v[0].Z-v[2].Z)<1.e-6 && bank.Normals[j].Z>.99) {
+                if(std::abs(width-2.*layout.Half)<1.e-6 && run>.54) {
+                    const double h=v[0].Z*.01-layout.Anchor.Z;
+                    require(std::abs(h-(2.55+rows*.45+(rows>=10?.59:0.)))<1.e-6,"terrace height");
+                    ++rows;
+                }
+                if(std::abs(width-1.242)<1.e-6 && std::abs(run-.29)<1.e-6)++steps;
+            }
+            for(int k=0;k<=4;++k) {
+                const auto q=(k<4?v[k]:(v[0]+v[1]+v[2]+v[3])*.25)*.01;
+                const double d=std::abs(circuit.project(q.X,q.Y).offset);
+                setback=std::min(setback,d);
+                require(d>19.,"sub-stand violates T14 or T15 setback");
+                ++probes;
+            }
+        }
+        require(rows==21 && steps==(i<12 ? 72 : 0),"sub-stand tiers or rear flights");
+        if(steps) {
+            ++towers;
+            const auto entry=layout.Anchor+layout.Away*(layout.Tread*7.5)+FVector::UpVector*13.17;
+            for(double x:{-.37,0.,.37}) {
+                const auto mid=entry+layout.Along*x;
+                require(!IntersectsTribune(bank,mid+layout.Away*1.1,mid-layout.Away*.39),
+                        "rear rail crosses upper access stair");
+            }
+        }
+        levels+=rows;
+        treads+=steps;
+    }
+    require(towers==24 && levels==546 && treads==1728,"two 21-row banks and 24 stairs");
+    std::printf("Lotus banks %d row segments, %d staircases, %d rear steps, %d guest slots, %d samples, min offset %.2f m\n",
+                levels,towers,treads,people,probes,setback);
+}
 void CheckLotus(const shsim::Circuit& circuit) {
+    CheckLotusBanks(circuit);
     auto dot=[](FVector x,FVector y) {return x.X*y.X+x.Y*y.Y+x.Z*y.Z;};
     int checks=0,overlaps=0,pairs=0,covers=0;
     double lowest=1.e9,smallestGap=1.e9;
@@ -89,7 +153,7 @@ void CheckLotus(const shsim::Circuit& circuit) {
             FSurface assembly,skin,steel,risers,treads;
             ShanghaiLotus::Flight(risers,treads,risers,layout.Anchor,layout.Along,
                                   layout.Away,layout.Tread,true);
-            require(treads.emittedQuads==63,"missing central or split stairs");
+            require(treads.emittedQuads==49,"missing central or split stairs");
             for(int i=0;i<treads.Positions.Num();i+=4) {
                 const auto& q=treads.Positions;
                 const double x=dot(q[i]*.01-roof.Base,roof.Along);

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include "StudioSurface.h"
 
 // Original body surfaces for the three Drive setups. Local +X forward, +Y right,
 // +Z upward. Dimensions are in metres and do not override the vehicle dynamics.
@@ -249,12 +250,27 @@ struct PodLoft {
         return {p.x,y,z};
     }
     static constexpr int around=80;
-    Point vertex(int i,int j,double offset=0.) const {
+    Point cageVertex(int i,int j,double offset=0.) const {
         if((j%2)!=0 && i+1==static_cast<int>(rings.size())){
             const auto a=sample(i,(j-1)*.5,offset),b=sample(i,(j+1)*.5,offset);
             return {a.x,(a.y+b.y)*.5,(a.z+b.z)*.5};
         }
         return sample(i,j*.5,offset);
+    }
+
+    // The Blender mould preserves the first 11 rings and the intake ring.
+    // Use the very same carrier for the distant mesh and transfer clipping.
+    Point vertex(int i,int j,double offset=0.) const {
+        auto p=cageVertex(i,j,offset);
+        if(i>10 && i<48) {
+            static_assert(around==80 && divisions==6 && sizeof(studio::RB20)/sizeof(studio::Offset)==37*around);
+            static_assert(sizeof(studio::RB20)==sizeof(studio::W15) && sizeof(studio::W15)==sizeof(studio::SF24));
+            const auto* skin=number==1?studio::RB20:(number==44?studio::W15:studio::SF24);
+            const auto& d=skin[(i-11)*around+((j%around+around)%around)];
+            p.y+=d.y*.00001;
+            p.z+=d.z*.00001;
+        }
+        return p;
     }
 };
 

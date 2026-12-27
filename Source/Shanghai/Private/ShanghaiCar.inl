@@ -327,6 +327,7 @@ namespace ShanghaiCoachwork
     #include "ShanghaiWheelStudy.inl"
     #include "ShanghaiHardware.inl"
     #include "ShanghaiSeat.inl"
+    #include "ShanghaiDriverFit.inl"
     #include "ShanghaiBodywork.inl"
     #include "ShanghaiUpperBody.inl"
     #include "ShanghaiAeroDetail.inl"
@@ -1019,24 +1020,30 @@ void AShanghaiCar::BuildCar(bool bRival)
     Loft(Dark,{{-2.322,0,.439,.063,.055,.99},{-2.293,0,.439,.064,.055,.99}});
 
     Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
-    Loft(Helmet,{{-.695,0,.721,.149,.101},{-.52,0,.704,.216,.127},{-.311,0,.632,.151,.095}});
+    DriverFit(Dark,HelmetSeal,HelmetInk,Helmet,bRival);
     DriverHelmet(Variant,Helmet,Visor,HelmetInk,HelmetSeal,bRival);
 
-    const FLinearColor Bodies[]={{.008f,.019f,.063f},{.436f,.535f,.588f},{.655f,.007f,.011f}};
-    const FLinearColor Stripes[]={{1.f,.536f,.002f},{.002f,.633f,.482f},{1.f,.625f,.028f}};
-    const FLinearColor Highlights[]={{.871f,.012f,.024f},{.535f,.008f,.018f},{.937f,.95f,.935f}};
-    Shell.Upload(Body,0,CoachPaint,Bodies[Variant],0.f,bBlue?.41f:.24f,bSilver?.62f:.15f);
+    // The editable Principled slots on each Blender mould are the source
+    // for both the parked and animated body panels.
+    const auto& Swatch=shsim::coachwork::studio::Palette[Variant];
+    const auto& Enamel=Swatch[0];
+    const auto& Keyline=Swatch[1];
+    const auto& Flash=Swatch[2];
+    auto Tint=[](const shsim::coachwork::studio::Finish& F){
+        return FLinearColor(F.r,F.g,F.b);
+    };
+    Shell.Upload(Body,0,CoachPaint,Tint(Enamel),0.f,Enamel.rough,Enamel.metal);
     Carbon.Upload(Body,1,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
-    Accent.Upload(Body,2,CoachPaint,Stripes[Variant],0.f,.28f,.12f);
+    Accent.Upload(Body,2,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
     Alloy.Upload(Body,3,Paint,{.253f,.28f,.309f},0.f,.24f,.83f);
     Dark.Upload(Body,4,Paint,{.004f,.005f,.008f},0.f,.54f,.06f);
     Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.62f,.012f) : FLinearColor(.86f,.89f,.92f));
     const FLinearColor LensTint[]={{.018f,.055f,.118f},{.018f,.094f,.076f},{.144f,.058f,.008f}};
     Visor.Upload(Body,6,Paint,LensTint[Variant],0.f,.12f,.72f);
-    HelmetInk.Upload(Body,13,Paint,bBlue?Highlights[0]:(bSilver?Stripes[1]:Bodies[2]),0.f,.24f,.17f);
-    HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.45f,.08f);
+    HelmetInk.Upload(Body,13,Paint,Tint(bBlue?Flash:(bSilver?Keyline:Enamel)),0.f,.24f,.17f);
+    HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.66f,.03f);
     Halo.Upload(Body,7,Paint,{.013f,.018f,.024f},2.f,.4f,.19f);
-    Fairings.Upload(Body,9,CoachPaint,Highlights[Variant],0.f,.31f,.08f);
+    Fairings.Upload(Body,9,CoachPaint,Tint(Flash),0.f,Flash.rough,Flash.metal);
     White.Upload(Body,10,Paint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
     Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
     RearLettering(bRival?TeamInk:FlapInk,Tail,Variant);
@@ -1049,9 +1056,9 @@ void AShanghaiCar::BuildCar(bool bRival)
         const FVector Pivot=FVector(FTail::pivotX,0.,Tail.height)*100.;
         for(FSurface* Layer:{&FlapFace,&FlapCarbon,&FlapTrim,&FlapInk})
             for(auto& Point:Layer->Positions) Point-=Pivot;
-        FlapFace.Upload(RearFlap,0,CoachPaint,Bodies[Variant],0.f,bBlue?.41f:.24f,bSilver?.62f:.15f);
+        FlapFace.Upload(RearFlap,0,CoachPaint,Tint(Enamel),0.f,Enamel.rough,Enamel.metal);
         FlapCarbon.Upload(RearFlap,1,Paint,{.012f,.016f,.021f},2.f,.34f,.18f);
-        FlapTrim.Upload(RearFlap,2,CoachPaint,Stripes[Variant],0.f,.28f,.12f);
+        FlapTrim.Upload(RearFlap,2,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
         FlapInk.Upload(RearFlap,3,Paint,InkColour,0.f,.37f,.06f);
         RearFlap->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
         FSurface Ram;

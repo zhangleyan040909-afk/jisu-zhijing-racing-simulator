@@ -39,6 +39,18 @@ struct FCanopyMesh {
             // Break the long lateral hedge into small clumps. Tall seed
             // stems grow only on the uncut bank beyond the service verge.
             const double Angle=P*2.39+B.phase*.7;
+            // Finely divided branch ends break the coarse planes of the upper crown.
+            if(D<96. && B.z>Height*.58 && FMath::Cos(Angle*3.787)>.015) {
+                const FVector Start=Root+Out*(B.reach*.61)+FVector::UpVector*(B.lift*.62);
+                const double WidthTip=B.halfWidth*(.26+.083*FMath::Cos(Angle));
+                for (double S:{-1.,1.}){
+                    const FVector Ax=Out*.72+Side*(S*.54);
+                    Card(Start+Side*(S*WidthTip*.39),(Side*.78-Out*(S*.63))*WidthTip,
+                         Ax*(B.reach*.41)+FVector::UpVector*(B.lift*(.34+.11*S)),
+                         Ax+FVector::UpVector*.73,(B.tile+1)%3,WidthTip*B.tilt,
+                         B.brightness*(1.03+S*.078),B.phase+.18*S,B.flex*1.16,B.warmth+.06*S);
+                }
+            }
             if(B.crossed && D<104. && B.z>Height*.36) {
                 const FVector Outer=Root+Out*(B.reach*.62)+FVector::UpVector*(B.lift*.28);
                 const FVector Tangent=Side*FMath::Cos(Angle)+Out*FMath::Sin(Angle);
@@ -55,68 +67,66 @@ struct FCanopyMesh {
             }
         });
     }
+    // Model individual blades, including the tips. No alpha quad borders
+    // on the horizon, and no back-facing cards across the mown verge.
+    void Blade(const FVector& Base,const FVector& Span,const FVector& Tip,
+               double Bright,double Phase,double Hue)
+    {
+        const int32 First=Points.Num();
+        for(int32 J=0;J<3;++J)
+        {
+            const bool bTip=J==2;
+            Points.Add((Base+(bTip?Tip:Span*(J==0?-1.:1.)))*100.);
+            Normals.Add((FVector::UpVector+(bTip?Tip*3.:Span*double(J==0?-14:14))).GetSafeNormal());
+            UV.Emplace(J==0?0.:J==1?1.:.5,bTip?1.:0.);
+            Wind.Emplace(Phase,bTip?.58:0.);
+            const float T=float(Bright*(bTip?1.34:.68));
+            Tint.Emplace(T*float(.078+.024*Hue),T*.14f,T*float(.034-.008*Hue),1.f);
+        }
+        Triangles.Append({First,First+2,First+1});
+    }
     void Grass(const shsim::Circuit& Circuit) {
-        for(int32 I=0; I<shsim::Circuit::Length;++I) for(int32 Side : {-1,1}) {
+        for(int32 I=0;I<shsim::Circuit::Length;++I)for(int32 Side:{-1,1}){
             if((Side>0 && shsim::pitPavement(I)) || shsim::hasRunoff(I,Side))continue;
-            const auto A=Circuit.at(I), B=Circuit.at(I+1.);
-            auto Edge=[&](const shsim::TrackPoint& P,double R) {
-                const bool bPlain=shsim::kerbZone(P.station,Side)<.001;
-                const double L=bPlain?shsim::surfaceAt(P.station,0.).halfWidth+1.44:10.40;
-                return At(P,Side*(L+R),-.012);
-            };
-            const bool Transition=(shsim::kerbZone(A.station,Side)>.0)!=(shsim::kerbZone(B.station,Side)>.0);
-            if(Transition)continue;
-            // Mown strip, uneven second row and intermittent groups set
-            // back from the track. Keep root wind at zero and vary heights
-            // over several metres so they never read as a second white line.
-            const double Patch=FMath::Sin(I*.323+Side*4.)+.47*FMath::Sin(I*.147-1.3*Side);
-            const int32 Rows=Patch>.36 ? 3 : Patch<-.97 ? 1 : 2;
-            for(int32 Row=0;Row<Rows;Row++){
-                const double T=I*2.39996+Row*3.59+Side*1.89;
-                const double D=.063+(.286+.104*Row)*Row+.097*FMath::Cos(T);
-                const FVector L=Edge(A,D),R=Edge(B,D+.14*FMath::Sin(T));
-                const FVector Right(-FMath::Sin(A.yaw),FMath::Cos(A.yaw),0.);
-                const double Height=.048+.021*Row+.012*Patch+.014*FMath::Cos(T);
-                const double Tone=.48+.071*Row+.092*FMath::Sin(T)+.036*Patch;
-                const double Reach=.48+.087*FMath::Sin(3.41*T);
-                const FVector Mid=L+(R-L)*(.5+.19*FMath::Sin(T));
-                Card(Mid,(R-L)*(Reach*Side),FVector::UpVector*Height+Right*(.022*Side),
-                    FVector::UpVector-Right*(Side*.19),3,.008*FMath::Cos(T),Tone*.82,FMath::Sin(T)*3.1,.35+.12*Row,.21*FMath::Cos(T));
-                // Fan out short tuft clusters on the transverse slope. Each
-                // foot is sampled from the road rather than hovering over it.
-                if(Row==0 || (Patch>.12 && Row==1)){
-                    const FVector Along=(R-L).GetSafeNormal();
-                    for(int32 J=0;J<2;++J){
-                        const double Seed=T*2.13+J*2.71;
-                        const double Azimuth=.35+.61*FMath::Sin(Seed);
-                        const double U=.15+.47*J+.115*FMath::Cos(Seed);
-                        const auto P=Circuit.at(I+U);
-                        const FVector Foot=Edge(P,D+.21+.086*FMath::Sin(Seed*2.17));
-                        const FVector Width=Along*FMath::Cos(Azimuth)+Right*FMath::Sin(Azimuth);
-                        const double Lush=.7+.19*FMath::Cos(Seed)+.083*Patch;
-                        Card(Foot,Width*(.179+.077*Lush),
-                            FVector::UpVector*(.023+Height*Lush)+Along*(.019*FMath::Sin(Seed)),
-                            FVector::UpVector-Right*(Side*.24),3,.009*FMath::Sin(Seed),
-                            Tone*(.55+.28*Lush),T*.81+.35*J,.46,.31*FMath::Sin(Seed));
-                    }
-                }
-                if(Row==Rows-1 && Patch>-.83){
-                    const double Outer=Side*(I>5184 || I<277 ? 12.68 : 18.61);
-                    const FVector Root=At(Circuit.at(I+.52),Outer,-.024);
-                    const FVector Axis=(R-L).GetSafeNormal();
-                    const double Bank=.151+.046*FMath::Sin(T*.43)+.039*Patch;
-                    Card(Root,Axis*.63,FVector::UpVector*Bank-Right*(Side*.069),
-                         FVector::UpVector*.5-Right*Side,3,.019*FMath::Cos(T),
-                         Tone*.52,T*.77,.97,.32);
+            const auto Frame=Circuit.at(I+.5);
+            const FVector Along(FMath::Cos(Frame.yaw),FMath::Sin(Frame.yaw),0.);
+            const FVector Right(-Along.Y,Along.X,0.);
+            const double Density=.5+.28*FMath::Sin(I*.33+Side)+.19*FMath::Cos(I*.093);
+            const int32 Groups=3+int32(Density*5.);
+            for(int32 K=0; K<Groups; ++K){
+                const double T=I*5.093+Side*1.873+K*2.399963;
+                const double U=(K+.51+.416*FMath::Sin(1.27*T))/Groups;
+                const auto P=Circuit.at(I+U);
+                const double Inside=shsim::kerbZone(P.station,Side)>.001?
+                    10.08:shsim::surfaceAt(P.station,0.).halfWidth+1.18;
+                const double Band=.5+.5*FMath::Sin(T*.759);
+                const double D=Inside+.05+Band*Band*2.7;
+                const double Height=(.032+.065*Band)*(.88+.292*Density+.164*FMath::Cos(T));
+                const FVector Root=At(P,Side*D,-.009);
+                const double Hue=FMath::Cos(T*.737);
+                for(int32 J=0;J<3;++J){
+                    const double A=T+J*2.09;
+                    const FVector Axis=Along*FMath::Cos(A)+Right*FMath::Sin(A);
+                    const FVector Span=Along*(-FMath::Sin(A))+Right*FMath::Cos(A);
+                    const double Reach=.37+.26*FMath::Sin(T*.322+J);
+                    const FVector Tip=(FVector::UpVector*(1.+.21*FMath::Sin(A))+Axis*Reach)*Height;
+                    Blade(Root+Axis*.007,Span*(.005+.005*Band),Tip,
+                          .79+.16*Density+.126*FMath::Sin(T),3.14*FMath::Sin(T*.44),Hue);
                 }
             }
         }
     }
     void Upload(UProceduralMeshComponent* Target,int32 Slot,UMaterialInterface* Material) const {
+        if(Slot==33)
+            Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_GrassBlade.M_GrassBlade"));
         if(!Material||!Points.Num())return;
         Target->CreateMeshSection_LinearColor(Slot,Points,Triangles,Normals,UV,Wind,
             TArray<FVector2D>(),TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>(),false,false);
         Target->SetMaterial(Slot,Material);
-        UE_LOG(LogTemp,Display,TEXT("Shanghai foliage section %d cards %d"),Slot,Points.Num()/4);
+        if(Slot==33) {
+            UE_LOG(LogTemp,Display,TEXT("Shanghai verge blades %d"),Points.Num()/3);
+        } else {
+            UE_LOG(LogTemp,Display,TEXT("Shanghai foliage section %d cards %d"),Slot,Points.Num()/4);
+        }
     }
 };

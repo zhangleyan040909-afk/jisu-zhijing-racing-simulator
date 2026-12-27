@@ -88,7 +88,7 @@ footer { border-top:1px solid var(--line); margin-top:24px; padding-top:12px }
 <main>
 <header>
   <h1>三车造型对照</h1>
-  <span class="brand">SHANGHAI &nbsp; / &nbsp; 2024 &nbsp; · &nbsp; V6.0</span>
+  <span class="brand">SHANGHAI &nbsp; / &nbsp; 2024 &nbsp; · &nbsp; V7.0</span>
   <div class="actions" role="group" aria-label="相机角度">
     <button id="profile" aria-pressed="true">侧面</button>
     <button id="day" aria-pressed="false">斜前方</button>
@@ -104,7 +104,7 @@ footer { border-top:1px solid var(--line); margin-top:24px; padding-top:12px }
     <button style="--team:#ff6d60" aria-pressed="false" aria-keyshortcuts="3"><b>SF-24</b>法拉利<kbd>3</kbd></button>
   </nav>
   <figure style="--cut:50%">
-    <img id="first" src="Images/V60-RB20Profile.png" alt="红牛 RB20 侧面">
+    <img id="first" src="Images/V70-RB20Profile.png" alt="红牛 RB20 侧面">
     <img id="second" hidden alt="">
     <!-- The hubs in these three identical 1280 x 720 profile shots are at (290,404) and (1008,404). -->
     <svg class="measure" viewBox="0 0 1280 720" aria-label="模型轴距 3400 毫米" role="img">
@@ -125,7 +125,7 @@ footer { border-top:1px solid var(--line); margin-top:24px; padding-top:12px }
     <button id="compare" aria-pressed="false">分屏对比</button>
     <select id="other" aria-label="右侧车型" hidden></select>
     <button id="ruler" aria-pressed="true">轴距标注</button>
-    <a class="origin" href="Images/V60-RB20Profile.png" target="_blank" rel="noopener">主车原图 ↗</a>
+    <a class="origin" href="Images/V70-RB20Profile.png" target="_blank" rel="noopener">主车原图 ↗</a>
   </div>
 </section>
 <aside>
@@ -151,7 +151,7 @@ footer { border-top:1px solid var(--line); margin-top:24px; padding-top:12px }
 </article>
 <footer>
   <span>按 1 / 2 / 3 切换主车。分屏时拖动分界线，或按 Tab 选中后用 ← / → 微调。</span>
-  <a href="Compare60.html">5.0 与 6.0 ↗</a>
+  <a href="Compare70.html">6.0 与 7.0 ↗</a>
   <a href="DriveLab.html">键盘手感 ↗</a>
   <a href="CarStudy.md">造型与尺寸依据 ↗</a>
 </footer>
@@ -168,7 +168,7 @@ const tabs = [...document.querySelectorAll('nav button')];
 const slider = $('input'), other = $('#other');
 let car = 0, peer = 1, side = true, shoulder = false, brake = false, split = false, measure = true;
 function source(i) {
-  return 'Images/V60-' + cars[i][0].replace('-','') + (side ? 'Profile' : shoulder ? 'Shoulder' : brake ? 'Brake' : 'Day') + '.png';
+  return 'Images/V70-' + cars[i][0].replace('-','') + (side ? 'Profile' : shoulder ? 'Shoulder' : brake ? 'Brake' : 'Day') + '.png';
 }
 function move() {
   $('figure').style.setProperty('--cut', slider.value + '%');

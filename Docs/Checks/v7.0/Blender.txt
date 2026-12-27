@@ -1,0 +1,13 @@
+Verified three carriers, transfer curves and PBR palettes
+Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)
+PASS: 69993 clipped, outward-facing artwork triangles
+Body #1 workshop peaks 31.71/31.41 mm, 37 registered stations
+Body #44 workshop peaks 20.40/20.13 mm, 37 registered stations
+Body #16 workshop peaks 27.42/27.42 mm, 37 registered stations
+PASS: 99 sculpted nose rings, 41 halo stations
+PASS: 3 bodies, 1212 wing checks, 1080 flank samples, inlet, wheel and rod layouts
+PASS: 11760 loft samples and 2583 DRS samples; vertical gaps 10.33 to 81.76 mm, brake envelopes
+PASS: rear pod 14.57 mm, front wing 20.72 mm minimum sampled gap
+PASS: 350/440 mm tyre casing, 305/405 mm tread, 7872 cowl and 1600 helmet nodes, 35520 wheel clearance samples
+RB20 triangles 279478
+Blender 5.2.0 LTS (hash fbe6228777e7 built 2026-07-14 01:35:40)

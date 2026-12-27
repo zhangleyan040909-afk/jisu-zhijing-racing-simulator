@@ -129,7 +129,12 @@ void AShanghaiCar::CaptureDrive()
             {390.,-5.,0.,TEXT("Turf"),false},
             {5428.,0.,0.,TEXT("Tail"),false},
             {4310.,0.,0.,TEXT("LotusRow"),false},
-            {4540.,0.,0.,TEXT("LotusAerial"),false}
+            {4540.,0.,0.,TEXT("LotusAerial"),false},
+            {116.,-2.66,0.,TEXT("ContactDry"),false},
+            {116.,-2.66,0.,TEXT("ContactWet"),false},
+            {5428.,0.,0.,TEXT("Harness"),false},
+            {5428.,0.,0.,TEXT("Workshop"),false},
+            {5428.,0.,0.,TEXT("PitRooftop"),false}
         };
         const int32 I = (SurveyFrame-1)/18;
         if (I>=static_cast<int32>(UE_ARRAY_COUNT(Views)))
@@ -161,7 +166,7 @@ void AShanghaiCar::CaptureDrive()
                 WheelMenu=2.f;
             }
             if(I==15){Drive.run.selected=2;Drive.run.requestPit();}
-            if(I==37 || I==51){Drive.wetness=.87;Drive.run.compound=4;}
+            if(I==37 || I==51 || I==58){Drive.wetness=.87;Drive.run.compound=4;}
             Drive.car.steering=View.Steer;
             Drive.tick({});
             ApplyPose();
@@ -190,6 +195,11 @@ void AShanghaiCar::CaptureDrive()
                 }
                 else if(I>=44 && I<=49) {
                     PhotoSite=I<=46?-1:I-43;
+                    SetPhotoView(0.,120.,1.);
+                }
+                else if(I>=57) {
+                    Raceway->SetWeather(I==58?.87:0.);
+                    PhotoSite=I<59?-2:I==59?-3:I==60?7:8;
                     SetPhotoView(0.,120.,1.);
                 }
                 else if(I==55 || I==56) {

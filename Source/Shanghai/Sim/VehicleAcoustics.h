@@ -39,7 +39,13 @@ struct GasPath {
 struct ContactPatch {
     float lock=0.f,shoulder=0.f,lockTarget=0.f,shoulderTarget=0.f;
     float bass=0.f,treble=0.f,phase=0.f;
-    void aim(double brake,double slip,double load) {
+    float rub=0.f,rubTarget=0.f,resonance=0.f;
+    void aim(double brake,double slip,double load,double work=0.,double use=0.) {
+        // Scrub power sets noise energy. Bring the casing resonance up as
+        // the patch nears its force ceiling, before a fully locked squeal.
+        const double edge=std::clamp((use-.46)/.49,0.,1.);
+        const double watts=std::clamp((work-95.)/15600.,0.,1.);
+        rubTarget=load>0. ? float(std::sqrt(watts)*(.22+.78*edge*edge*(3.-2.*edge))) : 0.f;
         const double contact=std::clamp(load/3900.,0.,1.);
         lockTarget=float(contact*std::clamp(brake,0.,1.));
         shoulderTarget=float(contact*std::clamp((slip-.14)*1.26,0.,1.));
@@ -49,14 +55,17 @@ struct ContactPatch {
         shoulder+=.00074f*(shoulderTarget-shoulder);
         bass+=.046f*(grain-bass);
         treble+=.37f*(grain-treble);
-        if(lock+shoulder<.0001f || speed<=0.f)return 0.f;
+        rub+=(rubTarget-rub)*(rubTarget>rub?.00173f:.00062f);
+        resonance+=.115f*(treble-resonance);
+        if(lock+shoulder+rub<.0001f || speed<=0.f)return 0.f;
         constexpr float circle=6.28318530718f;
         phase+=(circle/48000.f)*(632.f+speed*3.1f+159.f*lock+142.f*bass);
         if(phase>=circle)phase-=circle;
         const float audible=std::clamp(speed*.065f,0.f,1.f);
         const float scuff=shoulder*(.046f*(treble-bass)+.010f*std::sin(phase));
         const float squeal=lock*(.061f*std::sin(phase)+.089f*(grain-treble)+.058f*bass);
-        return audible*(1.f-.59f*wet)*(scuff+squeal);
+        const float shear=rub*(.145f*(resonance-bass)+.065f*(treble-resonance))*(1.f-.74f*lock);
+        return audible*(1.f-.59f*wet)*(scuff+squeal+shear);
     }
 };
 } // namespace shsim::sound

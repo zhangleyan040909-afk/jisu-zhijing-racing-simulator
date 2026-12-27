@@ -1,0 +1,153 @@
+// Metres in the common 13 m workshop frame. The three player bays are
+// completely open. The other bays have one shutter or a pair of shutters
+// down, with the same framing, bulkhead and setback in either case.
+namespace ShanghaiPitShell
+{
+    bool Raised(int32 Bay,double Side)
+    {
+        return Bay%2==0 && (Bay%4==0 ? Side<0. : Side>0.);
+    }
+
+    // Upper service floor and roof use the common workshop frame,
+    // including the three player bays. Place folds relative to the roof
+    // datum, not the sloping ground under each point of the overhang.
+    void Deck(const shsim::TrackPoint& P,int32 Bay,FSurface& Navy,FSurface& Pearl,
+              FSurface& Aluminium,FSurface& Crystal)
+    {
+        const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+        const FVector Y(-X.Y,X.X,0.), Z=FVector::UpVector;
+        const FVector Origin=At(P,24.4,0.);
+        auto Pt=[&](double A,double D,double H){return Origin+X*A+Y*(D-24.4)+Z*H;};
+        auto Strip=[&](FSurface& Mat,double D0,double H0,double D1,double H1,FVector N){
+            Mat.Quad(Pt(-6.493,D0,H0),Pt(6.493,D0,H0),Pt(6.493,D1,H1),Pt(-6.493,D1,H1),N);
+        };
+        // Rolled roof nose with a recessed shadow gap and a standing seam.
+        Strip(Aluminium,18.62,14.946,17.856,15.074,-Z);
+        Strip(Navy,17.856,15.074,17.847,15.188,-Y);
+        Strip(Pearl,17.847,15.188,18.264,15.423,-Y+Z);
+        Strip(Aluminium,18.264,15.423,19.64,15.174,Z);
+        Strip(Navy,29.96,15.196,30.238,15.196,Z);
+        Strip(Aluminium,30.249,15.163,30.249,15.517,Y);
+        Strip(Pearl,30.249,15.517,29.92,15.517,Z);
+        Strip(Navy,29.92,15.517,29.92,15.16,-Y);
+        Strip(Navy,21.93,15.182,23.61,15.182,Z);
+        for(double A:{-5.2,-2.6,0.,2.6,5.2}) {
+            const FVector L=Pt(A,19.612,15.199),R=Pt(A,29.88,15.199);
+            const FVector Up=X*.038+Z*.062;
+            Aluminium.Quad(L,R,R+Up,L+Up,-X);
+            Aluminium.Quad(L+Up,R+Up,R+X*.076,L+X*.076,X);
+            const FVector Path=Pt(A,21.99,15.211),W=X*1.262,D=Y*1.565;
+            Aluminium.Quad(Path-W,Path+W,Path+W+D,Path-W+D,Z);
+        }
+        // Overhead service baffles above the commentary gallery.
+        for(double H:{13.541,13.86,14.179}) {
+            Strip(Aluminium,21.284,H,20.731,H-.124,-Z);
+            Strip(Pearl,20.731,H-.124,20.731,H-.041,-Y);
+            Strip(Aluminium,20.731,H-.041,21.284,H+.081,Z);
+        }
+        // Angled clerestory above the pit timing room breaks the single
+        // flat reflection across the facade, with a deep dark head seal.
+        Strip(Crystal,17.991,7.302,17.748,7.979,-Y-Z*.31);
+        Strip(Navy,17.748,7.979,17.736,8.166,-Y);
+        Strip(Aluminium,17.736,8.166,18.314,8.268,Z);
+        for(int32 K=-4;K<=4;++K) {
+            const FVector L=Pt(K*1.44,17.962,7.279),R=Pt(K*1.44,17.701,8.004);
+            const FVector W=X*.029;
+            Pearl.Quad(L-W,L+W,R+W,R-W,-Y);
+            Aluminium.Quad(L+W,R+W,R+W+Y*.316,L+W+Y*.061,X);
+            Aluminium.Quad(L-W,R-W,R-W+Y*.316,L-W+Y*.061,-X);
+        }
+        if(Bay%4!=1)return;
+        // Intake grille, inspection covers and three axial fan cowls per
+        // mechanical plant. Each louvre is folded to catch the sky.
+        for(int32 I=0;I<6;++I) {
+            const FVector L=Pt(-3.21,25.339,15.367+I*.216), R=L+X*6.42;
+            const FVector Fold=Y*.149+Z*.093;
+            Aluminium.Quad(L,R,R-Fold,L-Fold,Z-Y);
+            Pearl.Quad(L-Fold,R-Fold,R-Fold-Z*.042,L-Fold-Z*.042,-Y);
+        }
+        for(double U:{-2.,0.,2.}) {
+            const FVector C=Pt(U,27.,16.843);
+            auto Circle=[&](int32 I) {
+                const double T=.392699081698724*I;
+                return X*FMath::Cos(T)+Y*FMath::Sin(T);
+            };
+            for(int32 I=0;I<16;++I) {
+                const FVector A=Circle(I),B=Circle(I+1);
+                Aluminium.Quad(C+A*.891-Z*.198,C+B*.891-Z*.198,C+B*.837,C+A*.837,A+B);
+                Navy.Quad(C+A*.837,C+B*.837,C+B*.066,C+A*.066,Z);
+                if(I%2==0) {
+                    const FVector H=Circle(I+2)*.182+Z*.048;
+                    Pearl.Quad(C+A*.094+Z*.034,C+A*.778+Z*.034,
+                        C+B*.636+Z*.075,C+H,Z);
+                }
+            }
+        }
+    }
+
+    void Build(const shsim::TrackPoint& P,int32 Bay,FSurface& Navy,FSurface& Pearl,
+        FSurface& Cherry,FSurface& Aluminium,FSurface& Crystal,FSurface& Amber)
+    {
+        if(Bay>=8 && Bay<=10)return;
+        const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+        const FVector Y(-X.Y,X.X,0.), Z=FVector::UpVector;
+        const auto Pt=[&](double U,double D,double H){return At(P,D,H)+X*U;};
+        const auto Front=[&](FSurface& Mat,double U,double D,double H,double W,double V){
+            const FVector A=Pt(U-W,D,H-V),B=A+X*(2.*W);
+            Mat.Quad(A,B,B+Z*(2.*V),A+Z*(2.*V),-Y);
+        };
+        const auto Shelf=[&](FSurface& Mat,double U,double D,double H,double W,double Span,FVector N){
+            const FVector A=Pt(U-W,D,H), B=A+X*(2.*W);
+            Mat.Quad(A,B,Pt(U+W,D+Span,H),Pt(U-W,D+Span,H),N);
+        };
+        // Continuous shutter boxes, two horizontal vents and a soffit
+        // instead of exposed sky between the door heads and the balcony.
+        Front(Navy,0.,19.865,5.085,6.47,1.16);
+        Shelf(Navy,0.,19.84,3.92,6.47,4.04,-Z);
+        for(double U:{-6.23,0.,6.23}) Front(Pearl,U,19.641,2.96,U==0.?.35:.26,2.89);
+        for(double Sign:{-1.,1.}) {
+            const double U=3.*Sign;
+            const bool Open=Raised(Bay,Sign);
+            const double Depth=Open ? 23.84 : 20.49;
+            for(double Side:{-1.,1.}) {
+                const double Edge=U+2.49*Side;
+                Navy.Quad(Pt(Edge,19.638,.14),Pt(Edge,Depth,.14),
+                          Pt(Edge,Depth,3.93),Pt(Edge,19.638,3.93),-X*Side);
+                Front(Aluminium,Edge,19.598,2.03,.063,1.83);
+                // Chamfered metal jamb returns cast shadows at grazing angles.
+                const double Return=Edge-.092*Side;
+                Aluminium.Quad(Pt(Edge,19.597,.19),Pt(Return,19.82,.19),
+                    Pt(Return,19.82,3.88),Pt(Edge,19.597,3.88),-X*Side-Y);
+            }
+            Shelf(Aluminium,U,19.29,.134,2.51,Depth-19.29,Z);
+            // Recessed cowl with a projecting folded nose over the number.
+            Shelf(Pearl,U,19.21,4.655,2.67,.65,-Z);
+            Front(Aluminium,U,19.205,4.707,2.67,.054);
+            if(!Open)continue;
+            // The rear workbench stands 3.6 m behind the door. The ceiling
+            // lights, rolled shutter, tyre cabinets and consoles have depth.
+            Front(Navy,U,23.71,2.,2.5,1.95);
+            for(int32 J=0;J<3;++J)
+                Front(Aluminium,U,19.872,3.41+.164*J,2.4,.073);
+            Front(Amber,U,19.851,3.305,2.43,.034);
+            for(double V:{-1.64,0.,1.64}){
+                Front(Aluminium,U+V,23.58,1.98,.789,1.76);
+                Front(Crystal,U+V,23.56,2.3,.72,.418);
+                Front(Cherry,U+V,23.52,1.71,.778,.092);
+                Front(Navy,U+V,22.89,.78,.809,.627);
+                for(int32 I=0;I<4;++I)
+                    Front(Aluminium,U+V,22.867,.315+.257*I,.674,.033);
+                Front(Pearl,U+V,22.82,1.413,.811,.054);
+                Shelf(Pearl,U+V,22.82,1.467,.811,.84,Z);
+                Shelf(Pearl,U+V,20.42,3.851,.114,2.74,-Z);
+            }
+            for(double Side:{-1.,1.}) {
+                const double Edge=U+Side*2.446;
+                Pearl.Quad(Pt(Edge,22.81,.17),Pt(Edge,23.62,.17),
+                           Pt(Edge,23.62,1.458),Pt(Edge,22.81,1.458),X*Side);
+                const double Guide=U+Side*1.947;
+                Shelf(Amber,Guide,19.82,.156,.042,2.96,Z);
+            }
+        }
+    }
+}

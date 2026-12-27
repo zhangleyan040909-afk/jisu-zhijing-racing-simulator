@@ -95,7 +95,7 @@ void AShanghaiCar::WriteTelemetry()
         const FString Folder=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Telemetry"));
         IFileManager::Get().MakeDirectory(*Folder,true);
         TelemetryFile=FPaths::Combine(Folder,FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S-%s"))+TEXT(".csv"));
-        FFileHelper::SaveStringToFile(TEXT("world_s,session_s,lap,position,station_m,offset_m,kph,gear,rpm,throttle,brake,steer,ers_fraction,ers_kw,drs,wetness,floor_mm,fl_C,fr_C,rl_C,rr_C,fl_brake_C,fr_brake_C,rl_brake_C,rr_brake_C,fl_psi,fr_psi,rl_psi,rr_psi,fl_wear,fr_wear,rl_wear,rr_wear,compound,fl_slip,fr_slip,rl_slip,rr_slip,floor_contact,key_hold_ms,rack_deg,key_profile,diff_nm,rear_delta_rad_s,fl_load_n,fr_load_n,rl_load_n,rr_load_n,heave_mm,dive_deg,lean_deg,aero_front_n,aero_rear_n\n"),
+        FFileHelper::SaveStringToFile(TEXT("world_s,session_s,lap,position,station_m,offset_m,kph,gear,rpm,throttle,brake,steer,ers_fraction,ers_kw,drs,wetness,floor_mm,fl_C,fr_C,rl_C,rr_C,fl_brake_C,fr_brake_C,rl_brake_C,rr_brake_C,fl_psi,fr_psi,rl_psi,rr_psi,fl_wear,fr_wear,rl_wear,rr_wear,compound,fl_slip,fr_slip,rl_slip,rr_slip,floor_contact,key_hold_ms,rack_deg,key_profile,diff_nm,rear_delta_rad_s,fl_load_n,fr_load_n,rl_load_n,rr_load_n,heave_mm,dive_deg,lean_deg,aero_front_n,aero_rear_n,fl_road_grip,fr_road_grip,rl_road_grip,rr_road_grip,fl_limit_n,fr_limit_n,rl_limit_n,rr_limit_n,fl_usage,fr_usage,rl_usage,rr_usage,fl_scrub_w,fr_scrub_w,rl_scrub_w,rr_scrub_w\n"),
             *TelemetryFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
     }
     const auto& C=Drive.car;
@@ -112,9 +112,13 @@ void AShanghaiCar::WriteTelemetry()
     Line+=FString::Printf(TEXT(",%.4f,%.4f,%.2f,%.2f,%.2f,%.2f"),
         C.diffTorque,C.wheels[3].angularSpeed-C.wheels[2].angularSpeed,
         C.wheels[0].load,C.wheels[1].load,C.wheels[2].load,C.wheels[3].load);
-    Line+=FString::Printf(TEXT(",%.4f,%.5f,%.5f,%.2f,%.2f\n"),
+    Line+=FString::Printf(TEXT(",%.4f,%.5f,%.5f,%.2f,%.2f"),
         C.body.heave*1000., FMath::RadiansToDegrees(C.body.dive), FMath::RadiansToDegrees(C.body.lean),
         C.frontDownforce,C.downforce-C.frontDownforce);
+    for (int32 K=0;K<4;++K)
+        for (const auto& W:C.wheels)
+            Line+=FString::Printf(TEXT(",%.5f"),K==0?W.roadGrip:K==1?W.capacity:K==2?W.utilization:W.scrubWatts);
+    Line+=TEXT("\n");
     FFileHelper::SaveStringToFile(Line,*TelemetryFile,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
         &IFileManager::Get(),FILEWRITE_Append);
 }

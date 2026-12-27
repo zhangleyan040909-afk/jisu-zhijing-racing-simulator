@@ -103,6 +103,83 @@ namespace Trackside
         }
     }
 
+    // Three track-facing duties: scan the approach, use the radio, watch
+    // the exit. No raised flag or warning colour implies a race event.
+    void Marshal(FVector Feet,FVector Along,FVector Out,int32 Duty,
+                 FSurface& Steel,FSurface& Pearl,FSurface& Orange,FSurface& Glass,FSurface& Skin)
+    {
+        const FVector Z=FVector::UpVector;
+        const double Turn=Duty==0 ? -.65 : (Duty==1 ? -.17 : .463);
+        const FVector Look=Along*FMath::Sin(Turn)-Out*FMath::Cos(Turn);
+        const FVector Across=Along*FMath::Cos(Turn)+Out*FMath::Sin(Turn);
+        // Closed foil courses. Side and front axes are taken from the head
+        // or torso, allowing the helmets to turn independently of the feet.
+        auto Course=[&](FSurface& Mat,FVector A,FVector B,double W0,double D0,
+                        double W1,double D1,bool bHead=false){
+            const FVector U=bHead?Across:Along,V=bHead?Look:-Out;
+            auto Radius=[&](int32 K,double W,double D){
+                const double T=K*(UE_DOUBLE_PI/3.);
+                return U*(FMath::Sin(T)*W)+V*(FMath::Cos(T)*D);
+            };
+            for(int32 J=0;J<6;++J) {
+                const FVector R=Radius(J,W0,D0),S=Radius(J+1,W0,D0);
+                Mat.Quad(A+R,A+S,B+Radius(J+1,W1,D1),B+Radius(J,W1,D1),R+S);
+            }
+        };
+        const FVector Hip=Feet+Z*.867;
+        const FVector Belt=Hip+Z*.206;
+        const FVector Shoulder=Hip+Z*.547-Out*.058+Along*((Duty-1)*.038);
+        const FVector Neck=Shoulder+Z*.103;
+        const FVector Ear=Neck+Z*.137+Look*.039;
+        Course(Orange,Hip,Belt,.218,.153,.188,.134);
+        Course(Steel,Belt,Belt+Z*.051,.191,.141,.191,.141);
+        Course(Orange,Belt+Z*.051,Shoulder-Z*.145,.188,.134,.249,.154);
+        Course(Pearl,Shoulder-Z*.145,Shoulder-Z*.092,.249,.154,.254,.157);
+        Course(Orange,Shoulder-Z*.092,Shoulder,.254,.157,.256,.151);
+        Course(Orange,Shoulder,Neck,.256,.151,.117,.109);
+        Course(Skin,Neck,Ear,.101,.105,.136,.131,true);
+        Course(Glass,Ear,Ear+Z*.051,.141,.144,.136,.142,true);
+        Course(Pearl,Ear+Z*.051,Ear+Z*.076,.171,.184,.168,.179,true);
+        Course(Pearl,Ear+Z*.076,Ear+Z*.152,.136,.135,.11,.107,true);
+        Course(Pearl,Ear+Z*.152,Ear+Z*.184,.11,.107,.008,.008,true);
+        for(double S:{-1.,1.}) {
+            const FVector Boot=Feet+Along*(S*.166)+Out*((Duty-1)*S*.053);
+            const FVector Knee=Boot+Z*.487-Along*(S*.023)-Out*.041;
+            Course(Steel,Boot-Out*.038,Boot+Z*.148,.116,.169,.093,.113);
+            Course(Orange,Boot+Z*.148,Knee-Z*.126,.094,.11,.109,.113);
+            Course(Pearl,Knee-Z*.126,Knee-Z*.068,.109,.113,.116,.12);
+            Course(Orange,Knee-Z*.068,Hip+Along*(S*.098),.116,.12,.138,.144);
+            const FVector Arm=Shoulder+Along*(S*.215)-Z*.033;
+            const FVector Elbow=Arm+Along*(S*.085)-Out*(Duty==1?.147:.092)-Z*.284;
+            const bool Radio=Duty==1 && S>0.;
+            const FVector Hand=Radio ? Ear+Across*.17-Z*.062 :
+                Elbow-Out*.217-Along*(S*.197)+Z*(Duty==2?.046:-.074);
+            // Tapered sleeves and gloves follow the elbow instead of the
+            // local vertical, including the raised radio hand.
+            auto Sleeve=[&](FSurface& Mat,FVector A,FVector B,double R,double T){
+                const FVector Axis=(B-A).GetSafeNormal();
+                const FVector U=FVector::CrossProduct(Axis,Along).GetSafeNormal();
+                const FVector V=FVector::CrossProduct(Axis,U);
+                auto Rim=[&](int32 J){
+                    const double Angle=J*(UE_DOUBLE_PI/3.);
+                    return U*FMath::Cos(Angle)+V*FMath::Sin(Angle);
+                };
+                for(int32 J=0;J<6;++J) {
+                    const FVector L=Rim(J),M=Rim(J+1);
+                    Mat.Quad(A+L*R,A+M*R,B+M*T,B+L*T,L+M);
+                }
+            };
+            Sleeve(Orange,Arm,Elbow,.092,.078);
+            Sleeve(Orange,Elbow,Hand,.079,.061);
+            const FVector Tip=Hand+(Hand-Elbow)*.367;
+            Sleeve(Steel,Hand,Tip,.065,.028);
+            if(Radio) {
+                VenueBrace(Steel,Hand-Z*.074,Hand+Z*.083,.052);
+                VenueBrace(Steel,Hand+Z*.077,Hand+Z*.197,.011);
+            }
+        }
+    }
+
     // Marshal shelters stand outside the fence. Their floor extends to a
     // service plinth, leaving a clear view past the wire and brake markers.
     void Post(const shsim::Circuit& Circuit,double S,int32 Side,FSurface& Steel,
@@ -128,19 +205,21 @@ namespace Trackside
             Box(Steel,0.,-1.28,2.61+Sign*.29,2.16,.048,.061);
         }
         for(int32 I=0;I<3;++I)
-        {
-            const double T=I*1.29-1.23;
-            Box(Orange,T,-.34,2.74,.221,.148,.27);
-            Box(Pearl,T,-.34,2.77,.229,.16,.042);
-            Box(Orange,T,-.34,3.2,.237,.146,.202);
-            Box(Skin,T,-.36,3.523,.107,.111,.122);
-            Box(Pearl,T,-.39,3.66,.149,.168,.086);
-            for(double SideArm:{-1.,1.})
-            {
-                Box(Steel,T+SideArm*.126,-.34,2.19,.101,.124,.29);
-                const FVector Shoulder=Origin+X*(T+SideArm*.223)-Y*.34+Z*3.32;
-                VenueBrace(Orange,Shoulder,Shoulder-Y*.43-Z*.31,.076);
-            }
+            Marshal(Origin+X*(I*1.29-1.23)-Y*.527+Z*1.923,X,Y,I,Steel,Pearl,Orange,Glass,Skin);
+        // Windshield returns, a folded drip edge and a wire guard above
+        // the panelled fascia frame the platform without blocking sight.
+        for(double Sign:{-1.,1.}) {
+            const FVector C=Origin+X*(2.176*Sign)+Z*2.934;
+            Glass.Quad(C+Y*.419,C+Y*1.42,C+Y*1.42+Z*1.49,C+Y*.419+Z*1.49,X*Sign);
+            VenueBrace(Pearl,C+Y*.412,C+Y*.412+Z*1.49,.047);
+            VenueBrace(Steel,C-Y*1.296+Z*.699,C-Y*.641+Z*1.498,.042);
+            Box(Steel,Sign*1.47,-1.304,2.382,.034,.033,.471);
+        }
+        for(int32 I=0;I<3;++I) {
+            const FVector L=Origin-X*2.42-Y*(1.541+.076*I)+Z*(4.752-.087*I);
+            const FVector R=L+X*4.84, Fold=Y*.046+Z*.053;
+            Pearl.Quad(L,R,R-Fold,L-Fold,-Y+Z);
+            Steel.Quad(L-Fold,R-Fold,R-Fold-Z*.033,L-Fold-Z*.033,-Y);
         }
         Box(Steel,1.55,.66,5.7,.042,.042,1.07);
         Box(Orange,1.55,.66,6.76,.084,.084,.135);

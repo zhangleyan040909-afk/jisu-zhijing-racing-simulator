@@ -100,10 +100,25 @@ int main() {
         require(flank[6].z+flank[6].height>flank[4].z+flank[4].height,"downwash rear profile");
         require(flank[6].taper>.15,"lower sidepod undercut");
         const PodLoft mesh(style);
+        const auto* stripe=style.number==1?studio::RB20Tape:style.number==44?studio::W15Tape:studio::SF24Tape;
+        for(int i=0;i<37;++i){
+            require(stripe[i].width>0 && stripe[i].width<.060,"workshop stripe width");
+            require(i==0 || stripe[i].x>stripe[i-1].x,"workshop transfer direction");
+        }
+        double maxOffset=0., lowOffset=0.;
         for(int k=0;k<static_cast<int>(mesh.rings.size());++k){
             if(k)require(mesh.rings[k].x>mesh.rings[k-1].x,"interpolated station order");
             for(int j=0;j<PodLoft::around;++j){
-                const auto p=mesh.vertex(k,j);
+                const auto p=mesh.vertex(k,j),base=mesh.cageVertex(k,j);
+                const double offset=std::hypot(base.y-p.y,base.z-p.z);
+                require(p.x==base.x && offset<.06,"workshop station envelope");
+                if(k<=10 || k==48)require(offset==0.,"workshop locked intake and tyre root");
+                const auto next=mesh.vertex(k,(j+1)%PodLoft::around);
+                const auto raw=mesh.cageVertex(k,(j+1)%PodLoft::around);
+                require((raw.y-base.y)*(next.y-p.y)+(raw.z-base.z)*(next.z-p.z)>0.,
+                        "workshop folded a section back on itself");
+                maxOffset=std::max(maxOffset,offset);
+                if(k%2==0 && j%2==0)lowOffset=std::max(lowOffset,offset);
                 require(std::isfinite(p.x) && p.z>.085 && p.z<.665 && p.y>.125 && p.y<.899,
                         "actual rendered pod envelope");
                 if(std::abs(p.x+chassis.rearArm)<.36)require(p.y<chassis.track*.5-rearWidth,
@@ -116,6 +131,9 @@ int main() {
                 ++loftSamples;
             }
         }
+        require(maxOffset>.01 && lowOffset>.01,"Blender contribution missing at either LOD");
+        std::printf("Body #%d workshop peaks %.2f/%.2f mm, 37 registered stations\n",
+                    style.number,maxOffset*1000.,lowOffset*1000.);
         // Intersect the actual six-segment flap underside with a vertical
         // line through the fixed mainplane's trailing edge. Sweep each angle.
         const auto& tail=style.tail;

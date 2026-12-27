@@ -38,7 +38,7 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     if(Frame==96 || Frame==99) Key(EKeys::F2,Frame==96);
     if(Frame==103 || Frame==105) Key(EKeys::Left,Frame==103);
     if(Frame==111 || Frame==113) Key(EKeys::Enter,Frame==111);
-    if(Frame==119 || Frame==121 || Frame==161 || Frame==163) Key(EKeys::F3,Frame==119 || Frame==161);
+    if(Frame==119 || Frame==121 || Frame==181 || Frame==183) Key(EKeys::F3,Frame==119 || Frame==181);
     if(Frame==122 || Frame==124 || Frame==130 || Frame==132) Key(EKeys::F5,Frame==122 || Frame==130);
     if(Frame==126 && (InspectWheel!=0 || Wheels[0]->IsVisible())) { Write(TEXT("FAIL front inspection")); return; }
     if(Frame==127 || Frame==129) Key(EKeys::F9,Frame==127);
@@ -54,11 +54,19 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
             Write(TEXT("FAIL detail camera")); return;
         }
     }
-    if(Frame==173) {
+    if(Frame>=160 && Frame<180) {
+        const int32 Phase=(Frame-160)%4;
+        if(Phase==0 || Phase==2)Key(EKeys::F7,Phase==0);
+        constexpr int32 Sites[]={-2,-3,7,8,0};
+        if(Phase==3 && (PhotoSite!=Sites[(Frame-160)/4] || InspectWheel!=INDEX_NONE || !bPhoto)){
+            Write(TEXT("FAIL contact and workshop views")); return;
+        }
+    }
+    if(Frame==193) {
         const bool Ok=FMath::Abs(TapTime-.1)<.005 && TapPeak>.45 && TapPeak<2. &&
             HoldPeak>12. && FMath::Abs(Deg)<.12 && Drive.keyHoldSeconds()==0. &&
             !bSettings && !bPhoto && PhotoSite==0 && Drive.keyResponse==0;
-        Write(FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d"),
+        Write(FString::Printf(TEXT("%s tap_ms=%.2f right_peak_deg=%.3f left_held_deg=%.3f return_deg=%.4f profile=%d f7_sites=5"),
             Ok?TEXT("PASS"):TEXT("FAIL"),TapTime*1000.,TapPeak,HoldPeak,Deg,Drive.keyResponse));
     }
 }
