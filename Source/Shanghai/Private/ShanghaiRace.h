@@ -86,8 +86,8 @@ private:
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UMaterialInterface> SmokePaint;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StageParts;
-    double StageTime = 0.;
-    int32 StageSeed = 0;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> GroundParts;
+    TSharedPtr<struct FShanghaiGroundFX> GroundFX;
     int32 LastBlanketFrame[4] = {};
     void BuildStage();
     void AnimateStage(float DeltaSeconds,float BoardingSeconds);

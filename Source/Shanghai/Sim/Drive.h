@@ -5,10 +5,12 @@
 #include "Vehicle.h"
 #include "Contact.h"
 #include "Walls.h"
+#include "TrackHistory.h"
 
 namespace shsim {
 struct Drive {
     Circuit track;
+    TrackHistory history;
     Vehicle car;
     Session run;
     Prologue prologue;
@@ -38,6 +40,7 @@ struct Drive {
     }
 
     void place(double station, double right=0, double speed=0) {
+        history.disconnect();
         auto a=track.at(station);
         car=Vehicle{};
         car.fitTyres(run.compound);
@@ -85,6 +88,7 @@ struct Drive {
     // 0 time trial, 1 T13 approach, 2 box practice, 5 interactive opening.
     // RaceControl owns modes 3 and 4 and uses a fresh time-trial drive.
     void reset(int start=0, int setup=0) {
+        history.reset();
         run=Session{};
         prologue=Prologue{};
         boost=drsRequest=false;
@@ -336,7 +340,8 @@ public:
         if(prologue.waiting())return;
         brakeDemand=std::clamp(demand.brake,0.,1.);
         const bool moving=running || demand.throttle>.01;
-        const auto patches=moving && !run.servicing() ? contactAt(track,car,wetness) : Contact{};
+        auto patches=moving && !run.servicing() ? contactAt(track,car,wetness) : Contact{};
+        if(moving && !run.servicing())history.apply(patches);
         conditionInput(demand,patches.forces);
         if(!moving) {
             // Parked steering is visible before launch; lap clock and
@@ -349,6 +354,7 @@ public:
         input.boost=boost && !limiter && !lane() && demand.brake<.001;
         input.drs=drsRequest && wingAllowed(demand.brake);
         const int previousStops=run.stops;
+        const double oldX=car.x,oldY=car.y,oldYaw=car.yaw;
         if(run.servicing()) {
             input={};clearHold();car.speed=car.lateralSpeed=car.yawRate=0;
             GroundForces pit;
@@ -360,6 +366,7 @@ public:
             looseSound=(std::max)(patches.loose,looseSound*.93);
             car.step(input,1.,patches.forces);
         }
+        history.record(patches,car,oldX,oldY,oldYaw,!run.servicing());
         road=track.project(car.x,car.y);
         if(resolveWalls()){
             road=track.project(car.x,car.y);
