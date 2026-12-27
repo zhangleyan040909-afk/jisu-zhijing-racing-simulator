@@ -206,7 +206,8 @@ struct WheelState : TreadHistory {
         const double inflation = std::clamp((std::abs(pressure - 24.) - 1.) / 7., 0., 1.);
         const double worst=(std::max)({wearBand[0],wearBand[1],wearBand[2]});
         const double uneven=(std::max)(0.,worst-wear);
-        const double damage=.13*pickup+.065*graining+.055*flatAt(rollingAngle)+.11*uneven;
+        const double damage=.13*pickup+.065*graining+.055*flatAt(rollingAngle)+.11*uneven
+                          +.062*heatAge+.084*blisterAt(rollingAngle);
         return TyreSpec::get(compound).grip(tyreTemp,wear)
                               * (1. - .13*inflation*inflation)*(1.-damage);
     }
@@ -225,13 +226,15 @@ struct WheelState : TreadHistory {
         const double air = 28. - water*6.;
         const double cooling = (1. + .021*speed + water*.45) / 31.;
         const double conduction = (brakeTemp - tyreTemp) * 3.5;
+        const double dissipated=load>1. ? (std::max)(0.,slipPower) : 0.;
         brakeTemp += dt*((rollingPower - conduction) / 1150. - (brakeTemp - air)*cooling);
         brakeTemp = std::clamp(brakeTemp, air, 1300.);
         const double motion = std::clamp(speed / 55., 0., 1.);
         const double dryPenalty=spec.dryScrub*std::clamp(1.-water*2.,0.,1.);
         const double target = air + (70. - 18.*water + 6.*dryPenalty - 3.8*water*spec.dryScrub) * motion;
-        tyreTemp += dt*((target - tyreTemp) / 21. + (slipPower + conduction) / 13000.);
+        tyreTemp += dt*((target - tyreTemp) / 21. + (dissipated + conduction) / 13000.);
         tyreTemp = std::clamp(tyreTemp, air, 185.);
+        cycle(tyreTemp,spec.lowerTemp,spec.upperTemp,dt);
         // At fixed volume absolute pressure follows absolute gas temperature.
         // The gas lags a sudden spike in tread temperature.
         gasTemp += (tyreTemp - gasTemp) * dt / 9.;
@@ -243,10 +246,16 @@ struct WheelState : TreadHistory {
         const double shift=.28*corner-.055;
         const double crown=std::clamp(.042*(pressure-24.),-.14,.22);
         const std::array<double,3> share{{1.-shift-.5*crown,1.+crown,1.+shift-.5*crown}};
-        const double work=load>1. ? (std::max)(0.,slipPower)*dt : 0.;
+        const double work=dissipated*dt;
+        std::array<double,3> blisterDose{};
         for(int i=0;i<3;++i) {
             auto& skin=tempBand[i];
             skin=std::clamp(skin+dt*(tyreTemp-skin)*(.9+water)+work*share[i]/3900.,air,220.);
+            // A brief temperature spike alone does not blister a tyre.
+            // Tearing needs hot rubber and shear work on hard paving.
+            const double hotSkin=std::clamp((skin-spec.upperTemp-10.)/43.,0.,1.);
+            const double paving=std::clamp(1.-gravelCover-grassCover,0.,1.);
+            blisterDose[i]=work*share[i]*hotSkin*hotSkin*paving*(1.-.8*water)/2250000.;
         }
         if(load<=1.)return;
         const double distance=std::abs(speed)*dt;
@@ -264,11 +273,12 @@ struct WheelState : TreadHistory {
         // Rolling fatigue is distance-based. Adhesive abrasion consumes
         // dissipated work even during a burnout at zero chassis speed.
         const double dose=(distance*(.65+.28*stress)+work*.0019)*(1.+1.5*hot)
-                         *(1.+dryPenalty)*(1.-.52*loose)/(5451.*spec.nominalLaps);
+                         *(1.+dryPenalty)*(1.-.52*loose)
+                         *(1.+.23*heatAge+.31*blisterAt(rollingAngle))/(5451.*spec.nominalLaps);
         if(dose<=0.)return;
         const double lock=std::clamp((brakeLock-.76)/.24,0.,1.);
         const double gouge=work*lock*(1.-loose)*(1.-.6*water)/69000.;
-        wear=(std::min)(1.,wear+abrade(rollingAngle,sweptAngle,patchAngle,dose,gouge,share));
+        wear=(std::min)(1.,wear+abrade(rollingAngle,sweptAngle,patchAngle,dose,gouge,share,blisterDose));
     }
 };
 
