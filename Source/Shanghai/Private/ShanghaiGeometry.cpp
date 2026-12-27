@@ -6,6 +6,7 @@
 #include "Misc/Paths.h"
 #include "Misc/CommandLine.h"
 #include "Sim/Pavement.h"
+#include "Math/RandomStream.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -213,7 +214,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     using namespace ShanghaiMesh;
     FSurface Grass, Road, White, Red, Teal, Graphite, Glass;
     FTrackLayers TrackLayers;
-    AddTrackBed(Circuit,Grass,Road,White,Red,Teal,TrackLayers);
+    AddTrackBed(Circuit,Grass,Road,White,Red,Teal,TrackLayers,Pavement,Paint);
     AddTyreMarks(Circuit,TrackLayers.Rubber,TrackLayers.Scuff);
     // Give only barrier faces a negative longitudinal UV. Paint on the
     // racing surface and vertical garage facades share the colour batches.
