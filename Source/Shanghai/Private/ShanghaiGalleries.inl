@@ -79,10 +79,10 @@ namespace ShanghaiGalleries
                     // split under the city mark, keeping the red fascia clear.
                     if(S>0. || I<27 || I>=41) {
                         const FVector L=Rib(T0,.94*S,29.05),R=Rib(T1,.94*S,29.05);
-                        const FVector Lip=Out*.73-Z*.071, Edge=Z*.248;
-                        Navy.Quad(L,R,R+Lip,L+Lip,-Z);
-                        Pearl.Quad(L+Lip,R+Lip,R+Lip+Edge,L+Lip+Edge,Out);
-                        Aluminium.Quad(L+Lip+Edge,R+Lip+Edge,R+Edge,L+Edge,Z);
+                        const FVector Sill=Out*.73-Z*.071, Edge=Z*.248;
+                        Navy.Quad(L,R,R+Sill,L+Sill,-Z);
+                        Pearl.Quad(L+Sill,R+Sill,R+Sill+Edge,L+Sill+Edge,Out);
+                        Aluminium.Quad(L+Sill+Edge,R+Sill+Edge,R+Edge,L+Edge,Z);
                     }
                     // Triangulated spandrels and sloping glass fins anchor the
                     // opening to the changing curvature at both ends.

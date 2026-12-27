@@ -218,6 +218,41 @@ int main(){
         }
         std::printf("Checked %d garden and %d gallery samples for clearance\n",waterChecks,bridgeChecks);
     }
+    {
+        const int before=quads;
+        for(const auto& pole:ShanghaiOperations::Cameras){
+            FSurface mast;
+            ShanghaiOperations::FBatches rig{mast,mast,mast,mast,mast,mast};
+            rig.CameraPole(circuit,pole.S,pole.Side);
+            require(mast.Positions.Num()>600,"incomplete camera mast");
+            for(const auto p:mast.Positions)
+                require(std::abs(circuit.project(p.X*.01,p.Y*.01).offset)>19.8,"mast crosses barrier");
+        }
+        std::printf("Checked camera masts, %d vertices\n",(quads-before)*4);
+        require((quads-before)*4<=16000,"mast budget");
+        const int poles=quads;
+        int stations=0,cranes=0;
+        for(const auto& site:ShanghaiOperations::Sites){
+            FSurface chassis,body,stripe,alloy,glasswork,yellow;
+            ShanghaiOperations::FBatches rig{chassis,body,stripe,alloy,glasswork,yellow};
+            rig.Compound(circuit,site);
+            double clearance=999.,height=-1.;
+            const auto base=At(circuit.at(site.S),25.9*site.Side,.53);
+            for(auto* layer:{&chassis,&body,&stripe,&alloy,&glasswork,&yellow}){
+                require(!layer->Positions.empty(),"missing service equipment");
+                for(const auto p:layer->Positions){
+                    clearance=std::min(clearance,std::abs(circuit.project(p.X*.01,p.Y*.01).offset));
+                    height=std::max(height,p.Z*.01-base.Z);
+                }
+            }
+            std::printf("Compound %.0f setback %.2f m, height %.2f m\n",site.S,clearance,height);
+            require(clearance>19.7,"roadside recovery pad crosses barrier");
+            require(std::abs(height-(site.bHoist?15.01:3.71))<.01,"hoist or awning incomplete");
+            ++stations;cranes+=int(site.bHoist);
+        }
+        std::printf("Checked %d rescue pads and %d hoists, %d vertices\n",stations,cranes,(quads-poles)*4);
+        require(stations==7 && cranes==3 && (quads-poles)*4<72000,"recovery stations budget");
+    }
     quads=0;
     FSurface grass,road,white,red,teal,steel,glass,foliage,shade,light;
     FTrackLayers layers;
@@ -340,7 +375,9 @@ int main(){
     constexpr int architecture=80000;
     constexpr int branches=63600,secondaryStands=52000;
     constexpr int seatPans=31*7*19*4;
-    constexpr int hardscape=architecture+branches+secondaryStands+seatPans;
+    constexpr int netting=6842*4, nearCrowd=25000, accessAndWorkshop=76000, service=72000+16000;
+    constexpr int hardscape=architecture+branches+secondaryStands+seatPans+
+        netting+nearCrowd+accessAndWorkshop+service;
     require(vertices<1812434+detailedFans+portraitVertices+hardscape &&
             triangles<1306722+183000+portraitTriangles+hardscape/2,"venue geometry budget exceeded");
     require(road.Positions.Num()>15000 && layers.Scuff.Positions.Num()>600,"track or brake patches missing");
