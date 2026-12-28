@@ -71,7 +71,10 @@ struct WheelState : TreadHistory {
         // The failed corner unloads through its spring. Lag the crush to
         // prevent alternating unloaded/fully collapsed damper impulses.
         supportLoad+=(load-supportLoad)*dt/(.035+dt);
-        const double target=.053*deflation()*supportLoad/(supportLoad+1050.);
+        // Leave the rigid lower sidewall at 317.8 mm clear even when the
+        // nominal rolling radius is 5 mm smaller than the free tyre mesh.
+        // The remaining flex comes from the pneumatic casing below.
+        const double target=(std::min)(.0335,.053*deflation()*supportLoad/(supportLoad+1050.));
         collapse+=(target-collapse)*dt/(.16+dt);
     }
 
@@ -99,7 +102,8 @@ struct WheelState : TreadHistory {
 
     double radialDeflectionM(bool front) const {
         const double crush=casing.sampled(load,front)?casing.radial:footprint::deflectionM(load,pressure,front);
-        return load>0.?crush+collapse:0.;
+        // Up to 4.61 mm extra local tread loss is applied by the renderer.
+        return load>0.?(std::min)(.037,crush+collapse):0.;
     }
     double patchHalfLength(double halfTread) const {
         const double half=casing.sourceLoad==load && casing.sourceWidth==halfTread?
