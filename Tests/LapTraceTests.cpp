@@ -34,5 +34,12 @@ int main(){
     g.compare();
     assert(std::abs(g.ahead-.5)<1e-7&&std::abs(g.behind-3.)<1e-7);
     g.reset();assert(g.behind<0);
+    auto& runner=g.runners[0];
+    runner.push(-6000.,1.);
+    runner.push(-5980.,2.);
+    for(const auto& sample:runner.history)assert(sample.gate==-999);
+    runner.push(-10.,3.);
+    runner.push(10.,4.);
+    assert(runner.history[0].gate==0 && runner.history[0].time==3.5);
     std::cout<<"PASS: best ghost, same-station delta, invalid crossing, monotone records and gate intervals\n";
 }

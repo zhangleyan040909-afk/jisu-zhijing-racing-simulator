@@ -386,13 +386,13 @@ struct Vehicle {
             return request;
         }
         const bool high=level>=2;
-        const double slip=-w.slipRatio, target=high?.092:.155;
-        if(slip>target) {
+        const double brakeSlip=-w.slipRatio, target=high?.092:.155;
+        if(brakeSlip>target) {
             // Pressure dump starts at the estimated friction limit so
             // fully locked tyres still release within a handful of ticks.
             const double hold=(std::min)(1.,capacity/request);
             valve=(std::max)(0.,(std::min)(valve,hold)-dt*(high?12.:7.));
-        } else if(slip<target-.023) {
+        } else if(brakeSlip<target-.023) {
             valve=(std::min)(1.,valve+dt*(high?1.8:3.));
         }
         return request*valve;

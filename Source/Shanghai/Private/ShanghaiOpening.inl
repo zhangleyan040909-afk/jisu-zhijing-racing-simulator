@@ -296,10 +296,13 @@ void AShanghaiCar::OpeningReview()
             AdvanceOpening(.016f,true);
             bReady &= Screen==EDriveScreen::Select;
             SelectSetup(I);
+            // Preserve the chosen chase, cockpit or T-Cam view through boarding.
+            SetDriveCamera(I);
             BeginBoarding();
             AdvanceOpening(.1f,false);
             AdvanceOpening(.016f,true);
-            bReady &= InCockpit() && Drive.paint==I && Drive.prologue.waiting() &&
+            bReady &= Screen==EDriveScreen::Racing && !bGarage && CameraMode==I &&
+                InCockpit()==(I==1) && HasMirrorView()==(I!=0) && Drive.paint==I && Drive.prologue.waiting() &&
                 !Camera->PostProcessSettings.bOverride_DepthOfFieldFocalDistance;
         }
         FFileHelper::SaveStringToFile(bReady?TEXT("PASS opening, radio, release, return, 6-car grid, qualifying, short replay, all skips"):TEXT("FAIL transitions"),*(Dir/TEXT("Result.txt")));

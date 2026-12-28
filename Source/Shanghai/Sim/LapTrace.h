@@ -103,9 +103,10 @@ struct RaceGaps {
         std::vector<Crossing> history=std::vector<Crossing>(384);
         double distance=-200,clock=0;
         void push(double s,double t){
-            int first=int(std::floor(distance/15.))+1,last=int(std::floor(s/15.));
+            // A long wrong-way run can leave the unwrapped station before the grid.
+            int first=(std::max)(0,int(std::floor(distance/15.))+1),last=int(std::floor(s/15.));
             if(clock>0&&s>distance&&s-distance<40.)for(int i=first;i<=last;++i){
-                history[(i+384)%384]={i,clock+(t-clock)*(i*15.-distance)/(s-distance)};
+                history[i%384]={i,clock+(t-clock)*(i*15.-distance)/(s-distance)};
             }
             distance=s;clock=t;
         }
