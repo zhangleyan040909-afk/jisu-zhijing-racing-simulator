@@ -108,7 +108,42 @@ void BankTree(const FVector& Base,double Height,double Radius,double P,const Gro
             Growth.Z=.5*(Low+High)+.019-Root.Z;
             Bend=.5*(High-Low)-Side.Z;
             if(FMath::Abs(Growth.Z)>.32 || FMath::Abs(Low-High)>.32)continue;
-        }else Growth.Z=.52+.16*FMath::Sin(2.19*A)+.14*FMath::Cos(T*1.37);
+            // The bank can fold away between perfectly grounded corners.
+            // Sample both triangles as drawn (the diagonal runs from the
+            // left root to the right tip), not a bilinear approximation.
+            auto Supported=[&](){
+                // The shared diagonal can cut through the crest even
+                // where the centreline and both edges clear it.
+                const FVector Start=Root-Side*.55;
+                const FVector Diagonal=Growth+Side*1.55+Up*Bend;
+                for(double F:{.2,.4,.6,.8}){
+                    const FVector V=Start+Diagonal*F;
+                    if(FMath::Abs(V.Z-Soil.Height(V.X,V.Y))>.04)return false;
+                }
+                for(double F:{0.,.5,1.,.25,.75}){
+                    for(double U:{0.,-.8,.8,-1.,1.}){
+                        if((F==0. || F==1.) && FMath::Abs(U)==1.)continue;
+                        const double Q=U*(.55+.45*F);
+                        const double Twist=(std::min)(F,Q+.55*(1.-F));
+                        const FVector V=Root+Growth*F+Side*Q+Up*(Bend*Twist);
+                        if(FMath::Abs(V.Z-Soil.Height(V.X,V.Y))>.04)return false;
+                    }
+                }
+                return true;
+            };
+            if(!Supported())continue;
+        }else{
+            // The bottom seam of a shrub must remain in the bank even
+            // where the centre of the strip dips below its endpoints.
+            if(Root.Z>Soil.Height(Root.X,Root.Y))continue;
+            bool Planted=true;
+            for(double U:{-.44,-.22,.22,.44}){
+                const FVector V=Root+Side*U;
+                if(V.Z>Soil.Height(V.X,V.Y)){Planted=false;break;}
+            }
+            if(!Planted)continue;
+            Growth.Z=.52+.16*FMath::Sin(2.19*A)+.14*FMath::Cos(T*1.37);
+        }
         const double Tone=Fallen?.39:.50+.093*FMath::Sin(P+J*.97);
         Card(Root,Side,Growth,Up+Out*(Fallen?.04:.48),J%2,Bend,Tone,
              G+.31*J,Fallen?.01:.64,Fallen?2.49:1.24+.56*FMath::Sin(A));
