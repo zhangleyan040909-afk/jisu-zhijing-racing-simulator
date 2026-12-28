@@ -20,7 +20,7 @@ foreach($pass in 1,2) {
     Write-Host $result
     if($result -notmatch '^PASS'){throw "Pointer check failed in $test"}
     if($pass -eq 1){
-        foreach($screen in 'Garage','Options','Pause','Pit','Confirm'){
+        foreach($screen in 'Garage','Options','Handling','Pause','Pit','Confirm'){
             if((Get-Item -LiteralPath "$test\Saved\Pointer$screen.png").Length -lt 15000){throw "Missing frame $screen"}
         }
         Copy-Item -LiteralPath $report -Destination "$test\Saved\Actions.txt"

@@ -9,9 +9,13 @@ void AShanghaiCar::PointerReview(APlayerController* PC)
         FPlatformMisc::RequestExit(false);
     };
     MouseUI.review=true;
+    const bool HandlingSaved=PedalMode==2 && BrakeAssist==1 && TractionAssist==2 && LineWeight==0 &&
+        SeatHeight==1 && SeatPitch==3 && ShowAdvice==0;
+    const bool HandlingDefault=PedalMode==1 && BrakeAssist==0 && TractionAssist==0 && LineWeight==1 &&
+        SeatHeight==2 && SeatPitch==2 && ShowAdvice==1;
     if(FParse::Param(FCommandLine::Get(),TEXT("CheckSavedPointer"))){
         if(Frame==12)Write(GuideMode==2 && CameraMode==2 && MapMode==0 && HudStyle==2 && RaceLength==1 && WearRate==1 &&
-            GhostMode==1 && Drive.keyResponse==0 ? TEXT("PASS saved pointer options"):TEXT("FAIL saved pointer options"));
+            GhostMode==1 && Drive.keyResponse==0 && HandlingSaved ? TEXT("PASS saved pointer options"):TEXT("FAIL saved pointer options"));
         return;
     }
     int32 NextFrame=44;
@@ -46,10 +50,12 @@ void AShanghaiCar::PointerReview(APlayerController* PC)
     Click(125,497,GarageView && Practice==4,TEXT("race mode"));
     Click(369,693,bSettings,TEXT("open settings"));
     Click(421,195,Drive.keyResponse==0,TEXT("edit"));
-    Click(945,688,GarageView && Drive.keyResponse==1,TEXT("cancel settings"));
+    Click(454,125,MouseUI.tab==2 && HandlingDefault,TEXT("handling tab"));
+    Click(533,260,BrakeAssist==1,TEXT("edit braking"));
+    Click(945,688,GarageView && Drive.keyResponse==1 && HandlingDefault,TEXT("cancel settings on two tabs"));
     Click(370,682,bSettings,TEXT("reopen"));
     Click(420,196,Drive.keyResponse==0,TEXT("soft"));
-    Click(325,124,MouseUI.extra,TEXT("assist tab"));
+    Click(325,124,MouseUI.tab==1,TEXT("assist tab"));
     Click(533,200,GuideMode==2,TEXT("all guides"));
     Click(533,260,HudStyle==2,TEXT("HUD"));
     Click(533,320,MapMode==0,TEXT("map"));
@@ -58,9 +64,25 @@ void AShanghaiCar::PointerReview(APlayerController* PC)
     Click(533,440,RaceLength==1,TEXT("race length"));
     Click(533,500,WearRate==1,TEXT("wear rate"));
     Click(533,560,GhostMode==1,TEXT("ghost"),false,TEXT("PointerOptions"));
-    Click(1128,683,GarageView,TEXT("save"));
+    Click(454,125,MouseUI.tab==2 && SettingRow==0,TEXT("open handling"));
+    Click(533,200,PedalMode==2,TEXT("smooth pedals"));
+    Click(533,260,BrakeAssist==1,TEXT("light brake assistance"));
+    Click(533,320,TractionAssist==1,TEXT("light traction assistance"));
+    Click(533,320,TractionAssist==2,TEXT("strong traction assistance"));
+    Click(420,380,LineWeight==0,TEXT("thin line"));
+    Click(420,440,SeatHeight==1,TEXT("seat lower"));
+    Click(533,500,SeatPitch==3,TEXT("pitch up"));
+    Click(533,560,HandlingSaved,TEXT("hide advice"),false,TEXT("PointerHandling"));
+    Click(325,124,MouseUI.tab==1 && SettingRow==6 && HandlingSaved,TEXT("race tab remembered"));
+    Click(118,124,MouseUI.tab==0 && SettingRow==0 && HandlingSaved,TEXT("base tab remembered"));
+    Click(454,125,MouseUI.tab==2 && SettingRow==6 && HandlingSaved,TEXT("handling tab remembered"));
+    Click(1128,683,GarageView && HandlingSaved,TEXT("save"));
     Click(1015,615,Driving && Practice==4 && Race.lapLimit==5 && MouseUI.cursor==0,TEXT("start"));
     Click(627,316,bHolding && MouseUI.cursor==1,TEXT("right pause"),true,TEXT("PointerPause"));
+    Click(103,336,bSettings && bHolding && MouseUI.tab==0,TEXT("settings from pause"));
+    Click(454,125,MouseUI.tab==2 && SettingRow==0 && HandlingSaved,TEXT("handling reopened"));
+    Click(308,692,HandlingDefault && CameraMode==2 && Drive.keyResponse==1,TEXT("defaults across tabs"));
+    Click(708,380,bHolding && !bSettings && HandlingSaved && RaceLength==1 && Drive.keyResponse==0,TEXT("right cancel to pause"),true);
     Click(103,522,bHolding && MouseUI.pit,TEXT("strategy"));
     for(int32 I=0;I<5;++I)Click(142,296+42*I,Drive.run.selected==I,TEXT("select tyre"));
     Click(108,521,Drive.run.requested,TEXT("request"),false,TEXT("PointerPit"));
@@ -72,5 +94,5 @@ void AShanghaiCar::PointerReview(APlayerController* PC)
     Click(537,416,bHolding && !MouseUI.question,TEXT("keep race"));
     Click(134,457,MouseUI.question==shsim::MenuPointer::ToGarage,TEXT("leave"));
     Click(704,416,GarageView,TEXT("return"));
-    if(Frame==NextFrame)Write(TEXT("PASS pointer input, skip, car, mode, settings, T-Cam, pause, five tyres, limiter, cancellation and exit guard"));
+    if(Frame==NextFrame)Write(TEXT("PASS pointer input, skip, car, mode, 23 settings, T-Cam, pause, five tyres, limiter, cancellation and exit guard"));
 }
