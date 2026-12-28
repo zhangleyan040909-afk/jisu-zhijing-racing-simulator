@@ -45,21 +45,22 @@ namespace ShanghaiSpectators
 
 #include "ShanghaiPortrait.inl"
 #include "ShanghaiSupporterClothes.inl"
+#include "ShanghaiAudience.inl"
 
     // First rows and the pit balcony are visible from a low, oblique camera.
     // Keep the articulated poses in the same material batches as the terraces.
     void Fan(FSurface& Shirt,FSurface& Skin,FSurface& Trousers,FSurface& Trim,FSurface& Shades,
              FVector Root,FVector Waist,FVector Shoulder,FVector Neck,FVector Head,
-             FVector Half,FVector Front,int32 Style,bool bClose=false)
+             FVector Half,FVector Front,int32 Style,bool bClose=false,bool bStaff=false)
     {
         const FVector Right=Half.GetSafeNormal(), Z=FVector::UpVector;
         const bool bStands=(Waist-Root).Z>.2;
         const bool bPhone=Style%7==4 || Style%11==6 || (bClose && Style%11==0);
-        const bool bCheer=!bPhone && (Style%4==3 || bStands);
+        const bool bCheer=!bPhone && !bStaff && (Style%4==3 || bStands);
         const double PhoneHeight=bClose?.026+.024*(Style%5):.123;
-        const bool bClap=!bPhone && !bCheer && (Style%5==2 || Style%5==4);
+        const bool bClap=!bPhone && !bCheer && !bStaff && (Style%5==2 || Style%5==4);
         auto Limb=[&](FSurface& Fabric,FVector A,FVector B,double R0,double R1,FVector Start=FVector(0,0,0),
-                      FVector End=FVector(0,0,0),FVector Hinge=FVector(0,0,0)) {
+                      FVector End=FVector(0,0,0),FVector Hinge=FVector(0,0,0),int32 Seam=-1) {
             const FVector Axis=(B-A).GetSafeNormal();
             // A paired joint shares its actual hexagonal contour. Formerly
             // each segment used a different plane, leaving wedge-shaped holes.
@@ -68,19 +69,22 @@ namespace ShanghaiSpectators
             const FVector U=Hinge.Size()>.5?Hinge:
                 FVector::CrossProduct(Axis,FMath::Abs(Axis.Z)>.81?Front:Z).GetSafeNormal();
             const FVector V0=FVector::CrossProduct(Start,U),V1=FVector::CrossProduct(End,U);
-            const int32 Base=Fabric.Positions.Num();
+            // Continuous elbows and knees can share all six ring vertices.
+            // Duplicate the boundary only when the material changes.
+            const int32 Base=Seam<0?Fabric.Positions.Num():Seam;
+            const int32 Tip=Fabric.Positions.Num()+(Seam<0?6:0);
             const double Taper=(R0-R1)/(B-A).Size();
-            for(int32 J=0;J<6;++J){
+            for(int32 Ring=Seam<0?0:1;Ring<2;++Ring)for(int32 J=0;J<6;++J){
                 const double T=J*UE_DOUBLE_PI/3.;
-                const FVector Radial0=U*FMath::Cos(T)+V0*FMath::Sin(T);
-                const FVector Radial1=U*FMath::Cos(T)+V1*FMath::Sin(T);
-                Fabric.Positions.Add((A+Radial0*R0)*100.);
-                Fabric.Positions.Add((B+Radial1*R1)*100.);
-                Fabric.Normals.Add((Radial0+Start*Taper).GetSafeNormal());
-                Fabric.Normals.Add((Radial1+End*Taper).GetSafeNormal());
-                const int32 I=Base+J*2,K=Base+((J+1)%6)*2;
-                Fabric.Indices.Append({I,I+1,K+1,I,K+1,K});
+                const FVector Radial=U*FMath::Cos(T)+(Ring?V1:V0)*FMath::Sin(T);
+                Fabric.Positions.Add(((Ring?B:A)+Radial*(Ring?R1:R0))*100.);
+                Fabric.Normals.Add((Radial+(Ring?End:Start)*Taper).GetSafeNormal());
+                if(Ring){
+                    const int32 K=(J+1)%6;
+                    Fabric.Indices.Append({Base+J,Tip+J,Tip+K,Base+J,Tip+K,Base+K});
+                }
             }
+            return Tip;
         };
         const double Angle=(Style%13-6)*.135;
         const FVector Look=Front*FMath::Cos(Angle)+Right*FMath::Sin(Angle);
@@ -119,7 +123,16 @@ namespace ShanghaiSpectators
             FVector Wrist=Waist+Arm*.46+Front*.286+Z*.116;
             FVector Palm=Wrist-Arm*.30+Front*.055;
             const bool Wave=bCheer && (!bClose || Style%3==0 || (Style%2==0?S<0.:S>0.));
-            if(bClose && !bPhone && !bClap && !Wave){
+            if(bStaff){
+                Elbow=Joint+Arm*.43+Front*.13-Z*.195;
+                Wrist=Neck+Arm*.67+Front*.178+Z*.004;
+                Palm=Wrist+Z*.082-Arm*.15-Front*.106;
+                if(S>0.){
+                    Elbow=Joint+Arm*.14+Front*.056-Z*.228;
+                    Wrist=Waist+Arm*.14+Front*.19+Z*.104;
+                    Palm=Wrist-Arm*.29+Z*.036;
+                }
+            }else if(bClose && !bPhone && !bClap && !Wave){
                 // Relax the free arm over the thigh or rest the hand near
                 // the opposite elbow. Avoid identical V silhouettes.
                 Elbow=Joint+Arm*.14+Front*(.018+.006*(Style%7))-Z*.241;
@@ -164,10 +177,11 @@ namespace ShanghaiSpectators
                 const FVector Upper=(Elbow-Joint).GetSafeNormal(),Lower=(Wrist-Elbow).GetSafeNormal();
                 const FVector Hinge=FVector::CrossProduct(Upper,Lower).GetSafeNormal();
                 const FVector Bend=(Upper+Lower).GetSafeNormal();
-                Limb(Shirt,Joint,Cuff,.079,.066,Upper,Upper,Hinge);
-                Limb(Style%3==0?Shirt:Skin,Cuff,Elbow,.066,.05,Upper,Bend,Hinge);
-                Limb(Style%3==0?Shirt:Skin,Elbow,Forearm,.05,.051,Bend,Lower,Hinge);
-                Limb(Style%3==0?Shirt:Skin,Forearm,Wrist,.051,.032,Lower,Lower,Hinge);
+                const int32 CuffEdge=Limb(Shirt,Joint,Cuff,.079,.066,Upper,Upper,Hinge);
+                FSurface& Sleeve=Style%3==0?Shirt:Skin;
+                const int32 UpperEdge=Limb(Sleeve,Cuff,Elbow,.066,.05,Upper,Bend,Hinge,Style%3==0?CuffEdge:-1);
+                const int32 LowerEdge=Limb(Sleeve,Elbow,Forearm,.05,.051,Bend,Lower,Hinge,UpperEdge);
+                Limb(Sleeve,Forearm,Wrist,.051,.032,Lower,Lower,Hinge,LowerEdge);
                 // Raglan tape and a folded cuff, lifted clear of the cloth.
                 const FVector Seam=Joint+Front*.034+Side*.077;
                 const FVector Tape=Cuff+Front*.031+Side*.064;
@@ -193,8 +207,8 @@ namespace ShanghaiSpectators
             const FVector Thigh=(Knee-Hip).GetSafeNormal(),Shin=(Foot-Knee).GetSafeNormal();
             const FVector Pin=FVector::CrossProduct(Thigh,Shin).GetSafeNormal();
             const FVector JointPlane=(Thigh+Shin).GetSafeNormal();
-            Limb(Trousers,Hip,Knee,.094,.075,Thigh,JointPlane,Pin);
-            Limb(Trousers,Knee,Foot,.075,.044,JointPlane,Shin,Pin);
+            const int32 KneeEdge=Limb(Trousers,Hip,Knee,.094,.075,Thigh,JointPlane,Pin);
+            Limb(Trousers,Knee,Foot,.075,.044,JointPlane,Shin,Pin,KneeEdge);
             const FVector Toe=Foot+Front*.136;
             Trim.Quad(Foot-Right*.065,Foot+Right*.065,Toe+Right*.057-Z*.045,Toe-Right*.057-Z*.045,Z);
             Trim.Quad(Toe-Right*.057,Toe+Right*.057,Toe+Right*.057-Z*.057,Toe-Right*.057-Z*.057,Front);
@@ -262,7 +276,7 @@ namespace ShanghaiSpectators
                 {Shoulder-Front*.079-Z*.057,Width*1.04,.136,.016},
                 {Shoulder-Front*.081+Z*.008,Width*1.075,.117,.36},
                 {Neck-Front*.069-Z*.015,Width*.51,.09,.92}};
-            Shell(Shirt,Right,Front,Folds,6,true,12);
+            Shell(Shirt,Right,Front,Folds,6,true,9);
         }
         else if(!bPortrait)Shell(Shirt,Right,Front,Sweater,3,false);
 
@@ -293,15 +307,15 @@ namespace ShanghaiSpectators
                 {Brow+Z*.045,.078,.089,.55}};
             // The chin overhangs the throat. Isolate the two contours so
             // that the downward-facing chin has a closed silhouette.
-            Shell(Face,Side,Look,SkullRings,2,false,12);
-            Shell(Face,Side,Look,SkullRings+2,6,true,12);
+            Shell(Face,Side,Look,SkullRings,2,false,9);
+            Shell(Face,Side,Look,SkullRings+2,6,true,9);
             const bool Hair=Style%5<2;
             const double Lift=Hair?.003+.004*(Style%4):.012;
             const FRing CapRings[]={{Brow-Look*.005-Z*.006,.096,.112,-.09},
                 {Brow-Look*.006+Z*(Lift+.026),.095,.109,.23},
                 {Brow-Look*.01+Z*(Lift+.066),.074,.088,.81},
                 {Brow-Look*.013+Z*(Lift+.084),.035,.048,1.7}};
-            Shell(Cap,Side,Look,CapRings,4,true,12);
+            Shell(Cap,Side,Look,CapRings,4,true,9);
             for(double S:{-1.,1.}){
                 const FVector Outer=Side*S;
                 const FVector Hairline=Brow+Outer*.09+Look*.034;

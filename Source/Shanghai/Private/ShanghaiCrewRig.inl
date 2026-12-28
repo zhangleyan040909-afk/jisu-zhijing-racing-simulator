@@ -138,6 +138,15 @@ namespace ShanghaiService
             // Recessed paired intakes above the visor, a wraparound lower
             // grille and an air deflector that stands proud of the shell.
             const FVector Out=Across*Sign;
+            // Slotted visor retainer and the layered tab of a tear-off film.
+            const FVector Slot=Pivot+Out*.0053;
+            Part[Carbon].Quad(Slot-Eye*.003-Crown*.001,Slot+Eye*.003-Crown*.001,
+                Slot+Eye*.003+Crown*.001,Slot-Eye*.003+Crown*.001,Out);
+            const FVector Strip=Pivot-Eye*.002-Crown*.024;
+            Part[Metal].Quad(Strip,Strip+Eye*.035-Out*.018,
+                Strip+Eye*.035-Out*.018+Crown*.009,Strip+Crown*.011,Out);
+            Part[Ivory].Quad(Strip,Strip-Eye*.027+Out*.007,
+                Strip-Eye*.024+Out*.007+Crown*.013,Strip+Crown*.011,Out);
             const FVector Vent=Head+Eye*.143+Crown*.061+Out*.027;
             Part[Carbon].Quad(Vent,Vent+Out*.031-Eye*.013,Vent+Out*.029+Crown*.013-Eye*.017,
                 Vent+Crown*.014-Eye*.006,Eye+Crown);
@@ -262,6 +271,16 @@ namespace ShanghaiService
             const FSection Glove[]={{0.,.041,.036,Carbon},{.45,.053,.044,Lacquer},
                 {.67,.052,.044,Carbon},{.86,.048,.037,Carbon},{1.,.016,.013,Carbon}};
             Profile<8>(Part,Hand-Forward*.02+Up*.014,Hand+Forward*.073-Up*.045,Across,Glove);
+            // Four short embossed knuckle guards follow the glove's oval crown.
+            const FVector PadTop=(Up*.093+Forward*.059).GetSafeNormal();
+            for(int32 J=0;J<4;++J){
+                const double Shift=.020*(J-1.5);
+                const FVector PadStart=Hand+Forward*.021-Up*.012+Across*Shift+
+                    PadTop*(.046-8.*Shift*Shift);
+                const FVector PadEnd=PadStart+Forward*.015-Up*.0095;
+                const FVector Rib=Across*.008-PadTop*(.128*Shift);
+                Part[Band].Quad(PadStart-Rib,PadEnd-Rib,PadEnd+Rib,PadStart+Rib,PadTop);
+            }
             const FSection Fingers[]={{0.,.012,.014,Carbon},{.48,.013,.015,Carbon},
                 {.83,.012,.012,Carbon},{1.,.006,.007,Carbon}};
             for(int32 I=0;I<4;++I){
