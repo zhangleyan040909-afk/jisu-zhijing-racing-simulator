@@ -61,7 +61,7 @@ void CheckControlDeck(const shsim::Circuit& circuit)
     }
     // Verify work stations per door, separately from the empty shell.
     // Door 32 shares the same structural bay as 31 but remains shuttered.
-    int equipment=0,crew=0;
+    int equipment=0,crew=0,people=0,faces=0;
     for(int index:{14,15}) {
         const auto axis=circuit.at(-221.+13.*index);
         const FVector along(std::cos(axis.yaw),std::sin(axis.yaw),0.);
@@ -91,9 +91,27 @@ void CheckControlDeck(const shsim::Circuit& circuit)
             auto pt=[&](double u,double d,double z){return At(axis,d,z)+along*(side*3.+u);};
             for(double u:{-1.18,0.,1.18})for(double h:{.27,1.08,1.95,2.78})
                 require(!IntersectsTribune(shop,pt(u,19.04,h),pt(u,30.49,h)),"crew in vehicle route");
-            const double head=index==15?1.637:side>0.?1.69:1.753;
-            require(IntersectsTribune(skin,pt(side*1.814,19.78,head),pt(side*1.814,21.,head)),
+            const double eyeLevel=index==15?1.637:side>0.?1.69:1.753;
+            require(IntersectsTribune(skin,pt(side*1.814,19.78,eyeLevel),pt(side*1.814,21.,eyeLevel)),
                     "missing or misplaced mechanic");
+            // Measure each assembled person using the same anchors as
+            // Team(). This includes handheld props, but no wall fixtures.
+            FSurface uniform,head;
+            const int role=index==15?2:side<0.?0:1;
+            ShanghaiPitStudios::FWorkshop station{axis,uniform,uniform,uniform,uniform,uniform,
+                uniform,side,along,FVector(-along.Y,along.X,0.),FVector::UpVector};
+            station.Engineer(role,head);
+            const int detail=uniform.emittedQuads+head.emittedQuads;
+            std::printf("Engineer %d: %d panels, %d in complexion batch\n",role,detail,head.emittedQuads);
+            require(head.emittedQuads==222 && detail>=900 && detail<=1110,"engineer detail budget");
+            for(auto* m:{&uniform,&head})for(auto n:m->Normals)
+                require(std::abs(n.Size()-1.)<1.e-6,"invalid station vertex normal");
+            // The crew heads use smooth gradients rather than one normal
+            // per face. Test the installed data as well as the offline bake.
+            require((head.Normals[0]-head.Normals[3]).Size()>.1,"head normals lost");
+            people+=detail;
+            faces+=head.emittedQuads;
+            equipment-=uniform.emittedQuads;
             ++crew;
             if(index==15){
                 require(IntersectsTribune(shop,pt(1.72,20.,1.333),pt(1.72,20.68,1.333)),
@@ -102,9 +120,13 @@ void CheckControlDeck(const shsim::Circuit& circuit)
                     "third bay missing rear telemetry");
             }
         }
+        require(skin.emittedQuads==222*(index==15?1:2),"missing installed head model");
     }
-    require(crew==3 && equipment<2570,"crew detail budget");
-    std::printf("Service row 29-31: %d mechanics, %d extra equipment quads\n",crew,equipment);
+    // Retain the v35 equipment ceiling for the complete room contents,
+    // with a separate charge for the new uniform and posed limbs.
+    require(crew==3 && equipment>1100 && equipment<1500 && equipment+faces<2570,"equipment budget");
+    require(people+equipment<4540,"total workshop and personnel budget");
+    std::printf("Service row 29-31: %d mechanics, %d personnel, %d equipment quads\n",crew,people,equipment);
     FSurface outer,banks;
     for(int bay=0;bay<31;++bay)
         if(bay<ShanghaiStandSpan::First || bay>ShanghaiStandSpan::Last)

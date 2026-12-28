@@ -687,15 +687,18 @@ void AShanghaiCircuit::MeterSky(FMinimalViewInfo& View) const
     Grade.FilmShoulder=M.shoulder;
     Grade.BloomIntensity=M.bloom;
     Grade.ColorGainHighlights=FVector4(1.,.994,M.blue,1.);
-    Grade.ColorGainShadows=FVector4(.975,.992,1.003,1.);
+    const float Overcast=FMath::Clamp(CloudLevel*.01f,0.f,1.f);
+    Grade.ColorGainShadows=FVector4(.953+.027*Overcast,.988,1.012-.014*Overcast,1.);
+    Grade.ColorSaturation=FVector4(1.,.976,1.,.879-.060*Overcast);
+    Grade.ColorContrast=FVector4(1.,1.,1.,1.046-.022*Overcast);
     Grade.LocalExposureHighlightContrastScale=M.highlight;
     Grade.LocalExposureShadowContrastScale=M.shadow;
     Grade.bOverride_LocalExposureDetailStrength=true;
     Grade.LocalExposureDetailStrength=M.local;
     Grade.bOverride_AmbientOcclusionRadiusInWS=Grade.bOverride_AmbientOcclusionPower=true;
     Grade.AmbientOcclusionRadiusInWS=true;
-    Grade.AmbientOcclusionRadius=38.f;
-    Grade.AmbientOcclusionPower=2.27f;
+    Grade.AmbientOcclusionRadius=49.f;
+    Grade.AmbientOcclusionPower=1.94f;
 }
 
 void AShanghaiCar::Tick(float DeltaSeconds)

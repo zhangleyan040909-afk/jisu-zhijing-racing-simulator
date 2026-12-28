@@ -13,40 +13,76 @@ void Engineer(int32 Duty,FSurface& Skin)
     const auto Hip=Local(0.,.0,.902);
     const auto Shoulder=Local(0.,.046,1.439);
     const auto Ear=Local(0.,.092,1.657);
-    // Tapered, overlapping sleeve sections in a plane normal to each bone.
-    auto Sleeve=[&](FSurface& Cloth,FVector A,FVector B,double W,double V) {
+    // Blender local coordinates are +X right, +Y forward. Reflecting
+    // into the pit frame also turns CCW source faces into UE winding.
+    // Reuse the existing room batches and avoid per-person components.
+    FSurface& Jacket=Duty==2 ? Pearl : Accent;
+    FSurface* Cloth[]={&Navy,&Pearl,&Jacket,&Skin,&Glass};
+    struct FStitch {short U,V,H; signed char Nx,Ny,Nz,Head;};
+    struct FPanel {unsigned short A,B,C,D,Layer;};
+    #include "ShanghaiTailorBake.inl"
+    // The operator looks down at the telemetry slate, while the team
+    // principal turns towards the incoming car and raises a gloved hand.
+    const double Pitch=Duty==1?.357:Duty==2?.188:-.046;
+    const double TurnHead=Duty==0?-.265:Duty==1?.068:-.085;
+    const FVector ProfileRight=R*FMath::Cos(TurnHead)+F*FMath::Sin(TurnHead);
+    const FVector Aim=F*FMath::Cos(TurnHead)-R*FMath::Sin(TurnHead);
+    const FVector Gaze=Aim*FMath::Cos(Pitch)-Z*FMath::Sin(Pitch);
+    const FVector CrownAxis=Z*FMath::Cos(Pitch)+Aim*FMath::Sin(Pitch);
+    const double Fit=Duty==1?.917:Duty==2?1.034:.981;
+    const double Cheek=Duty==1?.942:Duty==2?1.046:1.;
+    struct FSample {FVector Point,N;};
+    FSample Cut[sizeof(Seams)/sizeof(Seams[0])];
+    for(int32 I=0;I<int32(sizeof(Seams)/sizeof(Seams[0]));++I){
+        const FStitch& Pin=Seams[I];
+        const double Wide=(Pin.Head?Cheek:Fit);
+        const FVector& Right=Pin.Head?ProfileRight:R;
+        const FVector& Out=Pin.Head?Gaze:F;
+        const FVector& Up=Pin.Head?CrownAxis:Z;
+        const double Tall=Pin.Head?1.:Height;
+        Cut[I].Point=(Pin.Head?Ear:Sole)+(Right*(Pin.U*Wide)+Out*Pin.V+Up*(Pin.H*Tall))*.0001;
+        Cut[I].N=(Right*(Pin.Nx/Wide)+Out*Pin.Ny+Up*(Pin.Nz/Tall)).GetSafeNormal();
+    }
+    for(const auto& Quad:Facets){
+        auto& Fabric=*Cloth[Quad.Layer];
+        const int32 Start=Fabric.Positions.Num();
+        const auto& A=Cut[Quad.A];const auto& B=Cut[Quad.B];
+        const auto& C=Cut[Quad.C];const auto& End=Cut[Quad.D];
+        // Passing the geometric normal avoids swapping corners before
+        // attaching the individually smoothed Blender vertex normals.
+        const FVector FaceNormal=FVector::CrossProduct(End.Point-A.Point,B.Point-A.Point);
+        Fabric.Quad(A.Point,B.Point,C.Point,End.Point,FaceNormal);
+        Fabric.Normals[Start]=A.N;
+        Fabric.Normals[Start+1]=B.N;
+        Fabric.Normals[Start+2]=C.N;
+        Fabric.Normals[Start+3]=End.N;
+    }
+    // Shape the cloth around actual joints. Add fullness at the muscle,
+    // then draw the material into an ankle or wrist cuff.
+    auto Sleeve=[&](FSurface& Fabric,FVector A,FVector B,double W,double V) {
         const FVector Bone=(B-A).GetSafeNormal();
         const FVector Across=FVector::CrossProduct(Bone,R).GetSafeNormal();
-        const FSection Band[]={{W,0.,nullptr},{V,(B-A).Size(),&Cloth}};
-        Turn(A,Across,FVector::CrossProduct(Bone,Across),Bone,Band,8);
+        const double Length=(B-A).Size();
+        const FSection Band[]={{.85*W,-.12*Length,nullptr},{1.06*W,.30*Length,&Fabric},
+            {1.01*V,.87*Length,&Fabric},{.9*V,1.106*Length,&Fabric}};
+        Turn(A,Across,FVector::CrossProduct(Bone,Across)*.892,Bone,Band,8);
     };
-    FSurface& Jacket=Duty==2 ? Pearl : Accent;
-    const FSection Coverall[]={
-        {.158,-.076,nullptr},{.192,.015,&Navy},{.168,.138,&Navy},
-        {.175,.183,&Glass},{.177,.206,&Jacket},{.188,.393,&Jacket},
-        {.20,.475,&Navy},{.201,.49,&Pearl},{.198,.543,&Jacket},
-        {.097,.612,&Jacket},{.087,.634,&Navy}
-    };
-    Turn(Hip,R*1.159,F*.735,Z*Height+F*.083,Coverall,10);
-    const FSection Head[]={
-        {.069,-.135,nullptr},{.103,-.064,&Skin},{.112,.023,&Skin},
-        {.112,.059,&Navy},{.101,.101,&Navy},{.066,.126,&Navy},{.005,.133,&Navy}
-    };
-    Turn(Ear,R*.886,F*1.167,Z-F*(Duty==1?-.286:.04),Head,12);
-    Panel(Glass,Ear+F*.136+Z*.004,R*.096,Z*.026,F);
-    Panel(Jacket,Ear+F*.128+Z*.056,R*.108,F*.069-Z*.011,Z);
-    Panel(Pearl,Shoulder-Z*.073+F*.146,R*.033,Z*.01,F);
+    // Embroidered name bar and radio pocket sit on either side of
+    // the sewn central zip. Keep both close to the chest curve.
+    Panel(Pearl,Local(-.072,.175,1.312),R*.036-F*.009,Z*.009,F);
+    Panel(Navy,Local(.090,.160,1.292),R*.039-F*.014,Z*.052,F);
+    Panel(Glass,Local(.09,.167,1.312),R*.032-F*.013,Z*.015,F);
     const FSection Earmuff[]={
         {.042,.083,nullptr},{.061,.096,&Navy},{.06,.131,&Navy},
         {.049,.14,&Metal},{.029,.145,&Jacket},{.005,.146,&Jacket}
     };
     const FVector Pad=Local(.01,.377,1.223);
     for(double S:{-1.,1.}){
-        const auto M=Ear+R*(S*.113);
-        Turn(Ear,F,Z*1.271,R*S,Earmuff,8);
-        VenueBrace(Navy,M,M+Z*.102-R*(S*.042),.018);
-        VenueBrace(Navy,M+Z*.102-R*(S*.042),Ear+Z*.147,.017);
-        const auto Toe=Local(S*.143,-.047*S,.0);
+        const auto M=Ear+ProfileRight*(S*.113);
+        Turn(Ear,Gaze,CrownAxis*1.271,ProfileRight*S,Earmuff,8);
+        VenueBrace(Navy,M,M+CrownAxis*.102-ProfileRight*(S*.042),.018);
+        VenueBrace(Navy,M+CrownAxis*.102-ProfileRight*(S*.042),Ear+CrownAxis*.147,.017);
+        const auto Toe=Local(S*(Duty==2?.177:.133),-(Duty==1?.091:.052)*S,.0);
         const auto Shin=Local(S*.137,.046-.036*S,.464);
         const FSection Shoe[]={
             {.083,0.,nullptr},{.086,.022,&Metal},{.08,.091,&Navy},{.073,.133,&Navy}
@@ -54,18 +90,27 @@ void Engineer(int32 Duty,FSurface& Skin)
         Turn(Toe+F*.037,R,F*1.846,Z-F*.27,Shoe,8);
         Sleeve(Navy,Toe+Z*.104,Shin+Z*.024,.078,.095);
         Sleeve(Navy,Shin,Hip+R*(S*.098),.096,.117);
-        const auto Upper=Shoulder+R*(S*.208)-Z*.011;
-        const auto Bend=Local(S*.304,Duty==1?.201:.108,1.181);
+        const auto Upper=Shoulder+R*(S*.195*Fit)-Z*.008;
+        const auto Bend=Duty==0 && S>0.?Local(.383,.121,1.369):
+            Local(S*(Duty==1?.257:.274),Duty==1?.184:.108,1.181);
         const auto Palm=Duty==0 && S>0. ? M+R*.044-Z*.036 :
-            Duty==1 ? Pad+R*(S*.149) : Local(S*.083,.365,Duty==2?1.24:1.032);
-        Sleeve(Jacket,Upper,Bend,.094,.083);
-        Sleeve(Navy,Bend,Palm,.084,.056);
-        const auto Grip=Palm+(Palm-Bend).GetSafeNormal()*.082;
-        Sleeve(Navy,Palm,Grip,.064,.048);
-        Sleeve(Glass,Grip,Grip+(Grip-Palm)*.366,.049,.003);
+            Duty==1 ? Pad+R*(S*.155) : Duty==2 ? Local(S*.069,.346,S>0.?1.203:1.315):
+            Local(-.213,.172,.943);
+        Sleeve(Jacket,Upper,Bend,.084,.069);
+        Sleeve(Navy,Bend,Palm,.071,.046);
+        const auto Curl=Duty==0 && S>0. ? CrownAxis : Duty==0 ? -Z :
+            Duty==1 ? -R*S : S>0.?F:-R*S;
+        const auto Grip=Palm+Curl*.065;
+        const auto Seam=FVector::CrossProduct(Curl,Duty==1?F:R+F*.25).GetSafeNormal();
+        const FSection Glove[]={{.044,-.012,nullptr},{.05,.035,&Navy},
+            {.038,.076,&Navy},{.012,.091,&Glass}};
+        Turn(Palm,Seam,FVector::CrossProduct(Curl,Seam)*.75,Curl,Glove,6);
+        VenueBrace(Navy,Palm+F*.018,Grip+F*.039,.014);
     }
     // Boom microphone, telemetry tablet, or a calibrated wheel-gun socket.
-    VenueBrace(Navy,Ear-R*.122,Ear+F*.162-R*.068-Z*.073,.009);
+    const auto Capsule=Ear+Gaze*.137-ProfileRight*.041-CrownAxis*.074;
+    VenueBrace(Navy,Ear-ProfileRight*.122,Capsule,.006);
+    VenueBrace(Navy,Capsule-ProfileRight*.006,Capsule+ProfileRight*.024,.013);
     if(Duty==1){
         const auto V=Z*.095+F*.067;
         Panel(Navy,Pad,R*.168,V,F-Z*.71);

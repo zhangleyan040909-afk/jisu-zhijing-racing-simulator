@@ -7,6 +7,7 @@
 | 目标 | 源码 | 安装与运行 |
 |---|---|---|
 | 当前开发 | 公开仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
+| 45.0.0 四片前翼与场馆光照 | [45.0 源码](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/v45.0.0) · [实测与限制](v45.0.md) · [启动器](../Tools/Launcher/README.md) | [带更新启动器的签名 ZIP 与校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v45.0.0) |
 | 35.0.0 十四号弯与即时回看 | [35.0 源码](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/v35.0.0) · [实测与限制](v35.0.md) · [启动器](../Tools/Launcher/README.md) | [带更新启动器的签名 ZIP 与校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v35.0.0) |
 | 25.0.0 驾驶与交互 | [25.0 源码](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/v25.0.0) · [实测与限制](v25.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v25.0.0) |
 | 20.0.0 场馆、草地和自然光 | [构建提交 b7c1c87](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/b7c1c87a163aea5e3b149d24d37225bfbafeadab) · [实测与限制](v20.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v20.0.0) |

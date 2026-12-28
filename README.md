@@ -4,9 +4,9 @@
 
 从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-[**下载 v35.0.0 · Windows 整包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v35.0.0/Shanghai-35.0.0-Win64.zip)　·　[正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v35.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[本版实测](Docs/v35.0.md)
+[**下载 v45.0.0 · Windows 整包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v45.0.0/Shanghai-45.0.0-Win64.zip)　·　[正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v45.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[本版实测](Docs/v45.0.md)
 
-![RB20 进入上海十四号弯制动区 · 游戏实机](Docs/Images/V350-Brake.png)
+![上海国际赛车场 · 游戏实机](Docs/Images/V450-Brake.png)
 
 ## 第一次上赛道
 
@@ -15,7 +15,7 @@
 3. **先试后直道**　选「十四号弯训练」，按 **W** 加速，**S** 制动。轻点 **A / D** 修线，按住逐步增加转角。默认从 T-Cam 出发，按 **C** 切换视角。在「驾驶设置 → 比赛」选赛车线，跟着红色标记减速，观察路边距离牌。
 4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Windows/Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v35.0.0/SHA256SUMS.txt) 核验文件。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Windows/Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v45.0.0/SHA256SUMS.txt) 核验文件。
 
 ## 六种驾驶模式
 
@@ -30,7 +30,22 @@
 
 首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。运行底层 Shanghai.exe 时传入 `-SkipIntro` 可直接进入车库。
 
-## 35.0 · 从后直道到发卡弯
+## 45.0 · 四片前翼、维修楼与上海的天光
+
+![车库内的 RB20，Windows 正式版](Docs/Images/V450-Garage.png)
+
+| 体验 | 可以观察的细节 |
+|---|---|
+| 旋转展车，按 B 对照白模 | 三台车使用独立的翼片与端板网格，车身有检修件、传感器和分区涂装。 |
+| 十四号弯，先干地再湿地 | 石料、沥青和磨光的车辙有不同的反射宽度。F2 → 驾驶可切换键盘抓地辅助。 |
+| 主看台及维修区，F3 后按 I | 观察雨棚折边、通风盒、三眼灯组、技师服饰及近排观众。 |
+| 从车库阴影驶到主直道 | 低处环境光结合场馆和树木的天空遮挡。动态直射光与预计算环境遮蔽分开处理。 |
+
+![连续维修工位，Windows 正式版](Docs/Images/V450-ServiceRow.png)
+
+[实机对照和测试方法](Docs/v45.0.md) · [赛车 Blender 工程](Docs/CarStudio.md) · [更新说明](Tools/Launcher/README.md)
+
+## 从后直道到发卡弯
 
 在车库选 RB20，按 **2** 进入十四号弯训练。找准左侧距离牌，用相近的速度进弯。第二次提前几米起刹，比较前轮抱死时间、弯心速度和 415 米区间成绩。按 **F6** 看回放，**C** 切换头顶、追车与路边机位，Tab 切半速，Esc 回到当前驾驶。回看记录会在发车、换胎、回正时重置。
 
@@ -42,11 +57,7 @@
 | 主直道与维修区 | F3 摄影模式内按 I 浏览 21 个观察点。第 15–17 处是连续维修工位，之后是制动区和发卡弯。 |
 | 天气与对手 | 可选动态、干地、小雨或大雨。雨停后仍有水膜。对手按胎况、天气和剩余距离安排换胎，直道会使用 DRS 和 ERS。 |
 
-![三车车库](Docs/Images/V350-Garage.png)
-
-![维修工位](Docs/Images/V350-ServiceRow.png)
-
-[五页设置与按键](Docs/FirstDrive.md) · [物理与帧时间](Docs/v35.0.md) · [启动器与发行流程](Tools/Launcher/README.md)
+[五页设置与按键](Docs/FirstDrive.md) · [物理与帧时间](Docs/v45.0.md) · [启动器与发行流程](Tools/Launcher/README.md)
 
 ## 25.0 · 从车库到赛道（历史画面）
 
@@ -181,11 +192,11 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 
 ## 实测结果与限制
 
-[查看 35.0 的实测与测试方法](Docs/v35.0.md)。涵盖输入、车辆和轮胎、引导线、赛程、六种机位、开场与赛道。旧版本的性能基线见 [20.0 测试记录](Docs/v20.0.md)。
+[查看 45.0 的实测与测试方法](Docs/v45.0.md)。涵盖输入、车辆和轮胎、引导线、赛程、六种机位、开场与赛道。旧版本的性能基线见 [20.0 测试记录](Docs/v20.0.md)。
 
 轮胎、底盘和漆面还有拟合参数。近看草簇和人脸仍有简化，部分窗后空间使用视差贴图。玩家四轮具备动态变形，对手使用简化轮胎外形。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-[本版实测记录](Docs/v35.0.md) · [25.0 基线](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
+[本版实测记录](Docs/v45.0.md) · [35.0 基线](Docs/v35.0.md) · [25.0 基线](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 

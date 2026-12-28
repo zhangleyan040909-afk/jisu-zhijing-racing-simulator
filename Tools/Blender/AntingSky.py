@@ -96,14 +96,15 @@ def bake(label,x0,y0,step,nx,ny,z,n):
     assert 0<covered and 5<=peak<=15
     return ['inline constexpr const char* '+label+'[]={']+rows+['};']
 
-lines=['// Baked with Tools/Blender/AntingSky.py. CC BY-SA 4.0, see Content/Survey/Attribution.txt.',
-       '// Pairs of hex digits encode sky obscurance and reflected energy.']
-lines+=bake('park',-624,-496,4,313,273,2.25,32)
-lines+=bake('stand',-208,-26,1,417,16,3.72,56)
-lines+=bake('pit',-208,14,1,417,10,9.92,56)
-data='\n'.join(lines)+'\n'
-if '--check' in sys.argv:
-    assert output.read_text(encoding='ascii')==data
-else:
-    output.write_bytes(data.encode('ascii'))
-print('Anting sky',len(faces),'polygons,',len(crowns),'tree centres')
+if not globals().get('RECEIVERS_ONLY',False):
+    lines=['// Baked with Tools/Blender/AntingSky.py. CC BY-SA 4.0, see Content/Survey/Attribution.txt.',
+           '// Pairs of hex digits encode sky obscurance and reflected energy.']
+    lines+=bake('park',-624,-496,4,313,273,2.25,32)
+    lines+=bake('stand',-208,-26,1,417,16,3.72,56)
+    lines+=bake('pit',-208,14,1,417,10,9.92,56)
+    data='\n'.join(lines)+'\n'
+    if '--check' in sys.argv:
+        assert output.read_text(encoding='ascii')==data
+    else:
+        output.write_bytes(data.encode('ascii'))
+    print('Anting sky',len(faces),'polygons,',len(crowns),'tree centres')

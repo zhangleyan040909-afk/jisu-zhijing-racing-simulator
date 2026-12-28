@@ -41,11 +41,97 @@ void CheckTimingSites(const shsim::Circuit& circuit)
     std::printf("Timing: %d clear optical axes, %d panels, offset %.3f to %.3f m\n",count,panels,nearest,farthest);
 }
 
+// Check emitted geometry as well as the Blender indices. The old folded
+// deck is baked with its surrounding bays and must use the same corner order.
+void CheckFacadeBake(const shsim::Circuit& circuit)
+{
+    using namespace ShanghaiFacadeData;
+    int exposed=0,under=0,panels=0,intakes=0;
+    for(int bay=0;bay<31;++bay){
+        const auto p=circuit.at(-221.+13.*bay);
+        FSurface metal,dark,pearl,glass,red,amber;
+        ShanghaiFacade::Visor(p,metal,dark,pearl,glass,red,amber);
+        for(auto* layer:{&metal,&dark,&pearl,&glass,&red,&amber}){
+            panels+=layer->emittedQuads;
+            if(layer==&metal || layer==&pearl || layer==&glass){
+                require(layer->Swatches.Num()==layer->Positions.Num(),"visor tint stream size");
+                for(const auto& c:layer->Swatches){
+                    require(c.r>=.349f && c.r<=1.f && c.g>0.f && c.g<=1.f,"visor diffuse mask");
+                    under+=(c.r<.70f && c.b<.25f);
+                    // The level above caps the rain cone. At the drip edge
+                    // at least three of eight oblique directions are clear.
+                    exposed+=(c.r>.85f && c.b>.32f);
+                }
+            }
+            for(int i=0;i<layer->Positions.Num();i+=4){
+                const auto* v=layer->Positions.data()+i;
+                auto a=FVector::CrossProduct(v[1]-v[0],v[2]-v[0]);
+                auto b=FVector::CrossProduct(v[2]-v[0],v[3]-v[0]);
+                require(a.X*b.X+a.Y*b.Y+a.Z*b.Z>0.,"visor folded panel");
+                for(int k=0;k<4;++k){
+                    const auto q=circuit.project(v[k].X*.01,v[k].Y*.01);
+                    const double height=v[k].Z*.01-shsim::surfaceAt(q.s,q.offset).z;
+                    require(q.offset>17.54 && q.offset<19.68 && height>6.16 && height<12.64,
+                            "canopy through garage route, pit lane or storey");
+                }
+            }
+        }
+        FSurface alloy,housing,hem;
+        ShanghaiFacade::AirIntakes(p,bay,alloy,housing,hem,glass,red,amber);
+        const int count=bay%4==1?4:2;
+        intakes+=count;
+        require(alloy.emittedQuads+housing.emittedQuads+hem.emittedQuads==10*count,"plant opening count");
+        const FVector x(std::cos(p.yaw),std::sin(p.yaw),0.);
+        for(auto* layer:{&alloy,&housing,&hem}){
+            for(int k=0;k<layer->Positions.Num();++k){
+                const auto v=layer->Positions[k]*.01-At(p,24.4,0.);
+                const double u=std::abs(v.X*x.X+v.Y*x.Y);
+                const double d=24.4+v.Y*x.X-v.X*x.Y;
+                const double pane=19.048+(15.087-v.Z)*(.255/.802);
+                require(v.Z>14.31 && v.Z<14.89 && d>pane-.24 && d<pane-.01,"vent into glass or sill");
+                require(u>.075 && std::abs(u-2.99)>.075 && u<4.77,"intake clashes with outrigger");
+                require(layer->Normals[k].Size()>.99,"collapsed vent blade");
+            }
+        }
+    }
+    require(intakes==78,"plant to suite ratio");
+    require(panels==31*106 && under>31*10 && exposed>31*8,"pit profile coverage or exposure");
+    for(const auto& n:StandProjectorNodes)
+        require(n.Y< -13700 && n.Z>23000 && n.Z<24300,"suspended optic outside bracket");
+    // A batch of previously shaded parts followed by the straight module,
+    // with trailing parts, must preserve all unrelated attributes.
+    FSurface metal,pearl,glass,other;
+    const auto p=circuit.at(-26.);
+    for(auto* layer:{&metal,&pearl,&glass}){
+        layer->Box(At(p,28.,10.),{1.,1.,1.});
+        ShanghaiPitLight::WhiteTo(*layer,layer->Positions.Num());
+    }
+    ShanghaiFacade::FCladding deck(metal,pearl,glass);
+    ShanghaiPitShell::Deck(p,15,other,pearl,metal,glass);
+    for(auto* layer:{&metal,&pearl,&glass})
+        layer->Box(At(p,28.,13.),{1.,1.,1.});
+    deck.Apply(StraightBake::PitTerraceFaces,PitTerraceTint);
+    int seen=0;
+    for(auto* layer:{&metal,&pearl,&glass}){
+        require(layer->Swatches.Num()==layer->Positions.Num(),"deck tint size");
+        for(int k=0;k<layer->Positions.Num();++k){
+            const auto& c=layer->Swatches[k];
+            if(k<24||k>=layer->Positions.Num()-24)
+                require(c.r==1.f && c.g==1.f && c.b==1.f,"tint leaked outside deck");
+            seen+=c.r<.98f;
+        }
+    }
+    require(seen>300,"deck tint missing");
+    std::printf("Facade: %d canopy panels, %d sheltered and %d drip-edge corners, %d shaded deck samples\n",
+                panels,under,exposed,seen);
+}
+
 // Use the actual garage and stand geometry. Ray-test the view from the
 // apron instead of counting nominally open shutters in the model settings.
 void CheckPitArchitecture(const shsim::Circuit& circuit)
 {
     CheckTimingSites(circuit);
+    CheckFacadeBake(circuit);
     FSurface shell,deck,blocks;
     AddLandmarks(circuit,blocks,blocks,blocks,blocks,blocks);
     // Probe from 4 mm above each occupied upper bench through its

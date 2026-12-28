@@ -43,12 +43,8 @@ namespace ShanghaiPitShell
             const FVector Path=Pt(A,21.99,15.211),W=X*1.262,D=Y*1.565;
             Aluminium.Quad(Path-W,Path+W,Path+W+D,Path-W+D,Z);
         }
-        // Overhead service baffles above the commentary gallery.
-        for(double H:{13.541,13.86,14.179}) {
-            Strip(Aluminium,21.284,H,20.731,H-.124,-Z);
-            Strip(Pearl,20.731,H-.124,20.731,H-.041,-Y);
-            Strip(Aluminium,20.731,H-.041,21.284,H+.081,Z);
-        }
+        // The old service baffles at D=20.73 were fully behind the
+        // opaque clerestory. Exterior cassettes are added with the visor.
         // Angled clerestory above the pit timing room breaks the single
         // flat reflection across the facade, with a deep dark head seal.
         Strip(Crystal,17.991,7.302,17.748,7.979,-Y-Z*.31);

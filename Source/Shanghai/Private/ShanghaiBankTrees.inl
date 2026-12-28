@@ -53,6 +53,7 @@ void BankTree(const FVector& Base,double Height,double Radius,double P,const Gro
     }
     const double Hue=.36+.27*FMath::Sin(P*.67);
     const double Openness=FMath::Cos(1.53*P);
+    const bool Fan=shsim::crownShape(Height,Radius,P)==shsim::CrownShape::Fan;
     const double G=std::fmod(.67*P,6.28318530718);
     shsim::avenueForks(Height,Radius,P,[&](const shsim::ArborFork& B){
         const FVector Joint=Point(B.elbow);
@@ -84,9 +85,10 @@ void BankTree(const FVector& Base,double Height,double Radius,double P,const Gro
                 const FVector Dir=Direction(T),Across(-Dir.Y,Dir.X,0.);
                 const double Sun=.5+.5*FMath::Sin(1.33*T+.81*P);
                 const double Reach=Spread*Radius*((J==2?.456:.537)+.075*Openness+.082*Sun);
-                const double Lift=(J==1?-.319:.116)+.17*K+.46*(Layer-.28)+.203*FMath::Cos(2.23*T);
+                const double Lift=(J==1?-.337:.103)+.16*K+.42*(Layer-.28)
+                    +.196*FMath::Cos(2.23*T)+(Fan?-.102:.082*Slender);
                 const double Rise=FMath::Clamp(Radius*Lift,-1.18*Reach,1.18*Reach);
-                const double Span=Spread*Radius*(.39+.066*FMath::Sin(1.87*T)+.038*Openness);
+                const double Span=Spread*Radius*(.371+.093*FMath::Sin(1.87*T)+.043*Openness);
                 const FVector Arc=Dir*Reach+Up*Rise;
                 const FVector Roll=Across+Up*(.46*FMath::Sin(T*1.61)+.11*(K?1.:-1.));
                 const FVector N=Shell*.64+Up*(.58+.16*Layer)+Dir*.24;

@@ -90,13 +90,11 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         Slab(Glass,21.28,29.36,12.709,14.99,false,false);
         Slab(White,18.52,30.28,14.952,15.168,true,true);
         Block(Graphite,0,18.54,14.93,6.49,.066,.066);
-        for (double X:{-5.,-2.5,0.,2.5,5.})
-        {
-            Block(Graphite,X,21.22,13.81,.065,.09,1.10);
+        // The opaque canted skin hides all five mullions on the rear
+        // pane and the horizontal transom. The new rail has its own
+        // mid-height tube. Retain only the exposed brackets at the sill.
+        for(double X:{-5.,-2.5,0.,2.5,5.})
             Block(White,X,19.78,12.97,.052,.054,.46);
-        }
-        Block(White,0.,19.78,13.38,6.47,.056,.046);
-        Block(Graphite,0.,18.72,8.92,6.47,.05,.049);
         // Set the pit-deck diaphragm in front of the dark return. Recessed
         // double louvres and metal corner posts read at grazing incidence.
         if(!bTeam)
