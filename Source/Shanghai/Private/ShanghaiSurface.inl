@@ -429,15 +429,18 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
     }
 }
 
+#include "ShanghaiDriverBoards.inl"
+
 void AddDistanceBoards(const shsim::Circuit& Circuit, FSurface& White,
                        FSurface& Red, FSurface& Graphite)
 {
     TrackDetail::WingBoards(Circuit,White,Graphite);
+    ShanghaiBoards::Pit(Circuit,White,Red,Graphite);
     // Boards are attached to the catch fence, outside the collision envelope.
     for (int32 Turn : {1,6,11,14})
     {
         const int32 Side = Turn==11 ? 1 : -1;
-        for (int32 Distance=50; Distance<=(Turn==14 ? 200 : 150); Distance+=50)
+        for (int32 Distance=50; Distance<=200; Distance+=50)
         {
             const double S = shsim::Circuit::TurnS[Turn-1]-Distance;
             const auto Point = Circuit.at(S);
@@ -470,6 +473,7 @@ void AddDistanceBoards(const shsim::Circuit& Circuit, FSurface& White,
             if (Distance>=100) Digit(Distance/100,-1.12);
             Digit((Distance/10)%10,Distance>=100 ? 0. : -.56);
             Digit(0,Distance>=100 ? 1.12 : .56);
+            if(Distance==50)ShanghaiBoards::FFace{Center+Face*.17,Across,Face}.Chevron(Red,-Side,-Side*1.37,.44);
         }
     }
 }
