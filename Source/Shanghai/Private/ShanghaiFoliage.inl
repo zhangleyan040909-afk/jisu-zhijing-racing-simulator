@@ -22,17 +22,24 @@ struct FCanopyMesh {
         // and cut through the middle of the blades at soil level.
         const double Grain=FMath::Sin(Phase*7.36+Across.X*3.17+Growth.Y);
         const bool Mirror=Grain<0.;
-        const double BiasU=bGrass?.043*Patch:0.;
-        const double HalfU=bGrass?.174+.015*Grain:.247;
-        const double VMin=bGrass?.046+.033*Grain:.003;
-        const double VMax=bGrass?.417+.024*Patch:.497;
+        // Let the perimeter of the grass tile thin into the soil. Tight
+        // crops through the opaque centre made straight, dark cut edges.
+        const double BiasU=bGrass?.008*Patch:0.;
+        const double HalfU=bGrass?.224+.008*Grain:.247;
+        const double VMin=bGrass?.035+.023*Grain:.003;
+        const double VMax=bGrass?.462+.016*Patch:.497;
         const double Width=bGrass?.817+.108*Grain:1.;
-        const double Light=bGrass?L*(.783+.104*Grain):L;
+        const double Light=bGrass?L*(.742+.079*Grain):L;
+        const double Dip=bGrass?Growth.Z*(.21*Grain+.11*Patch):0.;
+        const double Lean=bGrass?.21*Patch:0.;
         for(int32 I=0;I<4;++I) {
             const double Side=(I==0 || I==3)?-1.:1.;
             const bool Tip=I>=2;
             const FVector RootCorner=Base+Across*(Side*(bGrass?Width:.55));
-            const FVector Edge=Top+Across*(Side*(bGrass?Width*.868:1.))+FVector::UpVector*(Side*Bend);
+            // A short fan leans towards the prevailing wind. Taper the
+            // visible crown and stagger its tip heights without moving roots.
+            const FVector Edge=Top+Across*(Lean+Side*(bGrass?Width*.768:1.))
+                +FVector::UpVector*(Side*(Bend+Dip));
             Points.Add((Tip?Edge:RootCorner)*100.);
             Normals.Add((Normal+Tangent*(.25*Side)+FVector::UpVector*(Tip?.58:.18)).GetSafeNormal());
             UV.Emplace(X+.25+BiasU+(Mirror?-Side:Side)*HalfU,Y+(Tip?VMin:VMax));
@@ -65,7 +72,8 @@ struct FCanopyMesh {
         const double Breeze=shsim::ambient::phase(Root.X,Root.Y,Phase);
         const double Light=shsim::ambient::exposure(Root.X,Root.Y,Phase);
         const double Flip=FMath::Sin(Phase*2.84+Rise.X)>0.?1.:-1.;
-        const double Curl=.115+.055*FMath::Sin(Phase*2.36);
+        const double Curl=.203+.071*FMath::Sin(Phase*2.36);
+        const double Rake=.095*FMath::Sin(Phase*3.09+Root.Y);
         const int32 First=Points.Num();
         const bool Reverse=FVector::DotProduct(FVector::CrossProduct(Across,Rise),Normal)>=0.;
         for(int32 J=0;J<3;++J){
@@ -73,14 +81,16 @@ struct FCanopyMesh {
             const double Arch=.22*Width*T*(1.-T)*4.;
             for(int32 K=-1;K<=1;++K){
                 const double U=double(K);
-                const double Roll=Width*T*(.105*Flip*U-Curl*U*U);
-                const FVector V=Root+Rise*(T-.004)+Across*(U*(.57+.43*T))+Up*(Arch+Roll);
+                // Fold both leaf margins off the twig plane and sweep the
+                // tips back. Keep U=0 pinned to the woody endpoint.
+                const double Roll=Width*T*(.142*Flip*U-Curl*U*U);
+                const FVector V=Root+Rise*(T-.004+T*Rake*U)+Across*(U*(.66+.21*T))+Up*(Arch+Roll);
                 Points.Add(V*100.);
-                Normals.Add((Normal+Side*(.31*U)+Up*(.17+.37*T)).GetSafeNormal());
+                Normals.Add((Normal+Side*((.22+.31*T)*U)+Up*(.12+.41*T-.19*U*U*T)).GetSafeNormal());
                 // The stem root in T_Bough lands at (256,488) in a 512 tile.
                 UV.Emplace(X+.25+Flip*U*.247,Y+.478-.475*T);
                 Wind.Emplace(Breeze,Flex*T*(.37+.63*T));
-                const float Value=float(FMath::Clamp(Tone*(.65+.43*T+.061*Light-.045*U*U),.20,1.));
+                const float Value=float(FMath::Clamp(Tone*(.59+.47*T+.061*Light-.049*U*U+.037*U*Flip),.20,1.));
                 const float Hue=float(Warm+.26*Light+.24*T-.16);
                 Tint.Emplace(Value*(.974f+.15f*Hue),Value,Value*(1.008f-.21f*Hue),1.f);
                 if(J && K>-1){

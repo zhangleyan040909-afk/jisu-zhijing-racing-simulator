@@ -76,7 +76,10 @@ struct FShanghaiMeadow
             const auto& E=C.edge;
             const double Light=C.tone*shsim::exposure::lawn(P.x,P.y).gain();
             const FVector Span(E.x,E.y,E.z);
-            const FVector Tip=FVector(-.91*E.y,.91*E.x,1.)*C.height;
+            // Align low stems with a passing mower between wind patches.
+            // Nearby stems are correlated but don't share one silhouette.
+            const double Lay=.29*FMath::Sin(.83*P.x+.22*P.y)+.11*C.hue;
+            const FVector Tip=FVector(-1.27*E.y+Lay,1.27*E.x-.55*Lay,1.)*C.height;
             Sprays.Card(FVector(P.x,P.y,P.z),Span,Tip,FVector::UpVector,3,
                         E.x*C.height*.38,Light,C.phase,C.height*3.15,C.hue-.26);
         });
@@ -165,7 +168,11 @@ void AShanghaiCircuit::TrackMeadow(const FVector& ViewLocation,const FVector& Vi
             Cell->bCastShadowAsTwoSided=true;
             Cell->SetCullDistance(28100.f);
         }
-        Cell->SetCastShadow(Field.Quality>0 && Tile.tier==3);
+        // The streamed understorey combines opaque blades and broad
+        // impostors. Masked cards cast solid bars at shadow-map scale.
+        // Retain base occlusion in the vertex tint and shadows from the
+        // separate station-based blade strips and overhanging branches.
+        Cell->SetCastShadow(false);
         auto Fill=[&](const ShanghaiMesh::FCanopyMesh& Skin,int32 Id,UMaterialInterface* Material){
             if(Material && Skin.Points.Num()){
                 Cell->CreateMeshSection_LinearColor(Id,Skin.Points,Skin.Triangles,Skin.Normals,
