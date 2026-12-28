@@ -426,10 +426,11 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             const bool Bank=Station>=408. && Station<735.;
             if(!Bank && FMath::Cos(Phase*.643)<=.931)return false;
             ++HighCrowns;
-            Crown.Specimen(Base,H,W,Phase,Soil,false,
-                [&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
-                    AvenueWood(Bark,A,B,Root,End,Twist,Facets);
-                });
+            auto Stem=[&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
+                AvenueWood(Bark,A,B,Root,End,Twist,Facets);
+            };
+            if(Bank)Crown.BankTree(Base,H,W,Phase,Soil,Stem);
+            else Crown.Specimen(Base,H,W,Phase,Soil,false,Stem);
             return true;
         });
     int32 Planted=0;
