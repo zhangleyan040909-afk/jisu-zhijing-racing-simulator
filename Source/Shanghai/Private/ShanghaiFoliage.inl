@@ -250,7 +250,11 @@ struct FCanopyMesh {
                 Across.Z=(Right-Left)/1.1;
                 Bend-=.45*Across.Z;
             }
-            Card(Root,Across,Growth,Normal,Tile,Bend,L,B.phase,B.flex,B.warmth);
+            // Widen distant edge silhouettes in the existing batch. Leave
+            // soil-hugging shrubs and the cut hedge on their measured beds.
+            const double Spread=B.z>0.?1.+.117*FMath::SmoothStep(60.,119.,D):1.;
+            const double Light=B.z>0.?L*(.805+.107*FMath::SmoothStep(.36,.82,B.z/Height)):L;
+            Card(Root,Across*Spread,Growth,Normal,Tile,Bend,Light,B.phase,B.flex,B.warmth);
         };
         shsim::foliage(Height,Width,P,D,[&](const shsim::Spray& B) {
             const FVector Out(FMath::Cos(B.azimuth),FMath::Sin(B.azimuth),0.);
