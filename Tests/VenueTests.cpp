@@ -2,6 +2,8 @@
 // Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
 #include "../Source/Shanghai/Sim/RaceControl.h"
 #include "../Source/Shanghai/Sim/Walls.h"
+#include "../Source/Shanghai/Sim/GrassSection.h"
+#include "../Source/Shanghai/Sim/Canopy.h"
 #include "../Source/Shanghai/Sim/VenuePlan.h"
 #include <algorithm>
 #include <cmath>
@@ -509,6 +511,7 @@ int main(){
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
     require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or tyre scuffs");
     FSurface net;
+    const auto firstWhite=white.quadStarts.size(),firstRed=red.quadStarts.size();
     AddTrackWalls(circuit,white,red,steel,layers.Rail,net);
     int expectedPanels=0;
     for(const auto& wall:shsim::wallsFor(circuit))
@@ -521,6 +524,7 @@ int main(){
         require((p[i+7]-p[i+4]).Size()>60. && (p[i+7]-p[i+4]).Size()<63.,"fence lip");
     }
     std::printf("Safety net: %d linked fence panels\n",expectedPanels);
+    const auto lastWhite=white.quadStarts.size(),lastRed=red.quadStarts.size();
     AddDistanceBoards(circuit,white,red,steel);
     const int first=grass.Positions.Num();
     AddInfield(circuit,grass);
@@ -532,7 +536,52 @@ int main(){
     }
     std::printf("Infield %d vertices, min offset %.2f m\n",infield,setback);
     require(infield>32000 && infield<53000 && setback>17.4,"landscape crosses course");
+    // The triangle interior, not just the vertex, must clear the other
+    // ribbon of the hairpin. Sample both sides of the same diagonal as UE.
+    double clear=100.;
+    for(int i=first;i<grass.Positions.Num();i+=4){
+        const auto a=grass.Positions[i]*.01,b=grass.Positions[i+1]*.01,
+                   c=grass.Positions[i+2]*.01,d=grass.Positions[i+3]*.01;
+        const auto p=(a+b+c+d)*.25;
+        const auto q=circuit.project(p.X,p.Y);
+        if(q.s<350. || q.s>1090.)continue;
+        require(FVector::CrossProduct(b-a,c-a).Z*FVector::CrossProduct(c-a,d-a).Z>0.,
+                "folded infield strip");
+        for(int u=0;u<=8;++u)for(int t=0;t<=8;++t){
+            const double x=u*.125,y=t*.125;
+            const auto v=x>y?a*(1.-x)+b*(x-y)+c*y:a*(1.-y)+c*x+d*(y-x);
+            const auto at=circuit.project(v.X,v.Y);
+            if(at.s>=378. && at.s<1062.)clear=std::min(clear,std::abs(at.offset));
+        }
+    }
+    require(clear>=19.1 && clear<19.25,"T1-T3 infield intrudes through retaining wall");
     AddBanks(circuit,grass,layers.Turf);
+    {
+        // Quad() in the test retains corners only. Add the two triangles
+        // before querying the same top surface used by the tree generator.
+        for(auto* skin:{&grass,&layers.Turf})for(int i:skin->quadStarts)
+            skin->Indices.Append({i,i+1,i+2,i,i+2,i+3});
+        shsim::PlantGround<FSurface> ground(grass,layers.Turf);
+        double seat=100.,overlap=0.;
+        int panels=0;
+        auto check=[&](const FSurface& skin,size_t start,size_t end){
+            for(size_t j=start;j<end;++j){
+                const auto *p=skin.Positions.data()+skin.quadStarts[j];
+                if(std::abs(p[3].Z-p[0].Z-117.)>.0001)continue;
+                ++panels;
+                for(int k=0;k<=30;++k){
+                    const auto v=(p[0]+(p[1]-p[0])*(k/30.))*.01;
+                    const double soil=ground.Height(v.X,v.Y)-v.Z;
+                    seat=std::min(seat,soil);
+                    overlap=std::max(overlap,soil);
+                }
+            }
+        };
+        check(white,firstWhite,lastWhite);check(red,firstRed,lastRed);
+        std::printf("T1-T3 clear %.4f m, %d panels, turf over wall base %.1f to %.1f mm\n",
+                    clear,panels,seat*1000.,overlap*1000.);
+        require(panels==279 && seat>.01 && overlap<.14,"soil gap or buried retaining wall");
+    }
     AddLandmarks(circuit,white,red,teal,steel,glass);
     FSurface bark;
     AddTrees(circuit,steel,foliage,shade,light,bark);

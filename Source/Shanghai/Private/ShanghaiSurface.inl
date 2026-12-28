@@ -334,7 +334,12 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
             Red.Box(A+Back*.19+Up*.59,{.071,.071,.042},Angle);
             continue;
         }
-        Face.Quad(A,B,B+Top,A+Top,Inward);
+        // The projected turf elevation can dip below a straight wall chord.
+        // Seat just the face into the grass. Rail, fence and collision stay put.
+        const bool bTurf=ShanghaiVergeRelief::Active(Wall.station) &&
+                         !shsim::hasRunoff(Wall.station,Wall.side);
+        const FVector Embed(0.,0.,bTurf?.05:0.);
+        Face.Quad(A-Embed,B-Embed,B+Top,A+Top,Inward);
         Graphite.Quad(A+Top,B+Top,B+Top+Back,A+Top+Back,FVector::UpVector);
         Rail.Quad(A+Back+Top,B+Back+Top,{B.X+Back.X,B.Y+Back.Y,-7.1},
                   {A.X+Back.X,A.Y+Back.Y,-7.1},-Inward);
@@ -480,7 +485,12 @@ void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
                 +ShanghaiVergeRelief::Apron(P.station,D,Side);
             return V;
         };
-        FVector L=Edge(A,19.12,.13),R=Edge(B,19.12,.13);
+        auto Lip=[&](const shsim::TrackPoint& P){
+            // Allow the chord to bow inwards at the hairpin, but leave
+            // the lip inside the wall thickness (19 to 19.38 metres).
+            return Edge(P,19.12+.12*ShanghaiVergeRelief::Gain(P.station),.13);
+        };
+        FVector L=Lip(A),R=Lip(B);
         for(double D:{25.,32.,43.,57.}){
             const double H=D<26.?.25:D<33.?.48:D<44.?2.6:8.;
             const auto EndL=Edge(A,D,H),EndR=Edge(B,D,H);
@@ -495,7 +505,13 @@ void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
                 if(R2>Radius)Radius=R2;
             }
             if(Distance<17.5+FMath::Sqrt(Radius))break;
-            Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
+            if(Distance<26.5+FMath::Sqrt(Radius))
+            {
+                using ShanghaiVergeRelief::Setback;
+                Grass.Quad(Setback(Circuit,L,S),Setback(Circuit,R,S+3.),
+                           Setback(Circuit,EndR,S+3.),Setback(Circuit,EndL,S),FVector::UpVector);
+            }
+            else Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
             L=EndL;R=EndR;
         }
     }

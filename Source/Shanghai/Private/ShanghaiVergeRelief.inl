@@ -22,7 +22,7 @@ namespace ShanghaiVergeRelief
         const double N=.5+.27*FMath::Cos(A*.069)+.15*FMath::Sin(A*.401)
                        +.077*FMath::Cos(A*1.261);
         const double F=Gain(S);
-        return {F*(.34+.61*M),.085+.294*M,F*(.18+.55*N),F*(.036+.173*N)};
+        return {F*(.34+.61*M),shsim::sward::toeWidth(S,Side),F*(.18+.55*N),F*(.036+.173*N)};
     }
 
     // Patch.Sample keeps the corner positions of each existing road chord.
@@ -37,18 +37,13 @@ namespace ShanghaiVergeRelief
             const FVector A=T==0.?Patch.A:Patch.D,B=T==0.?Patch.B:Patch.C;
             const double W=(B-A).Size();
             const double Toe=E.Width/W;
-            const double Run[]={0.,Toe,.49+.63*Toe,1.-Toe*1.42,1.};
-            const double Narrow[]={0.,Toe,1.};
-            const double Wide[]={0.,.5,1.-Toe*1.42,1.};
-            const double V=Inner?Narrow[I]:AfterKerb?Run[I]:Wide[I];
-            FVector Q=Patch.Sample(T,V);
+            FVector Q=Patch.Sample(T,shsim::sward::fraction(Toe,I,Inner,AfterKerb));
             if(!Inner && I>0)
             {
                 // At the inside hairpin the wall chord is a poor estimate
                 // of the station under the wheel. Preserve its XY seam but
                 // obtain the turf elevation from the same projection as tyres.
-                const auto AtWheel=Circuit.project(Q.X,Q.Y);
-                Q.Z=shsim::surfaceAt(AtWheel.s,AtWheel.offset).z;
+                shsim::sward::reproject(Circuit,Q);
             }
             return Q;
         };
@@ -77,11 +72,31 @@ namespace ShanghaiVergeRelief
     // runout. Do not lift the original retaining-wall contact or valley floor.
     double Apron(double S,double D,double Side)
     {
-        if(!Active(S) || D<=19.12 || D>50.)return 0.;
+        if(!Active(S) || D<=19.24 || D>50.)return 0.;
         const double U=S+Side*47.9;
         const double Fold=.35*FMath::Sin(U*.098+D*.26)+.132*FMath::Sin(U*.211-D*.313)
                          +.072*FMath::Cos(U*.321+D*.5);
         return Gain(S)*(D<26.?-.12+.21*Fold:D<33.?.15+.73*Fold:.29+Fold);
+    }
+    // The back slope of a hairpin faces a second road. Compress its last
+    // metres into a shallow toe behind that wall, instead of chopping the
+    // mesh along a cell boundary and exposing the underside of the bank.
+    FVector Setback(const shsim::Circuit& Circuit,FVector V,double Station)
+    {
+        const auto Other=Circuit.project(V.X,V.Y);
+        const double D=std::abs(Other.offset);
+        if(D>=26. || std::abs(Station-Other.s)<12. || !Active(Other.s))return V;
+        // The infield broad phase already rejects cells inside 17.5 m.
+        // A monotonic quadratic keeps shared corners coincident and leaves
+        // room for the three-metre chord to bow inward between vertices.
+        const double Gap=std::max(0.,24.-D);
+        const double Out=D+Gap*Gap/18.;
+        const double Offset=Other.offset<0.?-Out:Out;
+        const auto P=At(Circuit.at(Other.s),Offset,0.);
+        const double Rise=Out-19.1;
+        const double Ceiling=P.Z-.28+.075*Rise*Rise;
+        const double Lower=std::max(0.,V.Z-Ceiling)*(1.-FMath::SmoothStep(24.,26.,D));
+        return {Gap>0.?P.X:V.X,Gap>0.?P.Y:V.Y,V.Z-Lower};
     }
     // Place the crest via two slowly varying cross-sections instead of a
     // uniform ramp. Ends close at the same wall and terrain heights as before.
