@@ -1,4 +1,4 @@
-; This package is per-user. It never removes user profile data or recursively deletes an
+﻿; This package is per-user. It never removes user profile data or recursively deletes an
 ; install folder. The manifest comes from the release payload at build time.
 Unicode true
 !include "MUI2.nsh"
