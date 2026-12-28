@@ -1,6 +1,7 @@
 // Record actual high-resolution game components in their parked assembly.
 // No UE SDK or art interchange libraries needed. See Sections.py.
 #include <vector>
+#include <memory>
 #include <cmath>
 #include <algorithm>
 #include <fstream>
@@ -25,7 +26,10 @@ struct FVector {
     double X=0,Y=0,Z=0;
     FVector()=default;
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
-    static const FVector ZeroVector,UpVector;
+    static const FVector ZeroVector,UpVector,ForwardVector;
+    static double DistSquared(FVector a,FVector b){const auto d=a-b;return DotProduct(d,d);}
+    bool Equals(FVector p,double eps)const{return (*this-p).Size()<=eps;}
+    friend FVector operator*(double k,FVector v){return v*k;}
     FVector operator*(double t)const{return {X*t,Y*t,Z*t};}
     FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
@@ -38,9 +42,10 @@ struct FVector {
     static FVector CrossProduct(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
     static double DotProduct(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
 };
-const FVector FVector::ZeroVector(0,0,0), FVector::UpVector(0,0,1);
+const FVector FVector::ZeroVector(0,0,0), FVector::UpVector(0,0,1),FVector::ForwardVector(1,0,0);
 struct FVector2D {
     double X,Y;
+    FVector2D()=default;
     FVector2D(double x,double y):X(x),Y(y){}
     FVector2D operator*(double t)const{return {X*t,Y*t};}
     FVector2D operator+(FVector2D p)const{return {X+p.X,Y+p.Y};}
@@ -70,6 +75,9 @@ namespace FMath {
 template<class T> void Swap(T& a,T& b){std::swap(a,b);}
 template<int> struct TInlineAllocator{};
 template<class T,class Allocator=void> struct TArray:std::vector<T>{
+    void SetNum(int k){this->resize(k);}
+    void SetNumUninitialized(int k){this->resize(k);}
+    const T& Last()const{return this->back();}
     void Reserve(int count){this->reserve(count);}
     void Reset(){this->clear();}
     void Init(T value,int count){this->assign(count,value);}
@@ -89,7 +97,7 @@ struct FLinearColor {
 const FLinearColor FLinearColor::Black(0,0,0);
 struct FRotator{enum {ZeroRotator};};
 struct UMaterialInterface{};
-struct FProcMeshTangent{FProcMeshTangent(FVector,bool){}};
+struct FProcMeshTangent{FProcMeshTangent()=default;FProcMeshTangent(FVector,bool){}};
 // Seeded only to construct the hidden pickup and gravel sections. A fresh
 // parked tread does not export either of these random meshes.
 struct FRandomStream {
@@ -117,7 +125,24 @@ struct Section {
     bool visible=true;
     std::vector<ShanghaiPanel::FPatch> charts{};
 };
+template<class T>auto MakeShared(){return std::make_shared<T>();}
 struct UProceduralMeshComponent {
+    // The showroom is parked straight ahead, so the upright has translation only.
+    struct Transform {FVector origin;FVector TransformPosition(FVector p)const{return origin+p;}};
+    Transform GetRelativeTransform()const{return {origin};}
+    struct Vertex {FVector Position;};
+    struct SectionView {TArray<Vertex> ProcVertexBuffer;};
+    SectionView view;
+    const SectionView* GetProcMeshSection(int index){
+        view.ProcVertexBuffer.Reset();
+        for(auto p:section(index).pos)view.ProcVertexBuffer.Add(Vertex{p});
+        return &view;
+    }
+    int GetNumSections()const{
+        int count=0;
+        for(const auto& item:sections)count=std::max(count,item.slot+1);
+        return count;
+    }
     FVector origin;
     std::vector<Section> sections;
     void SetRelativeLocation(FVector v){origin=v;}
@@ -132,6 +157,11 @@ struct UProceduralMeshComponent {
     void CreateMeshSection(int slot,const TArray<FVector>& p,const TArray<int>& ix,
         const TArray<FVector>& n,const TArray<FVector2D>&,const TArray<FColor>&,
         const TArray<FProcMeshTangent>&,bool){
+        // Linkage binds the dry carbon instance after its initial upload.
+        if(slot==0 && sections.empty()){
+            sections.push_back({slot,{.018f,.021f,.025f},1.f,.383f,0.f,false,p,n,ix});
+            return;
+        }
         // The same dry rubber as the sidewall. Copy before vector growth.
         const auto& side=section(0);
         sections.push_back({slot,side.color,side.layer,side.rough,side.metal,true,p,n,ix});
@@ -220,6 +250,10 @@ struct AShanghaiCar {
     UMaterialInterface *Paint=nullptr,*CoachPaint=nullptr,*MirrorPaint=nullptr;
     double FlapPosition{},FlapClock{};
     int ShownCompound{};
+    std::shared_ptr<struct FShanghaiLinkage> Linkage;
+    UProceduralMeshComponent links,*Wishbones=&links;
+    void UpdateLinkage();
+    bool CheckLinkage()const;
     void BuildCar(bool);
     void actuator(int team);
     void park(){
@@ -240,6 +274,10 @@ struct AShanghaiCar {
                 const auto& carbon=chassis.section(1);
                 guard.color=carbon.color; guard.layer=carbon.layer;
                 guard.metal=carbon.metal; guard.rough=carbon.rough;
+                auto& flash=Deflectors[i].section(1);
+                const auto& trim=chassis.section(2);
+                flash.color=trim.color; flash.layer=trim.layer;
+                flash.metal=trim.metal; flash.rough=trim.rough;
             }
             const auto& crown=wheel.section(4);
             if(!crown.visible || crown.pos.empty() || wheel.section(5).visible || wheel.section(6).visible)
@@ -254,9 +292,13 @@ struct AShanghaiCar {
         Drive.paint=team;
         BuildCar(false);
         park();
+        for(int k=0;k<4;++k)Calipers[k].origin=Wheels[k].origin;
+        UpdateLinkage();
+        if(!CheckLinkage())throw std::runtime_error("parked suspension not seated");
         std::ofstream out(folder+"/"+name+".mesh",std::ios::binary);
         out<<std::setprecision(7);
         chassis.write(out,"Body");flap.write(out,"DRS");
+        links.write(out,"Linkage");
         actuator(team);
         ram.write(out,"Actuator");
         for(int i=0;i<4;++i){

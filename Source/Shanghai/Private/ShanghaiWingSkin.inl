@@ -9,6 +9,26 @@ namespace WingSkin
         return FVector(P.x,P.y*Side,P.z);
     }
 
+    void Plate(FSurface& Carbon,FSurface& Shell,FSurface& Accent,FSurface& Fairings,
+               int32 Team,double Side)
+    {
+        const auto& Tip=Grid::tips[Team];
+        FSurface* Paint[]={&Carbon,&Shell,&Accent,&Fairings};
+        auto Vertex=[&](int32 I,int32 J)
+        {
+            const auto& P=Tip[I][Side>0.?J:(Grid::rim-J)%Grid::rim];
+            return Grid::Mount{P.forward(),P.outward()*Side,P.height()};
+        };
+        // Reverse the ring and the material lookup together on the opposite
+        // endplate. ClosedRings also caps both ends and unrolls the return.
+        ClosedRings(Grid::stations-1,Grid::rim,false,Vertex,
+            [&](int32 I,int32 J)->FSurface&
+            {
+                const int32 K=Side>0.?J:Grid::rim-1-J;
+                return *Paint[Tip[I][K].finish];
+            });
+    }
+
     void Emit(FSurface& Carbon,FSurface& Shell,FSurface& Accent,FSurface& Fairings,
               int32 Team,int32 Blade,double Side)
     {

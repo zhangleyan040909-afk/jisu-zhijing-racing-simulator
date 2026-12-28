@@ -8,7 +8,7 @@ mirror and lateral separation between the cars are not baked.
 """
 from pathlib import Path
 import sys
-from math import exp, sin, pi, sqrt
+from math import exp, sin, cos, pi, sqrt
 import re
 
 import bpy
@@ -110,6 +110,54 @@ def finish(team,blade,i,j):
     return 0
 
 
+PLATES, ARC = 32, 24
+
+
+def plate(team,i,j):
+    # A long rounded shoulder, then a tight foot into the existing outwash
+    # return. Index zero starts at 12 o'clock. Keep the flange centreline
+    # under all four wing tips even at the narrow leading edge.
+    back,z0,chord,climb=ends(team,3,1.)
+    tip,z1,_,_=ends(team,0,1.)
+    back-=chord
+    z0+=climb
+    u=(1.-cos(pi*i/PLATES))*.5
+    x=back-.019+u*(tip-back+.030)
+    upper=z0+.039-(z0-z1-.021)*(.65*u+.35*smooth(u))
+    upper+= (.015,.009,.018)[team]*sin(pi*u)
+    upper-=.017*(1.-smooth(u/.052))+.042*smooth((u-.887)/.113)
+    lower=.074+.014*u*u+(.145,.122,.136)[team]*(1.-smooth(u/.305))
+    lower+=.021*smooth((u-.89)/.11)
+    centre=(lower+upper)*.5
+    radius=(upper-lower)*.5
+    # Roll the leading/trailing caps and narrow the exposed cut.
+    f=.16+.84*min(1.,sqrt(u/.026),sqrt((1.-u)/.027))
+    width=.010*f
+    radius*=f
+    if x < 2.418:
+        y = .969+.003*max(0.,(x-back-.035)/(2.418-back-.035))
+    elif x < 2.548:
+        y = .972-.005*(x-2.418)/.130
+    else:
+        y = .967-.013*min(1.,(x-2.548)/(tip-2.548))
+    # Angle samples concentrate on edge radii; long flats hold signwriting.
+    k=min(j,ARC-j)
+    if k>6:
+        k=12-k
+    corner=min(.006*f,radius*.13)
+    edge=corner*(1.-cos(min(k,3)*pi/6.))
+    drop=edge if k<=3 else corner+(radius-corner)*(k-3)/3.
+    lateral=width-corner*(1.-sin(min(k,3)*pi/6.))
+    if j in (0,12):
+        lateral=0.
+    return x,-(y+lateral*(1 if j<12 else -1)),centre+(radius-drop)*(1 if j<6 or j>18 else -1)
+
+
+def plate_slot(j):
+    band=min(j,ARC-1-j)
+    return 2 if band==2 else 0 if band>=9 else 1
+
+
 def create():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
@@ -129,6 +177,26 @@ def create():
             shader.inputs['Coat Weight'].default_value = (.38,.45,.65,.58)[k]
             shader.inputs['Coat Roughness'].default_value = (.26,.298,.212,.222)[k]
             paints.append(mat)
+        mesh=bpy.data.meshes.new(name+' return')
+        points=[plate(team,i,j) for i in range(PLATES+1) for j in range(ARC)]
+        faces=[]
+        for i in range(PLATES):
+            for j in range(ARC):
+                a=i*ARC+j
+                d=i*ARC+(j+1)%ARC
+                faces.append((a,d,d+ARC,a+ARC))
+        mesh.from_pydata(points,[],faces)
+        for m in paints:
+            mesh.materials.append(m)
+        for f in mesh.polygons:
+            f.use_smooth=True
+            f.material_index=plate_slot(f.index%ARC)
+        mesh.update()
+        plate_obj=bpy.data.objects.new(name+'.endplate',mesh)
+        collection.objects.link(plate_obj)
+        plate_obj.location.y=2.25*(1-team)
+        mirror=plate_obj.modifiers.new('Opposite endplate','MIRROR')
+        mirror.use_axis=(False,True,False)
         for b in range(4):
             verts = [surface(team,b,i,j) for i in range(SPAN+1) for j in range(COUNT)]
             faces,slots = [],[]
@@ -206,6 +274,23 @@ def bake():
             data.append('        },')
         data.append('    },')
         print('WING',name,'vertices',4*(SPAN+1)*COUNT,'panels',4*SPAN*(COUNT-1))
+    data.append('};')
+    data.append('inline constexpr PlateNode tips[3][stations][rim] = {')
+    for name in CARS:
+        mesh=bpy.data.objects[name+'.endplate'].data
+        assert len(mesh.vertices)==ARC*(PLATES+1)
+        data.append('    { // '+name)
+        for i in range(PLATES+1):
+            data.append('        {')
+            for j in range(ARC):
+                p=i*ARC+j
+                x,y,z=mesh.vertices[p].co
+                role=mesh.polygons[p].material_index if i<PLATES else 0
+                xyz=round((x-2.5)*50000),round((-y-1.)*50000),round(z*50000)
+                assert max(map(abs,xyz))<32767 and role<4
+                data.append('            {'+','.join(map(str,(*xyz,role)))+'},')
+            data.append('        },')
+        data.append('    },')
     data.append('};')
     text='\n'.join(data)+'\n'
     if '--check' in ARGS:

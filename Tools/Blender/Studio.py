@@ -12,12 +12,13 @@ WORK, OUT = ROOT / ".local/v70", ROOT / "Art/Cars"
 SLOTS = {
     "Body": ["Enamel","Twill","Stripe","Alloy","Aperture","Helmet","Visor","Halo",
              "Mirror","Flash","Plate","Lamp","Print","Helmet print","Beading",
-             "Pad","Belt","Release"],
+             "Pad","Belt","Release","Halo stripe","Halo print"],
     "Wheel": ["Slick","Forging","Hub","Compound","Crown","Pickup","Gravel"],
     "Caliper": ["Backing","Casting","Retainer"],
     "Rotor": ["Brake disc","Bell","Drilling"],
     "DRS": ["Enamel","Twill","Stripe","Print"],
-    "Blade": ["Carbon"],
+    "Blade": ["Carbon","Stripe"],
+    "Linkage": ["Carbon"],
     "Actuator": ["Hydraulics"],
 }
 
@@ -36,7 +37,7 @@ def surface(label, rgb, layer, rough, metal, tyre, panel=False):
     p.inputs['Base Color'].default_value = (*rgb,1.)
     p.inputs['Metallic'].default_value = metal
     p.inputs['Roughness'].default_value = rough
-    enamel = label in {"Enamel","Flash","Stripe","Helmet","Print","Visor","Plate"}
+    enamel = label in {"Enamel","Flash","Stripe","Helmet","Print","Visor","Plate","Halo stripe","Halo print"}
     carbon = label in {"Twill", "Halo", "Carbon"}
     if enamel or carbon:
         p.inputs['Coat Weight'].default_value = .32 if enamel else .18
@@ -230,10 +231,14 @@ def stage(name, quick):
         camera.location = (-.21,-3.20,1.19)
         point(camera,(-.40,0,.467))
         camera.data.lens = 50
+    if "--wing" in sys.argv:
+        camera.location = (4.76,-3.82,1.64)
+        point(camera,(1.64,0,.34))
+        camera.data.lens = 56
     scene.render.filepath = "//"+name+".png"
-    if not quick and "--cockpit" not in sys.argv and "--flank" not in sys.argv:
+    if not quick and not any(x in sys.argv for x in ("--cockpit","--flank","--wing")):
         bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(name+".blend")),compress=True)
-    suffix = "-Cockpit" if "--cockpit" in sys.argv else "-Flank" if "--flank" in sys.argv else ""
+    suffix = next(("-"+view for view in ("Cockpit","Flank","Wing") if "--"+view.lower() in sys.argv),"")
     scene.render.filepath = str((WORK if quick else OUT)/(name+suffix+".png"))
     bpy.ops.render.render(write_still=True)
 

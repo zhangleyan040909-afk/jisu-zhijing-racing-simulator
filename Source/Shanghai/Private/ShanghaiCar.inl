@@ -634,6 +634,18 @@ void AShanghaiCar::BuildCar(bool bRival)
     // number zones continue to share the hideable section on the grid.
     {
         const FCarPanel Bridge(Shell,BridgeIndex,1.,true);
+        if(!bRival)
+        {
+            Scuttle(Bridge,Carbon,bBlue?Fairings:Accent,TeamInk,Alloy,Dark,Variant);
+            for(double Sign:{-1.,1.})
+            {
+                const FCarPanel SideMark(Shell,BridgeIndex,Sign);
+                ShanghaiBadge(SideMark,bSilver?Carbon:TeamInk,bBlue?Fairings:Accent,
+                    [&](double U,double V){
+                        return FPrintPoint{.764+Sign*.279*(U-.5),.539-.134*V};
+                    });
+            }
+        }
         FPanelInk Digits{Bridge,White,.95};
         Numerals(Digits,Style.number,[&](double U,double V)
         {
@@ -650,11 +662,32 @@ void AShanghaiCar::BuildCar(bool bRival)
             }
         }
     }
+    const int32 NoseIndex=Shell.Indices.Num();
     NoseSkin(Style,Shell,Carbon,Accent,Fairings,Alloy);
+    if(!bRival)
+    {
+        const FCarPanel TopNose(Shell,NoseIndex,1.,true);
+        ShanghaiBadge(TopNose,bSilver?Carbon:TeamInk,bBlue?Fairings:Accent,
+            [](double U,double V){return FPrintPoint{1.760+V*.135,(U-.5)*.218};});
+        const FPanelInk Seam{TopNose,Carbon,.60};
+        Seam.Quad({1.732,-.145},{1.736,-.145},{1.736,.145},{1.732,.145});
+    }
     for (double X : {.495,.705,.827})
     {
         const double H=.651-(X-.476)*.114;
-        Tube(Carbon,{X,0,H},{X-.009,0,H+(X>.8?.061:.101)},.004);
+        const auto Tip=FVector(X-.009,0,H+(X>.8?.061:.101));
+        Tube(Carbon,{X,0,H-.035},Tip,.0037);
+        if(!bRival)
+        {
+            Tube(Alloy,{X,0,H-.034},{X,0,H+.008},.009);
+            Tube(Carbon,{X,0,H+.008},{X,0,H+.017},.006);
+            if(X>.8)
+            {
+                Tube(Alloy,Tip-FVector(.027,0,0),Tip+FVector(.042,0,0),.0048);
+                Tube(Alloy,Tip+FVector(.042,0,0),Tip+FVector(.056,0,0),.0028);
+                Tube(Dark,Tip+FVector(.056,0,0),Tip+FVector(.057,0,0),.0019);
+            }
+        }
     }
     if(bRival)
         Loft(Dark,{{-.762,0,.618,.267,.093},{-.439,0,.589,.265,.051},
@@ -952,7 +985,8 @@ void AShanghaiCar::BuildCar(bool bRival)
         auto FenceRing=[&](double X,double Z,double Width,double Height,double Round){
             return FRing{X,S*Wing.flange(X),Z,Width,Height,Round,0.,false,true};
         };
-        Loft(Shell,{FenceRing(End.x-.012,FenceTop-.066,.010,.064,.44),
+        if(!bRival) WingSkin::Plate(Carbon,Shell,Accent,Fairings,Variant,S);
+        else Loft(Shell,{FenceRing(End.x-.012,FenceTop-.066,.010,.064,.44),
                 FenceRing(End.x+.035,FenceTop-.114,.010,.114,.49),
                 FenceRing(2.418,FenceTop-.136,.010,.128,.47),
                 FenceRing(2.548,Start.z+.049,.010,.105,.52),
@@ -969,12 +1003,18 @@ void AShanghaiCar::BuildCar(bool bRival)
         {
             EndTurn(Carbon,bBlue?Fairings:Accent,Style,S);
             const FCarPanel Fence(Shell,FenceIndex,S);
-            for(int32 K=0;K<3;++K)
-            {
-                const FPrintPoint A{2.37+.041*K,.187-.008*K},W{.022,-.004},Hinge{.028,.051};
-                FPanelInk Mark{Fence,K==0?Carbon:(bBlue?Fairings:Accent),.85};
-                Mark.Quad(A,A+W,A+W+Hinge,A+Hinge);
-            }
+            // Screen lettering is clipped to the rounded panel, with
+            // mirrored reading order across the car.
+            FPanelInk Mark{Fence,bSilver?Carbon:TeamInk,.75};
+            TeamWord(Mark,Variant,[&](double T,double V){
+                const double X=2.444+S*(.237*(T-.5)+.001*(5.-V));
+                return FPrintPoint{X,(bSilver?.250:.269)-(X-2.444)*.25-(bSilver?.00385:.00445)*V};
+            },{0.,S,0.});
+            const FPanelInk Slash{Fence,bBlue?Fairings:Accent,.70};
+            const FPanelInk Line{Fence,bBlue?Accent:Fairings,.76};
+            const double D=bSilver?.014:0.;
+            Slash.Quad({2.360,.199-D},{2.372,.214-D},{2.551,.166-D},{2.523,.162-D});
+            Line.Quad({2.394,.212-D},{2.454,.193-D},{2.555,.168-D},{2.538,.177-D});
         }
         for(int32 K=0;K<Wing.blades;++K)
         {

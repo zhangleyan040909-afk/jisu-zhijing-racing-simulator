@@ -5,7 +5,7 @@ param(
     [string] $Blender = "blender",
     [ValidateSet("RB20","W15","SF24")]
     [string[]] $Cars = @("RB20","W15","SF24"),
-    [ValidateSet("Studio","Cockpit","Flank")]
+    [ValidateSet("Studio","Cockpit","Flank","Wing")]
     [string] $Angle = "Studio",
     [switch] $NoWmi
 )
@@ -49,7 +49,10 @@ try {
         if ($Task -ne "Bake") { $bake += "--check" }
         Invoke-CarStudioBlender $bake
     }
-    foreach ($test in "Livery","BodyProfiles","UpperBody") {
+    $front = @("--python","Tools/Blender/FrontWing.py","--")
+    if ($Task -ne "Bake") { $front += "--check" }
+    Invoke-CarStudioBlender $front
+    foreach ($test in "Livery","BodyProfiles","UpperBody","WingSkin") {
         Invoke-CarStudioBuild "Tests/${test}Tests.cpp" $test
     }
     if ($Task -in @("Quick","Render")) {

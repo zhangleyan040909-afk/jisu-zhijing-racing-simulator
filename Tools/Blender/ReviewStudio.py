@@ -33,7 +33,7 @@ labels={'Enamel':'车身漆','Twill':'碳纤维','Stripe':'饰带','Alloy':'合�
         'Lamp':'尾灯','Print':'涂装','Helmet print':'头盔图案','Beading':'胶条','Pad':'座舱内衬',
         'Belt':'安全带','Release':'快拆扣','Slick':'胎侧','Forging':'轮辋','Hub':'轮毂','Compound':'胎标',
         'Crown':'受载胎冠','Backing':'卡钳背板','Casting':'卡钳','Retainer':'固定扣','Brake disc':'刹车盘',
-        'Bell':'盘帽','Drilling':'散热孔','Carbon':'导流翼','Hydraulics':'液压杆'}
+        'Bell':'盘帽','Drilling':'散热孔','Carbon':'导流翼','Halo stripe':'Halo 饰线','Halo print':'Halo 印字','Hydraulics':'液压杆'}
 def group(parent,name,color):
     coll=bpy.data.collections.new(name)
     coll.color_tag=color
@@ -53,7 +53,7 @@ def build(name):
     bpy.context.preferences.filepaths.save_version=0
     assemble(name)
     scene=bpy.context.scene
-    scene.name=name+' · v15 审模'
+    scene.name=name+' · v37 审模'
     scene['source_revision']=commit
     scene['model_space']='metres, X nose, Y left, Z up'
     scene['purpose']='Static geometry inspection with Blender materials. Not an Unreal capture.'
@@ -87,7 +87,7 @@ def build(name):
     views=group(scene.collection,'02 · 审模相机','COLOR_06')
     studio_set=group(scene.collection,'03 · 棚灯和地面','COLOR_07')
     objs=list(model.objects)
-    assert len(objs)==70
+    assert len(objs)==75
     points=np.concatenate([matrix_points(o) for o in objs])
     assert abs(float(points[:,2].min()))<.00015
     triangles=sum(len(o.data.polygons) for o in objs)
@@ -96,12 +96,13 @@ def build(name):
         label=label.split('.')[0]
         target=body
         if part in ['DRS','Actuator']:target=drs
-        if label in {'Helmet','Visor','Helmet print','Beading','Pad','Belt','Release','Halo','Mirror'}:target=cabin
+        if part=='Linkage':target=running
+        if label in {'Helmet','Visor','Helmet print','Beading','Pad','Belt','Release','Halo','Halo print','Halo stripe','Mirror'}:target=cabin
         if part[-1].isdigit():target=hubs[int(part[-1])]
         obj['component']=part
         obj['finish']=label
         obj['source']='ShanghaiCar::BuildCar'
-        obj.name=part+' · '+labels.get(label,label)
+        obj.name=part+' · '+('悬挂连杆' if part=='Linkage' else labels.get(label,label))
         obj.data.name=obj.name
         mat=obj.data.materials[0]
         mat.name=name+' · '+label
@@ -230,9 +231,9 @@ def build(name):
                 space.region_3d.view_perspective='CAMERA'
                 space.region_3d.view_camera_zoom=17.
     text=bpy.data.texts.new('00 · 审模说明.txt')
-    text.write(f'''极速之境   /   {name}   /   v15 静态审模
+    text.write(f'''极速之境   /   {name}   /   v37 静态审模
 这份文件供检查游戏网格与曲面接缝。车辆来自项目主树 {commit[:10]} 的生成器。
-整车共 70 个网格，{triangles:,} 个三角形。单位为米，X 朝车头，Y 朝车手左侧，Z 向上。
+整车共 {len(objs)} 个网格，{triangles:,} 个三角形。单位为米，X 朝车头，Y 朝车手左侧，Z 向上。
 
 时间轴的第 1 至 6 帧切换固定检查机位。按左右方向键切换，按小键盘 0 退出相机视图。
 1  整车前 3/4     2  正侧视图    3  侧箱与底板入口
