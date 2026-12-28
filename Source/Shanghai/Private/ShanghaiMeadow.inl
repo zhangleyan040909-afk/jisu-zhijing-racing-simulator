@@ -62,6 +62,15 @@ struct FShanghaiMeadow
             if(shsim::hasRunoff(P.s,Side) || (Side>0 && shsim::pitPavement(P.s)))return -1.;
             return std::abs(P.offset)-shsim::vergeEdge(P.s,Side);
         };
+        shsim::meadow::understorey(Map,Tile,Quality,[&](const shsim::meadow::Clump& C){
+            const auto& P=C.base;
+            const auto& E=C.edge;
+            const double Light=C.tone*shsim::exposure::lawn(P.x,P.y).gain();
+            const FVector Span(E.x,E.y,E.z);
+            const FVector Tip=FVector(-.91*E.y,.91*E.x,1.)*C.height;
+            Sprays.Card(FVector(P.x,P.y,P.z),Span,Tip,FVector::UpVector,3,
+                        E.x*C.height*.38,Light,C.phase,C.height*3.15,C.hue-.26);
+        });
         shsim::meadow::grow(Map,Tile,Quality,Distance,[&](const shsim::meadow::Clump& C){
             const auto& P=C.base;
             const auto& E=C.edge;

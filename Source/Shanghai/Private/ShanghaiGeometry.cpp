@@ -3,6 +3,7 @@
 #include "Sim/VergeSegment.h"
 #include "Sim/Canopy.h"
 #include "Sim/Meadow.h"
+#include "Sim/ShortGrass.h"
 #include "Sim/AntingSky.h"
 #include "Sim/AtmosphereMotion.h"
 #include "Sim/VenuePlan.h"
