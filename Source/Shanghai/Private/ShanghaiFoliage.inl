@@ -80,6 +80,8 @@ struct FCanopyMesh {
         }
     }
 
+    #include "ShanghaiBankTrees.inl"
+
     // The caller selects only individually visible specimens. All branches
     // share the existing bark and spray batches; no per-tree components.
     template<class Ground,class Wood>

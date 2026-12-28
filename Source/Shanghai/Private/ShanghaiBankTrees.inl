@@ -1,0 +1,116 @@
+// Bank tree close-up. Reuse the bark batch, the 3 x 3 leaf surface and
+// the wind channels of the promenade, with a different branching habit.
+template<class Ground,class Wood>
+void BankTree(const FVector& Base,double Height,double Radius,double P,const Ground& Soil,Wood Stem){
+    const FVector Up=FVector::UpVector;
+    auto Direction=[](double A){return FVector(FMath::Cos(A),FMath::Sin(A),0.);};
+    const FVector Lean=Direction(P+.63)*(.13*Radius*FMath::Sin(P*1.37));
+    auto Point=[&](shsim::TreeJoint V){
+        return Base+FVector(V.x,V.y,V.z)+Lean*(V.z/Height);
+    };
+    const double Stub=.039*Radius+.029;
+    FVector Prior=Base-Up*.39;
+    double Thick=Stub*1.86;
+    for(double Level:{.071,.279,.494,.744}){
+        const FVector End=Point(shsim::leader(Height,Radius,P,Level));
+        const double R=Stub*(1.13-1.25*Level);
+        Stem(Prior,End,Thick,R,P,Level<.3?10:7);
+        Prior=End;Thick=R;
+    }
+    for(int32 J=0;J<5;++J){
+        const double A=P+J*1.25664+.11*FMath::Cos(P+J);
+        FVector Toe=Base+Direction(A)*(Stub*(3.2+.61*FMath::Sin(A*1.73)));
+        Toe.Z=Soil.Height(Toe.X,Toe.Y)-.057;
+        if(FMath::Abs(Toe.Z-Base.Z)>.85)continue;
+        const FVector Heel=Base+Up*(.49+.15*FMath::Sin(A));
+        const FVector Flare=Heel+(Toe-Heel)*.46-Up*.092;
+        Stem(Heel,Flare,Stub*.74,Stub*.54,A,5);
+        Stem(Flare,Toe,Stub*.57,Stub*.17,A+.38,4);
+    }
+    // Older broken shoots remain on the shaded section of the trunk.
+    // Small triangular tapers keep these in the same draw as the forks.
+    for(int32 J=0;J<2;++J){
+        const double A=P+J*2.18+.43;
+        const FVector Neck=Point(shsim::leader(Height,Radius,P,.213+.137*J));
+        const FVector Scar=Neck+Direction(A)*(.23*Radius)+Up*(.053*Height);
+        const FVector Snap=Scar+Direction(A-.54)*(.20*Radius)-Up*(.036*Height);
+        Stem(Neck,Scar,Stub*.32,Stub*.169,A,4);
+        Stem(Scar,Snap,Stub*.18,Stub*.048,A,3);
+        Stem(Scar,Scar+Direction(A+.58)*(.135*Radius)+Up*.23,Stub*.116,Stub*.016,A+.4,3);
+    }
+    const double Hue=.53+.31*FMath::Sin(P*.67);
+    const double Openness=FMath::Cos(1.53*P);
+    const double G=std::fmod(.67*P,6.28318530718);
+    shsim::avenueForks(Height,Radius,P,[&](const shsim::ArborFork& B){
+        const FVector Joint=Point(B.elbow);
+        const double Layer=B.stem.z/Height;
+        Stem(Point(B.stem),Joint,Stub*.62,Stub*.353,B.direction,5);
+        for(int32 K=0;K<2;++K){
+            const double A=B.direction+(K?.59:-.16);
+            const FVector Out=Direction(A),Side(-Out.Y,Out.X,0.);
+            const FVector End=Point(K?B.inside:B.outside);
+            const FVector Knee=Joint+(End-Joint)*.53+Side*(.069*Radius*(K?1.:-1.));
+            const FVector Spur=Knee+Side*(Radius*(K?.24:-.22))+Out*(.15*Radius)
+                              +Up*(.10*Radius*FMath::Sin(1.71*A));
+            Stem(Joint,Knee,Stub*.37,Stub*.23,A,4);
+            Stem(Knee,End,Stub*.245,Stub*.072,A+.43,3);
+            Stem(Knee,Spur,Stub*.18,Stub*.037,A-.48,3);
+            // Lateral fans with a drooping rim. Set reach and rise from
+            // crown radius so even the slender trunks do not grow tall
+            // vertical planes. Inner fans fill the gaps between tiers.
+            const FVector Shell=(End-Base-Up*(.52*Height)).GetSafeNormal();
+            // Short diagonal shoots close the gap at the upper fork viewed
+            // edge-on, without recreating the former vertical fans.
+            const FVector Shoot=Direction(A+.22*FMath::Sin(2.47*A));
+            const FVector Bud=Shoot*(.343*Radius)+Up*(Radius*(.244+.133*K+.063*FMath::Sin(A)));
+            Card(End-Bud*.044,FVector(-Shoot.Y,Shoot.X,0.)*(.279*Radius),Bud,
+                 Up*.74+Shell*.44+Shoot*.17,1-B.tile,.079*Radius*FMath::Sin(A),
+                 .51+.246*Layer,G+.19*K,1.8,Hue+.11);
+            for(int32 J=0;J<3;++J){
+                const double T=A+(J==0?-.74:J==1?.81:2.79)+.31*FMath::Sin(A*1.78+J);
+                const FVector Dir=Direction(T),Across(-Dir.Y,Dir.X,0.);
+                const double Sun=.5+.5*FMath::Sin(1.33*T+.81*P);
+                const double Reach=Radius*((J==2?.432:.541)+.075*Openness+.082*Sun);
+                const double Rise=Radius*((J==1?-.28:.069)+.15*K+.42*(Layer-.28)+.17*FMath::Cos(2.23*T));
+                const double Span=Radius*(.368+.064*FMath::Sin(1.87*T)+.038*Openness);
+                const FVector Arc=Dir*Reach+Up*Rise;
+                const FVector Roll=Across+Up*(.25*FMath::Sin(T*1.61));
+                const FVector N=Shell*.54+Up*(.64+.18*Layer)+Dir*.24;
+                const double Tone=(.47+.34*Layer+.098*Sun+.05*K)*(J==2?.84:1.);
+                const int32 Tile=J==1 && Sun<.3?2:B.tile;
+                LeafSpray(J==2?Spur:End,Roll*Span,Arc,N,Tile,Tone,
+                          G+.18*FMath::Sin(T)+K*.21,1.42+1.43*Sun,Hue+.19*Sun);
+            }
+        }
+    });
+    // A few low colonies leave clear ground between trunks. Sample both
+    // sides of the root line and the far end of each fallen spray on the bank.
+    for(int32 J=0;J<30;++J){
+        const bool Fallen=J>=18;
+        const double T=P+J*2.399963;
+        const double A=Fallen?T:P+(J/6)*2.17+.18*FMath::Sin(T*1.25);
+        const double Distance=Fallen?.29+.22*FMath::Cos(T*1.68):.60+.084*FMath::Cos(T*.67);
+        const FVector Out=Direction(T);
+        FVector Root=Base+Direction(A)*(Radius*Distance);
+        const double W=Fallen?.23+.073*FMath::Cos(T):.47+.14*FMath::Sin(T*1.83);
+        FVector Side(-Out.Y*W,Out.X*W,0.);
+        const FVector Left=Root-Side*.55,Right=Root+Side*.55;
+        const double L=Soil.Height(Left.X,Left.Y),R=Soil.Height(Right.X,Right.Y);
+        if(FMath::Abs(L-R)>.56 || FMath::Abs(.5*(L+R)-Base.Z)>1.52)continue;
+        Root.Z=.5*(L+R)+(Fallen?.016:-.075);
+        Side.Z=(R-L)/1.1;
+        FVector Growth=Out*(W*(Fallen?1.36:1.22));
+        double Bend=-.45*Side.Z;
+        if(Fallen){
+            const FVector Far=Root+Growth;
+            const double Low=Soil.Height(Far.X-Side.X,Far.Y-Side.Y);
+            const double High=Soil.Height(Far.X+Side.X,Far.Y+Side.Y);
+            Growth.Z=.5*(Low+High)+.019-Root.Z;
+            Bend=.5*(High-Low)-Side.Z;
+            if(FMath::Abs(Growth.Z)>.32 || FMath::Abs(Low-High)>.32)continue;
+        }else Growth.Z=.52+.16*FMath::Sin(2.19*A)+.14*FMath::Cos(T*1.37);
+        const double Tone=Fallen?.39:.50+.093*FMath::Sin(P+J*.97);
+        Card(Root,Side,Growth,Up+Out*(Fallen?.04:.48),J%2,Bend,Tone,
+             G+.31*J,Fallen?.01:.64,Fallen?2.49:1.24+.56*FMath::Sin(A));
+    }
+}
