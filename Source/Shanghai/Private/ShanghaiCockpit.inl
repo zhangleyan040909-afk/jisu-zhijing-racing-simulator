@@ -14,7 +14,7 @@ namespace ShanghaiCockpit
     };
 
     constexpr int32 NeutralGlyph=FirstDigit+40;
-    constexpr int32 FirstBand=NeutralGlyph+1;
+    constexpr int32 ReverseGlyph=NeutralGlyph+1,FirstBand=ReverseGlyph+1;
     constexpr int32 ChargeCount=5,FirstCharge=FirstBand+5;
     constexpr int32 WingLamp=FirstCharge+ChargeCount,TeamStamp=WingLamp+1;
 
@@ -337,6 +337,11 @@ void AShanghaiCar::BuildCockpit()
     Stroke(Neutral,-20,-49,4,-49,36,3.3); Stroke(Neutral,-20,-49,36,-31,4,3.3);
     Stroke(Neutral,-20,-31,4,-31,36,3.3);
     Neutral.Upload(SteeringWheel,NeutralGlyph,Light,{.06f,1.8f,1.32f});
+    FSurface Reverse;
+    Stroke(Reverse,-20,-49,4,-49,36,3.3); Stroke(Reverse,-20,-49,36,-32,36,3.3);
+    Stroke(Reverse,-20,-32,36,-32,21,3.3); Stroke(Reverse,-20,-32,21,-49,21,3.3);
+    Stroke(Reverse,-20,-43,21,-30,4,3.3);
+    Reverse.Upload(SteeringWheel,ReverseGlyph,Light,{1.85f,.62f,.07f});
     const FLinearColor Bands[]={{3.f,.04f,.005f},{2.7f,1.5f,.023f},{1.8f,1.8f,1.8f},{.05f,2.f,.36f},{.06f,.61f,3.f}};
     for(int32 C=0;C<5;++C){
         FSurface Band;
@@ -384,9 +389,10 @@ void AShanghaiCar::UpdateCockpit()
     Show(WingLamp,On && Sim.drsOpen);
     for(int32 I=0;I<ChargeCount;++I)Show(FirstCharge+I,On && Sim.ersCharge*ChargeCount>I);
     for(int32 I=0; I<LampCount; ++I)Show(FirstLamp+I,!bGarage && (Test ? Intro>=31.5f+I*.13f && Intro<34.1f+I*.045f : Sim.rpm>=6100.+405.*I));
-    const int32 Kph=FMath::Clamp(FMath::RoundToInt(Sim.speed*3.6),0,999);
+    const int32 Kph=FMath::Clamp(FMath::RoundToInt(FMath::Abs(Sim.speed)*3.6),0,999);
     const bool Neutral=Test || Drive.prologue.waiting() || Drive.run.servicing();
     Show(NeutralGlyph,Neutral && On);
+    Show(ReverseGlyph,!Neutral && On && Sim.gear<0);
     for(int32 I=0;I<5;++I)Show(FirstBand+I,On && Drive.run.requested && I==Drive.run.selected);
     const int32 Digits[]={Neutral?-1:Sim.gear,Kph/100,Kph/10%10,Kph%10};
     for(int32 Column=0; Column<4; ++Column)for(int32 Value=0; Value<10; ++Value)

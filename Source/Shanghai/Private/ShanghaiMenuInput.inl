@@ -20,6 +20,7 @@ bool AShanghaiCar::MenuInput(APlayerController* PC,float Dt)
     }
     if(!Mouse.focused){Mouse.focused=true;PC->FlushPressedKeys();return true;}
     if(!bHolding)Mouse.pit=false;
+    if(Drive.run.servicing())WheelMenu=0.f;
     const UI::Page View=Mouse.question?UI::Confirm:bPhoto?UI::Photo:bSettings?UI::Options:
         bHolding?(Mouse.pit?UI::Strategy:UI::Paused):Done?UI::Results:
         IntroScreen?UI::Intro:bGarage?(bModeList?UI::Modes:UI::Garage):
@@ -112,11 +113,31 @@ bool AShanghaiCar::MenuInput(APlayerController* PC,float Dt)
     if(View==UI::Radio && Action==UI::Answer){Drive.confirmRadio();return true;}
     if(View==UI::Strategy || View==UI::LivePit){
         auto& Run=Drive.run;
+        if(View==UI::LivePit){
+            if(Back){WheelMenu=0.f;Mouse.clear();return true;}
+            const bool Prev=Hit(EKeys::Up)||Hit(EKeys::Gamepad_DPad_Up)||Hit(EKeys::MouseScrollUp);
+            const bool Next=Hit(EKeys::Down)||Hit(EKeys::Gamepad_DPad_Down)||Hit(EKeys::MouseScrollDown);
+            if(Prev || Next){
+                TyrePreview=(TyrePreview+(Next?1:4))%5;
+                WheelMenu=6.f;
+            }
+            if(Action>=UI::Tyre0 && Action<UI::Tyre0+5)TyrePreview=Action-UI::Tyre0;
+            if(Action==UI::Request || (Action>=UI::Tyre0 && Action<UI::Tyre0+5) ||
+                Hit(EKeys::Enter)||Hit(EKeys::Gamepad_FaceButton_Bottom)){
+                Run.selected=TyrePreview;
+                if(Action==UI::Request)Run.requestPit();
+                WheelMenu=0.f;
+                Mouse.clear();
+                return true;
+            }
+            if(Action==UI::Limit)Drive.limiter=!Drive.limiter;
+            if(Mouse.pressed!=UI::None || (Mouse.hover!=UI::None && (Point.x!=Last.x || Point.y!=Last.y)))WheelMenu=6.f;
+            return false;
+        }
         if(!Run.servicing()){
             if(Action>=UI::Tyre0 && Action<UI::Tyre0+5) Run.selected=Action-UI::Tyre0;
             if(Action==UI::Request)Run.requestPit();
             if(Action==UI::Limit)Drive.limiter=!Drive.limiter;
-            if(View==UI::LivePit && Mouse.hover!=UI::None)WheelMenu=3.5f;
         }
         if(View==UI::Strategy){
             if(Back){Mouse.pit=false;return true;}

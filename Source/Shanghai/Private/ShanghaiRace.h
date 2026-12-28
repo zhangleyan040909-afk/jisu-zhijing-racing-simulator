@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/BrakeCoach.h"
 #include "Sim/VergeWake.h"
 #include "Sim/MirrorCadence.h"
 #include "Sim/DriverFeedback.h"
@@ -170,6 +171,14 @@ private:
     int32 GuideMode=1,HudStyle=1,MapMode=1,CameraMode=2;
     int32 PedalMode=1,BrakeAssist=0,TractionAssist=0,LineWeight=1,SeatHeight=2,SeatPitch=2,ShowAdvice=1;
     int32 SuggestedGear=0;
+    int32 Transmission=0,GripAssist=1,ShowHalo=0,WeatherMode=0,CoachMode=1,DisplayMode=0,FrameLimit=0;
+    int32 DeviceMode=0,WheelArc=0,LockArc=1,GasChannel=1,BrakeChannel=4,PedalInvert=0,WheelDead=0;
+    shsim::BrakeCoach Coach;
+    int32 TyrePreview=1;
+    shsim::DriverInput TestAxes{};
+    bool bWheelOverride=false;
+    void ConfigureWheel(bool bTest);
+    void PollPreview(APlayerController* PC);
     int32 RaceLength=0,WearRate=0,GhostMode=0;
     void SetDriveCamera(int32 View);
     void BeginSettings();
