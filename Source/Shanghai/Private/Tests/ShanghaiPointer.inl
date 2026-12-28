@@ -53,7 +53,7 @@ void AShanghaiCar::PointerReview(APlayerController* PC)
     Click(533,200,GuideMode==2,TEXT("all guides"));
     Click(533,260,HudStyle==2,TEXT("HUD"));
     Click(533,320,MapMode==0,TEXT("map"));
-    Click(533,380,CameraMode==1,TEXT("cockpit"));
+    Click(420,380,CameraMode==1,TEXT("cockpit"));
     Click(533,380,CameraMode==2,TEXT("T-Cam"));
     Click(533,440,RaceLength==1,TEXT("race length"));
     Click(533,500,WearRate==1,TEXT("wear rate"));

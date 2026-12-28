@@ -72,7 +72,7 @@ bool AShanghaiCar::SettingsInput(APlayerController* PC)
     const int32 Click=MouseUI.event;
     int32* const Values[]={&Drive.keyResponse,&SessionLight,&Quality,&CockpitFov,&Motion,&Hands,&EngineLevel,&AmbientLevel,&RadioLevel,
         &GuideMode,&HudStyle,&MapMode,&CameraMode,&RaceLength,&WearRate,&GhostMode};
-    constexpr int32 Defaults[]={1,0,1,94,1,1,10,9,10,1,1,1,0,0,0,0};
+    constexpr int32 Defaults[]={1,0,1,94,1,1,10,9,10,1,1,1,2,0,0,0};
     constexpr int32 Bounds[]={2,2,2,108,1,1,10,10,10,4,2,1,5,5,4,1};
     static_assert(UE_ARRAY_COUNT(Values)==UI::optionCount && UE_ARRAY_COUNT(Defaults)==UI::optionCount && UE_ARRAY_COUNT(Bounds)==UI::optionCount);
     const bool Cancel=Click==UI::Discard||Hit(EKeys::Escape)||Hit(EKeys::RightMouseButton)||Hit(EKeys::Gamepad_FaceButton_Right);
