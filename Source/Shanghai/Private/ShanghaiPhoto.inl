@@ -81,6 +81,36 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(54./PhotoZoom));
         return;
     }
+    if(PhotoSite>=30 && PhotoSite<=41){
+        struct FStop {double S,D,H,LookS,LookD,LookH,Lens;};
+        static constexpr FStop Stops[]={
+            {664.4,10.25,.15,665.55,10.55,.045,40.},
+            {662.2,11.38,.21,665.8,10.11,.24,57.},
+            {447.,-5.6,1.23,479.,-11.6,1.98,69.},
+            {610.,3.3,1.3,615.1,16.,1.18,71.},
+            {815.,-4.2,1.02,822.,-14.,1.13,69.},
+            {932.52,-10.37,.187,935.3,-10.42,.129,51.},
+            {933.,-11.8,.66,982.,-4.,1.52,65.},
+            {396.,-61.6,5.2,414.,-73.1,5.5,64.},
+            {555.,-8.,4.2,609.,-29.,2.41,66.},
+            {3110.,-7.1,.49,3128.,-11.,1.02,62.},
+            {199.,-257.,18.,113.,-95.,11.,61.},
+            {616.,234.,99.,498.,110.,2.6,70.}};
+        const auto& V=Stops[PhotoSite-30];
+        auto WorldPoint=[&](double S,double D,double H){
+            if(PhotoSite==37 || PhotoSite>=40)return FVector(S,D,H);
+            const auto P=Drive.track.at(S);
+            return FVector(P.x-FMath::Sin(P.yaw)*D,P.y+FMath::Cos(P.yaw)*D,shsim::surfaceAt(S,D).z+H);
+        };
+        const FVector Target=WorldPoint(V.LookS,V.LookD,V.LookH);
+        const FVector Base=WorldPoint(V.S,V.D,V.H),Ray=Base-Target;
+        FVector Eye=Target+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
+                                   Ray.X*FMath::Sin(A)+Ray.Y*FMath::Cos(A),Ray.Z);
+        Eye.Z+=(PhotoLift-120.)*FMath::Clamp(V.H*.004,.001,.045);
+        Camera->SetWorldLocationAndRotation(Eye*100.,(Target-Eye).Rotation());
+        Camera->SetFieldOfView(float(V.Lens/PhotoZoom));
+        return;
+    }
     if(PhotoSite>=13 && PhotoSite<=29){
         struct FDetailView { FVector Eye,Focus; double Lens; };
         static const FDetailView Views[]={
@@ -186,6 +216,12 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
         PhotoSite=0;
         SetInspection(InspectWheel==0?2:InspectWheel==2?INDEX_NONE:0);
         SetPhotoView(InspectWheel==INDEX_NONE?(bGarage?42.:145.):0.,120.,1.);
+        return true;
+    }
+    if(Press(EKeys::U)){
+        SetInspection(INDEX_NONE);
+        PhotoSite=PhotoSite>=30 && PhotoSite<41?PhotoSite+1:PhotoSite==41?0:30;
+        SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }
     if(Press(EKeys::K)) {
