@@ -521,6 +521,8 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
     AdjustCamera();
 }
 
+#include "ShanghaiReplay.inl"
+
 void AShanghaiCar::StartDrive(int32 Mode)
 {
     bPhoto=false;
@@ -533,6 +535,8 @@ void AShanghaiCar::StartDrive(int32 Mode)
     Screen=EDriveScreen::Racing;
     Practice = Mode;
     Coach={};
+    Tape=MakeShared<FShanghaiReplay>();
+    bReplaying=false;
     DriverView={};
     WheelMenu=0.f;
     Raceway->ClearVergePath();
@@ -726,6 +730,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         PointerReview(PC);
     }
     if(MenuInput(PC,DeltaSeconds))return;
+    if(ReviewDrive(PC,DeltaSeconds))return;
     if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
     if(Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
@@ -772,7 +777,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             else Garage(false);
         }
         else if(Confirmed && PauseChoice==1) BeginSettings();
-        else if(Confirmed) bHolding=false;
+        else if(Confirmed && PauseChoice==0) bHolding=false;
         return;
     }
     int32 ChosenMode = INDEX_NONE;
@@ -885,6 +890,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
+    if(Tape && Race.phase!=shsim::RacePhase::Grid)Tape->Push(*this,DeltaSeconds);
     if(Practice==1 && CoachMode)Coach.sample(Drive.road.s,Drive.run.clock,Drive.car.speed,Drive.input.brake,
         FMath::Max(Drive.car.wheels[0].brakeLock,Drive.car.wheels[1].brakeLock),Drive.road.offset);
     AnimateStage(DeltaSeconds,-1.f);

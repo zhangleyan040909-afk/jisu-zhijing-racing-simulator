@@ -38,6 +38,12 @@ int main(){
         click(UI::Strategy,63,528,UI::Request);
         click(UI::Strategy,148,639,UI::Limit);
         click(UI::Strategy,999,551,UI::Continue);
+        click(UI::Paused,124,581,UI::Pause0+5);
+        click(UI::Playback,360,600,UI::Scrub);
+        click(UI::Playback,212,649,UI::PlayPause);
+        click(UI::Playback,638,650,UI::Next);
+        click(UI::Playback,1022,650,UI::Return);
+        click(UI::Results,637,502,UI::Pause0+5);
         click(UI::Results,427,501,UI::ReplayRace);
         click(UI::Results,815,501,UI::ToGarage);
         click(UI::Confirm,495,408,UI::No);

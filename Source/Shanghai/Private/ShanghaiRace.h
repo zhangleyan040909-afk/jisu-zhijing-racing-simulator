@@ -142,6 +142,10 @@ public:
     bool IsRadioMuted() const;
 private:
     friend class AShanghaiHUD;
+    friend struct FShanghaiReplay;
+    TSharedPtr<struct FShanghaiReplay> Tape;
+    bool bReplaying=false;
+    bool ReviewDrive(APlayerController* PC,float Dt);
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UMaterialInterface> SmokePaint;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StageParts;

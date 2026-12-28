@@ -43,6 +43,8 @@
         Box(408,461,464,1,Muted);
         Keycap(TEXT("5"),409,488,28,1);
         Text(TEXT("再赛一场"),449,490,17,White);
+        Keycap(TEXT("F6"),576,488,34,1);
+        Text(TEXT("即时回看"),622,490,17,White);
         Keycap(TEXT("G"),758,488,28,1);
         Text(TEXT("返回车库"),872,490,17,White,1);
     }else{

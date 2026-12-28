@@ -168,6 +168,11 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     CheckKey(EKeys::Enter,Paused && PauseChoice==1 && Drive.keyResponse==0,TEXT("save to pause"));
     CheckKey(EKeys::Escape,Driving && !Drive.run.requested && Drive.run.selected==1,TEXT("resume"));
 
+    CheckKey(EKeys::F6,bReplaying && Tape && Tape->Count>5,TEXT("open replay"));
+    CheckKey(EKeys::C,bReplaying && Tape->View==1 && Tape->Live.Time==Tape->Time,TEXT("replay chase"));
+    CheckKey(EKeys::C,bReplaying && Tape->View==2,TEXT("replay trackside"));
+    CheckKey(EKeys::Tab,bReplaying && Tape->Half,TEXT("slow replay"));
+    CheckKey(EKeys::Escape,Driving && !bReplaying,TEXT("restore live car"));
     CheckKey(EKeys::M,Driving && WheelMenu>0.f && Drive.run.selected==1 && TyrePreview==1,TEXT("inspect without changing compound"));
     CheckKey(EKeys::Down,TyrePreview==2 && Drive.run.selected==1,TEXT("preview hard"));
     CheckKey(EKeys::Escape,Driving && WheelMenu==0.f && Drive.run.selected==1,TEXT("discard preview"));

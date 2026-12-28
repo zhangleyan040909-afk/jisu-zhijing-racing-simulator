@@ -114,7 +114,7 @@ void AShanghaiCar::UpdateGuide()
         FParse::Param(FCommandLine::Get(),TEXT("ShanghaiPass"));
     const int32 Mode=FMath::Clamp(Override>=0?Override:(bCleanFilm?0:GuideMode),0,4);
     auto Hide=[&](){ if(GuideMesh && GuideMesh->IsVisible())GuideMesh->SetVisibility(false); };
-    if(!Mode || Drive.car.gear<0 || bPhoto || bGarage || Screen!=EDriveScreen::Racing || !Raceway ||
+    if(bReplaying || !Mode || Drive.car.gear<0 || bPhoto || bGarage || Screen!=EDriveScreen::Racing || !Raceway ||
        Race.phase==shsim::RacePhase::Finished || Drive.run.servicing() ||
        !shsim::guide::Plan::aligned(Drive)) {
         Hide();

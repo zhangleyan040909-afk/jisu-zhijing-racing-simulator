@@ -307,8 +307,8 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
         const bool Pit=Run.servicing() || Sim.lane();
         const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("后直道练习"),TEXT("进站演练"),TEXT("周末正赛"),TEXT("快速正赛"),TEXT("第一圈")};
         const TCHAR* Teams[]={TEXT("红牛车队"),TEXT("梅赛德斯车队"),TEXT("法拉利车队")};
-        const TCHAR* Items[]={TEXT("继续驾驶"),TEXT("驾驶设置"),TEXT("重新开始"),TEXT("返回车库"),TEXT("进站策略")};
-        const TCHAR* Keys[]={TEXT("ESC"),TEXT("F2"),TEXT("R"),TEXT("G"),TEXT("P")};
+        const TCHAR* Items[]={TEXT("继续驾驶"),TEXT("驾驶设置"),TEXT("重新开始"),TEXT("返回车库"),TEXT("进站策略"),TEXT("即时回看")};
+        const TCHAR* Keys[]={TEXT("ESC"),TEXT("F2"),TEXT("R"),TEXT("G"),TEXT("P"),TEXT("F6")};
         Veil(.31f);
         LeftShade(837,.95f);
         Shade(341,.91f,true);
@@ -338,20 +338,23 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
                     Stroke(6.5f*FMath::Cos(A),6.5f*FMath::Sin(A),6.5f*FMath::Cos(A+.26f),6.5f*FMath::Sin(A+.26f));
                 }
                 Stroke(-7,-7,-7,-1);Stroke(-7,-1,-1,-1);
+            }else if(I==5){
+                Stroke(8,-7,-1,0);Stroke(-1,0,8,7);Stroke(-1,-7,-10,0);Stroke(-10,0,-1,7);
             }else if(I==4){
                 Ring(76,Y+33,8,Tone,1.6f);Ring(76,Y+33,3,Tone,1.6f);
             }else{
                 Stroke(-8,7,8,7);Stroke(-7,5,-7,-5);Stroke(-7,-5,0,-8);Stroke(0,-8,7,-5);Stroke(7,-5,7,5);
                 Stroke(-4,5,-4,-2);Stroke(4,5,4,-2);Stroke(-4,-2,4,-2);Stroke(-4,1,4,1);
             }
-            Label(Items[I],103,Y+21,19,Tone);
+            const bool Empty=I==5 && (!Car->Tape || Car->Tape->Count==0);
+            Label(Empty?TEXT("起步后可回看"):Items[I],103,Y+21,19,Empty?Fade(Tone,.55f):Tone);
             const float KeyW=I==0?40.f:29.f;
             Box(399-KeyW,Y+21,KeyW,24,Fade(Tone,.78f));
             Box(400-KeyW,Y+22,KeyW-2,21,Chosen?Focus:InkBlue);
             Text(Keys[I],399-KeyW*.5f,Y+24,14,Tone,.5f,true);
         }
-        Text(Models[Sim.paint],47,592,32,White,0,true);
-        Text(Teams[Sim.paint],163,602,16,Soft);
+        Text(Models[Sim.paint],47,624,22,White,0,true);
+        Text(Teams[Sim.paint],163,627,15,Soft);
         const float Start=1230-(Pit?209.f:397.f)-(Field?218.f:0.f);
         Box(Start,511,1230-Start,105,Fade(InkBlue,.73f));
         Box(Start,511,1230-Start,1,Fade(White,.43f));

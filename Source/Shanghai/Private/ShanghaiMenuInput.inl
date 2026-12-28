@@ -21,7 +21,7 @@ bool AShanghaiCar::MenuInput(APlayerController* PC,float Dt)
     if(!Mouse.focused){Mouse.focused=true;PC->FlushPressedKeys();return true;}
     if(!bHolding)Mouse.pit=false;
     if(Drive.run.servicing())WheelMenu=0.f;
-    const UI::Page View=Mouse.question?UI::Confirm:bPhoto?UI::Photo:bSettings?UI::Options:
+    const UI::Page View=bReplaying?UI::Playback:Mouse.question?UI::Confirm:bPhoto?UI::Photo:bSettings?UI::Options:
         bHolding?(Mouse.pit?UI::Strategy:UI::Paused):Done?UI::Results:
         IntroScreen?UI::Intro:bGarage?(bModeList?UI::Modes:UI::Garage):
         Drive.prologue.waiting()?UI::Radio:
@@ -53,7 +53,7 @@ bool AShanghaiCar::MenuInput(APlayerController* PC,float Dt)
     const int32 Action=Mouse.update(View,Point,Down,PC->WasInputKeyJustReleased(EKeys::LeftMouseButton),
         PC->IsInputKeyDown(EKeys::LeftMouseButton));
     Mouse.event=Action;
-    if(View==UI::Options || View==UI::Photo)return false;
+    if(View==UI::Playback || View==UI::Options || View==UI::Photo)return false;
     if(View==UI::Confirm){
         if(Back || Action==UI::No){Mouse.question=UI::None;Mouse.clear();return true;}
         if(Action==UI::Yes || Hit(EKeys::Enter) || Hit(EKeys::Gamepad_FaceButton_Bottom)){

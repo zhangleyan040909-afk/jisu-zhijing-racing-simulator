@@ -87,6 +87,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         return FString::Printf(TEXT("%02d:%02d.%03d"),T/60000,T/1000%60,T%1000);
     };
     #include "ShanghaiImmersiveKit.inl"
+    #include "ShanghaiReplayHUD.inl"
     #include "ShanghaiImmersivePanels.inl"
     if(Screen==S::Opening || Screen==S::Walk || Screen==S::Power)
     {
