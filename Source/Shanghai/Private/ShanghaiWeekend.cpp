@@ -11,22 +11,43 @@
 
 void AShanghaiCar::UpdateDriverView()
 {
-    if (bFixedView || Screen!=EDriveScreen::Racing || bGarage) return;
-    const auto& Eye=DriverView;
-    if (bCockpit)
-    {
-        Camera->SetRelativeLocationAndRotation(FVector(-51.+Eye.surge,Eye.sway,98.5+Eye.lift),
-            FRotator(-7.+Eye.pitch,Eye.glance,Eye.bank));
-        Camera->SetFieldOfView(static_cast<float>(CockpitFov));
+    if (Screen!=EDriveScreen::Racing || bGarage || bPhoto) return;
+    const shsim::DriverFeedback Still{};
+    const auto& Eye=bFixedView?Still:DriverView;
+    const int32 Mount=bCockpit?(CameraMode==3?3:1):CameraMode;
+    FVector Pos;
+    FRotator Aim;
+    double Fov=78.;
+    if(Mount==2) {
+        // Mount above the roll hoop. All offsets in chassis centimetres.
+        constexpr double MountX[]={-108.,-106.,-110.};
+        constexpr double MountZ[]={151.,150.,152.};
+        Pos=FVector(MountX[Drive.paint]+Eye.surge*.32,4.+Eye.sway*.18,MountZ[Drive.paint]+Eye.lift*.45);
+        Aim=FRotator(-12.5+Eye.pitch*.34,Eye.glance*.16,Eye.bank*.32);
+        Fov=FMath::Clamp(CockpitFov-6.,75.,102.)+Eye.lens*1.4;
+    } else if(Mount==4) {
+        Pos=FVector(267.,0.,35.+Eye.lift*.32);
+        Aim=FRotator(-3.+Eye.pitch*.22,0.,Eye.bank*.28);
+        Fov=89.+Eye.lens*2.;
+    } else if(Mount==5) {
+        Pos=FVector(-982.+Eye.surge*3.,-Eye.glance*7.,374.+Eye.lift*.3);
+        Aim=FRotator(-14.+Eye.pitch*.2,Eye.glance*.58,Eye.bank*.15);
+        Fov=76.+Eye.lens*3.;
+    } else if(bCockpit) {
+        const bool Helmet=Mount==3;
+        Pos=FVector(-51.+Eye.surge,Eye.sway*(Helmet?1.22:.52),103.5+Eye.lift-(Helmet?3.:0.));
+        Aim=FRotator(-7.+Eye.pitch,Eye.glance*(Helmet?1.2:.64),Eye.bank*(Helmet?1.:.43));
+        Fov=CockpitFov-(Helmet?5.:0.);
+    } else {
+        Pos=FVector(-734.+Eye.surge*4.,-Eye.glance*6.,266.+Eye.lift*.42);
+        Aim=FRotator(-12.+Eye.pitch*.27,Eye.glance*.66,Eye.bank*.23);
+        Fov=78.+Eye.lens*5.2;
     }
-    else
-    {
-        // Ease towards the corner exit while keeping the rear axle framed.
-        Camera->SetRelativeLocationAndRotation(FVector(-734.+Eye.surge*4.,-Eye.glance*6.,266.+Eye.lift*.42),
-            FRotator(-12.+Eye.pitch*.27,Eye.glance*.66,Eye.bank*.23));
-        Camera->SetFieldOfView(static_cast<float>(78.+Eye.lens*5.2));
-    }
+    Camera->SetRelativeLocationAndRotation(Pos,Aim);
+    Camera->SetFieldOfView(static_cast<float>(Fov));
 }
+
+#include "ShanghaiTrace.inl"
 
 void AShanghaiCar::StopRumble()
 {
@@ -57,6 +78,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
         Drive.advance(Delta,Demand,WetTarget);
         BestTimes[Drive.paint]=Drive.run.bestLap;
     }
+    UpdateTrace();
     if(bTelemetry) WriteTelemetry();
     const auto& Vehicle=Drive.car;
     const double FrontLock=FMath::Max(Vehicle.wheels[0].brakeLock,Vehicle.wheels[1].brakeLock);
@@ -237,7 +259,11 @@ void AShanghaiCar::UpdateField()
             const double Side=W%2==0?-.5:.5;
             const double X=Front?Car.setup.frontArm:-Car.setup.rearArm;
             const double Plane=Ground.z+X*Pitch-Side*Car.setup.contactTrack(Front)*Bank;
-            const double Height=.36+Ground.wheelZ[W]-Plane;
+            const double Drop=.087*Car.wheels[W].deflation();
+            const double Height=.36-Drop+Ground.wheelZ[W]-Plane;
+            const double Scale=1.-Drop/.36;
+            if(Drop>0. || RivalWheels[Index*4+W]->GetRelativeScale3D().Z<.9999)
+                RivalWheels[Index*4+W]->SetRelativeScale3D(FVector(Scale,1.+Drop,Scale));
             RivalWheels[Index*4+W]->SetRelativeLocationAndRotation(
                 FVector(X,Side*Car.setup.track,Height)*100.,
                 FRotator(-FMath::RadiansToDegrees(Car.wheels[W].rollingAngle),

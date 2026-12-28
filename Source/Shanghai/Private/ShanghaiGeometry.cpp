@@ -662,6 +662,7 @@ void AShanghaiCircuit::SetLights(int32 Count)
 
 #include "ShanghaiCar.inl"
 #include "ShanghaiCockpit.inl"
+#include "ShanghaiGhost.inl"
 #include "ShanghaiGloves.inl"
 #include "ShanghaiPitCrew.inl"
 #include "ShanghaiStage.inl"

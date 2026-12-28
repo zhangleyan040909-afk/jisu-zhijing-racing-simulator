@@ -1,6 +1,7 @@
 // The opening and the race share the same vehicle, circuit and camera.
 void AShanghaiCar::Garage(bool bReplay,bool bContinueSound)
 {
+    if(GhostMesh)GhostMesh->SetVisibility(false);
     ClearCineLens();
     bShortIntro=bModeList=false;
     SelectAge=RadioAge=0.f;

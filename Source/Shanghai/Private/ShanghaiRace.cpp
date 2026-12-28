@@ -349,6 +349,7 @@ void AShanghaiCar::BeginPlay()
     BuildCockpit();
     BuildGloves();
     Preferences(false);
+    if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture")))CameraMode=0;
     FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&AShanghaiCar::ReleaseControls);
     if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
     {
@@ -471,9 +472,14 @@ void AShanghaiCar::AdjustCamera()
         Camera->SetFieldOfView(57.f);
         return;
     }
-    Camera->SetRelativeLocation(bCockpit ? FVector(-51,0,98.5) : FVector(-734,0,266));
-    Camera->SetRelativeRotation(FRotator(bCockpit ? -7.0 : -12.0, 0, 0));
-    Camera->SetFieldOfView(bCockpit ? static_cast<float>(CockpitFov) : 78.f);
+    UpdateDriverView();
+}
+
+void AShanghaiCar::SetDriveCamera(int32 View)
+{
+    CameraMode=FMath::Clamp(View,0,5);
+    bCockpit=CameraMode==1 || CameraMode==3;
+    if(!bGarage && !bPhoto && Screen==EDriveScreen::Racing)AdjustCamera();
 }
 
 int32 AShanghaiCar::GetRadioCue() const { return RaceAudio->CurrentCue(); }
@@ -518,6 +524,10 @@ void AShanghaiCar::StartDrive(int32 Mode)
     if(Mode==5) bTelemetry=false;
     StopRumble();
     Race={};
+    static constexpr int32 Limits[]={3,5,10,14,28,56};
+    static constexpr double Rates[]={1.,2.,3.,5.,0.};
+    Race.lapLimit=Limits[FMath::Clamp(RaceLength,0,5)];
+    Drive.wearMultiplier=Rates[FMath::Clamp(WearRate,0,4)];
     WetTarget=0.;
     Drive.wetness=0.;
     if (Mode==3) Race.qualify(Drive);
@@ -526,7 +536,10 @@ void AShanghaiCar::StartDrive(int32 Mode)
     TelemetryFile.Reset();
     TelemetryNext=0.;
     if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
-    AdjustCamera();
+    LoadRecord();
+    Nearby.reset();
+    if(CaptureFrame==0)SetDriveCamera(CameraMode);
+    else AdjustCamera();
     ApplyPose();
     RaceAudio->ResetDrive(Mode==5);
     RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
@@ -627,9 +640,12 @@ void AShanghaiCar::ReleaseControls()
 
 // Apply only to the final racing view. Neither the prologue nor the camera
 // component retains the last frame's exposure when switching to the garage.
+#include "ShanghaiGuide.inl"
+
 void AShanghaiCar::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime,OutResult);
+    if(Raceway)UpdateGuide();
     if(Raceway)Raceway->TrackMeadow(OutResult.Location,OutResult.Rotation.Vector());
     if(Raceway && Screen==EDriveScreen::Racing)Raceway->MeterSky(OutResult);
 }
@@ -772,8 +788,9 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     WheelMenu=FMath::Max(0.f,WheelMenu-DeltaSeconds);
     if (Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top))
     {
-        bCockpit = !bCockpit;
-        AdjustCamera();
+        SetDriveCamera((CameraMode+1)%6);
+        GConfig->SetInt(TEXT("Shanghai.Driver"),TEXT("CameraMode"),CameraMode,GGameUserSettingsIni);
+        GConfig->Flush(false,GGameUserSettingsIni);
     }
     if (Race.phase==shsim::RacePhase::Finished) { StopRumble(); return; }
     if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid)
