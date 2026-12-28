@@ -26,28 +26,32 @@ input{flex:1;min-width:50px;accent-color:#c2eb76}footer{margin-top:12px;flex-wra
 <script>
 const $=id=>document.getElementById(id)
 const names='Blade Rake Bend Inside Outer Exit Verge Canopy Reeds T11 Trees River Damp Low Cloud Contact Track Lawn Island Runoff FarBank Park Stand Boxes Suite Friends PitWalk GridSun Apron Marsh Gallery'.split(' ')
-const captions='近地草叶 沿路肩望去 一号弯制动区 弯内草带 外侧护网 三号弯枯草 出弯路肩 树冠和林下 坡顶林带 十一号弯 场外林带 螺旋弯全景 湿地能见度 低角度阳光 云下弯心 轮胎与草尖 弯前赛车 路肩内带 花园围栏 赛道工作站 外场广场 林下草地 主看台 计时窗 楼上包厢 前排观众 维修车库 黄昏发车位 雨中檐口 外场草坡 看台侧向'.split(' ')
+const captions='近地草叶 沿路肩望去 一号弯制动区 弯内草带 外侧护网 三号弯枯草 出弯路肩 树冠和林下 坡顶林带 十一号弯 场外林带 螺旋弯全景 湿地能见度 低角度阳光 云下弯心 轮胎与草尖 弯前赛车 路肩内带 花园围栏 一号弯坡下 外场广场 林下草地 主看台 计时窗 楼上包厢 前排观众 维修车库 黄昏发车位 雨中檐口 外场草坡 看台侧向'.split(' ')
 const frames=['Calm','Wind','Pressure','Trail','Return','Uncut','WheelPaths','Reset'], stages=['风起','风过','轮压','驶离','恢复','湿草','碾过后','重置']
 let i=21, testing=false, f=0
 function cut(n){
   const k=Math.max(0,Math.min(n,100))
+  if(!noSplit())balance=k
   $('slider').value=k
   $('old').style.clipPath='inset(0 '+(100-k)+'% 0 0)'
   $('bar').style.left=k+'%'
   $('left').hidden=k<13
   $('right').hidden=k>87
 }
+function noSplit(){return testing||['Runoff','Park'].includes(names[i])}
+let balance=38
 function show(){
   $('caption').textContent=testing?'草叶受力　·　'+stages[f]:captions[i]
   $('counter').textContent=testing?('F '+[35,51,72,82,171,54,72,105][f]):String(i+1).padStart(2,'0')+' / '+names.length
   $('fresh').src=testing?'probe/'+frames[f]+'.png':'after/'+names[i]+'.png'
-  $('old').src='before/'+names[i]+'.png'
-  $('bar').hidden=testing
-  $('controls').hidden=testing
+  const single=noSplit()
+  $('old').src=(single?'after/':'before/')+names[i]+'.png'
+  $('bar').hidden=single
+  $('controls').hidden=single
   $('probe').hidden=!testing
   $('switch').textContent=testing?'返回版本对照':'查看轮迹测试'
-  $('hint').textContent=testing?(f<5?'草叶受力测试隐藏车身，以每秒 9 米移动轮胎作用点。':'湿草压痕测试用两轴四轮的模拟采样，检查地面与叶片的响应及重置。'):'同一机位与天气预设。左侧为加入取景测试的 16.0，右侧为按上海太阳方位调整日照的 20.0。'
-  cut(testing?0:Number($('slider').value))
+  $('hint').textContent=testing?(f<5?'草叶受力测试隐藏车身，以每秒 9 米移动轮胎作用点。':'湿草压痕测试用两轴四轮的模拟采样，检查地面与叶片的响应及重置。'):single?'20.0 独立画面。为保持地面以上的安全距离，此处调整了相机高度。':'同一机位与天气预设。左侧为加入取景测试的 16.0，右侧为按上海太阳方位调整日照的 20.0。'
+  cut(single?0:balance)
   Array.from($('menu').children).forEach((el,j)=>el.setAttribute('aria-current',!testing&&i===j))
   Array.from($('probe').children).forEach((el,j)=>el.setAttribute('aria-current',testing&&f===j))
 }
@@ -58,10 +62,10 @@ $('switch').onclick=()=>{testing=!testing;if(!testing)cut(38);show()}
 $('slider').oninput=e=>cut(+e.target.value)
 $('current').onclick=()=>cut(0)
 $('prior').onclick=()=>cut(100)
-function drag(e){if(testing)return;const r=$('view').getBoundingClientRect();cut((e.clientX-r.left)/r.width*100)}
+function drag(e){if(noSplit())return;const r=$('view').getBoundingClientRect();cut((e.clientX-r.left)/r.width*100)}
 $('view').onpointerdown=e=>{$('view').setPointerCapture(e.pointerId);drag(e)}
 $('view').onpointermove=e=>{if($('view').hasPointerCapture(e.pointerId))drag(e)}
-$('view').ondblclick=()=>{if(!testing)cut(50)}
+$('view').ondblclick=()=>{if(!noSplit())cut(50)}
 $('view').ondragstart=e=>e.preventDefault()
 document.onkeydown=e=>{
  if(e.target===$('slider')||!['ArrowLeft','ArrowRight'].includes(e.key))return

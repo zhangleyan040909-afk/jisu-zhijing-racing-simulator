@@ -1,6 +1,7 @@
 // Execute the actual static venue generators without a renderer or UE SDK.
 // Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
 #include "../Source/Shanghai/Sim/RaceControl.h"
+#include "../Source/Shanghai/Sim/BankViews.h"
 #include "../Source/Shanghai/Sim/Walls.h"
 #include "../Source/Shanghai/Sim/GrassSection.h"
 #include "../Source/Shanghai/Sim/Canopy.h"
@@ -624,6 +625,11 @@ int main(){
         for(auto* skin:{&grass,&layers.Turf})for(int i:skin->quadStarts)
             skin->Indices.Append({i,i+1,i+2,i,i+2,i+3});
         shsim::PlantGround<FSurface> ground(grass,layers.Turf);
+        for(const auto& camera:{shsim::views::bank,shsim::views::park}){
+            const double clearance=camera.z-ground.Height(camera.x,camera.y);
+            require(clearance>.55 && clearance<1.1,"low landscape lens below grass or too far off bank");
+            std::printf("Bank lens clearance %.3f m\n",clearance);
+        }
         // Follow the exposed face between T2 and the T3 exit. The original
         // oversized cells were culled here, cutting the bank off vertically.
         double lastZ=0.;

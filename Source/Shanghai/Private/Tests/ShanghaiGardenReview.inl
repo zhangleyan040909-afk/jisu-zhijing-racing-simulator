@@ -53,7 +53,13 @@
             bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
             Drive.place(648.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=.62;
             Raceway->SetDaylight(0);Raceway->SetWeather(.62);bPhoto=true;ApplyPose();
-            PhotoSite=31;SetPhotoView(0.,120.,1.);
+            const auto Site=Drive.track.at(665.45);
+            const FVector Along(FMath::Cos(Site.yaw),FMath::Sin(Site.yaw),0.);
+            const FVector Right(-Along.Y,Along.X,0.);
+            const FVector Aim=FVector(Site.x,Site.y,shsim::surfaceAt(665.45,11.2).z)+Right*11.2;
+            const FVector Eye=Aim-Along*2.6+Right*.63+FVector::UpVector*2.1;
+            Camera->SetWorldLocationAndRotation(Eye*100.,(Aim-Eye).Rotation());
+            Camera->SetFieldOfView(53.f);
         }
         // Two axles, damp grass, fixed camera. Keep the actual vehicle 17 m
         // away to exclude the normal near-car turbulence from these views.

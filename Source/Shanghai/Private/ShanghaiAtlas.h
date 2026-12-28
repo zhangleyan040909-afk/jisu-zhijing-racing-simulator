@@ -1,14 +1,16 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Sim/BankViews.h"
 
 namespace ShanghaiAtlas {
 struct FView {const TCHAR* Name;FVector Eye,Target;float Fov;};
+inline FVector point(shsim::views::Location P){return FVector(P.x,P.y,P.z);}
 inline const FView Views[]={
     {TEXT("Lawn"),{461.,64.,1.78},{505.,69.,.84},57.f},
     {TEXT("Island"),{61.,117.,2.1},{101.,203.,1.8},59.f},
-    {TEXT("Runoff"),{372.,-39.,1.43},{413.,-15.,1.64},62.f},
+    {TEXT("Runoff"),point(shsim::views::bank),{413.,-15.,1.64},62.f},
     {TEXT("FarBank"),{210.,-225.,2.86},{140.,-152.,1.84},60.f},
-    {TEXT("Park"),{74.,452.,2.45},{144.,497.,1.55},63.f},
+    {TEXT("Park"),point(shsim::views::park),{144.,497.,1.55},63.f},
     {TEXT("Stand"),{-63.,-4.5,6.},{-32.,-23.,9.},54.f},
     {TEXT("Boxes"),{-51.,6.4,5.3},{-8.,34.,7.7},55.f},
     {TEXT("Suite"),{-42.,14.8,9.9},{-37.,19.6,9.46},52.f},
