@@ -3,6 +3,7 @@
 #include "Sim/VergeSegment.h"
 #include "Sim/Canopy.h"
 #include "Sim/Meadow.h"
+#include "Sim/AntingSky.h"
 #include "Sim/AtmosphereMotion.h"
 #include "Sim/VenuePlan.h"
 #include "Misc/FileHelper.h"
@@ -37,6 +38,10 @@ namespace ShanghaiMesh
         {
             const int32 Base=Positions.Num();
             const float Vary=.84f+.034f*float((Style*43)%10);
+            const auto Room=shsim::exposure::gallery(Waist.X,Waist.Y);
+            Tone.R*=Room.gain()+.12f*Room.reflected;
+            Tone.G*=Room.gain();
+            Tone.B*=Room.gain()+.038f*Room.shelter;
             const double Phase=shsim::ambient::audience(Waist.X,Waist.Y,Style);
             const double Sway=shsim::ambient::sway(Style);
             for(int32 I=0;I<Part.Positions.Num();++I)

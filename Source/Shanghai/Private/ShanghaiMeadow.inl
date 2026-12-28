@@ -68,14 +68,27 @@ struct FShanghaiMeadow
             const FVector Base(P.x,P.y,P.z),Across(E.x,E.y,E.z);
             const FVector Up=FVector::UpVector;
             const double Height=C.height;
+            const double Light=C.tone*shsim::exposure::lawn(P.x,P.y).gain();
             const FVector Out(-E.y,E.x,0.);
             const FVector Rise=Up*Height+Out*(Height*1.24);
             Sprays.Card(Base,Across,Rise,Up,3,.07*Height*FMath::Sin(C.phase),
-                        C.tone,C.phase,.37,C.hue-.32);
+                        Light,C.phase,.37,C.hue-.32);
+            // A shorter fan crosses the dominant growth direction. Conform
+            // both edges to the actual grade instead of rotating a flat card.
+            if(Tile.tier>1 && Quality>0){
+                const FVector Cross=Out*.81;
+                shsim::meadow::Hit L,R;
+                if(Map.sample(P.x-Cross.X,P.y-Cross.Y,L) && Map.sample(P.x+Cross.X,P.y+Cross.Y,R)
+                   && FMath::Abs(.5*(L.z+R.z)-P.z-.014)<.012 && FMath::Abs(L.z-R.z)<.16){
+                    const FVector Edge(Cross.X,Cross.Y,.5*(R.z-L.z));
+                    Sprays.Card(Base-Up*.004,Edge,Height*(Up*.84-Across*.83),Up,3,
+                        Height*.062,Light*.94,C.phase+1.7,.26,C.hue-.28);
+                }
+            }
             if(C.reed && Tile.tier>1)
             {
                 // Short seed stems stand clear of the mown lawn round the basin.
-                Solid.Blade(Base,Across*.022,Up*(1.23*Height)+Out*.14,C.tone*1.32,
+                Solid.Blade(Base,Across*.022,Up*(1.23*Height)+Out*.14,Light*1.32,
                             C.phase,.85,.2,.5);
             }
             for(int32 I=0;I<C.blades;++I)
@@ -88,7 +101,7 @@ struct FShanghaiMeadow
                 const double H=Height*(.84+.31*FMath::Sin(T*1.81));
                 const FVector Span=FVector(-Sn,Cs,-Sn*Foot.dx+Cs*Foot.dy)*(.0036+.0018*C.hue);
                 const FVector Tip=(Up+FVector(Cs,Sn,0.)*(.19+.096*I))*H;
-                Solid.Blade(FVector(X,Y,Foot.z-.004),Span,Tip,C.tone*1.22,
+                Solid.Blade(FVector(X,Y,Foot.z-.004),Span,Tip,Light*1.22,
                             C.phase,C.hue,.47*Sn,Quality==2?.44:0.);
             }
         });

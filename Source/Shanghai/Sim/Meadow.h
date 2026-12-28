@@ -152,8 +152,8 @@ struct Clump {
 template<class Margin,class Emit>
 void grow(const Atlas& atlas,Tile tile,int quality,Margin margin,Emit emit){
     const auto seed=mix(std::uint32_t(tile.x)*2246822519u+std::uint32_t(tile.y)*3266489917u);
-    const int total=quality==0?(tile.tier==3?175:61):
-                    tile.tier==3?(quality==1?590:885):tile.tier==2?276:118;
+    const int total=quality==0?(tile.tier==3?203:64):
+                    tile.tier==3?(quality==1?698:991):tile.tier==2?304:132;
     for(int k=0;k<total;++k){
         Seeds rnd{mix(seed+std::uint32_t(k))};
         const double x=tile.x*Tile::size+rnd.get()*Tile::size;
@@ -170,14 +170,14 @@ void grow(const Atlas& atlas,Tile tile,int quality,Margin margin,Emit emit){
         const double patch=.5+.24*std::sin(.43*x+.13*y)+.16*std::cos(.84*y-.29*x)+.10*std::sin(2.7*x+1.37*y);
         if(rnd.get()>(reed?.73:.50)+.57*patch)continue;
         const double a=6.28318530718*rnd.get();
-        const double span=(.093+.145*rnd.get())*(lawn?.72:1.);
+        const double span=(.116+.151*rnd.get())*(lawn?.82:1.);
         const double dx=std::cos(a)*span,dy=std::sin(a)*span;
         Hit l,r;
         if(!atlas.sample(x-dx,y-dy,l) || !atlas.sample(x+dx,y+dy,r))continue;
         const double z=.5*(l.z+r.z);
         if(std::abs(z-bed.z)>.013 || std::abs(l.z-r.z)>2.1*span)continue;
         const bool tall=reed && bed.z>.90;
-        const double height=(.68+.42*patch+.38*rnd.get())*(tall?.295:lawn?.074:bed.shade?.147:.111);
+        const double height=(.68+.42*patch+.38*rnd.get())*(tall?.295:lawn?.083:bed.shade?.163:.142);
         const double tone=(bed.shade?.43:.60)+.18*patch+.10*rnd.get();
         const int blades=tile.tier==3?(quality==0?2:3+int(rnd.get()*3.)):0;
         emit(Clump{{x,y,z-.014},{dx,dy,.5*(r.z-l.z)},height,tone,a-3.14159265,

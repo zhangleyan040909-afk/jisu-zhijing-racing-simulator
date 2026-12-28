@@ -9,6 +9,10 @@ digitised control points, an estimated local projection and interpretive
 Blender geometry for the water margins, plaza, parking and roads. Heights,
 landscaping and building details are estimates. No source image is embedded.
 
+AntingSkyData.inl is also shared under CC BY-SA 4.0. It transforms the
+above adapted site plan and original architecture into estimated diffuse
+sky visibility and reflected energy, using Tools/Blender/AntingSky.py.
+
 Surrounding land, AntingGround.inl and Relief.blend
 produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 https://registry.opendata.aws/copernicus-dem/
