@@ -80,8 +80,61 @@ struct TreadImpacts {
     }
 };
 
+// Per-wheel air release and loose casing. Inputs come from the 240 Hz
+// wheel solver. Envelopes and belt strikes advance at the 48 kHz mix rate.
+struct BreachSound {
+    bool active=false,ruptured=false;
+    float bang=0.f,phase=0.f,vent=0.f,air=0.f;
+    float belt=0.f,step=0.f,pulse=0.f,body=0.f,level=0.f,grind=0.f;
+    void aim(bool failed,bool leaking,double reserve,double omega,double load,double crush,
+             double softGround,bool silent) {
+        if(silent || !(failed || leaking)) {
+            if(active)*this=BreachSound{};
+            // Keep the edge detector live through mute and service. An old
+            // failure must not replay as a fresh rupture on returning.
+            ruptured=failed;
+            return;
+        }
+        active=true;
+        const float gas=float(std::clamp(reserve,0.,1.));
+        if(failed && !ruptured) {
+            bang=std::sqrt(gas);
+            phase=0.f;
+        }
+        ruptured=failed;
+        vent=(failed?.27f:.039f)*gas;
+        const float contact=float(std::clamp(load/950.,0.,1.));
+        step=float(std::clamp(std::abs(omega),0.,550.)/48000.);
+        level=contact*(1.f-gas)*float(std::clamp(std::abs(omega)/24.,0.,1.));
+        // A loaded, collapsed sidewall close to the lower rim gives a
+        // metallic rasp. No grinding while airborne or on grass / gravel.
+        grind=contact*float(std::clamp((crush-.035)/.008,0.,1.)*
+                            std::clamp(1.-softGround,0.,1.));
+    }
+    float tick(float speed,float noise,float low,float high) {
+        if(!active)return 0.f;
+        constexpr float turn=6.28318530718f;
+        float wave=0.f;
+        if(bang>.0001f) {
+            phase+=turn*(65.f+130.f*bang)/48000.f;
+            if(phase>turn)phase-=turn;
+            wave=bang*(.47f*std::sin(phase)+.38f*high+.14f*noise);
+            bang*=.99932f;
+        }
+        air+=.004f*(vent-air);
+        wave+=air*(noise-high);
+        belt+=step;
+        if(belt>=turn) {belt-=turn;pulse=level;}
+        pulse*=.995f;
+        body+=.012f*(pulse-body);
+        const float motion=std::clamp(speed/7.f,0.f,1.f);
+        return wave+motion*(.39f*(pulse-body)+.18f*pulse*low+grind*(.115f*(noise-high)+.26f*low));
+    }
+};
+
 struct ContactPatch {
     TreadImpacts impacts;
+    BreachSound failure;
     float lock=0.f,shoulder=0.f,lockTarget=0.f,shoulderTarget=0.f;
     float bass=0.f,treble=0.f,phase=0.f;
     float rub=0.f,rubTarget=0.f,resonance=0.f;
@@ -102,7 +155,7 @@ struct ContactPatch {
         treble+=.37f*(grain-treble);
         rub+=(rubTarget-rub)*(rubTarget>rub?.00173f:.00062f);
         resonance+=.115f*(treble-resonance);
-        const float contactSound=impacts.tick(speed,grain);
+        const float contactSound=impacts.tick(speed,grain)+failure.tick(speed,grain,bass,treble);
         if(lock+shoulder+rub<.0001f || speed<=0.f)return contactSound;
         constexpr float circle=6.28318530718f;
         phase+=(circle/48000.f)*(632.f+speed*3.1f+159.f*lock+142.f*bass);

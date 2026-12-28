@@ -197,6 +197,13 @@ void UShanghaiAudio::UpdateDrive(const shsim::Drive& Drive)
     if(!bMuted && IsValid(Output) && Stream && Scene.voice>0.f && Mixer.cue==0 && ActiveCue==0)
         CueUntil=FMath::Max(CueUntil,double(GetWorld()->GetTimeSeconds())+.1);
     DetectCall(Drive);
+    for(int32 Index=0;Index<4;++Index)
+    {
+        const auto& W=Drive.car.wheels[Index];
+        Scene.patches[Index].failure.aim(W.failed(),W.leaking(),W.reserve,W.angularSpeed,W.load,
+            W.radialDeflectionM(Index<2),W.gravelCover+W.grassCover,
+            bMuted || Scene.effects<=0.f || Drive.run.servicing() || !IsValid(Output) || !Stream);
+    }
     if (bMuted || !IsValid(Output) || !Stream) return;
     Mixer.profile=Drive.paint;
     Scene.venue(Drive.road.s,Drive.wetness,shsim::treadview::grind(Drive.car.skidWatts),bSeated,Drive.road.offset);
