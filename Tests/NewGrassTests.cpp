@@ -212,6 +212,20 @@ void run(){
         std::printf("station %.1f offset %.2f ground (%.3f,%.3f,%.3f), %d vertices\n",
                     s+.5,side*10.42,p.X,p.Y,p.Z,shot.Points.Num());
     }
+    for(int s:{4696,4861}){
+        Recorder frame;
+        frame.GrassStrip(c,s,1);
+        int stems14=0;
+        for(int i=0;i<frame.Points.Num();++i){
+            if(frame.UV[i].y!=1.)continue;
+            const auto t=frame.Points[i]*.01;
+            auto p=c.project(t.X,t.Y);
+            check(p.offset>8.9 && p.offset<19.,"T14 verge escaped grass");
+            ++stems14;
+        }
+        check(stems14>300 && stems14<580,"T14 focused vegetation budget");
+        std::printf("T14 sample at %d m: %d stems\n",s,stems14);
+    }
     std::printf("PASS %d blades, %d dense, %d dry, %d cards, %d vertices, %d triangles, %.1f ms CPU\n",
                 stems,curved,dry,mesh.cards,n,mesh.Triangles.Num()/3,ms);
 }

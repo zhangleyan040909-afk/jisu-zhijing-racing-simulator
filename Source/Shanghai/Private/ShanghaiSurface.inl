@@ -201,6 +201,8 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
             const bool bOutside = shsim::hasRunoff(S,Side);
             auto Course=[&](double AX,double AY,double BX,double BY){
                 const auto Patch=Strip(Road,AX,AY,BX,BY);
+                Details.BrakeScatter(Patch,int32(S),Step,Side,Side*(AX-LineA),Side*(AY-LineA),
+                                     Side*(BX-LineB),Side*(BY-LineB));
                 Details.Course(Patch,int32(S),Step,Side,Side*(AY-AX),Side*(BY-BX),
                     FMath::Min(Side*(AX-LineA),Side*(BX-LineB)),FMath::Max(WA-Side*AY,WB-Side*BY),
                     bBraking,bOutside,bJoint);
@@ -372,16 +374,34 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         {
             const FVector Joint=A+Span.GetSafeNormal()*.028;
             Rail.Quad(A+Seal,Joint+Seal,Joint+Seal+Top,A+Seal+Top,Inward);
-            if(!bMain && shsim::hasRunoff(Wall.station,Wall.side))
-            {
-                for(int32 K=0; K<3; ++K)
-                {
-                    const FVector C=A+Span*((K+.015)/3.)+Inward*.031;
-                    const FVector D=C+Span*(.97/3.);
-                    const FVector Up=FVector::UpVector;
-                    FSurface& Sleeve=(Wall.station/12)%2 ? Red : White;
-                    Sleeve.Quad(C+Up*.16,D+Up*.16,D+Up*1.06,C+Up*1.06,Inward);
-                    Rail.Quad(C+Up*.52,D+Up*.52,D+Up*.567,C+Up*.567,Inward);
+        }
+        if(!bMain && shsim::hasRunoff(Wall.station,Wall.side))
+        {
+            // Same 31 mm clearance to the collision wall as the original
+            // flat sleeves. Seat the strap, turn the top cover over the
+            // shoulder and return the exposed edges to close the profile.
+            const FVector Up=FVector::UpVector;
+            FSurface& Sleeve=(Wall.station/12)%2 ? Red : White;
+            const bool Hairpin=Wall.station>=4710 && Wall.station<4905;
+            const int32 Sections=bHeavy?3:2;
+            for(int32 K=0;K<Sections;++K){
+                const auto C=A+Span*((K+.014)/Sections)+Inward*.029;
+                const auto D=C+Span*(.972/Sections);
+                const auto Fold=Up*.049-Inward*.027;
+                const auto L=C+Up*1.047,R=D+Up*1.047;
+                Sleeve.Quad(C+Up*.142,D+Up*.142,R,L,Inward);
+                Sleeve.Quad(L,R,R+Fold,L+Fold,Up+Inward);
+                const FVector Low=Up*.514+Inward*.002;
+                const FVector High=Low+Up*.059;
+                Rail.Quad(C+Low,D+Low,D+High,C+High,Inward);
+                if(Hairpin || K==0){
+                    const auto End=C+Up*.142;
+                    const auto Lip=Inward*.027;
+                    Graphite.Quad(End-Lip,End,L,L-Lip,-Span);
+                    if(Hairpin){
+                        const auto Heel=D+Up*.142;
+                        Graphite.Quad(Heel-Lip,Heel,R,R-Lip,Span);
+                    }
                 }
             }
         }
@@ -464,26 +484,26 @@ void AddDistanceBoards(const shsim::Circuit& Circuit, FSurface& White,
             Graphite.Box(Center,{.125,1.85,1.11},Yaw);
             White.Box(Center+Face*.13,{.02,1.78,1.04},Yaw);
             Red.Box(Center+Face*.16+FVector(0,0,-.95),{.012,1.78,.086},Yaw);
-            // Seven-segment numerals remain readable at speed.
-            auto Digit = [&](int32 Value, double X)
+            const ShanghaiBoards::FFace Plate{Center+Face*.17,Across,Face};
+            if(Distance>=100)Plate.Numeral(Graphite,Distance/100,-1.12);
+            Plate.Numeral(Graphite,(Distance/10)%10,Distance>=100?0.:-.56);
+            Plate.Numeral(Graphite,0,Distance>=100?1.12:.56);
+            if(Distance==50)Plate.Chevron(Red,-Side,-Side*1.37,.44);
+            // Opposed gussets support the long wings of each board.
+            const auto Up=FVector::UpVector;
+            for(double Sign:{-1.,1.})
             {
-                const int32 Bits = Value==0 ? 0x3f : Value==1 ? 0x06 : Value==2 ? 0x5b : 0x6d;
-                const FVector Origin = Center+Face*.17+Across*X+FVector(0,0,.085);
-                constexpr double Dots[][2] = {{0,.72},{.34,.36},{.34,-.36},
-                                               {0,-.72},{-.34,-.36},{-.34,.36},{0,0}};
-                for (int32 J=0; J<7; ++J)
+                const FVector Base=Center-Up*1.86+Across*(Sign*.093)-Face*.044;
+                const FVector End=Center-Up*1.083+Across*(Sign*1.316)-Face*.044;
+                Graphite.Quad(Base,End,End+Up*.082,Base+Up*.082,Face);
+                Graphite.Quad(Base,End,End-Face*.057,Base-Face*.057,-Up);
+                for(double H:{-.771,.909})
                 {
-                    if (!(Bits&(1<<J))) continue;
-                    const FVector Mid = Origin+Across*Dots[J][0]+FVector(0,0,Dots[J][1]);
-                    const FVector U = Across*(Dots[J][0]==0. ? .425 : .085);
-                    const FVector V(0,0,Dots[J][0]==0. ? .085 : .36);
-                    Graphite.Quad(Mid-U-V,Mid+U-V,Mid+U+V,Mid-U+V,Face);
+                    const FVector Rivet=Plate.Centre+Up*H+Across*(Sign*1.675);
+                    const FVector W=Across*.028,L=Up*.028;
+                    Graphite.Quad(Rivet-W-L,Rivet+W-L,Rivet+W+L,Rivet-W+L,Face);
                 }
-            };
-            if (Distance>=100) Digit(Distance/100,-1.12);
-            Digit((Distance/10)%10,Distance>=100 ? 0. : -.56);
-            Digit(0,Distance>=100 ? 1.12 : .56);
-            if(Distance==50)ShanghaiBoards::FFace{Center+Face*.17,Across,Face}.Chevron(Red,-Side,-Side*1.37,.44);
+            }
         }
     }
 }

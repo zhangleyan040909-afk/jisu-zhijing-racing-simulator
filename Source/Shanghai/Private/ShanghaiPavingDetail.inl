@@ -168,6 +168,41 @@ namespace PavingDetail
             ++Spalls;
         }
 
+        // Small tapered rolls of tread accumulate just outside the swept
+        // path where braking is heaviest. They share the existing culled
+        // aggregate batches. Use metre-stable candidates across mesh splits.
+        void BrakeScatter(const FPatch& Patch,int32 S,int32 Step,int32 Side,
+                          double A0,double A1,double B0,double B1)
+        {
+            if(FMath::Max(A1,B1)<2.15 || FMath::Min(A0,B0)>3.17)return;
+            const FVector Tangent=Patch.D-Patch.A;
+            const double Direction=FMath::Atan2(Tangent.Y,Tangent.X);
+            for(int32 I=0;I<Step;++I){
+                const double Station=S+I+.5;
+                const double Load=ShanghaiRoadFinish::transfer(Station);
+                if(Load<.12)continue;
+                FRandomStream Rng(135137+(S+I)*397+Side*911);
+                if(Rng.FRand()>.425*Load)continue;
+                const double Height=Rng.FRand();
+                const int32 Shards=1+int32(Height>.41)+int32(Height>.86);
+                const double Drift=.223*FMath::Sin(.125*Station+Side*.61);
+                const double Lateral=2.624+Drift+.24*(2.*Rng.FRand()-1.);
+                for(int32 J=0;J<Shards;++J){
+                    const double U=(I+.16+J*.239+.16*Rng.FRand())/Step;
+                    const double D=Lateral+.054*(Rng.FRand()-.5);
+                    const double Start=A0+(B0-A0)*U;
+                    const double End=A1+(B1-A1)*U;
+                    const double Radius=.012+.024*Rng.FRand();
+                    const double Aspect=.22+.226*Rng.FRand();
+                    const double Yaw=Direction+.94*(Rng.FRand()-.5);
+                    if(D<Start+.049 || D>End-.049)continue;
+                    Chip(Dark,Patch,U,(D-Start)/(End-Start),Yaw,Radius,
+                         Aspect,Radius*.237,.16*Side);
+                    ++Marbles;
+                }
+            }
+        }
+
         // Populate only the outer course, away from the swept tyre envelope.
         // Polished transverse repairs follow the existing settlement table.
         void Course(const FPatch& Patch,int32 S,int32 Step,int32 Side,
