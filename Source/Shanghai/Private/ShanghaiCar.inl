@@ -4,6 +4,7 @@
 #include "Sim/CockpitFit.h"
 #include "Sim/AeroDetail.h"
 #include "Sim/Linkage.h"
+#include "Sim/CoachTrim.h"
 #include "ShanghaiFinish.h"
 #include "Sim/Livery.h"
 #include <initializer_list>
@@ -405,6 +406,7 @@ namespace ShanghaiCoachwork
     #include "ShanghaiUpperBody.inl"
     #include "ShanghaiAeroDetail.inl"
     #include "ShanghaiPaintwork.inl"
+    #include "ShanghaiCoachTrim.inl"
 
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
                     const BodyProfile& Shape, int32 Variant, double Side, bool bRival)
@@ -576,7 +578,7 @@ void AShanghaiCar::BuildCar(bool bRival)
 {
     using namespace ShanghaiCoachwork;
     FSurface Shell, Carbon, Accent, Alloy, Dark, Helmet, Visor, Halo, Fairings, White, Stop;
-    FSurface HelmetInk,HelmetSeal,TeamInk;
+    FSurface HelmetInk,HelmetSeal,TeamInk,HaloLine,HaloInk;
     const double Front=Drive.car.setup.frontArm;
     const double Rear=-Drive.car.setup.rearArm;
     const int32 Variant=Drive.paint;
@@ -693,7 +695,8 @@ void AShanghaiCar::BuildCar(bool bRival)
          {-1.043,0,1.003,.129,.104},{-.866,0,1.036,Intake.Width+.016,Intake.Height+.005},
          {-.727,0,1.041,Intake.Width+.01,Intake.Height+.004},Intake},nullptr,0,true);
     Duct(Carbon,Carbon,Dark,Intake,.054);
-    if(!bBlue) Tube(Carbon,{-.681,0,.938},{-.681,0,1.137},.009);
+    if(!bRival)RollDuct(Carbon,bBlue?Accent:(bSilver?Fairings:Shell),bBlue?Fairings:Accent,Alloy,Intake,Style.number);
+    else if(!bBlue) Tube(Carbon,{-.681,0,.938},{-.681,0,1.137},.009);
     Loft(Accent,{{-.984,0,1.127,.025,.022},{-.824,0,1.160,.028,.036},
                  {-.717,0,1.160,.026,.028}});
     Loft(Carbon,{{-.854,0.,1.177,.141,.012,.51},{-.832,0.,1.181,.153,.021,.48},
@@ -856,6 +859,7 @@ void AShanghaiCar::BuildCar(bool bRival)
         {
             SculptMirror(Shell,Accent,Carbon,Dark,Pod,S);
             MirrorSeat(Alloy,Dark,S);
+            MirrorBridge(Shell,Carbon,Accent,Alloy,Dark,Pod,S);
         }
         for (double X : {Rear,Front})
         {
@@ -881,10 +885,9 @@ void AShanghaiCar::BuildCar(bool bRival)
             }
             // The deflector turns with the upright, never with the spinning rim.
             // Simplified opponents retain the part in the static carbon mesh.
-            if(bForward)
+            if(bForward && bRival)
             {
-                FSurface Moving;
-                FSurface& Shield=bRival?Carbon:Moving;
+                FSurface& Shield=Carbon;
                 for (int32 K=0; K<14; ++K)
                 {
                     auto Arc=[&](int32 J,double Y)
@@ -898,14 +901,15 @@ void AShanghaiCar::BuildCar(bool bRival)
                                 Arc(K,-.027)-FVector(0,0,.039),{0,-S,0});
                 }
                 Tube(Shield,{X-.123,Edge-S*.019,.71},{X-.073,Edge-S*.019,.441},.014);
-                if(!bRival)
-                {
-                    const FVector Pivot=FVector(X,Hub,.36)*100.;
-                    for(FVector& Point:Moving.Positions) Point-=Pivot;
-                    auto* Guard=Deflectors[S<0.?0:1].Get();
-                    Moving.Upload(Guard,0,nullptr,FLinearColor::Black);
-                    Guard->SetRelativeLocationAndRotation(Pivot,FRotator::ZeroRotator);
-                }
+            }
+            else if(bForward)
+            {
+                FSurface Moving,Highlight;
+                SculptDeflector(Moving,Highlight,Style.number,S);
+                auto* Guard=Deflectors[S<0.?0:1].Get();
+                Moving.Upload(Guard,0,nullptr,FLinearColor::Black);
+                Highlight.Upload(Guard,1,nullptr,FLinearColor::Black);
+                Guard->SetRelativeLocationAndRotation(FVector(X,Hub,.36)*100.,FRotator::ZeroRotator);
             }
         }
 
@@ -963,6 +967,7 @@ void AShanghaiCar::BuildCar(bool bRival)
                      {2.576,S*.972,.161,.007,.004}});
         if(!bRival)
         {
+            EndTurn(Carbon,bBlue?Fairings:Accent,Style,S);
             const FCarPanel Fence(Shell,FenceIndex,S);
             for(int32 K=0;K<3;++K)
             {
@@ -1042,7 +1047,8 @@ void AShanghaiCar::BuildCar(bool bRival)
             Loft(Carbon,{{-2.401,S*.152,.736,.016,.067,.42},
                 {-2.304,S*.149,.539,.021,.205,.49},{-1.976,S*.116,.397,.014,.092,.41}});
 
-        HaloRail(Halo,S,bRival?16:40);
+        HaloRail(Halo,S,bRival?16:56);
+        if(!bRival)RailFinish(Halo,HaloLine,HaloInk,Variant,S);
         // Reinforced mounting boss and the two recessed fasteners.
         if(bStudioCell)RailSocket(Halo,Dark,S);
         else
@@ -1146,6 +1152,7 @@ void AShanghaiCar::BuildCar(bool bRival)
         Wishbones->SetMaterial(0,Body->GetMaterial(1));
     }
     Accent.Upload(Body,2,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
+    if(!bRival)for(const auto& Guard:Deflectors)Guard->SetMaterial(1,Body->GetMaterial(2));
     Alloy.Upload(Body,3,CoachPaint,{.447f,.469f,.502f},2.f,.267f,.93f);
     Dark.Upload(Body,4,Paint,{.004f,.005f,.008f},0.f,.54f,.06f);
     Helmet.Upload(Body,5,Paint,Variant==0 ? FLinearColor(1.f,.62f,.012f) : FLinearColor(.86f,.89f,.92f));
@@ -1153,7 +1160,8 @@ void AShanghaiCar::BuildCar(bool bRival)
     Visor.Upload(Body,6,Paint,LensTint[Variant],0.f,.12f,.72f);
     HelmetInk.Upload(Body,13,Paint,Tint(bBlue?Flash:(bSilver?Keyline:Enamel)),0.f,.24f,.17f);
     HelmetSeal.Upload(Body,14,Paint,{.008f,.009f,.013f},0.f,.66f,.03f);
-    Halo.Upload(Body,7,CoachPaint,{.015f,.019f,.025f},1.f,.435f,0.f);
+    const FLinearColor RailTone[]={{.009f,.016f,.042f},{.014f,.018f,.021f},{.061f,.008f,.011f}};
+    Halo.Upload(Body,7,CoachPaint,RailTone[Variant],1.f,.399f,0.f);
     Fairings.Upload(Body,9,CoachPaint,Tint(Flash),0.f,Flash.rough,Flash.metal);
     White.Upload(Body,10,CoachPaint,bSilver?FLinearColor(.882f,.011f,.052f):FLinearColor(.951f,.964f,.988f),0.f,.39f,.11f);
     Stop.Upload(Body,11,Paint,{2.85f,.003f,.002f},0.f,.18f,.23f);
@@ -1163,6 +1171,8 @@ void AShanghaiCar::BuildCar(bool bRival)
     if(bRival) ShanghaiFinish::Apply(Body,Variant,static_cast<float>(Drive.wetness));
     if(!bRival)
     {
+        HaloLine.Upload(Body,18,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
+        HaloInk.Upload(Body,19,CoachPaint,InkColour,0.f,.34f,0.f);
         // Wing pivot in vehicle space. All paint passes, wear strip and lettering
         // move as one rigid component with no per-frame mesh generation.
         const FVector Pivot=FVector(FTail::pivotX,0.,Tail.height)*100.;

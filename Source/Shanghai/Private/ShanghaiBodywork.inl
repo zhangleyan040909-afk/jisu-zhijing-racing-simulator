@@ -91,7 +91,7 @@ void HaloRail(FSurface& Halo,double Side,int32 Count)
         const FVector U=FVector::CrossProduct(Axis,FVector(-.86,0,.5)).GetSafeNormal();
         const FVector V=FVector::CrossProduct(Axis,U);
         FLoop Current,Normals;
-        const double Radius=.0285+.011*std::pow(1.-T,16)+.003*std::pow(T,10);
+        const double Radius=shsim::coachwork::trim::radius(T);
         for(int32 J=0;J<Radial;++J)
         {
             const double Phi=2.*UE_DOUBLE_PI*J/Radial;

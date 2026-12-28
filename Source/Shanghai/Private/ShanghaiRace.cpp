@@ -429,7 +429,11 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         // A model swap in clay mode may have rebuilt the underlying MIDs.
         FinishWetness=INDEX_NONE;
     }
-    for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
+    for(const auto& Guard:Deflectors)
+    {
+        Guard->SetMaterial(0,Body->GetMaterial(1));
+        Guard->SetMaterial(1,Body->GetMaterial(2));
+    }
     Wishbones->SetMaterial(0,Body->GetMaterial(1));
     HardwareClay(bEnabled);
     AdjustCamera();
@@ -444,6 +448,7 @@ void AShanghaiCar::AdjustCamera()
     if(GhostMesh) GhostMesh->SetHiddenInGame(bPhoto || bGarage);
     Body->SetMeshSectionVisible(8,HasMirrorView());
     Body->SetMeshSectionVisible(32,HasMirrorView());
+    for(int32 Slot:{18,19})Body->SetMeshSectionVisible(Slot,!InCockpit());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
