@@ -5,6 +5,7 @@
 #include "Sim/AeroDetail.h"
 #include "Sim/Linkage.h"
 #include "Sim/CoachTrim.h"
+#include "Sim/WingSkin.h"
 #include "ShanghaiFinish.h"
 #include "Sim/Livery.h"
 #include <initializer_list>
@@ -407,6 +408,7 @@ namespace ShanghaiCoachwork
     #include "ShanghaiAeroDetail.inl"
     #include "ShanghaiPaintwork.inl"
     #include "ShanghaiCoachTrim.inl"
+    #include "ShanghaiWingSkin.inl"
 
     void BuildWheel(UProceduralMeshComponent* Wheel, UMaterialInterface* Paint, bool bFront,
                     const BodyProfile& Shape, int32 Variant, double Side, bool bRival)
@@ -922,27 +924,25 @@ void AShanghaiCar::BuildCar(bool bRival)
                 const double Offset=K==28?Wing.flange(P.x)-.001:.972*U;
                 return FVector(P.x,S*Offset,P.z);
             };
-            FSurface& Foil=J==Wing.blades-1 ? Shell : Carbon;
-            Blade(Foil,Dark,bBlue?Fairings:Accent,28,Edge,J==0?.008:.005,J==0 || J==3,bRival);
-            if(!bRival && J==3)
+            if(bRival)
             {
-                // Segmented trailing return follows the changing elevation of
-                // the outer flap and stops before the bolted endplate.
-                for(int32 K=8;K<27;++K)
-                {
-                    const auto A=Edge(K,true),B=Edge(K+1,true);
-                    const FVector Fold(-.0035,0.,.0105);
-                    Carbon.Quad(A,B,B+Fold,A+Fold,{1,0.,.2});
-                    Carbon.Quad(A,B,B+Fold,A+Fold,{-1,0.,-.2});
-                    const FVector Hem(-.006,0.,0.);
-                    (bBlue?Fairings:Accent).Quad(A+Fold,B+Fold,B+Fold+Hem,A+Fold+Hem,{0,0,1});
-                }
+                FSurface& Foil=J==Wing.blades-1 ? Shell : Carbon;
+                Blade(Foil,Dark,bBlue?Fairings:Accent,28,Edge,J==0?.008:.005,J==0 || J==3,true);
             }
-            for (int32 K:{7,16,24})
+            else WingSkin::Emit(Carbon,Shell,Accent,Fairings,Variant,J,S);
+            if(J>0)for (int32 K:{7,16,24})
             {
-                if (J==0) continue;
-                const auto P=Wing.sample(K/28.,J-1,true);
-                Tube(Carbon,{P.x,S*.972*K/28.,P.z},Edge(K,false),.004);
+                if(bRival)
+                {
+                    const auto P=Wing.sample(K/28.,J-1,true);
+                    Tube(Carbon,{P.x,S*.972*K/28.,P.z},Edge(K,false),.004);
+                }
+                else
+                {
+                    const auto Seat=WingSkin::Seat(Variant,J-1,K/28.,WingSkin::Grid::back,S);
+                    const auto Toe=WingSkin::Seat(Variant,J,K/28.,0,S);
+                    Fairing(Carbon,Seat,Toe,.006,.0028);
+                }
             }
         }
         const auto End=Wing.sample(1.,Wing.blades-1,true);
@@ -983,18 +983,21 @@ void AShanghaiCar::BuildCar(bool bRival)
         }
         // Distinct transition at each outer flap, with a narrow upper adjuster.
         const double U=bSilver?.414:(bBlue?.535:.462);
-        const auto A=Wing.sample(U,2,false), B=shsim::coachwork::frontFlap(Style,U,3,true);
-        Tube(Carbon,{A.x,S*.972*U,A.z},{B.x,S*.972*U,B.z+.016},.0065);
-        Tube(Alloy,{B.x,S*.972*U-.012,B.z+.016},{B.x,S*.972*U+.012,B.z+.016},.005);
+        const auto Root=Wing.sample(U,2,false);
+        const auto Tip=shsim::coachwork::frontFlap(Style,U,3,true);
+        const auto A=bRival?FVector(Root.x,S*.972*U,Root.z):WingSkin::Seat(Variant,2,U,0,S);
+        const auto B=bRival?FVector(Tip.x,S*.972*U,Tip.z):WingSkin::Seat(Variant,3,U,WingSkin::Grid::back,S);
+        Tube(Carbon,A,B+FVector(0,0,.016),.0065);
+        Tube(Alloy,B+FVector(0,-.012,.016),B+FVector(0,.012,.016),.005);
         if(!bRival)
         {
             // Paired cheeks wrap the cross-pin and seat it on the upper flap.
             for(double Offset:{-1.,1.})
             {
-                const double Y=S*.972*U+Offset*.008;
-                Carbon.Quad({B.x-.004,Y,B.z+.020},{B.x+.007,Y,B.z+.020},
-                            {B.x+.031,Y,B.z-.014},{B.x-.002,Y,B.z-.004},{0,Offset,0});
-                RingBolt(Alloy,Carbon,{B.x,S*.972*U+Offset*.012,B.z+.016},{0,Offset,0},.004);
+                const auto Lip=B+FVector(0.,Offset*.008,0.);
+                Carbon.Quad(Lip+FVector(-.004,0,.020),Lip+FVector(.007,0,.020),
+                            Lip+FVector(.031,0,-.014),Lip+FVector(-.002,0,-.004),{0,Offset,0});
+                RingBolt(Alloy,Carbon,B+FVector(0,Offset*.012,.016),{0,Offset,0},.004);
             }
         }
         // Nose attachment points on the second and third flap.
