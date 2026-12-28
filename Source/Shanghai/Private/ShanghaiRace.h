@@ -244,6 +244,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> RivalWheels;
     int32 RivalPaint = INDEX_NONE;
+    int32 RivalTyres[5]={};
+    float RivalSag[20]={};
     FShanghaiWheel WheelController;
     int32 LastCrewFrame = INDEX_NONE;
     void UpdatePitCrew();

@@ -454,7 +454,7 @@ void AShanghaiCar::AdjustCamera()
     if(GhostMesh) GhostMesh->SetHiddenInGame(bPhoto || bGarage);
     Body->SetMeshSectionVisible(8,HasMirrorView());
     Body->SetMeshSectionVisible(32,HasMirrorView());
-    for(int32 Slot:{18,19})Body->SetMeshSectionVisible(Slot,!InCockpit());
+    for(int32 Slot:{18,19})Body->SetMeshSectionVisible(Slot,!InCockpit() || ShowHalo);
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,(Section==7 && InCockpit() && ShowHalo) || (!InCockpit() && ((!bGarage && !bClay) || Section==7)));
