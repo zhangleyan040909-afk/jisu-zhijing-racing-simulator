@@ -40,9 +40,9 @@ inline Sky sample(int preset,float water,bool opening=false)
         float key, sky, angle, haze, glow;
     };
     constexpr Day days[]={
-        {{1.f,.948f,.868f},{.835f,.913f,1.f},{.334f,.419f,.535f},5.40f,1.47f,.60f,.0059f,.036f},
-        {{1.f,.808f,.611f},{.819f,.903f,1.f},{.406f,.426f,.478f},7.17f,1.53f,.81f,.0097f,.051f},
-        {{1.f,.609f,.358f},{.814f,.875f,1.f},{.461f,.319f,.228f},7.09f,1.73f,.98f,.0129f,.069f}
+        {{1.f,.936f,.826f},{.813f,.907f,1.f},{.363f,.443f,.556f},5.86f,1.34f,.57f,.0082f,.043f},
+        {{1.f,.799f,.582f},{.798f,.894f,1.f},{.434f,.458f,.502f},7.24f,1.46f,.74f,.0116f,.058f},
+        {{1.f,.635f,.388f},{.795f,.859f,1.f},{.467f,.345f,.257f},7.12f,1.63f,.92f,.0146f,.079f}
     };
     const Day& d=days[std::clamp(preset,0,2)];
     const float glow=d.glow*(1.f-cover);

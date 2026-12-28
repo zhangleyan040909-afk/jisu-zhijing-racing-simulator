@@ -1012,9 +1012,9 @@ void AShanghaiCar::BuildCar(bool bRival)
             },{0.,S,0.});
             const FPanelInk Slash{Fence,bBlue?Fairings:Accent,.70};
             const FPanelInk Line{Fence,bBlue?Accent:Fairings,.76};
-            const double D=bSilver?.014:0.;
-            Slash.Quad({2.360,.199-D},{2.372,.214-D},{2.551,.166-D},{2.523,.162-D});
-            Line.Quad({2.394,.212-D},{2.454,.193-D},{2.555,.168-D},{2.538,.177-D});
+            const double TrimDrop=bSilver?.014:0.;
+            Slash.Quad({2.360,.199-TrimDrop},{2.372,.214-TrimDrop},{2.551,.166-TrimDrop},{2.523,.162-TrimDrop});
+            Line.Quad({2.394,.212-TrimDrop},{2.454,.193-TrimDrop},{2.555,.168-TrimDrop},{2.538,.177-TrimDrop});
         }
         for(int32 K=0;K<Wing.blades;++K)
         {
