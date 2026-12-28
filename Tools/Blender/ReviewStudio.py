@@ -53,7 +53,7 @@ def build(name):
     bpy.context.preferences.filepaths.save_version=0
     assemble(name)
     scene=bpy.context.scene
-    scene.name=name+' · v37 审模'
+    scene.name=name+' · 审模'
     scene['source_revision']=commit
     scene['model_space']='metres, X nose, Y left, Z up'
     scene['purpose']='Static geometry inspection with Blender materials. Not an Unreal capture.'
@@ -231,8 +231,8 @@ def build(name):
                 space.region_3d.view_perspective='CAMERA'
                 space.region_3d.view_camera_zoom=17.
     text=bpy.data.texts.new('00 · 审模说明.txt')
-    text.write(f'''极速之境   /   {name}   /   v37 静态审模
-这份文件供检查游戏网格与曲面接缝。车辆来自项目主树 {commit[:10]} 的生成器。
+    text.write(f'''极速之境   /   {name}   /   静态审模
+这份文件供检查游戏网格与曲面接缝。车辆来自项目提交 {commit[:10]} 的生成器。
 整车共 {len(objs)} 个网格，{triangles:,} 个三角形。单位为米，X 朝车头，Y 朝车手左侧，Z 向上。
 
 时间轴的第 1 至 6 帧切换固定检查机位。按左右方向键切换，按小键盘 0 退出相机视图。

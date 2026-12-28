@@ -777,10 +777,19 @@ void AShanghaiCar::BuildCar(bool bRival)
             else SF24Flank(Panel,Accent,Fairings,Carbon,TeamInk,bRival);
         }
         auto& IntakeLip=bBlue?Shell:(bSilver?Accent:Carbon);
-        if(!bRival)
+        if (bBlue)
+        {
+            // The rolled top of the duct itself forms the overhang.
+            // Both detail levels share the same two independent openings.
+            if(bRival) BlueDucts<2>(Shell,Carbon,Dark,Pod,S);
+            else BlueDucts<1>(Shell,Carbon,Dark,Pod,S);
+            SplitCooler(Shell,Carbon,Dark,Fairings,Accent,Alloy,S,bRival);
+        }
+        else if(!bRival)
         {
             SculptInlet(IntakeLip,Carbon,Dark,Pod,S);
-            HeatExchanger(Carbon,Dark,Mouth,bBlue?21:bSilver?18:23);
+            HeatExchanger(Carbon,Dark,Mouth,bSilver?18:23);
+            Brow(bSilver?Accent:Shell,Carbon,Style,S);
         }
         else
         {
@@ -793,43 +802,8 @@ void AShanghaiCar::BuildCar(bool bRival)
                 Carbon.Quad(Foot+FVector(0,-.002,-Height),Foot+FVector(0,.002,-Height),
                     Foot+FVector(0,.002,Height),Foot+FVector(0,-.002,Height),{1,0,0});
             }
-        }
-        if (bBlue)
-        {
-            // L-shaped inlet: a low upper slot plus a separate vertical
-            // throat against the chassis, below the extended overhang.
-            // The lower throat sweeps into the chassis with a tight
-            // inner foot. The narrow upper neck sits behind the visor.
-            const FRing Slot{.441,S*.390,.354,.051,.141,.47,.093};
-            Loft(Shell,{{-.134,S*.347,.334,.076,.161,.71,.13},
-                        {.041,S*.358,.350,.078,.164,.64,.12},
-                        {.174,S*.369,.354,.072,.154,.56,.11},
-                        {.293,S*.379,.355,.062,.145,.50,.10},
-                        {.391,S*.386,.354,.053,.142,.48,.093},Slot},
-                 nullptr,0,true);
-            Duct(Carbon,Carbon,Dark,Slot,.069);
-            if(!bRival)
-            {
-                Brow(Shell,Carbon,Style,S);
-                for(int32 Row=-4;Row<=4;++Row)
-                {
-                    const FVector A(Slot.X-.043,S*.364,Slot.Z+Row*.022);
-                    const FVector B=A+FVector(0,S*.054,0),H(-.011,0,.003);
-                    Carbon.Quad(A,B,B+H,A+H,{1,0,1});
-                }
-            }
-            else Loft(Shell,{{.277,S*.548,.537,.242,.033,.46},{.428,S*.556,.537,.242,.016,.51},
-                             {.513,S*.562,.536,.218,.009,.47}});
-            SplitCooler(Shell,Carbon,Dark,Fairings,Accent,Alloy,S,bRival);
-        }
-        else
-        {
-            // Forward-projecting lower lips. The W15 carries silver above
-            // a black underbody, the Ferrari a second slim yellow pinline.
             const double Z=Mouth.Z-Mouth.Height;
-            if(!bRival)
-                Brow(bSilver?Accent:Shell,Carbon,Style,S);
-            else Loft(bSilver?Accent:Shell,{{Mouth.X-.135,S*.524,Z-.016,Mouth.Width+.039,.037,.45},
+            Loft(bSilver?Accent:Shell,{{Mouth.X-.135,S*.524,Z-.016,Mouth.Width+.039,.037,.45},
                  {Mouth.X-.016,S*.559,Z,Mouth.Width+.012,.011,.42},
                  {Mouth.X+(bSilver?.065:.091),S*.557,Z+.006,Mouth.Width-.017,.006,.45}});
         }
@@ -868,19 +842,28 @@ void AShanghaiCar::BuildCar(bool bRival)
                     {-.341,S*.302,.613,.078,.085},{-.107,S*.296,.599,.069,.082},
                     {.127,S*.288,.593,.061,.081},{.247,S*.271,.577,.061,.077},
                     {.385,S*.247,.557,.056,.076}},bBlue?nullptr:&Accent,4);
-        Loft(Carbon,{{-1.102,S*.694,.086,.032,.013},{-.873,S*.784,.119,.054,.014},
-                     {-.601,S*.811,.136,.052,.017},{-.138,S*.834,.112,.031,.015},
-                     {.241,S*.851,.099,.018,.019}});
         if(!bRival)FloorFences(Carbon,Pod,S);
+        else if(bBlue)FloorFences<2>(Carbon,Pod,S);
         else for (int32 K=0; K<4; ++K)
         {
             const double Y=.483+K*.097;
             Loft(Carbon,{{-.122,S*(Y+.047),.146,.005,.078,.41},{.215,S*(Y+.026),.169,.007,.107,.39},
                          {.437,S*(Y+.016),.149,.006,.078,.43},{.627-K*.047,S*Y,.111,.004,.039,.52}});
         }
-        for(int32 K=0;K<5;++K)
-            Fairing(Carbon,{.234-K*.076,S*.768,.086},{.182-K*.078,S*.853,.129},.014,.005);
-        Tube(bBlue?Fairings:Accent,{-.912,S*.813,.083},{.31,S*.811,.084},.005);
+        if(bBlue)
+        {
+            if(bRival)BlueFloorEdge<2>(Carbon,Fairings,Alloy,S);
+            else BlueFloorEdge<1>(Carbon,Fairings,Alloy,S);
+        }
+        else
+        {
+            Loft(Carbon,{{-1.102,S*.694,.086,.032,.013},{-.873,S*.784,.119,.054,.014},
+                         {-.601,S*.811,.136,.052,.017},{-.138,S*.834,.112,.031,.015},
+                         {.241,S*.851,.099,.018,.019}});
+            for(int32 K=0;K<5;++K)
+                Fairing(Carbon,{.234-K*.076,S*.768,.086},{.182-K*.078,S*.853,.129},.014,.005);
+            Tube(Accent,{-.912,S*.813,.083},{.31,S*.811,.084},.005);
+        }
         // Mirror stalks and covers. The reflector retains its original UVs.
         if(bRival)
         {
@@ -1177,7 +1160,7 @@ void AShanghaiCar::BuildCar(bool bRival)
     if(!bRival)for(double Side:{-1.,1.})
     {
         HeadBolster(Dark,Carbon,Accent,Alloy,Style,Side);
-        FloorScroll(Carbon,bBlue?Fairings:Accent,Alloy,Style,Side);
+        if(!bBlue)FloorScroll(Carbon,Accent,Alloy,Style,Side);
     }
     DriverHelmet(Variant,Helmet,Visor,HelmetInk,HelmetSeal,bRival);
 

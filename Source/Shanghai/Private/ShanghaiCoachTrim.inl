@@ -245,17 +245,65 @@ void HeadBolster(FSurface& Foam,FSurface& Carbon,FSurface& Edge,FSurface& Alloy,
     }
 }
 
+// One tapered carbon edge wing in place of the intersecting rod, loft
+// and strip. The tip curls outward above the fences, with five stays
+// seated in the floor. Sample the same contour for the simplified car.
+template<int32 Step>
+void BlueFloorEdge(FSurface& Carbon,FSurface& Key,FSurface& Alloy,double Side)
+{
+    auto At=[&](int32 K,int32 J)
+    {
+        const double T=K*Step/48.,B=4.*T*(1.-T);
+        const double Angle=J*Step*UE_DOUBLE_PI/12.;
+        auto Round=[](double A){return std::copysign(std::pow(std::abs(A),.65),A);};
+        const double U=Round(std::sin(Angle)),V=Round(std::cos(Angle));
+        const double Rise=T*T*T*T;
+        const double Y=.756+.066*T+.051*B+U*(.016+.024*B);
+        const double Z=.120+.009*T+.039*B+.036*Rise
+            +U*(.003+.010*B+.018*Rise)+V*(.003+.002*B);
+        return FVector(-1.014+1.358*T,Side*Y,Z);
+    };
+    ReturnSkin<48/Step+1,24/Step>(Side,Carbon,Carbon,48/Step,Carbon,At,true,
+                                 {1.,0.,0.},&Key,4/Step,6/Step);
+    for(int32 I:{4,14,24,34,44})
+    {
+        const auto Seat=At(I/Step,0);
+        const auto Anchor=(Seat+At(I/Step,12/Step))*.5;
+        FVector Foot(Seat.X-.026,Seat.Y-Side*.092,.082);
+        if(I>=34)
+        {
+            // The forward stays land in the outer fence, not through it.
+            const int32 Row=I==34?4:10;
+            const auto Wall=FenceNode(1,Side,3,Row,4);
+            const auto Inner=FenceNode(1,Side,3,Row,12);
+            Foot=Wall*.73+Inner*.27;
+        }
+        if constexpr(Step==1)
+        {
+            SculptLink(Carbon,Carbon,Foot,Anchor,.014,.0026);
+            const auto Axis=FVector::CrossProduct(At(I+1,0)-At(I-1,0),At(I,1)-At(I,23))
+                .GetSafeNormal(1.e-18)*Side;
+            RingBolt(Alloy,Carbon,Seat,Axis,.0042);
+        }
+        else
+        {
+            const FVector W(.010,0.,0.);
+            Carbon.Quad(Foot-W,Foot+W,Anchor+W,Anchor-W,{0.,-Side,1.});
+        }
+    }
+}
+
 // Rolled outer floor fence above the leading stays. The low rear blade
 // tapers before reaching the rear tyre, leaving a visible slot underneath.
 void FloorScroll(FSurface& Carbon,FSurface& Key,FSurface& Alloy,
                  const BodyProfile& Style,double Side)
 {
-    const bool Blue=Style.number==1,Silver=Style.number==44;
+    const bool Silver=Style.number==44;
     auto Point=[&](int32 I,double Across,double Offset){
         const double U=I/36.,B=4.*U*(1.-U);
-        const double X=-.938+U*(Blue?1.251:Silver?1.198:1.282);
+        const double X=-.938+U*(Silver?1.198:1.282);
         const double Y=.765+.072*U+.033*B+Across*(.016+.018*B);
-        const double Fold=(Blue?.039:Silver?.031:.052)*B;
+        const double Fold=(Silver?.031:.052)*B;
         const double Z=.114+.013*U+Fold+Across*(.019*B+.006)-.009*Across*Across;
         return FVector(X,Side*Y,Z+Offset);
     };

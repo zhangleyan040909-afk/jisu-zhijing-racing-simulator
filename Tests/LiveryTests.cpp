@@ -1,6 +1,7 @@
 // Cross-platform recorder for the actual paint and panel clipping functions.
 // All visible geometry arrives through surface indices, including both mirrors.
 #include "../Source/Shanghai/Sim/Livery.h"
+#include "../Source/Shanghai/Sim/AeroDetail.h"
 #include "../Source/Shanghai/Sim/CoachTrim.h"
 #include "../Source/Shanghai/Sim/CockpitFit.h"
 #include "../Source/Shanghai/Sim/Ingress.h"
@@ -109,7 +110,10 @@ void inspectTrim(){
         SculptDeflector(shield,trim,style.number,side);
         EndTurn(carbon,accent,style,side);
         HeadBolster(dark,carbon,accent,metal,style,side);
-        FloorScroll(carbon,accent,metal,style,side);
+        if(team==0){
+            BlueFloorEdge<1>(carbon,accent,metal,side);
+            BlueFloorEdge<2>(carbon,accent,metal,side);
+        }else FloorScroll(carbon,accent,metal,style,side);
         const FRing intake{-.686,0.,1.043,team==0?.137:team==1?.165:.120,
             team==2?.105:.095,team==0?.86:team==1?.62:.72,team==2?-.46:-.09};
         RollDuct(carbon,shell,accent,metal,intake,style.number);
@@ -282,9 +286,78 @@ void inspectCell(int team){
     }
     std::printf("PASS %d survival cell and halo triangles, 50 nose joins\n",triangles);
 }
+template<int Step>
+void inspectBlueDucts(const FPod& pod,double side){
+    FSurface paint,carbon,dark;
+    paint.Layout.Enabled=carbon.Layout.Enabled=Step==1;
+    BlueDucts<Step>(paint,carbon,dark,pod,side);
+    if(Step==1)require(checkMap(paint)+checkMap(carbon)==4*(12*80+16*40),"incomplete duct UVs");
+    int count=0;
+    for(const auto* s:{&paint,&carbon,&dark}){
+        for(int i=0;i<s->Indices.Num();i+=3){
+            const auto a=s->Positions[s->Indices[i]],b=s->Positions[s->Indices[i+1]],c=s->Positions[s->Indices[i+2]];
+            const auto face=FVector::CrossProduct(c-a,b-a);
+            require(face.size()>1.e-7,"collapsed duct triangle");
+            for(int j=0;j<3;++j){
+                const auto n=s->Normals[s->Indices[i+j]];
+                require(std::abs(n.size()-1.)<1.e-8 && FVector::dot(n,face)>.03*face.size(),
+                        "folded duct surface");
+            }
+            ++count;
+        }
+    }
+    // Separate the two actual generated assemblies, in recorder centimetres.
+    FSurface upper,liner,blank,lower,throat,back;
+    SculptInlet<Step>(upper,liner,blank,pod,side);
+    BlueUpright<Step>(lower,throat,back,side);
+    double bottom=100.,top=0.,nose=0.,lip=0.;
+    for(auto* s:{&upper,&liner,&blank})for(auto p:s->Positions){
+        bottom=std::min(bottom,p.Z);
+        nose=std::max(nose,p.X);
+    }
+    for(auto* s:{&lower,&throat,&back})for(auto p:s->Positions){
+        // The aft fairing is bedded into the pod. Check the exposed
+        // lip and the complete passage against the horizontal duct.
+        if(s==&throat || p.X>=35.1)top=std::max(top,p.Z);
+        lip=std::max(lip,p.X);
+    }
+    require(bottom-top>.8 && bottom-top<2.,"vertical inlet intrudes into main duct or sits too low");
+    require(nose-lip>7.5 && nose<54.,"visor overhang");
+    if constexpr(Step==1){
+        // All three faces of each fin must reach a backing plate. Check
+        // actual recorded roots against the two planes, not the front view.
+        const int start=liner.Positions.Num()+throat.Positions.Num();
+        const int shadow=blank.Positions.Num()+back.Positions.Num();
+        require(carbon.Positions.Num()==start+11*8+29*4 && dark.Positions.Num()==shadow+11*4+29*8,
+                "incomplete vane set");
+        // Quad reverses winding on one side. Locate the two rear corners
+        // by depth instead of relying on the recorder's vertex order.
+        auto seated=[](const FSurface& mesh,int first,bool upright){
+            int roots=0;
+            for(int j=0;j<4;++j){
+                const auto p=mesh.Positions[first+j];
+                const double plane=upright?36.7+.125*(p.Z-31.9):35.1;
+                if(plane-p.X>.01 && plane-p.X<.12)++roots;
+            }
+            require(roots==2,"fin root is not seated on back plate");
+        };
+        for(int i=0;i<11;++i){
+            seated(carbon,start+8*i,true);
+            seated(dark,shadow+4*i,true);
+        }
+        for(int i=0;i<58;++i)seated(dark,shadow+44+4*i,false);
+    }
+    require(count<(Step==1?3800:1000),"duct mesh budget");
+    std::printf("RB20 step %d side %.0f: %d triangles, vertical separation %.2f mm, overhang %.2f mm\n",
+                Step,side,count,(bottom-top)*10.,(nose-lip)*10.);
+}
 void inspectPodEdges(const FPod& pod,double side,const FSurface& skin){
     FSurface lip,inner,back,fences,mirror,cap,stalk,seal,arm,socket;
     for(auto* s:{&lip,&inner,&fences,&mirror,&cap,&stalk,&seal,&arm,&socket})s->Layout.Enabled=true;
+    if(pod.number==1){
+        inspectBlueDucts<1>(pod,side);
+        inspectBlueDucts<2>(pod,side);
+    }
     SculptInlet(lip,inner,back,pod,side);
     FloorFences(fences,pod,side);
     SculptMirror(mirror,cap,stalk,seal,pod,side);

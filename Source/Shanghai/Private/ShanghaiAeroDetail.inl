@@ -2,12 +2,12 @@
 using FAeroLip=shsim::coachwork::AeroLip;
 using FCover=shsim::coachwork::WheelCover;
 
-// Curved upper blade on the RB20 and projecting W15 / SF-24 lower lip.
+// Projecting W15 / SF-24 lower lip. RB20 uses SculptInlet.
 // Outer and return skins share the exact rolled edge.
 void Brow(FSurface& Shell,FSurface& Carbon,const BodyProfile& Style,double S)
 {
     auto At=[&](int32 K,int32 J){
-        const auto P=FAeroLip::sample(Style,K*2./FAeroLip::span-1.,J);
+        const auto P=FAeroLip::lowerShelf(Style,K*2./FAeroLip::span-1.,J);
         return FVector(P.x,S*P.y,P.z);
     };
     auto Normal=[&](int32 K,int32 J){

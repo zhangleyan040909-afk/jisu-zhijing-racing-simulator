@@ -17,11 +17,19 @@ int main(){
         for(int k=0;k<=AeroLip::span;++k){
             const double u=k*2./AeroLip::span-1.;
             for(int j=0;j<=AeroLip::sections;++j){
-                const auto p=AeroLip::sample(style,u,j);
+                if(style.number==1){
+                    const double v=j*2./AeroLip::sections-1.;
+                    const double reach=AeroLip::visor(u,v);
+                    check(reach>.003 && reach<.083 && reach==AeroLip::visor(-u,v),"rolled visor envelope");
+                    if(j)check(reach>AeroLip::visor(u,v-2./AeroLip::sections),"visor rises toward crown");
+                    ++samples;
+                    continue;
+                }
+                const auto p=AeroLip::lowerShelf(style,u,j);
                 check(p.x>inlet.x-.151 && p.x<inlet.x+.106 && p.y>.30 && p.y<.85 && p.z>.31 && p.z<.58,"lip envelope");
-                if(k) check(p.y>AeroLip::sample(style,u-2./AeroLip::span,j).y,"lip span order");
+                if(k) check(p.y>AeroLip::lowerShelf(style,u-2./AeroLip::span,j).y,"lip span order");
                 if(j) {
-                    const auto q=AeroLip::sample(style,u,j-1);
+                    const auto q=AeroLip::lowerShelf(style,u,j-1);
                     check(j<=4?p.x>q.x:p.x<q.x,"pressure and return surfaces");
                 }
                 ++samples;
