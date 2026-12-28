@@ -56,6 +56,18 @@ struct RaceControl {
     }
     // Deterministic fronts, so a retry at a different frame rate is comparable.
     static double storm(double clock,int distance) {
+        // Endurance events use broad weather windows on an estimated
+        // 165 s lap clock. Even the slowest rival gets multiple laps on
+        // one compound. No repeating late showers or progress-based jumps.
+        if(distance>=14) {
+            const double span=165.*distance;
+            const double first=span*(distance<28?.29:.24);
+            const double duration=std::clamp(.15*span,540.,1140.);
+            if(clock>=first && clock<first+duration)return .52;
+            const double second=.655*span;
+            if(distance>=28 && clock>=second && clock<second+duration)return .77;
+            return 0.;
+        }
         const double arrival=distance<=3?65.:95.+(distance%7)*19.;
         if(clock>=arrival && clock<arrival+(distance<=3?125.:225.))return .48;
         if(distance<10 || clock<arrival+510.)return 0.;
