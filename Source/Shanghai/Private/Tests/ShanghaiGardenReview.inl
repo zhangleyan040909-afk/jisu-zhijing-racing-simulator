@@ -48,23 +48,33 @@
         return;
     }
     static const bool bAtlas=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiAtlas"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiSward"))){
+        if(CaptureFrame==1){
+            bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
+            Drive.place(648.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=.62;
+            Raceway->SetDaylight(0);Raceway->SetWeather(.62);bPhoto=true;ApplyPose();
+            PhotoSite=31;SetPhotoView(0.,120.,1.);
+        }
+        // Two axles, damp grass, fixed camera. Keep the actual vehicle 17 m
+        // away to exclude the normal near-car turbulence from these views.
+        if(CaptureFrame==58){
+            for(int32 Wheel=0;Wheel<4;++Wheel)for(int32 J=0;J<160;++J){
+                const auto P=Drive.track.at(661.+.05*J);
+                const double D=Wheel%2?12.02:10.42;
+                Drive.history.sward.press(P.x-FMath::Sin(P.yaw)*D,P.y+FMath::Cos(P.yaw)*D,
+                    Drive.history.elapsed(),.05,1.,3400.,.62,.42,Wheel<2?.158:.19);
+            }
+            Raceway->TrackTraffic(Drive,Race,true);
+        }
+        if(CaptureFrame==54)Shot(TEXT("Uncut"));
+        if(CaptureFrame==72)Shot(TEXT("WheelPaths"));
+        if(CaptureFrame==86){Drive.history.reset();Raceway->TrackTraffic(Drive,Race,true);}
+        if(CaptureFrame==105)Shot(TEXT("Reset"));
+        if(CaptureFrame>=110)FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(bAtlas){
-        struct FView {const TCHAR* Name;FVector Eye,Target;float Fov;};
-        static const FView V[]={
-            {TEXT("Lawn"),{461.,64.,1.78},{505.,69.,.84},57.f},
-            {TEXT("Island"),{61.,117.,2.1},{101.,203.,1.8},59.f},
-            {TEXT("Runoff"),{372.,-39.,1.43},{413.,-15.,1.64},62.f},
-            {TEXT("FarBank"),{210.,-225.,2.86},{140.,-152.,1.84},60.f},
-            {TEXT("Park"),{74.,452.,2.45},{144.,497.,1.55},63.f},
-            {TEXT("Stand"),{-63.,-4.5,6.},{-32.,-23.,9.},54.f},
-            {TEXT("Boxes"),{-51.,6.4,5.3},{-8.,34.,7.7},55.f},
-            {TEXT("Suite"),{-42.,14.8,9.9},{-37.,19.6,9.46},52.f},
-            {TEXT("Friends"),{-31.52,-14.53,3.04},{-29.,-15.98,3.04},45.f},
-            {TEXT("PitWalk"),{-36.55,17.05,1.57},{-35.75,25.3,1.67},72.f},
-            {TEXT("GridSun"),{-58.,1.1,1.53},{24.,2.,2.62},76.f},
-            {TEXT("Apron"),{-41.,13.,2.54},{-29.,24.,5.4},61.f},
-            {TEXT("Marsh"),{514.,-76.,3.05},{460.,-130.,.82},66.f},
-            {TEXT("Gallery"),{-29.,-10.,3.52},{-39.,-16.61,3.02},59.f}};
+        const auto& V=ShanghaiAtlas::Views;
         const int32 Index=(CaptureFrame-1)/57,Frame=(CaptureFrame-1)%57;
         if(Index>=int32(UE_ARRAY_COUNT(V))){FPlatformMisc::RequestExit(false);return;}
         if(Frame==0){

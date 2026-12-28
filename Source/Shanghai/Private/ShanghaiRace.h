@@ -10,6 +10,7 @@
 #include "Sim/DriverFeedback.h"
 #include "Sim/RaceControl.h"
 #include "ShanghaiWheel.h"
+#include "ShanghaiAtlas.h"
 #include "ShanghaiRace.generated.h"
 
 struct FShanghaiMeadow;
