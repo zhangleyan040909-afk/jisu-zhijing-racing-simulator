@@ -70,6 +70,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     {
         const auto Before=Race.phase;
         Race.advance(Drive,Delta,Demand);
+        RainNow=Race.rainfall;
         if (Before!=Race.phase && (Race.phase==RacePhase::Grid || Race.phase==RacePhase::Finished))
         {
             WheelController.Suspend();
@@ -80,6 +81,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     else
     {
         Drive.advance(Delta,Demand,WetTarget);
+        RainNow+=FMath::Clamp(WetTarget-RainNow,-Delta*.17,Delta*.13);
         BestTimes[Drive.paint]=Drive.run.bestLap;
     }
     UpdateTrace();
@@ -166,7 +168,7 @@ void AShanghaiCar::WriteTelemetry()
 void AShanghaiCar::UpdateField()
 {
     if(!Raceway)return;
-    Raceway->SetWeather(Drive.wetness);
+    Raceway->SetWeather(Drive.wetness,Screen==EDriveScreen::Racing && !bPhoto?.76*RainNow+.24*Drive.wetness:-1.);
     Raceway->SetLights(Race.lights);
     if(!Race.showField())
     {

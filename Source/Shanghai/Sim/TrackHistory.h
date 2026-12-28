@@ -54,8 +54,9 @@ class TrackHistory {
     }
     Cell aged(Cell c) const {
         const double age=(std::max)(0.,time-double(c.stamp));
-        c.displaced*=float(std::exp(-age/34.));
-        c.grit*=float(std::exp(-age/185.));
+        // No exponential is needed for a dry or clean cell, including untouched lanes.
+        if(c.displaced>0.f)c.displaced*=float(std::exp(-age/34.));
+        if(c.grit>0.f)c.grit*=float(std::exp(-age/185.));
         c.stamp=float(time);
         return c;
     }

@@ -155,12 +155,15 @@ void AShanghaiCircuit::SetDaylight(int32 Preset)
     SetWeather(Wetness);
 }
 
-void AShanghaiCircuit::SetWeather(double Wetness)
+void AShanghaiCircuit::SetWeather(double Wetness,double Sky)
 {
     const int32 Level=FMath::RoundToInt(FMath::Clamp(Wetness,0.,1.)*100.);
-    if (Moisture==Level) return;
+    const int32 Overcast=Sky<0.?Level:FMath::RoundToInt(FMath::Clamp(Sky,0.,1.)*100.);
+    if (Moisture==Level && Overcast==CloudLevel) return;
+    const bool SurfaceChanged=Moisture!=Level;
+    CloudLevel=Overcast;
     Moisture=Level;
-    const float Amount=Level*.01f;
+    const float Amount=Overcast*.01f;
     const auto Light=shsim::daylight::sample(Daylight,Amount,bDawn);
     const auto Linear=[](shsim::daylight::Colour C){return FLinearColor(C.r,C.g,C.b);};
     if(auto* Air=FindComponentByClass<USkyAtmosphereComponent>()){
@@ -182,7 +185,7 @@ void AShanghaiCircuit::SetWeather(double Wetness)
         Clouds->SetLayerHeight(Front.depthKm);
     }
     for(auto* Leaves : {BranchWeather.Get(),BladeWeather.Get(),TuftWeather.Get()})
-        if(Leaves)Leaves->SetScalarParameterValue(TEXT("VergeMoisture"),Amount);
+        if(Leaves)Leaves->SetScalarParameterValue(TEXT("VergeMoisture"),Level*.01f);
     KeyLight->SetLightColor(Linear(Light.sun));
     KeyLight->SetIntensity(Light.beam*Front.direct);
     KeyLight->SetLightSourceAngle(Light.sourceDegrees+Front.penumbra);
@@ -203,9 +206,10 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     Mist->SetDirectionalInscatteringStartDistance(Light.forwardStartCm);
     Mist->SetDirectionalInscatteringExponent(Light.forwardExponent);
     Mist->SetDirectionalInscatteringColor(Linear(Light.forward));
+    if(!SurfaceChanged)return;
     for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30,35,38,39,40})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
-            Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
+            Layer->SetScalarParameterValue(TEXT("RainAmount"),Level*.01f);
 }
 
 AShanghaiCar::AShanghaiCar()
@@ -537,6 +541,9 @@ void AShanghaiCar::StartDrive(int32 Mode)
     if (Mode==3) Race.qualify(Drive);
     else if (Mode==4) Race.grid(Drive);
     else Drive.reset(Mode,Drive.paint);
+    const int32 Forecast=Mode==5?1:WeatherMode;
+    Race.startSky(Drive,Forecast);
+    RainNow=WetTarget=Drive.wetness;
     TelemetryFile.Reset();
     TelemetryNext=0.;
     if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
@@ -660,7 +667,7 @@ void AShanghaiCircuit::MeterSky(FMinimalViewInfo& View) const
     if(bDawn || !KeyLight)return;
     auto& Grade=View.PostProcessSettings;
     const float Angle=float(FVector::DotProduct(View.Rotation.Vector(),-KeyLight->GetForwardVector()));
-    const auto M=shsim::daylight::meter(Angle,Moisture*.01f,Daylight);
+    const auto M=shsim::daylight::meter(Angle,CloudLevel*.01f,Daylight);
     Grade.AutoExposureBias=M.ev;
     Grade.FilmShoulder=M.shoulder;
     Grade.BloomIntensity=M.bloom;

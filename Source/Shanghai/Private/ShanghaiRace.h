@@ -78,7 +78,7 @@ class SHANGHAI_API AShanghaiCircuit : public AActor
 public:
     AShanghaiCircuit();
     void BuildRoad(const shsim::Circuit& Circuit);
-    void SetWeather(double Wetness);
+    void SetWeather(double Wetness,double Sky=-1.);
     void SetMorning(bool bEnabled);
     void SetDaylight(int32 Preset);
     void MeterSky(FMinimalViewInfo& View) const;
@@ -111,7 +111,7 @@ private:
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
     bool bDawn = false;
     bool bHasVerge = false;
-    int32 Moisture = INDEX_NONE;
+    int32 Moisture = INDEX_NONE,CloudLevel=INDEX_NONE;
     int32 Lit = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
@@ -250,7 +250,7 @@ private:
     void WriteTelemetry();
     void StopRumble();
     double TelemetryNext = 0.;
-    double WetTarget = 0.;
+    double WetTarget = 0., RainNow = 0.;
     FString TelemetryFile;
     bool bHolding = false;
     int32 PauseChoice = 0;

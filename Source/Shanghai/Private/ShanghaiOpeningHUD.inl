@@ -163,9 +163,9 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
     const bool Waiting=Sim.prologue.waiting();
     const bool Tutorial=Car->Practice==5;
     const auto& SessionRace=Car->Race;
-    if(Sim.wetness>.01){
+    if(Car->RainNow>.01){
         const double WorldTime=GetWorld()->GetTimeSeconds();
-        for(int32 I=0; I<int32(245*Sim.wetness); ++I){
+        for(int32 I=0; I<int32(245*Car->RainNow); ++I){
             const double T=FMath::Frac(I*.791+WorldTime*(1.4+.088*(I%8)));
             const float X=W*FMath::Frac((I*79%257)/257.f+.019f*WorldTime);
             const float Y=H*T;
