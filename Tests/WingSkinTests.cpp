@@ -83,10 +83,12 @@ int main(){
                 const auto& n=rib[j];
                 const auto pos=point(n);
                 minZ=std::min(minZ,pos.z);
-                check(pos.z>.04 && pos.z<.424 && pos.y>=0. && pos.y<.975 &&
+                // Fused 0.5 + (-25000 * 0.00002) can decode as -4.09e-17 m.
+                // Enforce the exact signed grid boundary as well as the decoded position.
+                check(pos.z>.04 && pos.z<.424 && n.y>=-25000 && pos.y>=-1.e-16 && pos.y<.975 &&
                       pos.x>chassis.frontArm+std::hypot(.36,.175),"tyre and ground envelope",t,b,i,j);
                 check(n.finish<4 && std::abs(normal(n).length()-1.)<.00006,"normal and finish",t,b,i,j);
-                if(!i)check(pos.y==0. && n.ny==0,"centre seam",t,b,i,j);
+                if(!i)check(n.y==-25000 && std::abs(pos.y)<1.e-16 && n.ny==0,"centre seam",t,b,i,j);
                 if(i==rows-1)check(std::abs(style.front.flange(pos.x)-pos.y)<.0011,"flange",t,b,i,j);
                 if(j>0 && j<=back){
                     const auto& lower=rib[around-j];
