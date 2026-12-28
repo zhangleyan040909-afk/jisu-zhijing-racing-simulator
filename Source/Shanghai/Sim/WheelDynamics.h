@@ -32,6 +32,10 @@ struct WheelState : TreadHistory {
     double compression = 0;        // m from static ride height, positive in bump
     double bodyRate = 0;           // m/s relative to the road bed, positive down
     double lastBump = 0;           // m above the road bed
+    // Local unsprung mode. Positive Z is up, relative to the smooth bed.
+    // lift excludes the unloaded tyre's recovered radial compression.
+    double hubRise=0., hubVelocity=0., lift=0., landingPulse=0.;
+    bool hopping=false;
     double brakeTemp = 160;        // deg C
     double tyreTemp = 72, gasTemp = 72; // deg C, blanket start
     double pressure = 22;          // gauge psi
@@ -78,7 +82,69 @@ struct WheelState : TreadHistory {
         collapse+=(target-collapse)*dt/(.16+dt);
     }
 
+    // Return hub travel for the suspension. Slowly varying pavement is
+    // already in the sprung model. A rapid edge, e.g. the exit of T14,
+    // excites the wheel and upright relative to that quasi-static pose.
+    double wheelRelief(double surface,double speed,double dt) {
+        if(!spinPrimed || std::abs(speed)<.5) {
+            hubRise=surface;
+            hubVelocity=lift=landingPulse=0.;
+            hopping=false;
+            return surface;
+        }
+        if(!hopping && std::abs(surface-hubRise)>.15*dt)hopping=true;
+        if(!hopping)hubRise=surface;
+        return hubRise;
+    }
+
+    // Backward Euler radial spring/damper on a preloaded contact. For
+    // suspension demand B, m dv/dt = Fz - B and Fz = B + k(zroad - z)
+    // - c v. If Fz would go negative, separate and fall under suspension
+    // force. Never share this loss or the impact impulse with other tyres.
+    void resolveHop(double surface,bool front,double dt) {
+        if(landingPulse>0.) {
+            landingPulse*=1.-dt/.052;
+            if(landingPulse<.001)landingPulse=0.;
+        }
+        if(!hopping)return;
+        const double mass=front?21.:24.;
+        const double stiffness=(front?435000.:485000.)*
+            std::clamp(pressure/24.,.54,1.28);
+        const double damper=front?1760.:1920.;
+        const double gap=surface-hubRise;
+        const double next=(mass*hubVelocity+stiffness*dt*gap)/
+            (mass+dt*(damper+dt*stiffness));
+        const double impulse=mass*(next-hubVelocity)/dt;
+        const double reaction=load+impulse;
+        // A damper approaching the road cannot produce a force across
+        // a gap. In droop the upright still has its own weight.
+        const double falling=hubVelocity-dt*(std::max)(9.81,load/mass);
+        const double clearance=hubRise+dt*falling-surface-load/stiffness;
+        if(reaction<=0. || clearance>0.) {
+            hubVelocity=falling;
+            hubRise+=dt*hubVelocity;
+            lift=(std::max)(0.,clearance);
+            load=0.;
+        } else {
+            if(lift>0. || impulse>1000.) {
+                const double pulse=std::clamp(impulse/8500.,0.,1.);
+                landingPulse=(std::max)(landingPulse,pulse);
+            }
+            load=reaction;
+            hubVelocity=next;
+            hubRise+=dt*hubVelocity;
+            lift=0.;
+        }
+        if(std::abs(hubVelocity)<.0002 && std::abs(hubRise-surface)<.000005) {
+            hopping=false;
+            hubRise=surface;
+            hubVelocity=lift=0.;
+        }
+    }
+
     void fitTyre() {
+        hubRise=hubVelocity=lift=landingPulse=0.;
+        hopping=false;
         static_cast<TreadHistory&>(*this)=TreadHistory{};
         casing={};
         rollingAngle=sweptAngle=0.;
