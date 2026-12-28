@@ -217,6 +217,7 @@ namespace ShanghaiGalleries
         // and floodlights all share the same curve at bay boundaries.
         FSurface* RoofFinish[]={&Aluminium,&Navy,&Pearl,&Crystal,&Cherry,&Amber};
         for(int32 Bay=2;Bay<=28;++Bay){
+            ShanghaiFacade::FCladding Soffit(Aluminium,Pearl,Crystal);
             StraightBake::Instance(StraightBake::GrandEaveNodes,StraightBake::GrandEaveFaces,
                 RoofFinish,[&](double U,double D,double H){
                     const double S=-221.+Bay*13.+U;
@@ -224,6 +225,7 @@ namespace ShanghaiGalleries
                     const double Return=D>-13.4?(D+13.4)*.52*T*T:0.;
                     return At(Circuit.at(S),D-Return,H+Return*.243);
                 });
+            Soffit.Apply(StraightBake::GrandEaveFaces,ShanghaiFacadeData::GrandEaveTint);
         }
         // Vierendeel-like roof trusses at the bay boundaries, keeping clear
         // of the lanterns and the glazed rear clerestory.
