@@ -21,7 +21,7 @@ $folder=Join-Path $save 'Saved\ShanghaiCapture'
 if($Mode -ne 'Timing'){
     $stops='Blade','Rake','Bend','Inside','Outer','Exit','Verge','Canopy','Reeds','T11','Trees','River','Damp','Low','Cloud','Contact','Track'
     if($Mode -eq 'Sward'){$stops='Uncut','WheelPaths','Reset'}
-    if($Mode -eq 'Atlas'){$stops='Lawn','Island','Runoff','FarBank','Park','Stand','Boxes','Suite','Friends','PitWalk','GridSun','Apron','Marsh','Gallery'}
+    if($Mode -eq 'Atlas'){$stops='Lawn','Island','Runoff','FarBank','Park','Stand','Boxes','Suite','Friends','PitWalk','GridSun','Apron','Marsh','Gallery','ServiceRow','TyreBench','WingBench'}
     if($Mode -eq 'Probe'){$stops='Calm','Wind','Pressure','Trail','Return'}
     if($Mode -eq 'Boundary'){$stops='Lip','Bank'}
     foreach($stop in $stops){

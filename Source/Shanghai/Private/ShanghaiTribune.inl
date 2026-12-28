@@ -4,6 +4,11 @@ namespace ShanghaiTribune
 {
     constexpr bool Entrance(int32 Bay) { return Bay>=2 && Bay<=28 && Bay%2==0; }
     constexpr bool Passage(int32 Bay,int32 Row) { return Entrance(Bay) && Row>=5 && Row<=6; }
+    // The lower seven rows have individual seat pans. Above them the
+    // bench and riser form a single terrace. Apply the pan height once.
+    constexpr double Riser(int32 Row) {return Row<7 ? 2.+Row*1.32 : 11.56+(Row-7)*1.14;}
+    constexpr double Pan(int32 Row) {return Row<7?.422:.48;}
+    constexpr double SeatOffset(int32 Row) {return Row<7 ? -15.83-Row*1.45 : -25.95-(Row-7)*1.48;}
     constexpr double HalfDoor=1.82;
     constexpr double Floor=16.12;
     constexpr double Mouth=25.408+1.48*5.;
