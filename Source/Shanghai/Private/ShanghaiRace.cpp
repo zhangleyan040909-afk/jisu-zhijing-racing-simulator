@@ -191,8 +191,8 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     // One analytic two-layer fog component. Water accumulates in the low
     // layer, while distant roofs take a directional tint toward the sun.
     Mist->SetStartDistance(Light.startCm);
-    Mist->SetFogMaxOpacity(Light.opacity);
-    Mist->SetFogDensity(Light.density);
+    Mist->SetFogMaxOpacity(Light.opacity*(bDawn?1.f:1.f-.095f*Amount));
+    Mist->SetFogDensity(Light.density*(bDawn?1.f:1.f-.15f*Amount));
     Mist->SetFogHeightFalloff(Light.falloff);
     Mist->SetSecondFogDensity(Light.lowDensity);
     Mist->SetSecondFogHeightFalloff(1.46f);

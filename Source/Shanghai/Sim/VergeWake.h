@@ -10,8 +10,8 @@ inline Front front(int daylight,float wet,bool dawn)
 {
     if(dawn)return {-.2f,.008f,1.7f,3.1f,1.f,1.f,0.f};
     const float t=std::clamp(wet*1.18f,0.f,1.f), cloud=t*t*(3.f-2.f*t);
-    const float broken=daylight==0?-.138f:daylight==1?-.169f:-.191f;
-    return {broken+.254f*cloud,.0095f+.008f*cloud,1.54f-.76f*cloud,3.65f+.92f*cloud,
+    const float broken=daylight==0?-.103f:daylight==1?-.146f:-.183f;
+    return {broken+.351f*cloud,.0105f+.009f*cloud,1.48f-.72f*cloud,3.8f+1.05f*cloud,
             .987f-.071f*cloud,1.04f+.19f*cloud,.12f+1.4f*cloud};
 }
 

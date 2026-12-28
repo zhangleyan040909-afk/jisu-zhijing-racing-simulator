@@ -91,6 +91,39 @@ def update(name, uv, clock):
         assert m.connect_material_expressions(up, '', oriented, 'A')
         assert m.connect_material_expressions(sign, '', oriented, 'B')
         assert m.connect_material_property(oriented, '', u.MaterialProperty.MP_NORMAL)
+    if name == 'M_GrassBlade':
+        # A narrow midrib, mottled sheaths and fine veins. Texture coordinates
+        # taper to (.5,1) at the leaf tip. Fade the detail as it goes subpixel.
+        detail = next((n for n in nodes if isinstance(n, u.MaterialExpressionCustom)
+                       and n.get_editor_property('desc') == 'Leaf lamina'), None)
+        if not detail:
+            vertex, = (n for n in nodes if isinstance(n, u.MaterialExpressionVertexColor))
+            coords = m.create_material_expression(mat, u.MaterialExpressionTextureCoordinate, -1680, -710)
+            detail = m.create_material_expression(mat, u.MaterialExpressionCustom, -845, -655)
+            detail.set_editor_property('desc', 'Leaf lamina')
+            detail.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT3)
+            pins = []
+            for key in ['BladeTint', 'LeafUV']:
+                pin = u.CustomInput()
+                pin.set_editor_property('input_name', key)
+                pins.append(pin)
+            detail.set_editor_property('inputs', pins)
+            assert m.connect_material_expressions(vertex, '', detail, 'BladeTint')
+            assert m.connect_material_expressions(coords, '', detail, 'LeafUV')
+            assert m.connect_material_property(detail, '', u.MaterialProperty.MP_BASE_COLOR)
+            gain, = (n for n in nodes if isinstance(n, u.MaterialExpressionMultiply)
+                     and abs(n.get_editor_property('const_b')-.72) < .01)
+            assert m.connect_material_expressions(detail, '', gain, 'A')
+        detail.set_editor_property('code', """
+float acrossLeaf = (LeafUV.x-.5)*2.;
+float growth = saturate(LeafUV.y);
+float width = max(.001,fwidth(acrossLeaf));
+float middle = (1.-smoothstep(.025,.11+.3*width,abs(acrossLeaf)))*saturate(1.2-3.*width);
+float fibre = sin(43.*acrossLeaf+growth*2.)*saturate(1.-9.*width);
+float edge = smoothstep(.60,.99,abs(acrossLeaf));
+float sheath = .61+.39*smoothstep(.015,.54,growth);
+return BladeTint.rgb*float3(.90,1.02,.89)*sheath*(1.+.255*middle+.081*fibre+.10*edge+.12*acrossLeaf);
+""")
     assert u.EditorAssetLibrary.save_loaded_asset(mat, False)
     u.log('SHANGHAI ' + name + ' wind and tyre bend inputs ' + str(len(current)))
 

@@ -403,7 +403,15 @@ if(Layer>.5 && Layer<1.5)
             r+=.036*swath-.07*patches+.08*stem-.094*soil;
             // Match the chlorophyll and shaded crowns of the upright grass.
             float eroded=saturate(1.-Retention.r);
-            c*=float3(.79,1.08,.93)*(1.-.14*saturate(1.2-px*.06));
+            c*=float3(.69,1.05,.84)*(1.-.22*saturate(1.2-px*.06));
+            // Interleaved cut fibres follow two different passes. Retain the
+            // broad growth pattern when the tips fall below a pixel.
+            float cutMask=saturate(1.36-px*.92);
+            float ribs=n.Grain(float2(q.x*.983,q.y*.175)+float2(.84*tufts,.35*flecks));
+            float crossCut=n.Grain(float2(p.y*.69,p.x*.208)+.26*tufts);
+            float thatch=smoothstep(.13,.42,.86*ribs+.53*crossCut+.21*stem);
+            c=c*(1.+cutMask*(.53*ribs+.51*crossCut-.13))+
+                float3(.058,.079,.013)*thatch*cutMask;
             c=lerp(c,float3(.077,.054,.032)*(1.+.37*tufts+.24*blades),eroded*.91);
             r=lerp(r,.89,eroded*.74);
         }

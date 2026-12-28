@@ -560,8 +560,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 
 void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
 {
-    // Short sections have their own bounds. No collision, ray tracing or
-    // cascade cost for sub-pixel blades on the other side of the circuit.
+    // Independent bounds keep far-away blades out of the near shadow cascades.
     if(Level>0 && !bHasVerge)
     {
         UMaterialInterface* Solid=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_GrassBlade.M_GrassBlade"));
@@ -584,7 +583,8 @@ void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
             Cell->SetGenerateOverlapEvents(false);
             Cell->SetCanEverAffectNavigation(false);
             Cell->SetVisibleInRayTracing(false);
-            Cell->SetCastShadow(false);
+            Cell->SetCastShadow(true);
+            Cell->bCastShadowAsTwoSided=true;
             Blades.Upload(Cell,0,BladeWeather);
             Band.Upload(Cell,1,TuftWeather);
             Cell->RegisterComponent();

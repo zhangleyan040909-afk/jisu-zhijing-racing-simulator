@@ -25,6 +25,28 @@
         if(CaptureFrame>=180)FPlatformMisc::RequestExit(false);
         return;
     }
+    static const bool bWalls=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiBankCheck"));
+    if(bWalls){
+        if(CaptureFrame==1){
+            bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
+            Drive.place(172.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=0.;
+            Raceway->SetDaylight(0);Raceway->SetWeather(0.);ApplyPose();bPhoto=true;
+        }
+        const bool bExit=CaptureFrame>44;
+        const double S=bExit?1038.:867.;
+        const auto Spot=[&](double U,double D,double Height){
+            const auto P=Drive.track.at(U);
+            return FVector(P.x-FMath::Sin(P.yaw)*D,P.y+FMath::Cos(P.yaw)*D,shsim::surfaceAt(U,D).z+Height);
+        };
+        const FVector Eye=Spot(S,bExit?-16.:-17.,bExit?.77:.18);
+        const FVector Target=Spot(S+2.,-19.,bExit?.72:.065);
+        Camera->SetWorldLocationAndRotation(Eye*100.,(Target-Eye).Rotation());
+        Camera->SetFieldOfView(80.f);
+        if(CaptureFrame==37)Shot(TEXT("Lip"));
+        if(CaptureFrame==81)Shot(TEXT("Bank"));
+        if(CaptureFrame==88)FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(bNature){
         static constexpr const TCHAR* Names[]={TEXT("Blade"),TEXT("Rake"),TEXT("Bend"),TEXT("Inside"),
             TEXT("Outer"),TEXT("Exit"),TEXT("Verge"),TEXT("Canopy"),TEXT("Reeds"),TEXT("T11"),TEXT("Trees"),

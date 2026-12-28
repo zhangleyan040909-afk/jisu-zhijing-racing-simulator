@@ -27,11 +27,11 @@
 | 1.0.0 比赛周末 | [v1.0.0](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/v1.0.0) | [ZIP 和校验文件](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v1.0.0)。解压入口为 `Windows/Shanghai.exe` |
 | 开场独立试驾版 RC1 | [开场源码归档分支](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/archive/first-drive-rc1) | [独立开场仓库与 RC1 附件（需访问权限）](https://github.com/zhangleyan040909-afk/jisu-zhijing-opening/releases/tag/v1.0.0-rc1) |
 
-只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 15.0.0 时，可用已登录的 GitHub CLI 和 PowerShell 7。
+只需玩游戏时，任选安装版或完整解压 ZIP。主仓库的源代码 ZIP 不含打包后的游戏。在干净目录下载并核对 16.0.0 时，可用已登录的 GitHub CLI 和 PowerShell 7。
 
 ```powershell
-gh release download v15.0.0 -R zhangleyan040909-afk/jisu-zhijing-racing-simulator -p "Shanghai-15.0.0-Win64.zip" -p "SHA256SUMS.txt"
-$zip = "Shanghai-15.0.0-Win64.zip"
+gh release download v16.0.0 -R zhangleyan040909-afk/jisu-zhijing-racing-simulator -p "Shanghai-16.0.0-Win64.zip" -p "SHA256SUMS.txt"
+$zip = "Shanghai-16.0.0-Win64.zip"
 $expected = (Get-Content SHA256SUMS.txt | Where-Object { $_.EndsWith("  $zip") }) -split "\s+"
 if (!$expected -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected[0]) { throw "Checksum mismatch" }
 Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
@@ -40,7 +40,7 @@ Expand-Archive -LiteralPath $zip -DestinationPath .\FirstDrive
 ## 目录与保留范围
 
 - `Source`、`Content`、`Config`、`Build`、`ThirdParty`、`Tools`、`Tests`、`Docs` 和工程入口由 Git 管理。UE 的材质、品牌图和声音资产仍放在 `Content`，维持游戏内引用。
-- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版/15.0.0`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
+- `Builds/UE-Shipping/Windows` 是本机可玩版。发行压缩包和安装程序在 `Builds/上海 · 极速之境 - Windows 发行版/16.0.0`。保留最新稳定版本，旧版从 Releases 取回。注意 `Build` 和 `Builds` 用途不同。
 - 编辑器、编译工具、NSIS、共享测试用的 Zig 留在本机。保留项目的 `.git`、`.local/tools`、`.local/distribution`、`Saved/Config`、遥测、存档、测试证据及原始创作文件。
 - 停止游戏、编辑器和构建后，可按实际需要清理 `Intermediate`、`DerivedDataCache`、`.local/DDC`、`Saved/Cooked`、`Saved/StagedBuilds` 和着色器缓存。下次编译和烘焙会重建。不要整目录删除 `.local`、`Saved` 或 `Builds`。
 
