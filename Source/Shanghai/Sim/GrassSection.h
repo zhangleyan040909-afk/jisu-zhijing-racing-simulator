@@ -2,6 +2,14 @@
 #include "Surface.h"
 
 namespace shsim::sward {
+inline constexpr bool active(double s){return s>=282. && s<5181.;}
+// The wide outside terrace folds over at these inner hairpins.
+inline constexpr bool active(double s,int side){
+    return active(s) && !((s>=1545. && s<1608. && side>0) ||
+                          (s>=3111. && s<3165. && side<0) ||
+                          (s>=4761. && s<4827. && side>0));
+}
+
 // Same units and station intervals as the rendered soil bands. Use the
 // exact wheel projection only on the outboard turf strips.
 inline double toeWidth(double s,int side) {

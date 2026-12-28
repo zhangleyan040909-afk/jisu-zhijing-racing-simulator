@@ -70,9 +70,9 @@ struct FTrackLayers {
 #include "../Source/Shanghai/Private/ShanghaiVergeRelief.inl"
 void checkTerrain(const shsim::Circuit& circuit){
     int vertices=0;
-    for(int s=380;s<1060;++s)for(int side:{-1,1}){
+    for(int s=282;s<5181;++s)for(int side:{-1,1}){
         const Recorder::FGrassCell cell(circuit,s,side);
-        if(!cell.Clear || !ShanghaiVergeRelief::Active(cell.Start))continue;
+        if(!cell.Clear || !shsim::sward::active(cell.Start,side))continue;
         for(bool inner:{true,false}){
             const auto& band=inner?cell.Inner:cell.Outer;
             if(!band.Count)continue;
@@ -105,24 +105,35 @@ void checkTerrain(const shsim::Circuit& circuit){
 #endif
 
 void run(){
+    static_assert(!shsim::sward::active(281.) && shsim::sward::active(282.) &&
+                  shsim::sward::active(5180.) && !shsim::sward::active(5181.));
+    static_assert(!shsim::sward::active(1545.,1) && shsim::sward::active(1545.,-1) &&
+                  !shsim::sward::active(3111.,-1) && shsim::sward::active(3111.,1) &&
+                  !shsim::sward::active(4761.,1) && shsim::sward::active(4761.,-1));
     shsim::Circuit c;
 #if __has_include("../Source/Shanghai/Private/ShanghaiVergeRelief.inl")
     checkTerrain(c);
 #endif
     Recorder full,sliced;
     full.Tufts(c);
-    int visits=0,expected=0;
+    int visits=0,expected=0,total=0,triangles=0;
     shsim::vergeClusters([&](const auto&){++expected;});
-    for(int start=0;start<int(shsim::Circuit::Length);start+=160){
-        sliced.Tufts(c,start,start+160);
+    for(int start=0;start<int(shsim::Circuit::Length);start+=144){
+        sliced.Tufts(c,start,start+144);
+        Recorder sector;
+        sector.Grass(c,start,start+144);
+        total+=sector.Points.Num();
+        triangles+=sector.Triangles.Num()/3;
         shsim::vergeClusters([&](const auto& tuft){
-            check(tuft.station>=start && tuft.station<start+160,"out-of-range tuft");
+            check(tuft.station>=start && tuft.station<start+144,"out-of-range tuft");
             ++visits;
-        },start,start+160);
+        },start,start+144);
     }
-    check(visits==expected && full.cards==sliced.cards,"160 metre partition");
+    check(visits==expected && full.cards==sliced.cards,"144 metre partition");
     for(int i=0;i<full.cards;++i)check((full.bases[i]-sliced.bases[i]).size()<1.e-7,"tuft moved at cut");
-    std::printf("PASS 160 m partition, %d clusters visited exactly once, %d cards\n",visits,full.cards);
+    std::printf("PASS 144 m partition, %d clusters visited exactly once, %d cards\n",visits,full.cards);
+    std::printf("full lap %d solid vertices / %d triangles\n",total,triangles);
+    check(total>950000 && total<1210000,"full lap vertex budget");
     Recorder mesh;
     auto start=std::chrono::steady_clock::now();
     mesh.Grass(c,380,1060);
@@ -141,6 +152,7 @@ void run(){
         check(mesh.Wind[i].y>=0. && mesh.Wind[i].y<=.581 && std::isfinite(mesh.Wind[i].x),"invalid wind");
         if(uv.y==0.){
             check(mesh.Wind[i].y==0.,"wind must not lift roots");
+            check(colour.g>colour.r && colour.g<.06,"unshaded or yellow basal sheath");
             last=mesh.Points[i].Z;
         }else if(uv.y==1.){
             ++stems;
@@ -177,8 +189,12 @@ void run(){
         const Recorder::FGrassCell strip(c,s,side);
         check(strip.Clear && strip.Edge==10.,"camera station verge");
         const auto p=strip.Sample(s+.5,10.42);
+        int mid=0,outer=0;
         for(int i=0;i<shot.Points.Num();i+=7){
             const auto root=(shot.Points[i]+shot.Points[i+1])*.005;
+            const auto radial=(root-strip.Sample(s+.5,10.)).size();
+            mid+=radial>1.2 && radial<2.7;
+            outer+=radial>3.;
             double best=100.;
             for(int j=0;j<strip.Outer.Count;++j)for(int k=0;k<2;++k){
                 const auto& field=strip.Outer.Parts[j];
@@ -192,6 +208,7 @@ void run(){
             }
             check(best<1.e-6,"root not seated 2.7 mm under bank triangle");
         }
+        check(mid>120 && outer>40,"grass strip ends abruptly");
         std::printf("station %.1f offset %.2f ground (%.3f,%.3f,%.3f), %d vertices\n",
                     s+.5,side*10.42,p.X,p.Y,p.Z,shot.Points.Num());
     }
