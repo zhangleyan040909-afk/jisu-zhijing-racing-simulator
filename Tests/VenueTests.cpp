@@ -387,7 +387,7 @@ int main(){
         }
         std::printf("Verge %zu quads, setback %.4f m, peak vertex error %.3f mm, peak soil %.3f\n",
                     layers.Soil.size(),minimum,maximum*1000.,soil);
-        require(layers.Soil.size()>900 && layers.Soil.size()<2300 && soil>.7,"first sector soil coverage");
+        require(layers.Soil.size()>11000 && layers.Soil.size()<20000 && soil>.7,"full lap soil coverage");
         require(minimum>1.08 && maximum<.004,"earth crosses kerb or separates from support");
 
         const int before=quads;
@@ -407,6 +407,23 @@ int main(){
         }
         std::printf("T1 bank %d quads, setback %.3f m, max rise %.3f m\n",sample.emittedQuads,setback,crest);
         require(setback>18.7 && crest>4. && crest<6.5,"bank cropped or obstructs road");
+        // Long 6 m berm chords can project a little inside the wall in
+        // plan view. Check that they remain buried under the runoff there.
+        FSurface slopes;
+        AddBanks(circuit,slopes,slopes);
+        slopes.CheckPavingQuads();
+        for(int j=0;j<slopes.Positions.Num();j+=4){
+            const auto* v=slopes.Positions.data()+j;
+            for(int u=0;u<=8;++u)for(int t=0;t<=8;++t){
+                const double x=u*.125,y=t*.125;
+                const auto p=(x>y?v[0]*(1.-x)+v[1]*(x-y)+v[2]*y:
+                                      v[0]*(1.-y)+v[2]*x+v[3]*(y-x))*.01;
+                const auto q=circuit.project(p.X,p.Y);
+                const double d=std::abs(q.offset);
+                require(d>=18. && (d>=18.85 || p.Z<shsim::surfaceAt(q.s,q.offset).z-.10),
+                        "berm above run-off apron");
+            }
+        }
         quads=before;
     }
     layers.Gravel.CheckPavingQuads();
@@ -535,26 +552,31 @@ int main(){
         setback=std::min(setback,std::abs(circuit.project(p.X,p.Y).offset));
     }
     std::printf("Infield %d vertices, min offset %.2f m\n",infield,setback);
-    require(infield>32000 && infield<53000 && setback>17.4,"landscape crosses course");
+    require(infield<32000 && setback>=19.1,"landscape crosses course");
     // The triangle interior, not just the vertex, must clear the other
     // ribbon of the hairpin. Sample both sides of the same diagonal as UE.
-    double clear=100.;
+    double clear=100.,area=0.;
     for(int i=first;i<grass.Positions.Num();i+=4){
         const auto a=grass.Positions[i]*.01,b=grass.Positions[i+1]*.01,
                    c=grass.Positions[i+2]*.01,d=grass.Positions[i+3]*.01;
+        area+=.5*(std::abs(FVector::CrossProduct(b-a,c-a).Z)+std::abs(FVector::CrossProduct(c-a,d-a).Z));
         const auto p=(a+b+c+d)*.25;
         const auto q=circuit.project(p.X,p.Y);
-        if(q.s<350. || q.s>1090.)continue;
+        if(q.s<260. || q.s>5205.)continue;
         require(FVector::CrossProduct(b-a,c-a).Z*FVector::CrossProduct(c-a,d-a).Z>0.,
                 "folded infield strip");
         for(int u=0;u<=8;++u)for(int t=0;t<=8;++t){
             const double x=u*.125,y=t*.125;
             const auto v=x>y?a*(1.-x)+b*(x-y)+c*y:a*(1.-y)+c*x+d*(y-x);
             const auto at=circuit.project(v.X,v.Y);
-            if(at.s>=378. && at.s<1062.)clear=std::min(clear,std::abs(at.offset));
+            if(at.s>=282. && at.s<5181.)clear=std::min(clear,std::abs(at.offset));
         }
     }
-    require(clear>=19.1 && clear<19.25,"T1-T3 infield intrudes through retaining wall");
+    // Measure coverage in square metres when straight stretches share two
+    // 3 m spans. A vertex count alone no longer detects a missing slope.
+    std::printf("Infield projected area %.0f sq m\n",area);
+    require(area>330000. && area<360000.,"missing landscape coverage");
+    require(clear>=19.1 && clear<19.25,"Infield intrudes through retaining wall");
     AddBanks(circuit,grass,layers.Turf);
     {
         // Quad() in the test retains corners only. Add the two triangles
@@ -578,9 +600,9 @@ int main(){
             }
         };
         check(white,firstWhite,lastWhite);check(red,firstRed,lastRed);
-        std::printf("T1-T3 clear %.4f m, %d panels, turf over wall base %.1f to %.1f mm\n",
+        std::printf("All turns clear %.4f m, %d panels, turf over wall base %.1f to %.1f mm\n",
                     clear,panels,seat*1000.,overlap*1000.);
-        require(panels==279 && seat>.01 && overlap<.14,"soil gap or buried retaining wall");
+        require(panels==2679 && seat>.01 && overlap<.14,"soil gap or buried retaining wall");
     }
     AddLandmarks(circuit,white,red,teal,steel,glass);
     FSurface bark;
