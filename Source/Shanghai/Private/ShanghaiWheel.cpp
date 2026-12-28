@@ -76,10 +76,13 @@ shsim::DriverInput FShanghaiWheel::Poll(double Trail)
     DIJOYSTATE2 Data{};
     if(FAILED(S.Device->GetDeviceState(sizeof(Data),&Data))){Suspend();return {};}
     const LONG Axis[]={Data.lX,Data.lY,Data.lZ,Data.lRx,Data.lRy,Data.lRz,Data.rglSlider[0],Data.rglSlider[1]};
-    const double Throttle=1.-Axis[S.Gas]/65535., Brake=1.-Axis[S.Brake]/65535.;
+    const double Gas=Axis[S.Gas]/65535.,Decel=Axis[S.Brake]/65535.;
+    const double Throttle=(Inversion&1)?Gas:1.-Gas, Brake=(Inversion&2)?Decel:1.-Decel;
+    const double Centered=Axis[0]/32767.5-1.;
+    const double Steer=shsim::axisCurve(Centered,DeadZone,1.);
+    if(bPreview)return {Throttle,Brake,Steer};
     if(!S.bIdleSeen && shsim::pedal(Throttle)==0. && shsim::pedal(Brake)==0.){S.bIdleSeen=true;Trail=0.;}
     if(!S.bIdleSeen)return {};
-    const double Steer=Axis[0]/32767.5-1.;
     if(S.Motor){
         DICONSTANTFORCE Force{};
         Force.lMagnitude=static_cast<LONG>(std::clamp(Trail,-1.,1.)*10000.);

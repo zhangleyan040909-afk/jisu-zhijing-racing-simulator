@@ -41,6 +41,27 @@ namespace ShanghaiRoadFinish
     {
         return std::floor(start/cycle)+std::floor(15.*transfer(start+delta)+.5)/16.;
     }
+    // Encode measured-in-metres variation at the actual asphalt vertices,
+    // independently for each tyre. Never displace the drainage or grip UVs.
+    // One wheel takes more of the initial brake deposit. The loaded wheel
+    // then retains the darker line further into the corner. T14 has a second
+    // short application as the track falls into the right-hand hairpin.
+    inline double brakeDeposit(double station,double lateral)
+    {
+        const double s=shsim::profile::station(station);
+        const double load=transfer(s);
+        if(load<=0.)return 0.;
+        const double u=std::clamp(lateral/.85,-1.,1.);
+        const double sweep=shsim::paving::lineFraction(s+25.)-shsim::paving::lineFraction(s);
+        const double outside=std::clamp(-sweep*1.69,-1.,1.)*u;
+        const double chatter=.095*std::sin(.217*s+1.9*u)+.037*std::sin(.513*s-.8*u);
+        const double release=1.-shsim::paving::smooth(std::abs(s-4719.)/14.);
+        return std::clamp(load*(.843+.193*outside+chatter)-release*(.214+.128*u),0.,1.);
+    }
+    inline double tyrePeriod(double start,double delta,double lateral)
+    {
+        return std::floor(start/cycle)+std::floor(15.*brakeDeposit(start+delta,lateral)+.5)/16.;
+    }
     // Encode lateral distance from the paint's inside edge and local block
     // in centimetre-scale precision. Only the red and white shoulders use it.
     constexpr double shoulderTag=32.;

@@ -95,7 +95,7 @@ int main(){
         ShanghaiStraight::Facades(station,bay,skin,skin,skin,skin,skin,skin);
         check(skin.stand>=120 && skin.courtyard>=85,"missing terrace or service elevation");
         const bool open=bay>=8 && bay<=10;
-        const int expected=open ? 0 : bay==ShanghaiPitShell::StudioBay ? 70 : (bay%2==0 ? 115 : 160);
+        const int expected=open ? 0 : bay==ShanghaiPitShell::StudioBay ? 70 : ((bay%2==0 || bay==15) ? 115 : 160);
         check(skin.shutters==expected,"unexpected shutter coverage");
         const int endSamples=skin.standEnd+skin.pitEnd;
         const int expectedEnd=skin.endSign?int(sizeof(StraightBake::EndFrameFaces)/sizeof(StraightBake::FFace))*5:0;

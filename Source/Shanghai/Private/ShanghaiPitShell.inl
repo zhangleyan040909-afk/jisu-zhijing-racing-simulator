@@ -1,12 +1,16 @@
 // Metres in the common 13 m workshop frame. The three player bays are
-// completely open. Bay 14 has two full-depth workrooms. Other service
+// completely open. Doors 29, 30 and 31 are full-depth workrooms. Other service
 // modules have one or two shutters down with the same framing.
 namespace ShanghaiPitShell
 {
     constexpr int32 StudioBay=14;
+    constexpr bool FullDepth(int32 Bay,double Side)
+    {
+        return Bay==StudioBay || (Bay==StudioBay+1 && Side<0.);
+    }
     bool Raised(int32 Bay,double Side)
     {
-        return Bay==StudioBay || (Bay%2==0 && (Bay%4==0 ? Side<0. : Side>0.));
+        return FullDepth(Bay,Side) || (Bay%2==0 && (Bay%4==0 ? Side<0. : Side>0.));
     }
 
     // Upper service floor and roof use the common workshop frame,
@@ -147,7 +151,7 @@ namespace ShanghaiPitShell
             StraightBake::Instance(StraightBake::GarageNodes,StraightBake::GarageFaces,Trim,Place);
             if(!Open)
                 StraightBake::Instance(StraightBake::ShutterNodes,StraightBake::ShutterFaces,Trim,Place);
-            const double Depth=Bay==StudioBay ? 31.64 : Open ? 23.84 : 20.49;
+            const double Depth=FullDepth(Bay,Sign) ? 31.64 : Open ? 23.84 : 20.49;
             for(double Side:{-1.,1.}) {
                 const double Edge=U+2.49*Side;
                 Navy.Quad(Pt(Edge,19.638,.14),Pt(Edge,Depth,.14),
@@ -179,8 +183,8 @@ namespace ShanghaiPitShell
                 }
                 continue;
             }
-            // The two studios continue through the former back wall.
-            if(Bay==StudioBay) {
+            // The three studios continue through the former back wall.
+            if(FullDepth(Bay,Sign)) {
                 Shelf(Navy,U,23.88,3.92,2.49,7.76,-Z);
                 Front(Navy,U,31.64,2.,2.49,1.93);
                 continue;

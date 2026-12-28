@@ -34,15 +34,18 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
     ShanghaiSpectators::FPortrait Portrait{Locks,Lips,Ivory};
     // Distant rows share the facade batches. A staggered row has empty
     // seats, contrasting shirts, faces and team caps visible from the track.
-    auto Crowd = [&](FVector Seat, FVector Along, FVector Forward, int32 Count, int32 Seed, bool bNear=false)
+    auto Crowd = [&](FVector Seat, FVector Along, FVector Forward, int32 Count, int32 Seed, bool bNear=false,int32 Tier=-1)
     {
         for (int32 K=0; K<Count; ++K)
         {
             const int32 Style = (Seed*197+K*97+K*K*41+K*Seed*3)%613;
             if (Style%7==0) continue;
+            // Small runs of vacant seats on the upper rake break the
+            // regular silhouette above the entrances and the rear aisles.
+            if(Tier>8 && (Seed*31+K/3*17+Tier*7)%11<2)continue;
             // Root is the pelvis, not the concrete surface. The balcony
             // datum already includes 113 mm above its finished floor.
-            const double SeatHeight=Count==12?.317:Count==19?.43:0.;
+            const double SeatHeight=Count==12?.317:Tier>=0?ShanghaiTribune::Pan(Tier):0.;
             const FVector Root = Seat+Up*SeatHeight+Along*((K-(Count-1)*.5)*.601+.017*(Style%7-3));
             const bool Staff=Count==12 && (K==1 || K==9) && Style%7!=4 && Style%11!=6 && Style%11!=0;
             const double Rise=(Staff || Style%13==3 || Style%11==5) ? .327 : 0.;
@@ -50,8 +53,12 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 +Forward*(.035*(Style%6));
             const FVector Head = Neck+Up*(.171+.009*(Style%5))+Forward*(.024*(Style%4))
                 +Along*(.015*(Style%3-1));
-            FSurface& Shirt = Style%4==0 ? Navy : (Style%7==1 ? Jade :
-                (Style%5==2 ? Crystal : (Style%9==2 ? Amber : (Style%3 ? Cherry : Pearl))));
+            // Travelling supporters sit together. Neighbours share an
+            // affinity, while coats, tees and hats vary independently.
+            const int32 Group=(Seed/3+K/4+Seed/21*13)%9;
+            FSurface& BlockColour=Group<3?Cherry:Group<6?Navy:Group<8?Pearl:Jade;
+            FSurface& Shirt = Style%5<2 ? BlockColour : Style%13==2 ? Amber :
+                Style%7==4 ? Jade : Style%4==0 ? Cherry : Style%3==1 ? Pearl : Navy;
             const FVector Half = Along*(.176+.010*(Style%6));
             const FVector Waist=Root+Up*Rise;
             if(Rise>0.) Navy.Quad(Root-Half*.69,Root+Half*.69,Waist+Half*.77,Waist-Half*.77,Forward);
@@ -128,6 +135,18 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                     (K%2?Cherry:Jade).Quad(Tip,Edge,Edge-Up*.258,Tip-Up*.235,Forward);
                 }
             }
+            if(Tier>=2 && Tier<=7)
+            {
+                // Split the foreground trouser silhouette at the knee.
+                // Seat height is measured from the concrete, so feet end
+                // at the tread even when a fan stands up to cheer.
+                for(double Sign:{-1.,1.}){
+                    const FVector Hip=Waist+Half*(Sign*.421);
+                    const FVector Foot=Root+Forward*(Rise>0.?.181:.368)
+                        +Half*(Sign*(.445+.037*(Style%4)))-Up*(SeatHeight-.026);
+                    Navy.Quad(Hip-Half*.417,Hip+Half*.417,Foot+Half*.263,Foot-Half*.263,Forward);
+                }
+            }
             if(bNear)
             {
                 for(double Sign:{-1.,1.})
@@ -187,6 +206,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         else ShanghaiStandSpan::Outer(Circuit,Bay,Navy,Pearl,Aluminium,Crystal,Cherry);
         if(Bay==ShanghaiPitShell::StudioBay)
             ShanghaiPitStudios::Pair(P,Navy,Pearl,Aluminium,Crystal,Cherry,Jade,Amber,Pavement);
+        if(ShanghaiPitShell::FullDepth(Bay,-1.))
+            ShanghaiPitStudios::Team(P,Bay,Navy,Pearl,Aluminium,Crystal,Cherry,Jade,Amber,Ochre,Pavement);
         ShanghaiPitShell::Deck(P,Bay,Navy,Pearl,Aluminium,Crystal);
         ShanghaiPitShell::Build(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         ShanghaiStraight::Facades(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
@@ -226,13 +247,13 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         Aluminium.Box(Point(0.,18.86,9.91),{6.47,.066,.041},P.yaw);
         for (int32 Row=0; Row<21; ++Row)
         {
-            const double Y=Row<7 ? -15.83-Row*1.45 : -25.95-(Row-7)*1.48;
-            const double H=Row<7 ? 2.+Row*1.32 : 12.12+(Row-7)*1.14;
+            const double Y=ShanghaiTribune::SeatOffset(Row);
+            const double H=ShanghaiTribune::Riser(Row);
             if(ShanghaiTribune::Entrance(Bay) && Row>=11 && Row<=13) {
                 for(double Side:{-1.,1.})
-                    Crowd(Point(Side*3.91,Y,H),Along,Facing,6,Bay*21+Row+(Side>0.?17:0));
+                    Crowd(Point(Side*3.91,Y,H),Along,Facing,6,Bay*21+Row+(Side>0.?17:0),false,Row);
             }
-            else Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row,Row<5);
+            else Crowd(Point(0,Y,H),Along,Facing,19,Bay*21+Row,Row<5,Row);
         }
         // Shaded risers at the lower seven seating levels keep the crowd from
         // reading as isolated dots against alternating white concrete steps.
@@ -263,7 +284,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             {
                 const FVector Foot=Point(K*.601,D-.33,H+.013);
                 const FVector Top=Foot+Up*.855-Facing*.132;
-                const FVector Rear=Foot+Up*.409;
+                const FVector Rear=Foot+Up*(ShanghaiTribune::Pan(Row)-.013);
                 const FVector Edge=Rear+Facing*.526;
                 Seat.Quad(Rear-Along*.251,Rear+Along*.251,Edge+Along*.247,Edge-Along*.247,Up);
                 Seat.Quad(Foot-Along*.264,Foot+Along*.264,Top+Along*.242,Top-Along*.242,Facing);

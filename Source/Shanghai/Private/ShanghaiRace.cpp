@@ -31,6 +31,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameFramework/GameUserSettings.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
@@ -154,12 +155,15 @@ void AShanghaiCircuit::SetDaylight(int32 Preset)
     SetWeather(Wetness);
 }
 
-void AShanghaiCircuit::SetWeather(double Wetness)
+void AShanghaiCircuit::SetWeather(double Wetness,double Sky)
 {
     const int32 Level=FMath::RoundToInt(FMath::Clamp(Wetness,0.,1.)*100.);
-    if (Moisture==Level) return;
+    const int32 Overcast=Sky<0.?Level:FMath::RoundToInt(FMath::Clamp(Sky,0.,1.)*100.);
+    if (Moisture==Level && Overcast==CloudLevel) return;
+    const bool SurfaceChanged=Moisture!=Level;
+    CloudLevel=Overcast;
     Moisture=Level;
-    const float Amount=Level*.01f;
+    const float Amount=Overcast*.01f;
     const auto Light=shsim::daylight::sample(Daylight,Amount,bDawn);
     const auto Linear=[](shsim::daylight::Colour C){return FLinearColor(C.r,C.g,C.b);};
     if(auto* Air=FindComponentByClass<USkyAtmosphereComponent>()){
@@ -181,7 +185,7 @@ void AShanghaiCircuit::SetWeather(double Wetness)
         Clouds->SetLayerHeight(Front.depthKm);
     }
     for(auto* Leaves : {BranchWeather.Get(),BladeWeather.Get(),TuftWeather.Get()})
-        if(Leaves)Leaves->SetScalarParameterValue(TEXT("VergeMoisture"),Amount);
+        if(Leaves)Leaves->SetScalarParameterValue(TEXT("VergeMoisture"),Level*.01f);
     KeyLight->SetLightColor(Linear(Light.sun));
     KeyLight->SetIntensity(Light.beam*Front.direct);
     KeyLight->SetLightSourceAngle(Light.sourceDegrees+Front.penumbra);
@@ -202,9 +206,10 @@ void AShanghaiCircuit::SetWeather(double Wetness)
     Mist->SetDirectionalInscatteringStartDistance(Light.forwardStartCm);
     Mist->SetDirectionalInscatteringExponent(Light.forwardExponent);
     Mist->SetDirectionalInscatteringColor(Linear(Light.forward));
+    if(!SurfaceChanged)return;
     for (int32 Index : {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,19,28,30,35,38,39,40})
         if (auto* Layer=Cast<UMaterialInstanceDynamic>(Pavement->GetMaterial(Index)))
-            Layer->SetScalarParameterValue(TEXT("RainAmount"),Amount);
+            Layer->SetScalarParameterValue(TEXT("RainAmount"),Level*.01f);
 }
 
 AShanghaiCar::AShanghaiCar()
@@ -214,6 +219,10 @@ AShanghaiCar::AShanghaiCar()
     Body = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Monocoque"));
     Body->SetupAttachment(RootComponent);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Wishbones=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SuspensionLinks"));
+    Wishbones->SetupAttachment(RootComponent);
+    Wishbones->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Wishbones->SetCanEverAffectNavigation(false);
     RearFlap=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("DragReductionFlap"));
     RearFlap->SetupAttachment(RootComponent);
     RearFlap->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -353,6 +362,7 @@ void AShanghaiCar::BeginPlay()
     FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&AShanghaiCar::ReleaseControls);
     if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
     {
+        bWheelOverride=true;
         int32 Gas=2, Brake=5;
         FParse::Value(FCommandLine::Get(),TEXT("GasAxis="),Gas);
         FParse::Value(FCommandLine::Get(),TEXT("BrakeAxis="),Brake);
@@ -425,7 +435,12 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         // A model swap in clay mode may have rebuilt the underlying MIDs.
         FinishWetness=INDEX_NONE;
     }
-    for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
+    for(const auto& Guard:Deflectors)
+    {
+        Guard->SetMaterial(0,Body->GetMaterial(1));
+        Guard->SetMaterial(1,Body->GetMaterial(2));
+    }
+    Wishbones->SetMaterial(0,Body->GetMaterial(1));
     HardwareClay(bEnabled);
     AdjustCamera();
 }
@@ -439,9 +454,10 @@ void AShanghaiCar::AdjustCamera()
     if(GhostMesh) GhostMesh->SetHiddenInGame(bPhoto || bGarage);
     Body->SetMeshSectionVisible(8,HasMirrorView());
     Body->SetMeshSectionVisible(32,HasMirrorView());
+    for(int32 Slot:{18,19})Body->SetMeshSectionVisible(Slot,!InCockpit() || ShowHalo);
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
-        Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
+        Body->SetMeshSectionVisible(Section,(Section==7 && InCockpit() && ShowHalo) || (!InCockpit() && ((!bGarage && !bClay) || Section==7)));
     for (int32 Section : {13,14})
         Body->SetMeshSectionVisible(Section,!InCockpit() && !bGarage && !bClay);
     if (bGarage)
@@ -505,6 +521,8 @@ void AShanghaiCar::SelectSetup(int32 NewSetup)
     AdjustCamera();
 }
 
+#include "ShanghaiReplay.inl"
+
 void AShanghaiCar::StartDrive(int32 Mode)
 {
     bPhoto=false;
@@ -516,6 +534,9 @@ void AShanghaiCar::StartDrive(int32 Mode)
     ClearCineLens();
     Screen=EDriveScreen::Racing;
     Practice = Mode;
+    Coach={};
+    Tape=MakeShared<FShanghaiReplay>();
+    bReplaying=false;
     DriverView={};
     WheelMenu=0.f;
     Raceway->ClearVergePath();
@@ -534,6 +555,9 @@ void AShanghaiCar::StartDrive(int32 Mode)
     if (Mode==3) Race.qualify(Drive);
     else if (Mode==4) Race.grid(Drive);
     else Drive.reset(Mode,Drive.paint);
+    const int32 Forecast=Mode==5?1:WeatherMode;
+    Race.startSky(Drive,Forecast);
+    RainNow=WetTarget=Drive.wetness;
     TelemetryFile.Reset();
     TelemetryNext=0.;
     if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
@@ -619,6 +643,7 @@ void AShanghaiCar::ApplyPose()
         // The upright aero guard tracks steering without tyre pitch or spin.
         if(Index<2) Deflectors[Index]->SetRelativeLocationAndRotation(Hub,Steering);
     }
+    UpdateLinkage();
     UpdateAeroHardware();
     UpdateCockpit();
     UpdatePitCrew();
@@ -633,6 +658,7 @@ void AShanghaiCar::ApplyPose()
 
 void AShanghaiCar::ReleaseControls()
 {
+    WheelMenu=0.f;
     Drive.releaseSteering();
     StopRumble();
     WheelController.Suspend();
@@ -656,7 +682,7 @@ void AShanghaiCircuit::MeterSky(FMinimalViewInfo& View) const
     if(bDawn || !KeyLight)return;
     auto& Grade=View.PostProcessSettings;
     const float Angle=float(FVector::DotProduct(View.Rotation.Vector(),-KeyLight->GetForwardVector()));
-    const auto M=shsim::daylight::meter(Angle,Moisture*.01f,Daylight);
+    const auto M=shsim::daylight::meter(Angle,CloudLevel*.01f,Daylight);
     Grade.AutoExposureBias=M.ev;
     Grade.FilmShoulder=M.shoulder;
     Grade.BloomIntensity=M.bloom;
@@ -704,6 +730,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         PointerReview(PC);
     }
     if(MenuInput(PC,DeltaSeconds))return;
+    if(ReviewDrive(PC,DeltaSeconds))return;
     if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
     if(Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
@@ -750,7 +777,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
             else Garage(false);
         }
         else if(Confirmed && PauseChoice==1) BeginSettings();
-        else if(Confirmed) bHolding=false;
+        else if(Confirmed && PauseChoice==0) bHolding=false;
         return;
     }
     int32 ChosenMode = INDEX_NONE;
@@ -798,12 +825,12 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     }
     if (ChosenMode==5) {Garage(false);Practice=5;BeginBoarding();return;}
     if (ChosenMode != INDEX_NONE) StartDrive(ChosenMode);
-    if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
+    if (Press(EKeys::H)||(!WheelMenu && Press(EKeys::Gamepad_DPad_Up))) bTelemetry=!bTelemetry;
     if (Press(EKeys::F)) { bFixedView=!bFixedView; Motion=bFixedView?0:1; AdjustCamera(); }
-    const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
+    const bool Answer=Press(EKeys::T)||(!WheelMenu && (!Drive.manualShift || Drive.prologue.waiting()) && Press(EKeys::Gamepad_DPad_Down));
     if (Drive.prologue.waiting()) {
         RadioAge=FMath::Min(10.f,RadioAge+DeltaSeconds);
-        if (Answer || Accept) Drive.confirmRadio();
+        if (Answer || Accept){ Drive.confirmRadio();return; }
         else {
             RaceAudio->UpdateDrive(Drive);
             AnimateStage(DeltaSeconds,-1.f);
@@ -822,12 +849,19 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid)
     {
         Drive.recover();
+        if(Tape)Tape->First=Tape->Count=0;
+        Coach.invalid=true;
         DriverView={};
         AdjustCamera();
     }
-    if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
     if (Drive.run.servicing()) WheelMenu=0.f;
-    else if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(true); WheelMenu=3.5f;}
+    else if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)){
+        if(WheelMenu>0.f) Drive.run.selected=TyrePreview;
+        Drive.run.requestPit();WheelMenu=0.f;
+    }else if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {
+        TyrePreview=WheelMenu>0.f?(TyrePreview+1)%5:Drive.run.selected;
+        WheelMenu=6.f;
+    }
     if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
     if (Press(EKeys::K)) Race.deploySafety();
     if (Press(EKeys::N))
@@ -846,12 +880,19 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     Pad.brake=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
     Pad.steer=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
     const bool bFree=Race.phase!=shsim::RacePhase::Grid && !Drive.run.servicing();
+    if(bFree && !Answer){
+        if(Press(EKeys::X)||Press(EKeys::Gamepad_LeftThumbstick))Drive.toggleReverse();
+        if(Press(EKeys::E)||Press(EKeys::Gamepad_FaceButton_Bottom))Drive.shift(1);
+        if(Press(EKeys::Q)||(Press(EKeys::Gamepad_DPad_Down) && !WheelMenu))Drive.shift(-1);
+    }
     auto WheelInput=WheelController.Poll(bFree?DriverView.trail:0.);
     WheelInput.steer=shsim::wheelTravel(WheelInput.steer,WheelRange,WheelLock);
     Demand=shsim::combineInput(Demand,Pad,WheelInput);
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
+    if(Practice==1 && CoachMode)Coach.sample(Drive.road.s,Drive.run.clock,Drive.car.speed,Drive.input.brake,
+        FMath::Max(Drive.car.wheels[0].brakeLock,Drive.car.wheels[1].brakeLock),Drive.road.offset);
     AnimateStage(DeltaSeconds,-1.f);
 }
 

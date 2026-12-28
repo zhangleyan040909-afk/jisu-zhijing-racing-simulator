@@ -2,6 +2,16 @@
 
 [GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
 
+## 35.0 · 十四号弯、八挡传动与即时回看
+
+[驾驶手册](Docs/FirstDrive.md) · [实机与测试范围](Docs/v35.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v35.0.0)
+
+- v25.1–28 建立十四号弯测试，支持倒车、手自动换挡、离合和发动机制动、车轮离地与落地反馈。
+- v29–30 将 RB20 悬挂、进气箱、头枕、翼片等部件的制作方法用于三款玩家车。
+- v31 车库预览、五页设置、方向盘测试、预约与换胎预览、十四号弯练习。
+- v32–33 主直道三工位，修正上层看台座点，处理全圈制动区、路肩高度、植被分布与硬地剔除。
+- v34–35 动态天气和对手策略、三机位即时回看、发布签名及自动更新验收。使用 [Windows 转发包流程](Tools/Launcher/README.md)。
+
 ## 25.0 · 从菜单选车到故障回站
 
 [驾驶手册](Docs/FirstDrive.md) · [实机与测试范围](Docs/v25.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v25.0.0)

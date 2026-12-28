@@ -126,6 +126,28 @@ void tree(int seed,bool bank){
 }
 }
 int main(){
+    int flipped=0;
+    double minWidth=100.,maxWidth=0.;
+    for(int i=0;i<1024;++i){
+        FCanopyMesh sample;
+        sample.Card({i*.23,4.,0.},{.283,.01,.032},{0.,.017,.096},
+                    FVector::UpVector,3,.004,.827,i*.618,.27,.11);
+        auto demand=[](bool ok){
+            if(!ok){std::fprintf(stderr,"Grass mask crop or motion invalid\n");std::exit(1);}
+        };
+        for(int j=0;j<4;++j){
+            const auto& uv=sample.UV[j];
+            demand(uv.X>.505 && uv.X<.995 && uv.Y>.505 && uv.Y<.995);
+            demand((j<2)==(sample.Wind[j].Y==0.));
+            if(j<2)demand(sample.Tint[j].G<sample.Tint[j+2].G);
+        }
+        flipped+=sample.UV[0].X>sample.UV[1].X;
+        const double width=(sample.Points[0]-sample.Points[1]).Size();
+        minWidth=std::min(minWidth,width);
+        maxWidth=std::max(maxWidth,width);
+    }
+    if(flipped<420 || flipped>610 || minWidth<=38. || maxWidth-minWidth<8. || maxWidth>=55.)return 1;
+    std::printf("PASS varied sward: %d mirrored, %.2f to %.2f cm\n",flipped,minWidth,maxWidth);
     for(bool bank:{false,true}){
         peakPoints=peakFaces=0;
         for(int i=0;i<1024;++i)tree(i,bank);

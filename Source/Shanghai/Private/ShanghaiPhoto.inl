@@ -81,7 +81,7 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(54./PhotoZoom));
         return;
     }
-    if(PhotoSite>=42 && PhotoSite<=55){
+    if(PhotoSite>=42 && PhotoSite<42+int32(UE_ARRAY_COUNT(ShanghaiAtlas::Views))){
         const auto& Site=ShanghaiAtlas::Views[PhotoSite-42];
         const FVector Ray=Site.Eye-Site.Target;
         const FVector Eye=Site.Target+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
@@ -229,7 +229,8 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
     }
     if(Press(EKeys::I)){
         SetInspection(INDEX_NONE);
-        PhotoSite=PhotoSite>=42 && PhotoSite<55?PhotoSite+1:PhotoSite==55?0:42;
+        constexpr int32 LastAtlas=41+int32(UE_ARRAY_COUNT(ShanghaiAtlas::Views));
+        PhotoSite=PhotoSite>=42 && PhotoSite<LastAtlas?PhotoSite+1:PhotoSite==LastAtlas?0:42;
         SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }

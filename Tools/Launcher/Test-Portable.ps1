@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Zip,
-    [Parameter(Mandatory)][version]$Version
+    [Parameter(Mandatory)][version]$Version,
+    [version]$FromVersion
 )
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -27,6 +28,7 @@ try{
     $key=[IO.File]::ReadAllText("$PSScriptRoot\Publisher.xml").Trim()
     if($key -cnotmatch '^<RSAKeyValue><Modulus>[A-Za-z0-9+/=]+</Modulus><Exponent>[A-Za-z0-9+/=]+</Exponent></RSAKeyValue>$'){throw 'Bad publisher key'}
     $seed=[version]::new([Math]::Max(0,$Version.Major-1),0,0)
+    if($FromVersion){if($FromVersion -ge $Version){throw "Upgrade must advance the version"};$seed=$FromVersion}
     $config='internal static class BuildInfo {internal const string Seed="'+$seed+'"; internal const string PublicKey="'+$key+'";}'
     [IO.File]::WriteAllText("$work\Identity.cs",$config)
     & $compiler "/out:$work\InstallTest.exe" @argsCsc "$work\Identity.cs" "$project\Tests\Launcher\InstallTest.cs"

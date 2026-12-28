@@ -4,7 +4,8 @@
 void AShanghaiCar::KeyboardReview(APlayerController* PC)
 {
     const int32 TickNumber=++ReviewFrame;
-    const int32 Frame=TickNumber>=412?TickNumber-232:TickNumber;
+    constexpr int32 EndAtlas=352+4*(1+int32(UE_ARRAY_COUNT(ShanghaiAtlas::Views)));
+    const int32 Frame=TickNumber>=EndAtlas?TickNumber-EndAtlas+180:TickNumber;
     auto Key=[PC](const FKey& Code,bool Down){
         PC->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),Code,
             Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,FPlatformTime::Cycles64()));
@@ -14,10 +15,10 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
         FPlatformMisc::RequestExit(false);
     };
-    if(TickNumber>=352 && TickNumber<412){
+    if(TickNumber>=352 && TickNumber<EndAtlas){
         const int32 Phase=(TickNumber-352)%4;
         if(Phase==0 || Phase==2)Key(EKeys::I,Phase==0);
-        const int32 Expected=TickNumber>=408?0:42+(TickNumber-352)/4;
+        const int32 Expected=TickNumber>=EndAtlas-4?0:42+(TickNumber-352)/4;
         if(Phase==3 && (PhotoSite!=Expected || InspectWheel!=INDEX_NONE || !bPhoto)){
             Write(TEXT("FAIL stand and park cameras"));
         }
@@ -168,7 +169,18 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     CheckKey(EKeys::Enter,Paused && PauseChoice==1 && Drive.keyResponse==0,TEXT("save to pause"));
     CheckKey(EKeys::Escape,Driving && !Drive.run.requested && Drive.run.selected==1,TEXT("resume"));
 
-    CheckKey(EKeys::M,Driving && WheelMenu>0.f && Drive.run.selected==2 && Drive.run.compound==1 &&
+    CheckKey(EKeys::F6,bReplaying && Tape && Tape->Count>5,TEXT("open replay"));
+    CheckKey(EKeys::C,bReplaying && Tape->View==1 && Tape->Live.Time==Tape->Time,TEXT("replay chase"));
+    CheckKey(EKeys::C,bReplaying && Tape->View==2,TEXT("replay trackside"));
+    if(Frame==NextFrame && bReplaying)FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Replay.png")),false,false);
+    CheckKey(EKeys::Tab,bReplaying && Tape->Half,TEXT("slow replay"));
+    CheckKey(EKeys::Escape,Driving && !bReplaying,TEXT("restore live car"));
+    CheckKey(EKeys::M,Driving && WheelMenu>0.f && Drive.run.selected==1 && TyrePreview==1,TEXT("inspect without changing compound"));
+    CheckKey(EKeys::Down,TyrePreview==2 && Drive.run.selected==1,TEXT("preview hard"));
+    CheckKey(EKeys::Escape,Driving && WheelMenu==0.f && Drive.run.selected==1,TEXT("discard preview"));
+    CheckKey(EKeys::M,Driving && TyrePreview==1,TEXT("reopen"));
+    CheckKey(EKeys::M,Driving && TyrePreview==2 && Drive.run.selected==1,TEXT("cycle preview"));
+    CheckKey(EKeys::Enter,Driving && WheelMenu==0.f && Drive.run.selected==2 && Drive.run.compound==1 &&
         !Drive.run.requested,TEXT("select hard tyres"));
     CheckKey(EKeys::P,Driving && Drive.run.requested && Drive.run.selected==2,TEXT("request pit"));
     CheckKey(EKeys::P,Driving && !Drive.run.requested && Drive.run.selected==2,TEXT("cancel pit"));
@@ -187,5 +199,8 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     CheckKey(EKeys::Tab,Modes && Practice==0,TEXT("reopen mode list"));
     CheckKey(EKeys::Down,Modes && Practice==1,TEXT("next mode"));
     CheckKey(EKeys::Enter,Driving && Practice==1 && Drive.keyResponse==0,TEXT("start selected mode"));
-    if(Frame==NextFrame)Write(SteeringResult+TEXT(" pause=ok settings=9 pit=ok restart=ok garage=ok"));
+    CheckKey(EKeys::One,Driving && Practice==0,TEXT("stationary start"));
+    CheckKey(EKeys::X,Drive.car.gear<0 && FMath::Abs(Drive.car.speed)<.5,TEXT("reverse on standstill"));
+    CheckKey(EKeys::X,Drive.car.gear==1,TEXT("restore forward"));
+    if(Frame==NextFrame)Write(SteeringResult+TEXT(" pause=ok settings=9 pit=ok restart=ok garage=ok replay=ok reverse=ok"));
 }

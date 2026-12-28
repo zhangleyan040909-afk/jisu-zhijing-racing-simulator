@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/BrakeCoach.h"
 #include "Sim/VergeWake.h"
 #include "Sim/MirrorCadence.h"
 #include "Sim/DriverFeedback.h"
@@ -77,7 +78,7 @@ class SHANGHAI_API AShanghaiCircuit : public AActor
 public:
     AShanghaiCircuit();
     void BuildRoad(const shsim::Circuit& Circuit);
-    void SetWeather(double Wetness);
+    void SetWeather(double Wetness,double Sky=-1.);
     void SetMorning(bool bEnabled);
     void SetDaylight(int32 Preset);
     void MeterSky(FMinimalViewInfo& View) const;
@@ -110,7 +111,7 @@ private:
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
     bool bDawn = false;
     bool bHasVerge = false;
-    int32 Moisture = INDEX_NONE;
+    int32 Moisture = INDEX_NONE,CloudLevel=INDEX_NONE;
     int32 Lit = INDEX_NONE;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Pavement;
     UPROPERTY() TObjectPtr<UMaterialInterface> Paint;
@@ -141,6 +142,11 @@ public:
     bool IsRadioMuted() const;
 private:
     friend class AShanghaiHUD;
+    friend struct FShanghaiReplay;
+    TSharedPtr<struct FShanghaiReplay> Tape;
+    bool bReplaying=false;
+    bool ReviewDrive(APlayerController* PC,float Dt);
+    void RecordReview(double Dt);
     UPROPERTY() TObjectPtr<UShanghaiAudio> RaceAudio;
     UPROPERTY() TObjectPtr<UMaterialInterface> SmokePaint;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> StageParts;
@@ -170,6 +176,14 @@ private:
     int32 GuideMode=1,HudStyle=1,MapMode=1,CameraMode=2;
     int32 PedalMode=1,BrakeAssist=0,TractionAssist=0,LineWeight=1,SeatHeight=2,SeatPitch=2,ShowAdvice=1;
     int32 SuggestedGear=0;
+    int32 Transmission=0,GripAssist=1,ShowHalo=0,WeatherMode=0,CoachMode=1,DisplayMode=0,FrameLimit=0;
+    int32 DeviceMode=0,WheelArc=0,LockArc=1,GasChannel=1,BrakeChannel=4,PedalInvert=0,WheelDead=0;
+    shsim::BrakeCoach Coach;
+    int32 TyrePreview=1;
+    shsim::DriverInput TestAxes{};
+    bool bWheelOverride=false;
+    void ConfigureWheel(bool bTest);
+    void PollPreview(APlayerController* PC);
     int32 RaceLength=0,WearRate=0,GhostMode=0;
     void SetDriveCamera(int32 View);
     void BeginSettings();
@@ -219,6 +233,10 @@ private:
     void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearFlap;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Wishbones;
+    TSharedPtr<struct FShanghaiLinkage> Linkage;
+    void UpdateLinkage();
+    bool CheckLinkage() const;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlapRam;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Calipers;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rotors;
@@ -231,6 +249,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rivals;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> RivalWheels;
     int32 RivalPaint = INDEX_NONE;
+    int32 RivalTyres[5]={};
+    float RivalSag[20]={};
     FShanghaiWheel WheelController;
     int32 LastCrewFrame = INDEX_NONE;
     void UpdatePitCrew();
@@ -241,7 +261,7 @@ private:
     void WriteTelemetry();
     void StopRumble();
     double TelemetryNext = 0.;
-    double WetTarget = 0.;
+    double WetTarget = 0., RainNow = 0.;
     FString TelemetryFile;
     bool bHolding = false;
     int32 PauseChoice = 0;

@@ -6,10 +6,10 @@ namespace shsim {
 // Pixel coordinates in the same centred safe area used by the UE Canvas.
 // State lives on the owning player, never globally on the viewport.
 struct MenuPointer {
-    enum Page { Hidden, Intro, Garage, Modes, Paused, Options, Strategy, Results, Confirm, Radio, LivePit, Photo };
+    enum Page { Hidden, Intro, Garage, Modes, Paused, Options, Strategy, Results, Confirm, Radio, LivePit, Photo, Playback };
     enum Action {
         None, Skip, DriveNow, ModesToggle, Return, Setup, Replay, Clay, Inspect, Quit, Prev, Next, Rotate, OrbitL, OrbitR,
-        Submit, Discard, Defaults, Basic, Assist, Handling, Request, Limit, Continue, Yes, No, Answer, ReplayRace, ToGarage, Restart,
+        Submit, Discard, Defaults, Basic, Assist, Handling, SessionSetup, Hardware, Request, Limit, Continue, Yes, No, Answer, ReplayRace, ToGarage, Restart, PlayPause, Slow, Scrub,
         Car0=40, Mode0=50, Pause0=60, Tyre0=70, Row0=80, Less0=100, More0=120, Level0=140
     };
     struct Rect {
@@ -24,15 +24,15 @@ struct MenuPointer {
             return {640+(px-width*.5f)/scale,360+(py-height*.5f)/scale};
         }
     };
-    static constexpr int basicCount=9,extraCount=7,tabCount=3;
-    static constexpr int pauseCount=5;
+    static constexpr int basicCount=9,extraCount=7,tabCount=5;
+    static constexpr int pauseCount=6;
     static constexpr int optionCount=basicCount+extraCount*(tabCount-1);
-    // General, race, driving. Keep this order in the snapshot and the field
+    // General, race, driving, session and hardware. Keep this order in the snapshot and the field
     // bindings. Centre camera offsets use position 2 (zero degrees / cm).
     static constexpr std::array<int,optionCount> defaults{
-        1,0,1,94,1,1,10,9,10,   1,1,1,2,0,0,0,   1,0,0,1,2,2,1};
+        1,0,1,94,1,1,10,9,10,   1,1,1,2,0,0,0,   1,0,0,1,2,2,1,   0,1,0,0,1,0,0,   0,0,1,1,4,0,0};
     static constexpr std::array<int,optionCount> upper{
-        2,2,2,108,1,1,10,10,10, 4,2,1,5,5,4,1,   2,2,2,2,4,4,1};
+        2,2,2,108,1,1,10,10,10, 4,2,1,5,5,4,1,   2,2,2,2,4,4,1,   1,1,1,3,1,2,4,   2,4,3,6,6,3,3};
     std::array<int,optionCount> backup{};
     std::array<int,tabCount> remembered{};
     int tab=0;
@@ -50,7 +50,7 @@ struct MenuPointer {
     static Rect tyreRow(int i){return {52,279+42.f*i,266,42};}
     static Rect modeRow(int i){return {46,213+64.f*i,374,64};}
     static Rect carRow(int i){return {98+172.f*i,560,172,102};}
-    static Rect tabRect(int index){return {46.f+173.f*index,100,166,54};}
+    static Rect tabRect(int index){return {46.f+104.f*index,100,97,54};}
     int rowCount() const {return tab?extraCount:basicCount;}
     int optionIndex(int row) const {return row+(tab?basicCount+extraCount*(tab-1):0);}
     void startTabs(){remembered={};tab=0;clear();}
@@ -94,7 +94,11 @@ struct MenuPointer {
         case Paused:
             for(int i=0;i<pauseCount;++i)test(Pause0+i,pauseRow(i));
             test(Return,{255,665,160,53});test(Pause0+4,{1005,665,240,53});break;
+        case Playback:
+            test(Scrub,{98,586,1084,34});test(PlayPause,{102,624,226,52});test(Slow,{350,624,178,52});
+            test(Next,{544,624,296,52});test(Return,{955,624,228,52});break;
         case Results:
+            test(Pause0+5,{567,473,165,56});
             test(ReplayRace,{397,473,165,56});test(ToGarage,{740,473,148,56});break;
         case Strategy:
             test(Continue,back());

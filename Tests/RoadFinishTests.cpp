@@ -51,6 +51,21 @@ int main()
         }
     }
     check(worst<.038,"braking envelope accuracy");
+    int varied=0;
+    for(int s=0;s<shsim::Circuit::Length;++s){
+        const double left=tyrePeriod(s,0.,-.82),right=tyrePeriod(s,0.,.82);
+        if(left!=right)++varied;
+        for(double u:{-.82,.82,-3.,3.})for(double d:{0.,1.,3.}){
+            const double packed=tyrePeriod(s,d,u),value=brakeDeposit(s+d,u);
+            check(std::floor(packed)==std::floor(s/cycle) && packed*16.==std::floor(packed*16.),
+                  "wheel deposit cycle or precision");
+            check(std::abs((packed-std::floor(packed))*16./15.-value)<.034,
+                  "wheel deposit quantization");
+            check(value>=0. && value<=1. && (value==0. || transfer(s+d)>0.),"deposit outside zone");
+        }
+    }
+    check(brakeDeposit(4719.,.82)<brakeDeposit(4700.,.82) && varied>250,"brake release and asymmetric sweep");
+    std::printf("Brake release: %d m asymmetric wheel pressure\n",varied);
     int ribs=0;
     for(const auto& k:shsim::profile::kerbs)
     {

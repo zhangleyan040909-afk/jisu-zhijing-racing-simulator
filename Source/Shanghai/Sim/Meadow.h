@@ -23,13 +23,16 @@ struct Atlas {
     };
     std::vector<Facet> faces;
     std::vector<std::vector<int>> bins;
-    std::vector<unsigned char> shade;
-    Atlas():bins(width*width),shade(width*width){faces.reserve(145000);}
+    // One byte per 4 m bin. The grass candidate bit is broad phase only:
+    // overlapping water and hardscape still go through the triangle test.
+    static constexpr unsigned char shaded=1,plantable=2;
+    std::vector<unsigned char> flags;
+    Atlas():bins(width*width),flags(width*width){faces.reserve(145000);}
     static int cell(double p){return std::clamp(int(std::floor(p/step))+width/2,0,width-1);}
     static int index(double x,double y){return cell(x)+width*cell(y);}
     void shelter(double x,double y,double reach){
         for(int j=cell(y-reach);j<=cell(y+reach);++j)
-            for(int i=cell(x-reach);i<=cell(x+reach);++i)shade[i+width*j]=1;
+            for(int i=cell(x-reach);i<=cell(x+reach);++i)flags[i+width*j]|=shaded;
     }
     void add(Point a,Point b,Point c,Kind kind,double minArea=.00001){
         // Never include the 7.6 km fallback plane, steep skirts or bolts.
@@ -44,12 +47,24 @@ struct Atlas {
                          float(-v/det),float(u/det),float(dx),float(dy),kind});
         const int x0=cell(std::min({a.x,b.x,c.x})),x1=cell(std::max({a.x,b.x,c.x}));
         const int y0=cell(std::min({a.y,b.y,c.y})),y1=cell(std::max({a.y,b.y,c.y}));
-        for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x)bins[x+width*y].push_back(id);
+        for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x){
+            const int key=x+width*y;
+            bins[key].push_back(id);
+            if(kind!=Kind::Cover && kind!=Kind::Water)flags[key]|=plantable;
+        }
+    }
+    bool mayGrow(int tileX,int tileY,int span)const{
+        const int x0=cell(double(tileX)*span),y0=cell(double(tileY)*span);
+        const int x1=cell(double(tileX+1)*span-.000001),y1=cell(double(tileY+1)*span-.000001);
+        for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x)
+            if(flags[x+width*y]&plantable)return true;
+        return false;
     }
     bool sample(double x,double y,Hit& h)const{
         const auto key=index(x,y);
         double hard=-1.e6;
         h=Hit{};
+        if(!(flags[key]&plantable))return false;
         for(int i:bins[key]){
             const auto& f=faces[i];
             const double u=x-f.x,v=y-f.y,b=u*f.bx+v*f.by;
@@ -59,7 +74,7 @@ struct Atlas {
             if(f.kind==Kind::Water)return false;
             const double z=f.z+u*f.dx+v*f.dy;
             if(f.kind==Kind::Cover){hard=std::max(hard,z);continue;}
-            if(z>h.z)h={z,f.dx,f.dy,f.kind,shade[key]!=0};
+            if(z>h.z)h={z,f.dx,f.dy,f.kind,(flags[key]&shaded)!=0};
         }
         return h.z> -7.13 && h.z>hard+.045;
     }
@@ -151,6 +166,7 @@ struct Clump {
 // The existing kerb fringe owns its close row on medium/high settings.
 template<class Margin,class Emit>
 void grow(const Atlas& atlas,Tile tile,int quality,Margin margin,Emit emit){
+    if(!atlas.mayGrow(tile.x,tile.y,Tile::size))return;
     const auto seed=mix(std::uint32_t(tile.x)*2246822519u+std::uint32_t(tile.y)*3266489917u);
     const int total=quality==0?(tile.tier==3?203:64):
                     tile.tier==3?(quality==1?698:991):tile.tier==2?304:132;

@@ -70,6 +70,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     {
         const auto Before=Race.phase;
         Race.advance(Drive,Delta,Demand);
+        RainNow=Race.rainfall;
         if (Before!=Race.phase && (Race.phase==RacePhase::Grid || Race.phase==RacePhase::Finished))
         {
             WheelController.Suspend();
@@ -80,6 +81,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     else
     {
         Drive.advance(Delta,Demand,WetTarget);
+        RainNow+=FMath::Clamp(WetTarget-RainNow,-Delta*.17,Delta*.13);
         BestTimes[Drive.paint]=Drive.run.bestLap;
     }
     UpdateTrace();
@@ -109,6 +111,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     }
     RaceAudio->UpdateDrive(Drive);
     ApplyPose();
+    RecordReview(Delta);
     UpdateDriverView();
 }
 
@@ -166,7 +169,7 @@ void AShanghaiCar::WriteTelemetry()
 void AShanghaiCar::UpdateField()
 {
     if(!Raceway)return;
-    Raceway->SetWeather(Drive.wetness);
+    Raceway->SetWeather(Drive.wetness,Screen==EDriveScreen::Racing && !bPhoto?.76*RainNow+.24*Drive.wetness:-1.);
     Raceway->SetLights(Race.lights);
     if(!Race.showField())
     {
@@ -174,7 +177,7 @@ void AShanghaiCar::UpdateField()
         return;
     }
     // One sprung body plus four independently posed lightweight wheel meshes
-    // per opponent. Geometry is baked once per team, deformation is player-only.
+    // per opponent. Only a puncture triggers a rebuild of the rubber.
     if (RivalPaint!=Drive.paint)
     {
         for(auto& Old : RivalWheels) if(Old) Old->DestroyComponent();
@@ -203,6 +206,7 @@ void AShanghaiCar::UpdateField()
             {
                 if(Team==RivalPaint && Seat==0) continue;
                 const int32 Index=Rivals.Num();
+                RivalTyres[Index]=INDEX_NONE;
                 auto* Part=NewObject<UProceduralMeshComponent>(Raceway);
                 Part->SetupAttachment(Raceway->GetRootComponent());
                 Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -228,18 +232,19 @@ void AShanghaiCar::UpdateField()
                     Rolling->SetCanEverAffectNavigation(false);
                     Rolling->RegisterComponent();
                     RivalWheels.Add(Rolling);
+                    RivalSag[Index*4+W]=0.f;
                     for(int32 J=0;J<4;++J)
                     {
                         const FProcMeshSection* Section=Wheel->GetProcMeshSection(J);
                         if(!Section)continue;
                         Rolling->SetProcMeshSection(J,*Section);
-                        if(J==3)
-                        {
-                            auto* Sidewall=UMaterialInstanceDynamic::Create(Paint,Rolling);
-                            const FLinearColor Band[]={FLinearColor(.8f,.02f,.02f),FLinearColor(.91f,.52f,.01f),
-                                                       FLinearColor(.85f,.88f,.92f)};
-                            Sidewall->SetVectorParameterValue(TEXT("Color"),Band[Race.bots[Index].car.compound%3]);
-                            Rolling->SetMaterial(J,Sidewall);
+                        if(J==3) Rolling->SetMaterial(J,UMaterialInstanceDynamic::Create(Paint,Rolling));
+                        else if(J==0){
+                            auto* Tread=UMaterialInstanceDynamic::Create(Paint,Rolling);
+                            Tread->SetVectorParameterValue(TEXT("Color"),FLinearColor(.012f,.013f,.016f));
+                            Tread->SetScalarParameterValue(TEXT("Roughness"),.78f);
+                            Tread->SetScalarParameterValue(TEXT("Specular"),.155f);
+                            Rolling->SetMaterial(J,Tread);
                         }
                         else Rolling->SetMaterial(J,Wheel->GetMaterial(J));
                     }
@@ -252,6 +257,17 @@ void AShanghaiCar::UpdateField()
         const auto& Bot=Race.bots[Index];
         const auto& Car=Bot.car;
         const auto& Ground=Bot.contact;
+        if(RivalTyres[Index]!=Car.compound){
+            RivalTyres[Index]=Car.compound;
+            const FLinearColor Band[]={{.87f,.018f,.014f},{.957f,.488f,.013f},{.88f,.90f,.93f},{.017f,.77f,.21f},{.026f,.27f,1.f}};
+            for(int32 J=Index*4;J<Index*4+4;++J){
+                auto* Rolling=RivalWheels[J].Get();
+                if(auto* Label=Cast<UMaterialInstanceDynamic>(Rolling->GetMaterial(3)))
+                    Label->SetVectorParameterValue(TEXT("Color"),Band[Car.compound]);
+                if(auto* Tread=Cast<UMaterialInstanceDynamic>(Rolling->GetMaterial(0)))
+                    Tread->SetScalarParameterValue(TEXT("Layer"),Car.compound==4?3.34f:Car.compound==3?3.18f:3.f);
+            }
+        }
         auto* Rival=Rivals[Index].Get();
         Rival->SetWorldLocationAndRotation(FVector(Car.x,Car.y,Ground.z)*100.,
             FRotator(FMath::RadiansToDegrees(Ground.pitch),FMath::RadiansToDegrees(Car.yaw),
@@ -265,9 +281,29 @@ void AShanghaiCar::UpdateField()
             const double Plane=Ground.z+X*Pitch-Side*Car.setup.contactTrack(Front)*Bank;
             const double Drop=Car.wheels[W].collapse;
             const double Height=.36-Drop+Ground.wheelZ[W]-Plane;
-            const double Scale=1.-Drop/.36;
-            if(Drop>0. || RivalWheels[Index*4+W]->GetRelativeScale3D().Z<.9999)
-                RivalWheels[Index*4+W]->SetRelativeScale3D(FVector(Scale,1.+Drop,Scale));
+            float& Old=RivalSag[Index*4+W];
+            if(FMath::Abs(Drop-Old)>.002 || (Drop==0. && Old!=0.f)){
+                // Squeeze tread and paint relative to the bead. Never scale the hub.
+                auto* Rolling=RivalWheels[Index*4+W].Get();
+                const double K=FMath::Max(.01,.36-Drop-.224)/FMath::Max(.01,.36-Old-.224);
+                for(int32 Layer:{0,3}){
+                    auto* Mesh=Rolling->GetProcMeshSection(Layer);
+                    if(!Mesh)continue;
+                    TArray<FVector> Verts;
+                    Verts.Reserve(Mesh->ProcVertexBuffer.Num());
+                    for(const auto& Vertex:Mesh->ProcVertexBuffer){
+                        FVector Point=Vertex.Position;
+                        const double Radius=FMath::Sqrt(Point.X*Point.X+Point.Z*Point.Z);
+                        if(Radius>22.4){
+                            const double Scale=(22.4+K*(Radius-22.4))/Radius;
+                            Point.X*=Scale;Point.Z*=Scale;
+                        }
+                        Verts.Add(Point);
+                    }
+                    Rolling->UpdateMeshSection_LinearColor(Layer,Verts,{},{},{},{});
+                }
+                Old=Drop;
+            }
             RivalWheels[Index*4+W]->SetRelativeLocationAndRotation(
                 FVector(X,Side*Car.setup.track,Height)*100.,
                 FRotator(-FMath::RadiansToDegrees(Car.wheels[W].rollingAngle),

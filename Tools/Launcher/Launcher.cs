@@ -136,10 +136,25 @@ internal sealed class Launcher : Form {
             if(!quit)MessageBox.Show("无法启动游戏。请先完整解压 ZIP，并保留 Windows 文件夹。请检查显卡和 Microsoft VC++ x64 运行库。",NameText,MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }finally{finishing=true;Close();}
     }
+    // Pass only supported controller flags to the UE bootstrap. Do not
+    // forward arbitrary paths, console commands or verification arguments.
+    static string WheelArguments(string[] args) {
+        var parts=new System.Collections.Generic.List<string>();
+        bool wheel=false;
+        foreach(string arg in args){
+            if(String.Equals(arg,"-Wheel",StringComparison.OrdinalIgnoreCase))wheel=true;
+            if(System.Text.RegularExpressions.Regex.IsMatch(arg,
+                @"\A-(Wheel(FFB)?|(GasAxis|BrakeAxis)=[1-7]|Wheel(Range|Lock)=[1-9][0-9]{1,3})\z",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                parts.Add(arg);
+        }
+        return wheel?String.Join(" ",parts.ToArray()):"";
+    }
     static void StartGame(PackageStore s,Version v,string test) {
         string exe=s.Executable(v);
         if(!File.Exists(exe)|| !File.Exists(PackageStore.Local(s.Root(v),PackageStore.Binary)))throw new FileNotFoundException();
         var info=new ProcessStartInfo(exe){WorkingDirectory=Path.GetDirectoryName(exe),UseShellExecute=false};
+        info.Arguments=WheelArguments(Environment.GetCommandLineArgs());
         if(test!=null){
             info.Arguments="-ShanghaiCapture -RenderOffscreen -Windowed -ResX=1280 -ResY=720 -muteaudio -unattended -nosplash -NoScreenMessages -corelimit=4 -UserDir=\""+test+"\"";
             info.WindowStyle=ProcessWindowStyle.Hidden;

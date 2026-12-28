@@ -4,33 +4,51 @@
 
 从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-[**下载 v25.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v25.0.0/Shanghai-25.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v25.0.0/Shanghai-25.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v25.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v25.0.md)
+[**下载 v35.0.0 · Windows 整包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v35.0.0/Shanghai-35.0.0-Win64.zip)　·　[正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v35.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[本版实测](Docs/v35.0.md)
 
-![游戏实机 · RB20 头顶机位与动态赛车线](Docs/Images/V250-TcamRedBull.png)
+![RB20 进入上海十四号弯制动区 · 游戏实机](Docs/Images/V350-Brake.png)
 
 ## 第一次上赛道
 
-1. **启动游戏**　安装版运行 `Shanghai-25.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
+1. **启动游戏**　完整解压 ZIP 到可写目录，打开顶层的 `极速之境.exe`。保留 Windows 文件夹和更新清单。启动器检查 GitHub 正式版，验证签名和文件后切换版本。点「直接启动」可跳过本次更新。旧版直接运行 `Shanghai.exe` 的用户需手动迁移一次。GitHub 自动生成的 Source code 仅用于开发。
 2. **用鼠标选车**　左键跳过片头，点选 RB20、W15 或 SF-24，拖动车辆展示区观察外形，滚轮缩放。点「驾驶模式」选练习或比赛，右下角发车。右键暂停后可直接进入设置或策略。
-3. **先试后直道**　选「后直道练习」，按 **W** 加速，**S** 制动。轻点 **A / D** 修线，按住逐步增加转角。默认从 T-Cam 出发，按 **C** 切换视角。在「驾驶设置 → 比赛与辅助」选赛车线，跟着红色标记减速，观察路边距离牌。
+3. **先试后直道**　选「十四号弯训练」，按 **W** 加速，**S** 制动。轻点 **A / D** 修线，按住逐步增加转角。默认从 T-Cam 出发，按 **C** 切换视角。在「驾驶设置 → 比赛」选赛车线，跟着红色标记减速，观察路边距离牌。
 4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v25.0.0/SHA256SUMS.txt) 核验文件。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Windows/Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v35.0.0/SHA256SUMS.txt) 核验文件。
 
 ## 六种驾驶模式
 
 | 按键 | 模式 | 这一节可以做什么 |
 | --- | --- | --- |
 | **1** | 整圈计时 | 记录有效圈，比较三个计时段，找到丢时间的弯道。 |
-| **2** | 后直道练习 | 在相同制动标记处刹车，比较三辆车的转向、制动和载荷变化。 |
+| **2** | 十四号弯训练 | 在相同制动标记处刹车，比较三辆车的转向、制动和载荷变化。 |
 | **3** | 停车换胎 | 练习进站限速、对准车位、停稳和放行后的并线。 |
 | **4** | 排位与正赛 | 跑一个计时圈，与五个预设排位基准比较，决定正赛的发车顺序。无效圈从末位发车。 |
-| **5** | 直接正赛 | 从 P6 出发，与五台对手同场比赛。默认 3 圈，最长 56 圈。正赛会经历降雨和回干，进站时机由你决定。 |
+| **5** | 直接正赛 | 从 P6 出发，与五台对手同场比赛。默认 3 圈，最长 56 圈。动态气象下正赛会经历降雨和回干，进站时机由你决定。 |
 | **6** | 车库序章 | 跟随车手进入座舱，完成电台确认、出站、暖胎、计时和回站换胎。按 **T** 回应工程师。 |
 
-首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。启动时传入 `-SkipIntro` 可直接进入车库。
+首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。运行底层 Shanghai.exe 时传入 `-SkipIntro` 可直接进入车库。
 
-## 25.0 · 从车库到赛道
+## 35.0 · 从后直道到发卡弯
+
+在车库选 RB20，按 **2** 进入十四号弯训练。找准左侧距离牌，用相近的速度进弯。第二次提前几米起刹，比较前轮抱死时间、弯心速度和 415 米区间成绩。按 **F6** 看回放，**C** 切换头顶、追车与路边机位，Tab 切半速，Esc 回到当前驾驶。回看记录会在发车、换胎、回正时重置。
+
+| 观察对象 | 试法 |
+| --- | --- |
+| 三辆赛车 | 车库按 B 打开白模，旋转到前轮内侧。看悬挂连杆、后视镜、进气箱和侧箱分面。三辆玩家车每台有 26 根随轮毂姿态运动的连杆。 |
+| 操控与轮胎 | F2 → 驾驶切到手动，E 升挡、Q 降挡。试试同一车速用不同挡位收油，按 H 看输入与四轮状态。 |
+| 十四号弯 | 对比干湿地制动距离，观察单侧压路肩后的离地与恢复。路肩外形和轮胎接触共用估算高度。 |
+| 主直道与维修区 | F3 摄影模式内按 I 浏览 21 个观察点。第 15–17 处是连续维修工位，之后是制动区和发卡弯。 |
+| 天气与对手 | 可选动态、干地、小雨或大雨。雨停后仍有水膜。对手按胎况、天气和剩余距离安排换胎，直道会使用 DRS 和 ERS。 |
+
+![三车车库](Docs/Images/V350-Garage.png)
+
+![维修工位](Docs/Images/V350-ServiceRow.png)
+
+[五页设置与按键](Docs/FirstDrive.md) · [物理与帧时间](Docs/v35.0.md) · [启动器与发行流程](Tools/Launcher/README.md)
+
+## 25.0 · 从车库到赛道（历史画面）
 
 | 选车与驾驶设置 | 主直道发车 |
 | --- | --- |
@@ -45,7 +63,7 @@
 | --- | --- |
 | ![受控模拟，磨损接近上限](Docs/Images/V250-Worn.png) | ![同一场景，爆胎后进入应急模式](Docs/Images/V250-Failed.png) |
 
-[三页设置与键鼠操作](Docs/FirstDrive.md) · [制动点、轮胎和性能实测](Docs/v25.0.md)
+[最新版设置与键鼠操作](Docs/FirstDrive.md) · [制动点、轮胎和性能实测](Docs/v25.0.md)
 
 ## v20.0 在内场、看台与维修区之间
 
@@ -138,10 +156,13 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 | 动作 | 键盘 | Xbox 布局手柄 |
 | --- | --- | --- |
 | 加速、刹车、转向 | W、S、A / D | RT、LT、左摇杆 |
+| 手动升挡、降挡 | E、Q | A、十字键下 |
+| 停稳后切换前进或倒挡 | X | 按下左摇杆 |
+| 即时回看 | F6 | 暂停页进入 |
 | 切换六种机位、回正 | C、R | Y、B |
 | 请求 ERS 辅助、打开 DRS | 左 Shift、空格 | RB、LB |
 | 请求或取消进站、选胎、开关限速器 | P、M、L | X、十字键右、十字键左 |
-| 详细遥测、无线电回应 | H、T | 十字键上、十字键下 |
+| 详细遥测、无线电回应 | H、T | 十字键上、十字键下（手动驾驶时改为降挡） |
 | 设置、暂停、回车库 | F2、Esc、G | 按下右摇杆、Start、Back |
 
 **进站换胎**　按 **M** 打开轮胎面板，可用鼠标选择软胎、中性胎、硬胎、半雨胎和全雨胎，按 **P** 预约。靠右进入维修区，按 **L** 启用 80 km/h 限速器。对准青色车位停稳约 2.5 秒，放行后再起步。通过限速终点后解除限速并向左并线。维修开始时锁定选胎。
@@ -160,11 +181,11 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 
 ## 实测结果与限制
 
-[查看 25.0 的实测与测试方法](Docs/v25.0.md)。涵盖输入、车辆和轮胎、引导线、赛程、六种机位、开场与赛道。旧版本的性能基线见 [20.0 测试记录](Docs/v20.0.md)。
+[查看 35.0 的实测与测试方法](Docs/v35.0.md)。涵盖输入、车辆和轮胎、引导线、赛程、六种机位、开场与赛道。旧版本的性能基线见 [20.0 测试记录](Docs/v20.0.md)。
 
 轮胎、底盘和漆面还有拟合参数。近看草簇和人脸仍有简化，部分窗后空间使用视差贴图。玩家四轮具备动态变形，对手使用简化轮胎外形。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-[本版实测记录](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
+[本版实测记录](Docs/v35.0.md) · [25.0 基线](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 
@@ -192,7 +213,7 @@ $stage = Join-Path $PWD 'Builds\UE-Shipping-Candidate\Windows'
 .\Tools\EnduranceWin64.ps1 -Archive $stage
 ```
 
-候选版可从 `$stage\Shanghai.exe` 启动。根目录 [StartRace.cmd](StartRace.cmd) 使用 `Builds/UE-Shipping/Windows`，仅适用于已有正式构建的工作区。编辑器打开 [Shanghai.uproject](Shanghai.uproject) 后，进入播放模式才会生成赛道与车辆。
+候选版可从 `$stage\Shanghai.exe` 启动。根目录 [StartRace.cmd](StartRace.cmd) 优先使用 `Builds/UE-Shipping/极速之境.exe`，仅适用于已有正式构建的工作区。编辑器打开 [Shanghai.uproject](Shanghai.uproject) 后，进入播放模式才会生成赛道与车辆。
 
 | 目录 | 内容 |
 | --- | --- |

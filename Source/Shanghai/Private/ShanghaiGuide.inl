@@ -114,7 +114,7 @@ void AShanghaiCar::UpdateGuide()
         FParse::Param(FCommandLine::Get(),TEXT("ShanghaiPass"));
     const int32 Mode=FMath::Clamp(Override>=0?Override:(bCleanFilm?0:GuideMode),0,4);
     auto Hide=[&](){ if(GuideMesh && GuideMesh->IsVisible())GuideMesh->SetVisibility(false); };
-    if(!Mode || bPhoto || bGarage || Screen!=EDriveScreen::Racing || !Raceway ||
+    if(bReplaying || !Mode || Drive.car.gear<0 || bPhoto || bGarage || Screen!=EDriveScreen::Racing || !Raceway ||
        Race.phase==shsim::RacePhase::Finished || Drive.run.servicing() ||
        !shsim::guide::Plan::aligned(Drive)) {
         Hide();
@@ -138,9 +138,7 @@ void AShanghaiCar::UpdateGuide()
         double Target=Limits.speed;
         for(const auto& G:Frame.gates)if(G.cue!=shsim::guide::Cue::None)Target=FMath::Min(Target,G.target);
         if(Target<Limits.speed-3.){
-            constexpr double Shift[]={95,137,173,208,241,272,304};
-            SuggestedGear=1;
-            for(double Limit:Shift)if(Target*3.6>=Limit)++SuggestedGear;
+            SuggestedGear=shsim::Transaxle::select(Target/shsim::WheelState::radius,Drive.car.setup.finalTrim);
         }
     }
     GuideState->Draw(GuideMesh,Drive.track,Frame,LineWeight);

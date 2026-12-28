@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WheelDynamics.h"
+#include "Transaxle.h"
 #include "TyreProfile.h"
 #include <algorithm>
 #include <array>
@@ -27,6 +28,7 @@ struct DriverInput {
     double throttleFloor = 0.; // Analogue demand also present under the key.
     bool counterKey = false;   // An opposing key is physically down while winding off.
     int brakeAssist=0, tractionAssist=0;
+    bool manualShift=false, freePower=false;
 };
 
 // First-pass generic single-seater calibration, not team data.
@@ -53,6 +55,7 @@ struct VehicleSetup {
     double stiffness = 15.5;       // cornering stiffness / vertical load, rad^-1
     double maxDriveForce = 11900;
     double wheelPower = 725000;    // W
+    double finalTrim = 1.;        // final-drive multiplier
     double maxBrakeForce = 42200;
     double spring = 235000;        // N/m per corner
     double damper = 8300;          // N s/m, near zero speed
@@ -113,6 +116,7 @@ struct Vehicle {
     double x = 0, y = 0, yaw = 0;
     double speed = 0, rpm = 4100, slip = 0;
     int gear = 1;
+    Transaxle gearbox{};
     double lateralSpeed = 0, yawRate = 0, steering = 0;
     double longitudinalAccel = 0, lateralAccel = 0, downforce = 0;
     double frontDownforce = 0.; // N, rear contribution is downforce-frontDownforce
@@ -152,7 +156,7 @@ struct Vehicle {
     // Estimated axle moment (N m), before any steering rack or hardware
     // gain. Positive rightward cornering force tends to unwind to the left.
     double frontTrailTorque() const {
-        return (wheels[0].aligningMoment+wheels[1].aligningMoment)*std::clamp(speed/4.,0.,1.);
+        return (wheels[0].aligningMoment+wheels[1].aligningMoment)*std::clamp(std::abs(speed)/4.,0.,1.);
     }
 
     void fitTyres(int type) {
@@ -161,6 +165,18 @@ struct Vehicle {
         brakeValve.fill(1.);
         tractionValve=1.;
         diffTorque=0.;
+    }
+
+    double shaftSpeed() const {
+        return wheels[2].spinPrimed && wheels[3].spinPrimed
+            ? .5*(wheels[2].angularSpeed+wheels[3].angularSpeed) : speed/WheelState::radius;
+    }
+
+    void selectAtSpeed() {
+        const double shaft=speed/WheelState::radius;
+        gearbox={};
+        gear=Transaxle::select(shaft,setup.finalTrim);
+        rpm=std::clamp(shaft*Transaxle::toRpm*Transaxle::ratio(gear,setup.finalTrim),Transaxle::idle,14500.);
     }
 
     bool limpMode() const {
@@ -195,8 +211,8 @@ struct Vehicle {
         return std::clamp(gain*delta,-capacity,capacity);
     }
 
-    // Coupled heave, pitch and roll at physics rate. The effective sprung
-    // mass includes the wheels. There is no unsprung inertia or flight mode.
+    // Rigid sprung platform plus four independent high-frequency wheel
+    // responses. Quasi-static weight includes each upright, exactly once.
     void suspension(double weight,double totalLoad,double frontLoad,const GroundForces& road,
                     double aeroMoment=0.) {
         const auto& cfg=setup;
@@ -206,13 +222,14 @@ struct Vehicle {
         double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
         auto bump=road.bump;
         for(int i=0;i<4;++i) {
-            const auto& w=wheels[i];
+            auto& w=wheels[i];
+            bump[i]=w.wheelRelief(road.bump[i],speed,dt);
             bump[i]-=.0014*w.flatAt(w.rollingAngle)+w.collapse;
             // The bed itself yields under the loaded tyre. Feeding each 4 ms
             // cut straight into the damper as a rigid step unloads the wheel,
             // followed by a rebound on the next step. Let the tyre and loose
             // layer follow that relief over a finite settling time. No delay
-            // is applied to hard pavement, kerbs, or the contact geometry.
+            // is applied here to hard pavement or kerb samples.
             if(road.gravelCover[i]>0.) {
                 const double response=dt/(dt+.024*road.gravelCover[i]);
                 bump[i]=w.lastBump+response*(bump[i]-w.lastBump);
@@ -270,10 +287,11 @@ struct Vehicle {
             auto& wheel=wheels[i];
             wheel.bodyRate=body.velocity(offsetX,offsetY);
             wheel.compression=std::clamp(body.travel(offsetX,offsetY)+bump[i],-.023,.042);
-            // Preserve vertical force budget used by the planar tyre solver.
-            // Redistribute the budget in proportion to compressive reactions.
+            // Distribute the slowly varying suspension demand first.
+            // The planar solver receives the instantaneous contact force.
             wheel.load=sum>1. ? wheel.load*totalLoad/sum :
                 .5*(i<2?frontLoad:totalLoad-frontLoad);
+            wheel.resolveHop(road.bump[i],i<2,dt);
         }
     }
 
@@ -357,7 +375,7 @@ struct Vehicle {
     // tick. Keep steering, wheel speeds and the driver's pedal unchanged.
     // Ignore unloaded tyres: wheelspin above a kerb is not lost road grip.
     void meterDrive(const DriverInput& request) {
-        if(!request.tractionAssist || request.throttle<=0. || request.brake>0. || speed<1.) {
+        if(!request.tractionAssist || request.throttle<=0. || request.brake>0. || std::abs(speed)<1.) {
             tractionValve=1.;
             return;
         }
@@ -365,7 +383,7 @@ struct Vehicle {
         double spin=0.;
         for(int i=2;i<4;++i) {
             const auto& w=wheels[i];
-            if(w.spinPrimed)spin=(std::max)(spin,w.slipRatio*std::clamp((w.load-150.)/700.,0.,1.));
+            if(w.spinPrimed)spin=(std::max)(spin,(gear<0?-w.slipRatio:w.slipRatio)*std::clamp((w.load-150.)/700.,0.,1.));
         }
         const double target=high?.062:.093;
         if(spin>target) {
@@ -381,12 +399,12 @@ struct Vehicle {
     double meterBrake(int id,int level,double request,double forward,double capacity) {
         auto& valve=brakeValve[id];
         const auto& w=wheels[id];
-        if(!level || request<=0. || forward<2.5 || !w.spinPrimed) {
+        if(!level || request<=0. || std::abs(forward)<2.5 || !w.spinPrimed) {
             valve=1.;
             return request;
         }
         const bool high=level>=2;
-        const double brakeSlip=-w.slipRatio, target=high?.092:.155;
+        const double brakeSlip=forward<0.?w.slipRatio:-w.slipRatio, target=high?.092:.155;
         if(brakeSlip>target) {
             // Pressure dump starts at the estimated friction limit so
             // fully locked tyres still release within a handful of ticks.
@@ -409,25 +427,29 @@ struct Vehicle {
             (emergency?.32*std::clamp((pitSpeed-speed)/2.,0.,1.):1.);
         const double brake = std::clamp(input.brake, 0.0, 1.0);
         grip = std::clamp(grip, 0.05, 2.0);
-        const double v2 = speed * speed;
         advanceRack(input);
 
         // Rear drive. Limit torque at pit speed; entering too fast still requires braking.
         const double torqueScale = input.limiter
             ? std::clamp((pitSpeed - speed) * 4.0, 0.0, 1.0) : 1.0;
-        const double engine = throttle * torqueScale * (1.0 - brake)
-            * (std::min)(cfg.maxDriveForce, cfg.wheelPower / (std::max)(speed, 1.0));
+        if(!input.manualShift && gear>0) {
+            if(!wheels[2].spinPrimed)selectAtSpeed();
+            else gearbox.automatic(gear,(std::max)(0.,speed/WheelState::radius),shaftSpeed(),cfg.finalTrim);
+        }
+        gearbox.couple(gear,rpm,shaftSpeed(),speed,throttle*torqueScale,brake,
+                       cfg.finalTrim,cfg.maxDriveForce,cfg.wheelPower,WheelState::radius);
+        const double engine=gearbox.pull;
         const double decelRequest = cfg.maxBrakeForce * brake;
         constexpr double motorEfficiency = .92, chargeEfficiency = .73;
         const double available = (std::min)(cfg.motorPower, ersCharge*cfg.battery*motorEfficiency/dt);
-        const double assist = input.boost && !emergency && !input.limiter && brake < .001 && speed > 10.
+        const double assist = input.boost && gear>0 && !emergency && !input.limiter && brake < .001 && speed > 10.
             ? throttle * (std::min)(2200., available / speed) : 0.;
         const double recoveryLimit = (std::min)(cfg.motorPower, (1.-ersCharge)*cfg.battery/(chargeEfficiency*dt));
         double motorWatts = 0.;
         const double water = std::clamp(ground.wetness, 0., 1.);
         const auto& treadSpec=TyreSpec::get(compound);
 
-        drsOpen = input.drs && !emergency && !input.limiter && brake < .001 && water <= .10;
+        drsOpen = input.drs && gear>0 && !emergency && !input.limiter && brake < .001 && water <= .10;
         const double weight = cfg.mass * 9.81 / std::sqrt(1. + ground.uphill*ground.uphill
             + ground.riseRight*ground.riseRight);
         const double wheelbase = cfg.frontArm + cfg.rearArm;
@@ -441,11 +463,11 @@ struct Vehicle {
             - cfg.mass * contactAccel * cfg.cgHeight / wheelbase, 0.0, totalLoad);
         suspension(weight,totalLoad,frontLoad,ground,aeroMoment);
 
-        const double drag = cfg.aeroDrag * v2 * (drsOpen ? .83 : 1.);
-        const double wetDrag = water * v2 * .027;
+        const double drag = cfg.aeroDrag * speed*std::abs(speed) * (drsOpen ? .83 : 1.);
+        const double wetDrag = water * speed*std::abs(speed) * .027;
         // Retain drivetrain losses here. Rolling loss now follows each
         // contact, including the extra normal force at high downforce.
-        const double coast = (52.0 + (1.0 - throttle) * 440.0) * std::clamp(speed, 0.0, 1.0);
+        const double coast = 52.*std::clamp(speed, -1.0, 1.0);
         // The off-track force is applied at each contact. A legacy uniform
         // resistance remains available for isolated straight-line tests.
         const bool localLoss=ground.rollingLoss[0]+ground.rollingLoss[1]+
@@ -457,7 +479,14 @@ struct Vehicle {
         double yawMoment = -0.82 * forceY, peakSlip = 0;
         forceY+=skidSide;
         yawMoment+=skidYaw;
-        diffTorque=rearTransfer(engine+assist,decelRequest*(1.-cfg.frontBrakeShare));
+        const double dragAtRear=totalLoad>1.?gearbox.overrun:0.;
+        // Reduce rear brake pressure more in short gears where rpm
+        // multiplication otherwise locks a wheel on a downshift.
+        const double natural=gear<2?.38:gear==2?.53:.90;
+        const auto blended=[natural](double dragN,double brakesN) {
+            return (std::max)(dragN,brakesN+natural*dragN);
+        };
+        diffTorque=rearTransfer(std::abs(engine+assist),blended(dragAtRear,decelRequest*(1.-cfg.frontBrakeShare)));
         for (int i = 0; i < 4; ++i) {
             const bool front = i < 2;
             const double side = (i % 2 == 0) ? -1.0 : 1.0;
@@ -484,16 +513,19 @@ struct Vehicle {
             wheel.roadGrip=(std::max)(.01,ground.friction[i]);
             const double budget = mu * wheel.roadGrip * loadFactor * wheel.load;
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
-            const double brakeForce=meterBrake(i,input.brakeAssist,
-                decelRequest*wheel.brakeEfficiency()*bias*.5,forward,budget);
+            // A rear brake-by-wire map blends overrun into commanded
+            // deceleration. Do not also charge or heat the discs for it.
+            const double engineBrake=front?0.:.5*dragAtRear;
+            const double rearOrFront=blended(engineBrake,decelRequest*wheel.brakeEfficiency()*bias*.5);
+            const double brakeForce=meterBrake(i,input.brakeAssist,rearOrFront,forward,budget);
             const double driveScale=wheel.resolveSpin(forward,across,front?0.:(engine+assist)*.5,
                 brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt,
-                coachwork::TyreProfile::fitted(front).halfTread,front?0.:-side*diffTorque);
+                coachwork::TyreProfile::fitted(front).halfTread,front?0.:-side*diffTorque,!input.freePower);
             peakSlip=(std::max)(peakSlip,wheel.slip);
             const double tread=wheel.angularSpeed*wheel.rollingRadius();
             // Blend regeneration into the requested rear braking. Only
             // delivered work is booked, never pedal demand or locked slip.
-            double frictionWatts=brakeForce*std::abs(tread);
+            double frictionWatts=(std::max)(0.,brakeForce-engineBrake)*std::abs(tread);
             if (!front && forward > 0.) {
                 if (assist > 0.) {
                     motorWatts += assist*.5*speed*driveScale;
@@ -544,24 +576,14 @@ struct Vehicle {
         yawRate += yawMoment / cfg.yawInertia * dt;
         const double delta = yawRate * dt;
         yaw += delta;
-        speed = (std::max)(0.0, vx * std::cos(delta) + vy * std::sin(delta));
+        speed = vx * std::cos(delta) + vy * std::sin(delta);
         lateralSpeed = vy * std::cos(delta) - vx * std::sin(delta);
-        if (speed < 0.04 && std::abs(lateralSpeed) < 0.08 && throttle < 0.01) {
+        if (std::abs(speed) < 0.04 && std::abs(lateralSpeed) < 0.08 && (throttle < 0.01 || brake>.5)) {
             speed = lateralSpeed = yawRate = 0;
         } else {
-            x += (c * (std::max)(0.0, vx) - s * vy) * dt;
-            y += (s * (std::max)(0.0, vx) + c * vy) * dt;
+            x += (c * vx - s * vy) * dt;
+            y += (s * vx + c * vy) * dt;
         }
-
-        // Speed thresholds in km/h at upshift, with hysteresis on downshifts.
-        constexpr double upshift[] = {95, 137, 173, 208, 241, 272, 304, 342};
-        const double kph = speed * 3.6;
-        while (gear < 8 && kph >= upshift[gear - 1]) ++gear;
-        while (gear > 1 && kph < upshift[gear - 2] * 0.90) --gear;
-        const double drivenKph=1.8*(wheels[2].angularSpeed*wheels[2].rollingRadius()
-                                   +wheels[3].angularSpeed*wheels[3].rollingRadius());
-        const double indicated=kph+.60*throttle*(drivenKph-kph);
-        rpm = std::clamp(indicated / upshift[gear - 1] * 12100.0, 4100.0 + throttle * 1500.0, 14500.0);
     }
 };
 

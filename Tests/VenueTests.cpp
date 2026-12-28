@@ -1,5 +1,6 @@
 // Execute the actual static venue generators without a renderer or UE SDK.
 // Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
+#include "../Source/Shanghai/Private/ShanghaiRoadFinish.h"
 #include "../Source/Shanghai/Sim/RaceControl.h"
 #include "../Source/Shanghai/Sim/BankViews.h"
 #include "../Source/Shanghai/Sim/Walls.h"
@@ -474,6 +475,32 @@ int main(){
     require(pavingStats.stones>=20000 && pavingStats.stones<=23000,"physical gravel clast count");
     require(pavingStats.marbles>=6000 && pavingStats.marbles<=7500,"off-line rubber cap count");
     require(pavingStats.repairs>=420 && pavingStats.repairs<=500,"transverse repair strips");
+    // Check actual mesh positions of pressure-related debris on a flat
+    // control surface. The start straight must stay clear. Repartitioning
+    // the lateral ribbon must never duplicate candidates or move their yaw.
+    {
+        PavingDetail::FBatch joined,split,grid;
+        auto scatter=[&](PavingDetail::FBatch& layer,int metre,double a,double b){
+            const double lo=metre,hi=metre+3.;
+            const PavingDetail::FPatch strip{{lo,a,0.},{lo,b,0.},{hi,b,0.},{hi,a,0.}};
+            layer.BrakeScatter(strip,metre,3,1,a,b,a,b);
+        };
+        for(int i=0;i<210;i+=3){
+            scatter(joined,4587+i,1.6,7.4);
+            scatter(split,4587+i,1.6,4.6);
+            scatter(split,4587+i,4.6,7.4);
+            scatter(grid,i,1.6,7.4);
+        }
+        require(grid.Marbles==0 && joined.Marbles>70 && split.Marbles==joined.Marbles,
+                "debris placement or T14 coverage");
+        for(int i=0;i<joined.Dark.Positions.Num();++i){
+            const auto p=joined.Dark.Positions[i]*.01;
+            require((joined.Dark.Positions[i]-split.Dark.Positions[i]).Size()<1.e-6,
+                    "shard moved on lateral split");
+            require(p.Y>2.04 && p.Y<3.19 && p.Z>=-.002 && p.Z<.01,"shard outside debris band");
+        }
+        std::printf("T14 pressure scatter on reference strip: %d shards, no grid debris\n",joined.Marbles);
+    }
     const int pavingCaps=pavingStats.stones+pavingStats.marbles;
     {
         // Run the optional short-range tier separately from the static
@@ -597,6 +624,24 @@ int main(){
                     "opaque barrier or marker between approach camera and sign");
         }
     };
+    // The four numeral contours must be convex quads at every join.
+    for(int digit:{0,1,2,5}){
+        const int before=quads;
+        FSurface strokes;
+        ShanghaiBoards::FFace{{0.,0.,0.},{0.,1.,0.},{-1.,0.,0.}}.Numeral(strokes,digit,0.);
+        require(strokes.emittedQuads>=3 && strokes.emittedQuads<=17,"braking numeral budget");
+        for(int i:strokes.quadStarts){
+            const auto* v=strokes.Positions.data()+i;
+            for(int j=0;j<4;++j){
+                auto a=FVector::CrossProduct(v[(j+1)%4]-v[j],v[(j+2)%4]-v[j]);
+                auto b=FVector::CrossProduct(v[(j+2)%4]-v[j],v[(j+3)%4]-v[j]);
+                if(a.X*b.X<=1.e-9)std::printf("Folded digit %d at quad %d\n",digit,i/4);
+                require(a.X*b.X>1.e-9,"folded DIN numeral");
+                require(std::abs(v[j].Y)<46. && std::abs(v[j].Z)<89.,"digit outside enamel");
+            }
+        }
+        quads=before;
+    }
     // Verify the generated enamel batches rather than a duplicate sign list.
     // Only the distance boards have a 3.56 m wide enamel box at this height.
     int boardCount=0;

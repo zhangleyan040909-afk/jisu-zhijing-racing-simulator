@@ -97,7 +97,7 @@ try {
 
 第一次出发
 
-1. 将整个 ZIP 解压到可写的本地文件夹，例如 D:\Games。不要在压缩包里直接运行游戏。
+1. 将整个 ZIP 解压到可写的本地文件夹，例如 E:\Games。不要在压缩包里直接运行游戏。
 2. 打开「极速之境」文件夹，双击「极速之境.exe」。请保留 Windows 文件夹和更新清单。
 3. 要创建快捷方式，右键点击「极速之境.exe」，选择「发送到」→「桌面快捷方式」。
    Windows 11 可能需要先选「显示更多选项」。移动整个游戏目录后，请重新创建快捷方式。
@@ -113,6 +113,7 @@ try {
 驾驶提示
 
 左键选车和驾驶模式。W 加速，S 制动，A / D 转向，C 换机位，右键暂停，F2 打开设置。
+按 2 进入十四号弯训练，M 预览轮胎，回车确认，P 预约。F6 即时回看，C 切换机位。
 详细操作见 Windows\FirstDrive.md。
 
 运行环境
@@ -124,8 +125,6 @@ Windows\Prerequisites\vc_redist.x64.exe，并确认发布者为 Microsoft Corpor
     [IO.File]::WriteAllText($instructions,$intro.Replace("`r`n","`n").Replace("`n","`r`n")+"`r`n",[Text.UTF8Encoding]::new($true))
     Add-PayloadFile '使用说明.txt' $instructions
     $handbook=[IO.File]::ReadAllText($entryFiles['Windows/FirstDrive.md'],$utf8)
-    $handbook=$handbook.Replace('本机双击 `E:\游戏\Builds\UE-Shipping\Windows\Shanghai.exe`，压缩包用户请完整解压后打开 Shanghai.exe。',
-        '完整解压后，双击上级目录的 `极速之境.exe`，通过启动器检查更新并进入游戏。')
     [IO.File]::WriteAllText($guide,$handbook,$utf8)
     $entryFiles['Windows/FirstDrive.md']=$guide
 

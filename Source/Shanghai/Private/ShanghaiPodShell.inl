@@ -21,7 +21,7 @@ FVector PodAt(const FPod& Pod,double Station,double Arc,double Side,double Offse
     return U+V<1. ? A*(1.-U-V)+B*V+D*U : C*(U+V-1.)+D*(1.-V)+B*(1.-U);
 }
 
-void SculptPod(FSurface& Skin,const FPod& Pod,double Side,bool Simple)
+void SculptPod(FSurface& Skin,const FPod& Pod,double Side,bool Simple,FSurface* Return=nullptr)
 {
     const int32 Last=static_cast<int32>(Pod.rings.size())-1;
     const int32 Step=Simple?2:1,Count=FPod::around;
@@ -41,11 +41,17 @@ void SculptPod(FSurface& Skin,const FPod& Pod,double Side,bool Simple)
         const int32 J=(I+Step)%Count;
         const int32 A=Side>0.?I:J,B=Side>0.?J:I;
         const auto P=Nodes[K][A],Q=Nodes[K][B],R=Nodes[K+Step][B],T=Nodes[K+Step][A];
-        Skin.Quad(P,Q,R,T,FVector::CrossProduct(T-P,Q-P));
-        Chart.Record(Skin,K,A,B);
-        const int32 N=Skin.Normals.Num()-4;
-        Skin.Normals[N]=Normals[K][A]; Skin.Normals[N+1]=Normals[K][B];
-        Skin.Normals[N+2]=Normals[K+Step][B]; Skin.Normals[N+3]=Normals[K+Step][A];
+        // Make the silver crown and the exposed lower carbon part of the
+        // actual panel. Near-horizontal paint projected from the side used
+        // to break into strips as the surface turned away from the camera.
+        const bool Top=I<12 || I>=Count-16;
+        const bool Keel=I>=(Pod.number==1?28:34) && I<Count-26;
+        FSurface& Face=Return && (Pod.number==44?Top:Keel)?*Return:Skin;
+        Face.Quad(P,Q,R,T,FVector::CrossProduct(T-P,Q-P));
+        Chart.Record(Face,K,A,B);
+        const int32 N=Face.Normals.Num()-4;
+        Face.Normals[N]=Normals[K][A]; Face.Normals[N+1]=Normals[K][B];
+        Face.Normals[N+2]=Normals[K+Step][B]; Face.Normals[N+3]=Normals[K+Step][A];
     }
     const auto& Root=Pod.rings.front();
     for(int32 J=0;J<Count;J+=Step*2)

@@ -1,26 +1,28 @@
 # 《极速之境》Windows 启动器与转发包
 
-本次转发包的游戏版本为 25.0.0，沿用原版 UE 游戏内容，新入口是解压目录中的「极速之境.exe」。玩家只需要整份 ZIP。Windows 快捷方式本身依赖本机路径，不能单独分享。
+当前转发包版本为 35.0.0，启动入口是解压目录中的「极速之境.exe」。玩家只需要整份 ZIP。Windows 快捷方式本身依赖本机路径，不能单独分享。
+
+启动器整包版 v25.0.0 或更新版本可直接升级。早期无启动器的 ZIP 或安装包用户需要手动迁移一次。`Tools/Distribution.ps1` 是历史未签名流程，其 ZIP 不能用于这个更新通道。发行回归可向 `Test-Portable.ps1` 传入 `-FromVersion 25.0.0`。
 
 ## 以后如何发布新版
 
-1. 在项目中更新版本号并完成 Windows Shipping 构建、实机验收。例如要发布 25.1.0，确保已把 25.1.0 的新游戏放入下方指定的 Windows 目录。打包脚本不会替你编译 UE 游戏。
+1. 在项目中更新版本号并完成 Windows Shipping 构建、实机验收。例如要发布 35.1.0，确保已把 35.1.0 的新游戏放入下方指定的 Windows 目录。打包脚本不会替你编译 UE 游戏。
 2. 使用原来签名的 Windows 账户，在 E 盘项目根目录运行 PowerShell 7。将示例版本和路径换成要发行的实际版本和目录。
 
 ```powershell
-$v = '25.1.0'
+$v = '35.1.0'
 $zip = & .\Tools\Launcher\New-Portable.ps1 -StageDir '.\Builds\UE-Shipping\Windows' -Version $v
 & .\Tools\Launcher\Test-Portable.ps1 -Zip $zip -Version $v
 $zip
 ```
 
-3. 将新版本的代码和标签推送到主仓库，进入[新建正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/new)。标签必须是更大的三段数值版本，例如 `v25.1.0`。在 Release 的附件区上传上一步输出的 **Shanghai-25.1.0-Win64.zip**。发布为 Latest 正式版。普通源码推送、草稿、预发布和同版本替换不会让玩家更新。
+3. 将新版本的代码和标签推送到主仓库，进入[新建正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/new)。标签必须是更大的三段数值版本，例如 `v35.1.0`。在 Release 的附件区上传上一步输出的 **Shanghai-35.1.0-Win64.zip**。发布为 Latest 正式版。普通源码推送、草稿、预发布和同版本替换不会让玩家更新。
 4. 在旧副本上打开「极速之境.exe」，检查新版本号与游戏行为。旧入口仍从固定位置启动，已验证的新版存放在同目录的 .jisu 中。新版游戏会和原版沿用同一项目存档位置。自动更新为完整 ZIP，建议解压目录所在盘预留 1.5 GB 额外空间。
 
 同一附件可直接发给新玩家。通过聊天转发时可以换成中文文件名。作为 GitHub Release 的附件必须保留脚本给出的英文文件名。在本机单独重建桌面入口可运行下列命令，版本号须和实际部署的 Windows 子目录一致。
 
 ```powershell
-$exe = & .\Tools\Launcher\New-Portable.ps1 -Version '25.0.0' -LauncherOnly
+$exe = & .\Tools\Launcher\New-Portable.ps1 -Version '35.0.0' -LauncherOnly
 & .\Tools\Launcher\Install-Desktop.ps1 -Launcher $exe
 ```
 

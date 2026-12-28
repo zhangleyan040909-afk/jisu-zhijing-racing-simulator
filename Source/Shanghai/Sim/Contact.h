@@ -75,7 +75,7 @@ inline TreadSample treadStrip(double s,double offset,double halfWidth,double hal
     const double apron=(std::max)(0.,pastKerb-gravel-grass);
     const double friction=(1.-offRoad)+.96*(offRoad-pastKerb)
         - (.17+.21*water)*kerb + .78*apron + .40*gravel + .47*grass;
-    return {friction,.04*kerb,.025*apron+1.08*gravel+.78*grass,.25*gravel+.11*grass,gravel,grass};
+    return {friction,kerbCrown(s,side)*kerb,.025*apron+1.08*gravel+.78*grass,.25*gravel+.11*grass,gravel,grass};
 }
 
 // The pit entry/exit dashes start on 3 m cell boundaries. A patch narrower
@@ -145,7 +145,7 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         result.wheelS[i]=p.s;
         result.wheelOffset[i]=p.offset;
         const auto tyre = surfaceAt(p.s,p.offset);
-        bed[i] = tyre.z - .04*tyre.kerb;
+        bed[i] = tyre.z - kerbCrown(p.s,p.offset>0.?1:-1)*tyre.kerb;
         const double axis=car.yaw-track.at(p.s).yaw;
         const double along=car.speed*std::cos(axis)-car.lateralSpeed*std::sin(axis);
         result.forces.normalAccel+=.25*verticalCurvature(p.s)*along*along;
@@ -190,13 +190,13 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         const double film=result.forces.film(i);
         result.forces.friction[i]=pavementGrip(p.s,p.offset,tyre.halfWidth,film,
                      length,half,angle,result.forces.friction[i],&layer)*(1.-(.038+.018*film)*field.debris);
-        result.wheelZ[i] = bed[i]+result.forces.bump[i];
+        result.wheelZ[i] = bed[i]+result.forces.bump[i]+car.wheels[i].lift;
         // The rendered wheel is at the current sample. Suspension travel
         // belongs to the previous one and may be at a mechanical stop.
         // Reconstruct from the common body plane to avoid one-tick kerb pops.
         body[i] = bed[i] - car.body.travel(x,y);
     }
-    // Wheel centres stay on the road while the cockpit and floor follow
+    // Wheels track the local surface or lift clear. Cockpit and floor follow
     // sprung height. These visual angles never feed back into road gravity.
     const auto& h = body;
     const double front = .5*(h[0]+h[1]), rear = .5*(h[2]+h[3]);

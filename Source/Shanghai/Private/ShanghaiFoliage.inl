@@ -16,21 +16,33 @@ struct FCanopyMesh {
         const FVector Top=Base+Growth;
         const double Breeze=shsim::ambient::phase(Base.X,Base.Y,Phase);
         const double Patch=shsim::ambient::exposure(Base.X,Base.Y,Phase);
-        const bool Mirror=!bGrass && FMath::Sin(Phase*7.36+Across.X*3.17+Growth.Y)<0.;
+        // Grass has its own crop within the last quadrant of the atlas.
+        // Move the crop, mirror individual seed groups and taper their width
+        // in place. The old full-width sample repeated a flattened silhouette
+        // and cut through the middle of the blades at soil level.
+        const double Grain=FMath::Sin(Phase*7.36+Across.X*3.17+Growth.Y);
+        const bool Mirror=Grain<0.;
+        const double BiasU=bGrass?.043*Patch:0.;
+        const double HalfU=bGrass?.174+.015*Grain:.247;
+        const double VMin=bGrass?.046+.033*Grain:.003;
+        const double VMax=bGrass?.417+.024*Patch:.497;
+        const double Width=bGrass?.817+.108*Grain:1.;
+        const double Light=bGrass?L*(.783+.104*Grain):L;
         for(int32 I=0;I<4;++I) {
             const double Side=(I==0 || I==3)?-1.:1.;
             const bool Tip=I>=2;
-            const FVector RootCorner=Base+Across*(Side*(bGrass?1.:.55));
-            const FVector Edge=Top+Across*Side+FVector::UpVector*(Side*Bend);
+            const FVector RootCorner=Base+Across*(Side*(bGrass?Width:.55));
+            const FVector Edge=Top+Across*(Side*(bGrass?Width*.868:1.))+FVector::UpVector*(Side*Bend);
             Points.Add((Tip?Edge:RootCorner)*100.);
             Normals.Add((Normal+Tangent*(.25*Side)+FVector::UpVector*(Tip?.58:.18)).GetSafeNormal());
-            UV.Emplace(X+((Side<0.)!=Mirror?.003:.497),Y+(Tip?.003:bGrass?.337:.497));
+            UV.Emplace(X+.25+BiasU+(Mirror?-Side:Side)*HalfU,Y+(Tip?VMin:VMax));
             Wind.Emplace(Breeze,Tip?Flex:0.);
-            const float V=float(L*(Tip?1.:bGrass?.82:.75)*(1.+.083*Patch));
+            const float V=float(Light*(Tip?1.:bGrass?.65:.75)*(1.+.083*Patch));
             // Cool the shaded roots and keep the exposed outer leaf clusters warm.
             // The second channel is the common value reference across the atlas.
             const float Bias=float(Warmth+.22*Patch)+(Tip?.09f:-.115f);
-            Tint.Emplace(V*(.951f+.175f*Bias),V,V*((Tile==2?1.11f:.965f)-.26f*Bias),1.f);
+            Tint.Emplace(V*((bGrass?.856f:.951f)+.158f*Bias),V,
+                         V*((bGrass?1.14f:Tile==2?1.11f:.965f)-.26f*Bias),1.f);
         }
         // The two-sided foliage shader flips normals on backfaces. Orient
         // the triangles consistently with the crown normal on lit faces.

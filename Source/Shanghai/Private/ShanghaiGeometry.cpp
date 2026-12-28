@@ -453,7 +453,12 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         [&](const FVector& Base,double H,double W,double Phase,double Station){
             Meadow->Map.shelter(Base.X,Base.Y,W*.79);
             const bool Bank=Station>=408. && Station<735.;
-            if(!Bank && FMath::Cos(Phase*.643)<=.931)return false;
+            // Fully connected fork/crown geometry at braking backdrops.
+            // Reassign the same detail share from remote shelterbelts.
+            const bool BrakeView=(Station>4700. && Station<4870.) ||
+                (Station>1490. && Station<1630.) || (Station>3080. && Station<3190.);
+            const double Threshold=BrakeView?.61:.951;
+            if(!Bank && FMath::Cos(Phase*.643)<=Threshold)return false;
             ++HighCrowns;
             auto Stem=[&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
                 AvenueWood(Bark,A,B,Root,End,Twist,Facets);
@@ -461,7 +466,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             // Reuse existing high-detail slots across the lap. Preserve
             // upright specimens in narrow stands and along the promenade.
             const bool Broad=W>.229*H && FMath::Sin(Phase*1.37+.013*Station)>-.53;
-            if(Bank || Broad)Crown.BankTree(Base,H,W,Phase,Soil,Stem);
+            if(Bank || Broad || (BrakeView && W>.25*H))Crown.BankTree(Base,H,W,Phase,Soil,Stem);
             else Crown.Specimen(Base,H,W,Phase,Soil,false,Stem);
             return true;
         });
@@ -520,7 +525,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             // Ninety periods close the lap. Add T after wrapping so that
             // even a quad across phase zero interpolates in the travel sense.
             Strip.Layer->SealUV[Strip.First+I]={ShanghaiRoadFinish::localStation(Strip.S,T),
-                ShanghaiRoadFinish::packedPeriod(Strip.S,T)};
+                ShanghaiRoadFinish::tyrePeriod(Strip.S,T,State.offset)};
         };
         const bool bReverse=Strip.A1<Strip.A0;
         Set(0,0.,Strip.A0);
