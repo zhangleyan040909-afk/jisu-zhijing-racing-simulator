@@ -415,6 +415,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         ShanghaiPitLight::Shade(Crystal,Pane,P);
         Terrace.Apply(StraightBake::PitTerraceFaces,ShanghaiFacadeData::PitTerraceTint);
         ShanghaiFacade::Visor(P,Aluminium,Navy,Pearl,Crystal,Bay%3==1?Jade:Cherry,Amber);
+        ShanghaiFacade::AirIntakes(P,Bay,Aluminium,Navy,Pearl,Crystal,Cherry,Amber);
     }
 
     // The three open team bays form a deeper room than the adjacent shallow

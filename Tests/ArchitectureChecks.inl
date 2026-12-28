@@ -46,7 +46,7 @@ void CheckTimingSites(const shsim::Circuit& circuit)
 void CheckFacadeBake(const shsim::Circuit& circuit)
 {
     using namespace ShanghaiFacadeData;
-    int exposed=0,under=0,panels=0;
+    int exposed=0,under=0,panels=0,intakes=0;
     for(int bay=0;bay<31;++bay){
         const auto p=circuit.at(-221.+13.*bay);
         FSurface metal,dark,pearl,glass,red,amber;
@@ -76,7 +76,25 @@ void CheckFacadeBake(const shsim::Circuit& circuit)
                 }
             }
         }
+        FSurface alloy,housing,hem;
+        ShanghaiFacade::AirIntakes(p,bay,alloy,housing,hem,glass,red,amber);
+        const int count=bay%4==1?4:2;
+        intakes+=count;
+        require(alloy.emittedQuads+housing.emittedQuads+hem.emittedQuads==10*count,"plant opening count");
+        const FVector x(std::cos(p.yaw),std::sin(p.yaw),0.);
+        for(auto* layer:{&alloy,&housing,&hem}){
+            for(int k=0;k<layer->Positions.Num();++k){
+                const auto v=layer->Positions[k]*.01-At(p,24.4,0.);
+                const double u=std::abs(v.X*x.X+v.Y*x.Y);
+                const double d=24.4+v.Y*x.X-v.X*x.Y;
+                const double pane=19.048+(15.087-v.Z)*(.255/.802);
+                require(v.Z>14.31 && v.Z<14.89 && d>pane-.24 && d<pane-.01,"vent into glass or sill");
+                require(u>.075 && std::abs(u-2.99)>.075 && u<4.77,"intake clashes with outrigger");
+                require(layer->Normals[k].Size()>.99,"collapsed vent blade");
+            }
+        }
     }
+    require(intakes==78,"plant to suite ratio");
     require(panels==31*106 && under>31*10 && exposed>31*8,"pit profile coverage or exposure");
     for(const auto& n:StandProjectorNodes)
         require(n.Y< -13700 && n.Z>23000 && n.Z<24300,"suspended optic outside bracket");
