@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([string]$Archive)
+param([string]$Archive,[switch]$SingleBatch)
 $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if(!$Archive){$Archive="$root\Builds\UE-Shipping\Windows"}
@@ -11,10 +11,19 @@ $referenceLines=@(if(Test-Path -LiteralPath $reference){Get-Content -LiteralPath
 $dest="$root\.local\endurance\$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
 New-Item -ItemType Directory -Path $dest | Out-Null
 $params=@('-ShanghaiCapture','-ShanghaiLongRun','-RenderOffscreen','-Windowed','-ResX=1920','-ResY=1080','-muteaudio','-unattended','-nosplash','-NoScreenMessages','-noP4',('-UserDir="'+$dest+'"'))
+if($SingleBatch){$params+='-ShanghaiSingleBatch'}
 $proc=Start-Process -FilePath $bin -ArgumentList $params -PassThru -WorkingDirectory $Archive -WindowStyle Hidden
 Write-Host "Endurance pid $($proc.Id) in $dest"
 if(!$proc.WaitForExit(900000)){throw "Endurance exceeded 15 minutes. Inspect $($proc.Id)"}
 if($proc.ExitCode){throw "Game exit $($proc.ExitCode)"}
+if($SingleBatch){
+    if(Test-Path "$dest\Saved\Visibility.txt"){throw 'reference must bypass partitioning'}
+}elseif(Test-Path "$dest\Saved\Visibility.txt"){
+    $stats=Get-Content -Raw "$dest\Saved\Visibility.txt"
+    Write-Host $stats
+    if($stats -notmatch 'cells=(\d+) sections=(\d+) triangles_in=(\d+) triangles_out=(\d+)' -or
+       [int]$Matches[1] -lt 2 -or [int]$Matches[3] -lt 100000 -or $Matches[3] -ne $Matches[4]){throw 'Visibility partition lost geometry'}
+}
 $result=Get-Content -Raw -LiteralPath "$dest\Saved\ShanghaiCapture\Endurance.txt"
 if($result -notmatch '^PASS cars=6 laps=3 ' -or $result -notmatch 'samples=(\d+)' -or [int]$Matches[1] -lt 4900){throw $result}
 $rivals=@(Import-Csv -LiteralPath "$dest\Saved\ShanghaiCapture\Opponents.csv")

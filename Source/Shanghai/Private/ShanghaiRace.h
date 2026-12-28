@@ -97,6 +97,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BranchWeather;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BladeWeather;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TuftWeather;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> VenueCells;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> VergeCells;
     TSharedPtr<FShanghaiMeadow> Meadow;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> MeadowCells;

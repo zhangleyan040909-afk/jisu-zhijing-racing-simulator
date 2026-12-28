@@ -267,6 +267,7 @@ namespace ShanghaiMesh
 }
 
 #include "ShanghaiMeadow.inl"
+#include "ShanghaiVisibility.inl"
 
 void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 {
@@ -590,6 +591,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     Granite.Consume(Pavement,39,Paint,{.349f,.312f,.265f},7.f,.683f);
     Promenade.Consume(Pavement,40,Paint,{.156f,.166f,.173f},7.f,.727f);
     Meadow->MaskVenue(Pavement);
+    ShanghaiVisibility::Partition(this,Pavement,VenueCells);
 }
 
 void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
