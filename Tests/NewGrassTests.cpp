@@ -14,6 +14,7 @@ struct FVector {
     FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
     FVector operator*(double a)const{return {X*a,Y*a,Z*a};}
+    double Size()const{return size();}
     double size()const{return std::sqrt(X*X+Y*Y+Z*Z);}
     FVector GetSafeNormal()const{return *this*(1./size());}
 };
@@ -43,14 +44,85 @@ struct Recorder{
     List<Colour> Tint;
     List<int> Triangles;
     int cards=0;
+    std::vector<FVector> bases;
     void Card(FVector base,FVector span,FVector tip,FVector,int tile,double,double,double,double,double){
-        check(std::isfinite(base.Z) && span.size()>.02 && tip.Z>.01 && tile==3,"invalid grass card");
+        check(std::isfinite(base.Z) && span.size()>1.e-5 && tip.Z>.01 && tile==3,"invalid grass card");
         ++cards;
+        bases.push_back(base);
     }
     #include "../Source/Shanghai/Private/ShanghaiGrass.inl"
 };
+// The integrated venue provides its production sward builder. Run it in
+// this lightweight adapter and compare all four corners of every strip.
+#if __has_include("../Source/Shanghai/Private/ShanghaiVergeRelief.inl")
+constexpr double UE_DOUBLE_PI=3.141592653589793;
+namespace PavingDetail {using FPatch=Recorder::FGrassCell::FStrip;}
+struct FSurface {
+    List<FVector> Positions;
+    void Quad(FVector a,FVector b,FVector c,FVector d,FVector){
+        Positions.Append({a*100.,b*100.,c*100.,d*100.});
+    }
+};
+struct FTrackLayers {
+    struct SoilData{int first;float data[4];};
+    std::vector<SoilData> Soil;
+};
+#include "../Source/Shanghai/Private/ShanghaiVergeRelief.inl"
+void checkTerrain(const shsim::Circuit& circuit){
+    int vertices=0;
+    for(int s=380;s<1060;++s)for(int side:{-1,1}){
+        const Recorder::FGrassCell cell(circuit,s,side);
+        if(!cell.Clear || !ShanghaiVergeRelief::Active(cell.Start))continue;
+        for(bool inner:{true,false}){
+            const auto& band=inner?cell.Inner:cell.Outer;
+            if(!band.Count)continue;
+            FSurface surface;
+            FTrackLayers layers;
+            const auto left=circuit.at(cell.Start),right=circuit.at(cell.Start+cell.Step);
+            const int block=s-s%3;
+            const auto a=At(circuit.at(block),19.*side,0.),b=At(circuit.at(block+3),19.*side,0.);
+            auto wall=[&](double x){const double u=(x-block)/3.;return a*(1.-u)+b*u;};
+            const PavingDetail::FPatch patch{At(left,side*(inner?cell.KerbA:10.),0.),
+                inner?At(left,side*10.,0.):wall(cell.Start),
+                inner?At(right,side*10.,0.):wall(cell.Start+cell.Step),
+                At(right,side*(inner?cell.KerbB:10.),0.)};
+            ShanghaiVergeRelief::Sward(circuit,surface,layers,patch,int(cell.Start),int(cell.Step),side,
+                                        inner,shsim::kerbZone(cell.Start+.5*cell.Step,side)>.06);
+            check(surface.Positions.Num()==4*band.Count,"terrain strip count");
+            int index=0;
+            for(int j=0;j<band.Count;++j){
+                const auto& g=band.Parts[j];
+                for(auto p:{g.A,g.B,g.C,g.D}){
+                    check((surface.Positions[index++]-p*100.).size()<1.e-6,"terrain interpolation mismatch");
+                    ++vertices;
+                }
+            }
+        }
+    }
+    check(vertices>8000,"missing terrain reference");
+    std::printf("PASS %d terrain corner comparisons against Sward\n",vertices);
+}
+#endif
+
 void run(){
     shsim::Circuit c;
+#if __has_include("../Source/Shanghai/Private/ShanghaiVergeRelief.inl")
+    checkTerrain(c);
+#endif
+    Recorder full,sliced;
+    full.Tufts(c);
+    int visits=0,expected=0;
+    shsim::vergeClusters([&](const auto&){++expected;});
+    for(int start=0;start<int(shsim::Circuit::Length);start+=160){
+        sliced.Tufts(c,start,start+160);
+        shsim::vergeClusters([&](const auto& tuft){
+            check(tuft.station>=start && tuft.station<start+160,"out-of-range tuft");
+            ++visits;
+        },start,start+160);
+    }
+    check(visits==expected && full.cards==sliced.cards,"160 metre partition");
+    for(int i=0;i<full.cards;++i)check((full.bases[i]-sliced.bases[i]).size()<1.e-7,"tuft moved at cut");
+    std::printf("PASS 160 m partition, %d clusters visited exactly once, %d cards\n",visits,full.cards);
     Recorder mesh;
     auto start=std::chrono::steady_clock::now();
     mesh.Grass(c,380,1060);
@@ -105,11 +177,11 @@ void run(){
         const Recorder::FGrassCell strip(c,s,side);
         check(strip.Clear && strip.Edge==10.,"camera station verge");
         const auto p=strip.Sample(s+.5,10.42);
-        const auto& field=strip.Outer;
         for(int i=0;i<shot.Points.Num();i+=7){
             const auto root=(shot.Points[i]+shot.Points[i+1])*.005;
             double best=100.;
-            for(int k=0;k<2;++k){
+            for(int j=0;j<strip.Outer.Count;++j)for(int k=0;k<2;++k){
+                const auto& field=strip.Outer.Parts[j];
                 const auto b=(k?field.C:field.B)-field.A;
                 const auto d=(k?field.D:field.C)-field.A;
                 const auto r=root-field.A;

@@ -11,7 +11,46 @@
                 return T<V ? A*(1.-V)+B*(V-T)+C*T : A*(1.-T)+C*V+D*(T-V);
             }
         };
-        FStrip Inner,Outer;
+        struct FBand
+        {
+            FStrip Parts[4];
+            double Left[5]{},Right[5]{};
+            int32 Count=0;
+            void Build(const shsim::Circuit& Circuit,const FStrip& Patch,
+                       double ToeA,double ToeB,bool Inside,bool AfterKerb)
+            {
+                const double HeelA=ToeA/(Patch.B-Patch.A).Size();
+                const double HeelB=ToeB/(Patch.C-Patch.D).Size();
+                Count=Inside?2:AfterKerb?4:3;
+                FVector A=Patch.A,D=Patch.D;
+                for(int32 I=1;I<=Count;++I)
+                {
+                    Left[I]=shsim::sward::fraction(HeelA,I,Inside,AfterKerb);
+                    Right[I]=shsim::sward::fraction(HeelB,I,Inside,AfterKerb);
+                    FVector B=Patch.Sample(0.,Left[I]),C=Patch.Sample(1.,Right[I]);
+                    if(!Inside)
+                    {
+                        shsim::sward::reproject(Circuit,B);
+                        shsim::sward::reproject(Circuit,C);
+                    }
+                    Parts[I-1]={A,B,C,D};
+                    A=B;D=C;
+                }
+            }
+            FVector Sample(double T,double V) const
+            {
+                double Lo=0.;
+                for(int32 I=1;I<=Count;++I)
+                {
+                    const double Hi=Left[I]+(Right[I]-Left[I])*T;
+                    if(V<=Hi || I==Count)
+                        return Parts[I-1].Sample(T,std::clamp((V-Lo)/std::max(.000001,Hi-Lo),0.,1.));
+                    Lo=Hi;
+                }
+                return FVector::UpVector*0.;
+            }
+        };
+        FBand Inner,Outer;
         double Start,Step,KerbA,KerbB,Edge;
         bool Clear;
         explicit FGrassCell(const shsim::Circuit& Circuit,int32 I,int32 Side)
@@ -24,14 +63,18 @@
             KerbA=shsim::surfaceAt(L.station).halfWidth+1.10;
             KerbB=shsim::surfaceAt(R.station).halfWidth+1.10;
             Edge=std::max({KerbA,KerbB,shsim::vergeEdge(I+.5,Side)});
-            if(shsim::kerbZone(Start+Step*.5,Side)>.06)Edge=10.;
+            const bool AfterKerb=shsim::kerbZone(Start+Step*.5,Side)>.06;
+            if(AfterKerb)Edge=10.;
             Clear=!shsim::hasRunoff(Start,Side) && !(Side>0 && shsim::pitPavement(Start));
+            if(!Clear)return;
+            const double ToeA=shsim::sward::toeWidth(Start,Side),ToeB=shsim::sward::toeWidth(Start+Step,Side);
             const auto A=At(L,10.*Side,0.),B=At(R,10.*Side,0.);
-            Inner={At(L,KerbA*Side,0.),A,B,At(R,KerbB*Side,0.)};
+            if(!AfterKerb)
+                Inner.Build(Circuit,{At(L,KerbA*Side,0.),A,B,At(R,KerbB*Side,0.)},ToeA,ToeB,true,false);
             const double Rim=Start<282. || Start>=5181.?13.:19.;
             const auto U=At(P,Rim*Side,0.),V=At(Q,Rim*Side,0.);
             auto End=[&](double S){const double T=(S-Block)/3.;return U*(1.-T)+V*T;};
-            Outer={A,End(Start),End(Start+Step),B};
+            Outer.Build(Circuit,{A,End(Start),End(Start+Step),B},ToeA,ToeB,false,AfterKerb);
             OuterWidth=Rim-10.;
         }
         double OuterWidth;
@@ -39,7 +82,7 @@
         {
             const double T=std::clamp((Station-Start)/Step,0.,1.);
             const double Kerb=KerbA+(KerbB-KerbA)*T;
-            if(Distance>=10. || Kerb>=10.)return Outer.Sample(T,(Distance-10.)/OuterWidth);
+            if(!Inner.Count || Distance>=10. || Kerb>=10.)return Outer.Sample(T,(Distance-10.)/OuterWidth);
             return Inner.Sample(T,std::clamp((Distance-Kerb)/(10.-Kerb),0.,1.));
         }
     };
@@ -57,13 +100,20 @@
     }
 
     void Tufts(const shsim::Circuit& Circuit,int32 Begin=0,int32 End=int32(shsim::Circuit::Length)){
+        std::optional<FGrassCell> Cached;
+        int32 Previous=-1;
         shsim::vergeClusters([&](const shsim::GrassCluster& C){
-            if(C.station<Begin || C.station>=End)return;
             const auto P=Circuit.at(C.station);
             if(FineGrass(int32(C.station)))
             {
                 const int32 Side=C.offset>0.?1:-1;
-                const FGrassCell Ground(Circuit,int32(C.station),Side);
+                const int32 Key=int32(C.station)*2+(Side>0);
+                if(Key!=Previous)
+                {
+                    Cached.emplace(Circuit,int32(C.station),Side);
+                    Previous=Key;
+                }
+                const auto& Ground=*Cached;
                 if(!Ground.Clear)return;
                 const double D=std::abs(C.offset);
                 const double X=D-Ground.Edge;
@@ -101,7 +151,7 @@
                 Card((E+F)*.5,(F-E)*.48,Tip*.89,FVector::UpVector,3,
                      -.06*C.height,Fill.tone,Fill.phase,.38,Fill.warmth);
             }
-        });
+        },Begin,End);
     }
     // Individual pointed blades break the tuft outlines at low camera angles.
     void Blade(const FVector& Base,const FVector& Span,const FVector& Tip,
