@@ -1,4 +1,4 @@
-#include "../Source/Shanghai/Sim/VergeWake.h"
+#include "../Source/Shanghai/Sim/VergeSegment.h"
 #include <cassert>
 #include <cstdio>
 int main()
@@ -27,5 +27,18 @@ int main()
         w.update(0.,0.,0.);
         assert(w.strength(0)==0.);
     }
+    Wake slow;
+    slow.update(0.,0.,0.);
+    for(int k=1;k<=180;++k){
+        slow.update(.005*k,0.,k/60.);
+        for(int j=0;j<3;++j){
+            const auto& a=j?slow.tail[j-1]:slow.head;
+            const auto& b=slow.tail[j];
+            if(std::abs(a.x-b.x)<.0499)assert(projectedStrength(slow,j)==0);
+            else if(std::abs(a.x-b.x)>.0501)assert(projectedStrength(slow,j)==slow.strength(j));
+        }
+    }
+    assert(projectedStrength(slow,0)>0.f);
+    puts("PASS 0.30 m/s at 60 Hz, suppress degenerate links without losing next segment");
     puts("PASS 303 sky states, 30/60/120 Hz tyre trail, teleport and time reset");
 }

@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
+#include "Sim/VergeSegment.h"
 #include "Sim/Canopy.h"
 #include "Sim/AtmosphereMotion.h"
 #include "Sim/VenuePlan.h"
@@ -611,7 +612,7 @@ void AShanghaiCircuit::StirVerge(double X,double Y,double Yaw,double Speed,doubl
     const FLinearColor Bearing(float(FMath::Cos(Yaw)),float(FMath::Sin(Yaw)),1.f,1.f);
     const auto Trail=[&](int32 I){
         const auto& P=WheelWake.tail[I];
-        return FLinearColor(float(P.x),float(P.y),WheelWake.strength(I),1.f);
+        return FLinearColor(float(P.x),float(P.y),shsim::field::projectedStrength(WheelWake,I),1.f);
     };
     static const FName Keys[]={TEXT("VergeRunner"),TEXT("VergeBearing"),TEXT("VergePrintA"),
                                TEXT("VergePrintB"),TEXT("VergePrintC")};
