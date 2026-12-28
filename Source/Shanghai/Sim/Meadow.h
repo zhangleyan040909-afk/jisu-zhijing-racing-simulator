@@ -78,8 +78,17 @@ struct Pool {
     std::array<Tile,capacity> live{};
     std::array<Job,capacity> queue{};
     int count=0,next=0,lastQuality=-1,cx=0,cy=0;
-    void plan(double x,double y,int quality){
-        int px=int(std::floor(x/Tile::size)),py=int(std::floor(y/Tile::size));
+    static double ahead(double height,double downward){
+        // Height is above the local ground. T2 rises seven metres above
+        // the control line, so absolute Z would leave the foreground bare.
+        return std::clamp((height-1.5)/std::max(.28,downward),6.,158.);
+    }
+    void plan(double x,double y,int quality,double forwardX=0.,double forwardY=0.){
+        auto snap=[&](double at,int prior){
+            if(lastQuality>=0 && std::abs(at-(prior+.5)*Tile::size)<.5*Tile::size+.65)return prior;
+            return int(std::floor(at/Tile::size));
+        };
+        const int px=snap(x,cx),py=snap(y,cy);
         if(px==cx && py==cy && lastQuality==quality)return;
         const bool reset=lastQuality!=quality;
         lastQuality=quality;cx=px;cy=py;next=count=0;
@@ -96,7 +105,11 @@ struct Pool {
             for(int k=0;k<capacity;++k)if(live[k].tier && live[k].same(target)){
                 slot=k;used[k]=true;break;
             }
-            desired[n++]={d,slot,target};
+            // Keep foreground and incoming tiles ahead of distant, receding
+            // downgrades if the camera crosses another cell before settling.
+            const int delay=slot>=0 && !reset && live[slot].tier>target.tier?60:0;
+            const int behind=(i*forwardX+j*forwardY<-.4 && d>2)?25:0;
+            desired[n++]={d+delay+behind,slot,target};
         }
         std::sort(desired.begin(),desired.begin()+n,[](const Request& a,const Request& b){return a.d<b.d;});
         int vacant=0;

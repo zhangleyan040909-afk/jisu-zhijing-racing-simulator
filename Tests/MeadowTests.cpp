@@ -57,6 +57,16 @@ static void geometry(){
     require(inFringe==0,"duplicate close racing verge");
 }
 static void camera(){
+    require(Pool::ahead(8.38-7.05,.02)==6. && Pool::ahead(99.,.4)==158.,"camera height limits");
+    Pool fast;
+    for(int i=0;i<240;++i){
+        fast.plan(1.5*i+6.,.3,2,1.,0.);
+        fast.advance([](int,Tile){});
+        if(i<12)continue;
+        bool near=false;
+        for(auto t:fast.live)if(t.x==fast.cx && t.y==fast.cy && t.tier==3)near=true;
+        require(near,"missing 90 m/s foreground");
+    }
     Pool pool;
     int jobs=0;
     auto cameraAt=[&](int level,double x,double y,int frames){
@@ -81,6 +91,8 @@ static void camera(){
         const int before=jobs;
         cameraAt(level,553.,-10.,40);
         require(jobs==before,"stationary camera rebuilds");
+        cameraAt(level,551.8,-10.,4);
+        require(jobs==before,"oscillating over a tile edge");
     }
 }
 static void anting(){

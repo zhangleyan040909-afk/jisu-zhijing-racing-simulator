@@ -6,6 +6,7 @@ struct FShanghaiMeadow
     shsim::meadow::Pool Pool;
     shsim::Circuit Track;
     int32 Quality=0;
+    uint64 LastFrame=MAX_uint64;
 
     void Collect(const ShanghaiMesh::FSurface& Mesh,shsim::meadow::Kind Category,
                  int32 FirstBank=-1,int32 FirstSite=-1,double MinArea=.0001)
@@ -100,15 +101,22 @@ void AShanghaiCircuit::TrackMeadow(const FVector& ViewLocation,const FVector& Vi
     auto& Field=*Meadow;
     // Centre the active ring on the visible ground. High photo stops can
     // be dozens of metres above a plaza or a pond.
-    const double Reach=FMath::Clamp((ViewLocation.Z*.01-1.5)/FMath::Max(.28,-ViewForward.Z),6.,158.);
+    if(Field.LastFrame==GFrameCounter)return;
+    Field.LastFrame=GFrameCounter;
+    double Height=ViewLocation.Z*.01;
+    if(Height>3.1 && Height<18.){
+        const auto Below=Field.Track.project(ViewLocation.X*.01,ViewLocation.Y*.01);
+        if(FMath::Abs(Below.offset)<24.)Height-=shsim::surfaceAt(Below.s,Below.offset).z;
+    }
+    const double Reach=shsim::meadow::Pool::ahead(Height,-ViewForward.Z);
     const FVector Focus=ViewLocation*.01+ViewForward*Reach;
-    Field.Pool.plan(Focus.X,Focus.Y,Field.Quality);
+    Field.Pool.plan(Focus.X,Focus.Y,Field.Quality,ViewForward.X,ViewForward.Y);
     Field.Pool.advance([&](int32 Slot,shsim::meadow::Tile Tile){
         auto* Cell=MeadowCells[Slot].Get();
         ShanghaiMesh::FCanopyMesh Solid,Sprays;
         if(Tile.tier)Field.Populate(Tile,Solid,Sprays);
         if(!Solid.Points.Num() && !Sprays.Points.Num()){
-            if(Cell){Cell->SetVisibility(false);Cell->ClearAllMeshSections();}
+            if(Cell && Cell->IsVisible())Cell->SetVisibility(false);
             return;
         }
         const bool Fresh=!Cell;
@@ -129,7 +137,10 @@ void AShanghaiCircuit::TrackMeadow(const FVector& ViewLocation,const FVector& Vi
                 Cell->CreateMeshSection_LinearColor(Id,Skin.Points,Skin.Triangles,Skin.Normals,
                     Skin.UV,Skin.Wind,TArray<FVector2D>(),TArray<FVector2D>(),Skin.Tint,TArray<FProcMeshTangent>(),false,false);
                 Cell->SetMaterial(Id,Material);
-            }else if(!Fresh && Cell->GetProcMeshSection(Id))Cell->ClearMeshSection(Id);
+            }else if(!Fresh){
+                const auto* Previous=Cell->GetProcMeshSection(Id);
+                if(Previous && !Previous->ProcIndexBuffer.IsEmpty())Cell->ClearMeshSection(Id);
+            }
         };
         Fill(Solid,0,BladeWeather.Get());
         Fill(Sprays,1,TuftWeather.Get());

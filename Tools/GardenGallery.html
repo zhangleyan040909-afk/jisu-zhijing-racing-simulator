@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>急速之境　上海 01 — 03 弯</title>
+<title>急速之境　上海 · 赛道与看台</title>
 <style>
 *{box-sizing:border-box}body{background:#131814;color:#f2f4ef;font:15px/1.6 "Microsoft YaHei",sans-serif;margin:0}
 main{width:min(1500px,95%);margin:auto;padding:20px 0}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
@@ -17,18 +17,18 @@ input{flex:1;min-width:50px;accent-color:#c2eb76}footer{margin-top:12px;flex-wra
 </style>
 <main>
 <header><strong>急速之境　 <b>上海</b>　/　赛道环境</strong><small>WIN64　·　1920 × 1080</small><button id="switch">查看轮迹测试</button></header>
-<div class="row"><h1 id="caption">一至三号弯</h1><span id="counter" class="counter"></span></div>
-<section><div><figure id="view"><img id="fresh" alt="16.0 游戏实机"><img id="old" alt="15.0 同机位"><div id="bar"></div><label id="left">15.0</label><label id="right">16.0</label></figure>
+<div class="row"><h1 id="caption">上海国际赛车场</h1><span id="counter" class="counter"></span></div>
+<section><div><figure id="view"><img id="fresh" alt="20.0 游戏实机"><img id="old" alt="16.0 同机位"><div id="bar"></div><label id="left">16.0</label><label id="right">20.0</label></figure>
 <div class="row" id="controls"><button id="prior">全看旧版</button><input id="slider" type="range" min="0" max="100" value="38" aria-label="左侧旧版占比"><button id="current">全看新版</button></div>
 <div id="probe" hidden></div><p id="hint"></p></div><aside id="menu" aria-label="赛道机位"></aside></section>
-<footer><span>方向键切换机位　·　拖动画面比较两版　·　双击恢复左右对照</span><span>摄影模式　F3　→　U</span></footer>
+<footer><span>方向键切换机位　·　拖动画面比较两版　·　双击恢复左右对照</span><span>摄影模式　F3　→　U 或 I</span></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id)
-const names='Blade Rake Bend Inside Outer Exit Verge Canopy Reeds T11 Trees River Damp Low Cloud Contact Track'.split(' ')
-const captions='近地草叶 沿路肩望去 一号弯制动区 弯内草带 外侧护网 三号弯枯草 出弯路肩 树冠和林下 坡顶林带 十一号弯 场外林带 螺旋弯全景 湿地能见度 低角度阳光 云下弯心 轮胎与草尖 弯前赛车'.split(' ')
-const frames=['Calm','Wind','Pressure','Trail','Return'], stages=['风起','风过','轮压','驶离','恢复']
-let i=0, testing=false, f=0
+const names='Blade Rake Bend Inside Outer Exit Verge Canopy Reeds T11 Trees River Damp Low Cloud Contact Track Lawn Island Runoff FarBank Park Stand Boxes Suite Friends PitWalk GridSun Apron Marsh Gallery'.split(' ')
+const captions='近地草叶 沿路肩望去 一号弯制动区 弯内草带 外侧护网 三号弯枯草 出弯路肩 树冠和林下 坡顶林带 十一号弯 场外林带 螺旋弯全景 湿地能见度 低角度阳光 云下弯心 轮胎与草尖 弯前赛车 路肩内带 花园围栏 赛道工作站 外场广场 林下草地 主看台 计时窗 楼上包厢 前排观众 维修车库 黄昏发车位 雨中檐口 外场草坡 看台侧向'.split(' ')
+const frames=['Calm','Wind','Pressure','Trail','Return','Uncut','WheelPaths','Reset'], stages=['风起','风过','轮压','驶离','恢复','湿草','碾过后','重置']
+let i=21, testing=false, f=0
 function cut(n){
   const k=Math.max(0,Math.min(n,100))
   $('slider').value=k
@@ -39,18 +39,19 @@ function cut(n){
 }
 function show(){
   $('caption').textContent=testing?'草叶受力　·　'+stages[f]:captions[i]
-  $('counter').textContent=testing?('F '+[35,51,72,82,171][f]):String(i+1).padStart(2,'0')+' / 17'
+  $('counter').textContent=testing?('F '+[35,51,72,82,171,54,72,105][f]):String(i+1).padStart(2,'0')+' / '+names.length
   $('fresh').src=testing?'probe/'+frames[f]+'.png':'after/'+names[i]+'.png'
   $('old').src='before/'+names[i]+'.png'
+  $('bar').hidden=testing
   $('controls').hidden=testing
   $('probe').hidden=!testing
   $('switch').textContent=testing?'返回版本对照':'查看轮迹测试'
-  $('hint').textContent=testing?'渲染测试中隐藏车身，以 9 米/秒移动轮胎作用点，观察同一处草叶的弯折和恢复。':'两版均由同一镜位、相同天气参数截取。旧版为加入取景功能的 15.0 环境。'
+  $('hint').textContent=testing?(f<5?'草叶受力测试隐藏车身，以每秒 9 米移动轮胎作用点。':'湿草压痕测试用两轴四轮的模拟采样，检查地面与叶片的响应及重置。'):'同一机位与天气预设。左侧为加入取景测试的 16.0，右侧为按上海太阳方位调整日照的 20.0。'
   cut(testing?0:Number($('slider').value))
   Array.from($('menu').children).forEach((el,j)=>el.setAttribute('aria-current',!testing&&i===j))
   Array.from($('probe').children).forEach((el,j)=>el.setAttribute('aria-current',testing&&f===j))
 }
-function select(j){i=(j+17)%17;if(testing)cut(38);testing=false;show()}
+function select(j){i=(j+names.length)%names.length;if(testing)cut(38);testing=false;show()}
 captions.forEach((title,j)=>{const b=document.createElement('button');b.innerHTML='<span>'+String(j+1).padStart(2,'0')+'</span>'+title;b.onclick=()=>select(j);$('menu').append(b)})
 stages.forEach((title,j)=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>{f=j;show()};$('probe').append(b)})
 $('switch').onclick=()=>{testing=!testing;if(!testing)cut(38);show()}
@@ -65,7 +66,7 @@ $('view').ondragstart=e=>e.preventDefault()
 document.onkeydown=e=>{
  if(e.target===$('slider')||!['ArrowLeft','ArrowRight'].includes(e.key))return
  const n=e.key==='ArrowLeft'?-1:1
- if(testing){f=(f+5+n)%5;show()}else select(i+n)
+ if(testing){f=(f+frames.length+n)%frames.length;show()}else select(i+n)
 }
 show()
 </script>
