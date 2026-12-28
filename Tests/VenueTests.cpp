@@ -584,6 +584,52 @@ int main(){
     std::printf("Safety net: %d linked fence panels\n",expectedPanels);
     const auto lastWhite=white.quadStarts.size(),lastRed=red.quadStarts.size();
     AddDistanceBoards(circuit,white,red,steel);
+    // Ray-test the actual opaque wall and sign geometry from representative
+    // seated driver and roll-hoop heights. The mesh fence is alpha masked.
+    FSurface referenceOccluders;
+    for(const auto* batch:{&white,&red,&steel,&layers.Rail})for(int start:batch->quadStarts)
+        for(int j=0;j<4;++j)referenceOccluders.Positions.Add(batch->Positions[start+j]);
+    auto clearApproach=[&](double s,double offset,double metres,FVector centre){
+        for(double h:{.985,1.23}){
+            const auto eye=At(circuit.at(s-metres),offset,h);
+            const auto direction=(eye-centre).GetSafeNormal();
+            require(!IntersectsTribune(referenceOccluders,eye,centre+direction*.28),
+                    "opaque barrier or marker between approach camera and sign");
+        }
+    };
+    // Verify the generated enamel batches rather than a duplicate sign list.
+    // Only the distance boards have a 3.56 m wide enamel box at this height.
+    int boardCount=0;
+    for(int turn:{1,6,11,14})for(int distance:{50,100,150,200}){
+        const auto p=circuit.at(shsim::Circuit::TurnS[turn-1]-distance);
+        const auto centre=At(p,turn==11?19.45:-19.45,4.96);
+        int faces=0;
+        for(size_t k=lastWhite;k<white.quadStarts.size();++k){
+            const auto* v=white.Positions.data()+white.quadStarts[k];
+            const auto q=(v[0]+v[1]+v[2]+v[3])*.0025;
+            if((q-centre).Size()<2.1)++faces;
+        }
+        clearApproach(p.station,0.,55.,centre);
+        require(faces==6,"missing or duplicate distance board");
+        ++boardCount;
+    }
+    for(double s:{5022.,5160.,150.}){
+        const auto p=circuit.at(s);
+        const auto centre=At(p,s==5022.?19.52:18.76,s==5022.?5.02:2.43);
+        int faces=0;
+        for(size_t k=lastWhite;k<white.quadStarts.size();++k){
+            const auto* v=white.Positions.data()+white.quadStarts[k];
+            if((v[0]*.01-centre).Size()>2.)continue;
+            ++faces;
+            for(int j=0;j<4;++j){
+                const auto a=v[j]*.01;
+                require(circuit.project(a.X,a.Y).offset>17.4,"pit sign enters driving lane");
+            }
+        }
+        clearApproach(s,s==5022.?4.:14.,s==5022.?55.:30.,centre);
+        require(faces==(s==5022.?7:12),"missing or duplicate PIT / limiter face");
+    }
+    std::printf("Driver references: %d braking boards, 3 pit signs and 38 clear approach rays\n",boardCount);
     const int first=grass.Positions.Num();
     AddInfield(circuit,grass);
     const int infield=grass.Positions.Num()-first;
