@@ -47,27 +47,19 @@ namespace ShanghaiStandSpan
         Hanger(0);
         if(Bay==Last)Hanger(8);
 
-        // Connect the light rails to the lower chord in alternate spans.
-        // The broad folded shades aim down, leaving the daylight openings
-        // clear. A shaded glass insert sits behind each perimeter trim.
+        // Three independent reflector wells per head. Keep the lower
+        // chord and all mounts clear of the roof lanterns.
         if(Bay%3==1)
         {
+            FSurface* Lenses[]={&Metal,&Navy,&Pearl,&Glass,&Red,&Amber};
             for(double Sign:{-1.,1.})
             {
-                const FVector C=Pt(Sign*2.46,-14.546,23.76);
-                VenueBrace(Metal,C+Z*.651,C,.073);
-                Navy.Box(C,{1.291,.329,.304},P.yaw);
-                const FVector W=X*1.241,V=Y*.126+Z*.249;
-                const FVector Rim=C+Y*.468-Z*.083;
-                Metal.Quad(Rim-W-V,Rim+W-V,Rim+W+V,Rim-W+V,Y-Z*.5);
-                for(int32 K=-2;K<=2;++K)
-                {
-                    const FVector Face=Rim+X*(K*.481)+Y*.024;
-                    const FVector H=X*.212,A=V*.841;
-                    Glass.Quad(Face-H-A,Face+H-A,Face+H+A,Face-H+A,Y-Z*.5);
-                }
-                const FVector Lip=Rim+V;
-                Pearl.Quad(Lip-W,Lip+W,Lip+W+Y*.243,Lip-W+Y*.243,-Z);
+                const double Shift=Sign*2.46;
+                const FVector C=Pt(Shift,-14.522,23.767);
+                VenueBrace(Metal,C+Z*.644,C,.073);
+                StraightBake::Instance(ShanghaiFacadeData::StandProjectorNodes,
+                    ShanghaiFacadeData::StandProjectorFaces,Lenses,
+                    [&](double U,double D,double H){return Pt(U+Shift,D,H);});
             }
         }
 

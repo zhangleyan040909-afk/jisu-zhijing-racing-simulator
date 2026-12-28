@@ -3,6 +3,8 @@
 #include "ShanghaiTrackside.inl"
 #include "ShanghaiSpectators.inl"
 #include "ShanghaiPavilions.inl"
+#include "ShanghaiPitLight.inl"
+#include "ShanghaiFacade.inl"
 #include "ShanghaiGalleries.inl"
 #include "ShanghaiStraight.inl"
 #include "ShanghaiStartLine.inl"
@@ -10,7 +12,6 @@
 #include "ShanghaiStandSpan.inl"
 #include "ShanghaiLotus.inl"
 #include "ShanghaiOperations.inl"
-#include "ShanghaiPitLight.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint,const shsim::VenuePlan* Site=nullptr)
 {
@@ -208,6 +209,7 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             ShanghaiPitStudios::Pair(P,Navy,Pearl,Aluminium,Crystal,Cherry,Jade,Amber,Pavement);
         if(ShanghaiPitShell::FullDepth(Bay,-1.))
             ShanghaiPitStudios::Team(P,Bay,Navy,Pearl,Aluminium,Crystal,Cherry,Jade,Amber,Ochre,Pavement);
+        ShanghaiFacade::FCladding Terrace(Aluminium,Pearl,Crystal);
         ShanghaiPitShell::Deck(P,Bay,Navy,Pearl,Aluminium,Crystal);
         ShanghaiPitShell::Build(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
         ShanghaiStraight::Facades(P,Bay,Navy,Pearl,Cherry,Aluminium,Crystal,Amber);
@@ -347,24 +349,11 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             ShanghaiStraight::Cap(Pearl,Point(K*1.44,17.995,7.3),Along*.024,Up*.71,Facing*.09);
             ShanghaiStraight::Cap(Navy,Point(K*1.44,19.78,10.29),Along*.023,Up*1.86,Facing*.38);
         }
-        Pearl.Box(Point(0.,18.018,7.14),{6.44,.047,.032},P.yaw);
-        Navy.Box(Point(0.,17.854,12.22),{6.44,.17,.089},P.yaw);
-        // Door framing and wire guard rail at the balcony edge.
-        for (double X:{-4.5,-1.5,1.5,4.5})
-            Aluminium.Box(Point(X,18.76,8.72),{.042,.042,.42},P.yaw);
-        for(double Z:{8.68,9.08}) Aluminium.Box(Point(0.,18.74,Z),{6.48,.041,.032},P.yaw);
-        // A contrasting band runs under the roof line.
-        (Bay%3==1 ? Jade : Cherry).Box(Point(0.,17.813,12.41),{6.44,.173,.101},P.yaw);
-        // Shade the pit apron under a perforated cantilever. The soffit and
-        // horizontal glazing stay above the open workshop and walking route.
-        Aluminium.Box(Point(0.,18.75,6.44),{6.49,.84,.085},P.yaw);
-        Navy.Box(Point(0.,17.88,6.44),{6.49,.078,.117},P.yaw);
-        for(int32 J=-4;J<=4;++J)
-        {
+        // Folded soffit, guard rails and timing sill are a single
+        // baked 13 m assembly, carried by the existing diagonal stays.
+        for(int32 J=-4;J<=4;J+=2){
             const double X=J*1.398;
-            ShanghaiStraight::Cap(Pearl,Point(X,18.79,6.283),Along*.093,Facing*.68,Up*.076);
-            if(J%2==0)
-                VenueBrace(Navy,Point(X,19.79,5.34),Point(X,18.06,6.32),.061);
+            VenueBrace(Navy,Point(X,19.79,5.34),Point(X,18.06,6.32),.061);
         }
         for(double Sign:{-1.,1.})
         {
@@ -424,6 +413,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         ShanghaiPitLight::Shade(Pearl,Plinth,P);
         ShanghaiPitLight::Shade(Aluminium,Frame,P);
         ShanghaiPitLight::Shade(Crystal,Pane,P);
+        Terrace.Apply(StraightBake::PitTerraceFaces,ShanghaiFacadeData::PitTerraceTint);
+        ShanghaiFacade::Visor(P,Aluminium,Navy,Pearl,Crystal,Bay%3==1?Jade:Cherry,Amber);
     }
 
     // The three open team bays form a deeper room than the adjacent shallow
