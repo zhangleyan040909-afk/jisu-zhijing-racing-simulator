@@ -1,5 +1,6 @@
 #pragma once
 #include "GravelFlight.h"
+#include "Sward.h"
 #include <cstdint>
 #include <vector>
 
@@ -59,6 +60,17 @@ class TrackHistory {
         return c;
     }
 public:
+    Sward sward;
+    double elapsed() const {return time;}
+    void layGrass(const Contact& patch, const Vehicle& car,int i) {
+        const auto& tyre=car.wheels[i];
+        if(tyre.grassCover<=0. || tyre.load<=1.)return;
+        const double a=i<2?car.setup.frontArm:-car.setup.rearArm;
+        const double b=car.setup.contactTrack(i<2)*(i%2==0?-.5:.5);
+        const double travel=std::hypot(car.speed-car.yawRate*b,car.lateralSpeed+car.yawRate*a);
+        sward.press(patch.wheelX[i],patch.wheelY[i],time,travel*Vehicle::dt,tyre.grassCover,
+                    tyre.load,tyre.waterFilm,tyre.slip,coachwork::TyreProfile::fitted(i<2).halfTread);
+    }
     GravelBed gravel;
     GravelFlight fragments;
     static constexpr unsigned Count=32; // 30 steps even at Drive's 125 ms catch-up cap
@@ -66,7 +78,7 @@ public:
     struct Layer {double rubber=0.,displaced=0.,grit=0.;};
     const RoadEvent& event(std::uint64_t n)const{return events[n%Count];}
     void disconnect(){++generation;serial=0;fragments.disconnect();}
-    void reset(){disconnect();++session;time=0.;grid.clear();gravel.reset();fragments.reset();}
+    void reset(){disconnect();++session;time=0.;grid.clear();sward.reset();gravel.reset();fragments.reset();}
     Layer sample(double s,double d) const {
         Layer out;
         if(!grid.empty())visit(s,d,[&](int k,double weight){
@@ -91,6 +103,18 @@ public:
     }
     void apply(Contact& contact) const {
         gravel.apply(contact);
+        // Only modify the fraction actually carried by turf. Existing
+        // tyre pickup and tread compound wet loss remain separate effects.
+        auto& f=contact.forces;
+        for(int i=0;i<4;++i)if(f.grassCover[i]>0.){
+            const auto mass=sward.read(contact.wheelX[i],contact.wheelY[i],time);
+            const double wet=f.film(i), cover=f.grassCover[i];
+            f.friction[i]=std::max(.08,f.friction[i]-.47*cover*
+                (.16*wet+.057*mass.lay+(.036+.19*wet)*mass.scour));
+            const double drag=cover*(.084*wet-.067*mass.lay+(.102+.157*wet)*mass.scour);
+            f.rollingLoss[i]=std::max(0.,f.rollingLoss[i]+drag);
+            f.resistance+=.25*drag;
+        }
         if(grid.empty())return;
         auto& ground=contact.forces;
         for(int i=0;i<4;++i) {
@@ -129,6 +153,7 @@ public:
             p.z=contact.wheelZ[i]-e.slope*patch;
             p.slope=contact.forces.riseRight;
             RoadEvent::classify(p,w,speed);
+            layGrass(contact,car,i);
             if(w.gravelCover>0. && w.load>1.){
                 const auto bed=gravel.sample(contact.wheelS[i],contact.wheelOffset[i]);
                 const double loose=1.-.64*bed.packing;
