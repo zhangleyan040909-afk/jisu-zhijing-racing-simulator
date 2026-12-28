@@ -43,7 +43,34 @@ double distance(const Node (&a)[around],const Node (&b)[around],double x){
 }
 
 int main(){
-    int quads=0;
+    int quads=0,plates=0;
+    for(int t=0;t<3;++t){
+        const auto& tip=tips[t];
+        for(int i=0;i<stations;++i)for(int j=0;j<rim;++j){
+            const auto& p=tip[i][j];
+            check(p.height()>.060 && p.height()<.430 && p.outward()<1. && p.outward()>.925 &&
+                  p.finish<4,"plate envelope",t,0,i,j);
+            if(!i)continue;
+            const auto& prev=tip[i-1][j];
+            const auto& next=tip[i][(j+1)%rim];
+            const V u{p.forward()-prev.forward(),p.outward()-prev.outward(),p.height()-prev.height()};
+            const V v{next.forward()-p.forward(),next.outward()-p.outward(),next.height()-p.height()};
+            check(u.x>.0003 && u.cross(v).length()>1.e-9,"folded return",t,0,i,j);
+            ++plates;
+        }
+        for(int b=0;b<4;++b)for(int j=0;j<around;++j){
+            const auto& node=skins[t][b][rows-1][j];
+            int k=0;
+            while(k<stations-2 && node.forward()>tip[k+1][0].forward())++k;
+            auto level=[&](int col){
+                const auto& a=tip[k][col];
+                const auto& z=tip[k+1][col];
+                const double u=(node.forward()-a.forward())/(z.forward()-a.forward());
+                return a.height()+u*(z.height()-a.height());
+            };
+            check(node.height()+.002<level(0) && node.height()-.002>level(rim/2),"tip seated",t,b,k,j);
+        }
+    }
     double minGap=1.,minZ=1.,minDot=1.;
     const shsim::VehicleSetup chassis;
     for(int t=0;t<3;++t) for(int b=0;b<4;++b){
@@ -95,6 +122,7 @@ int main(){
             check(p.x>=2.15 && p.x<2.7 && p.z>.065 && p.z<.42,"mount",t,b,0);
         }
     }
+    std::printf("PASS %d rounded plate panels and wing seats\n",plates);
     std::printf("PASS %d Blender half-wing panels, min slot %.3f mm, min height %.3f mm, dot %.3f\n",
                 quads,minGap*1000,minZ*1000,minDot);
 }

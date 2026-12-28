@@ -12,6 +12,14 @@ struct Node {
     constexpr double outward()const {return .5+y*.00002;}
     constexpr double height()const {return z*.00002;}
 };
+inline constexpr int stations=33,rim=24;
+struct PlateNode {
+    short x,y,z;
+    unsigned char finish;
+    constexpr double forward()const{return 2.5+x*.00002;}
+    constexpr double outward()const{return 1.+y*.00002;}
+    constexpr double height()const{return z*.00002;}
+};
 #include "WingSkinData.inl"
 using Blade=const Node[rows][around];
 

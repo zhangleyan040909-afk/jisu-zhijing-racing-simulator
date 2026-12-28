@@ -86,6 +86,60 @@ struct FPanelInk
     }
 };
 
+// Two-colour silkscreen tracing the project's own Content/Brand/Logo.png.
+// Project each shape onto the source triangles. Display the mark in vehicle
+// space, independent of the screen-space garage overlay.
+template<class Frame>
+void ShanghaiBadge(const FCarPanel& Panel,FSurface& Light,FSurface& Flash,Frame P)
+{
+    const FPanelInk Base{Panel,Light,.83},Tip{Panel,Flash,.85};
+    Base.Quad(P(.345,.682),P(.488,.118),P(.617,.024),P(.455,.664));
+    Base.Quad(P(.524,.32),P(.850,.32),P(.814,.448),P(.487,.448));
+    Base.Quad(P(.006,.947),P(.088,.778),P(.853,.668),P(.823,.708));
+    Tip.Quad(P(.025,.998),P(.849,.747),P(.865,.859),P(.214,.998));
+    Tip.Quad(P(.849,.747),P(.886,.73),P(.936,.797),P(.865,.859));
+    Tip.Quad(P(.886,.73),P(.918,.668),P(.998,.638),P(.936,.797));
+    Tip.Quad(P(.918,.668),P(.914,.628),P(.974,.579),P(.998,.638));
+    Tip.Quad(P(.914,.628),P(.670,.532),P(.763,.541),P(.974,.579));
+}
+
+// Pressure pickups and a detachable access lid. Keep all fasteners, seal
+// and identification graphics in the existing car material sections.
+void Scuttle(const FCarPanel& Bridge,FSurface& Carbon,FSurface& Flash,
+             FSurface& Ink,FSurface& Alloy,FSurface& Dark,int32 Team)
+{
+    FPanelInk Seal{Bridge,Dark,.54},Screw{Bridge,Alloy,.82},Key{Bridge,Carbon,1.04};
+    for(double S:{-1.,1.})
+    {
+        Seal.Quad({.414,.103*S},{.947,.085*S},{.947,.087*S},{.414,.105*S});
+        Seal.Quad({.414,.103*S},{.367,.058*S},{.367,.061*S},{.414,.105*S});
+        Seal.Quad({.947,.085*S},{.986,.049*S},{.986,.052*S},{.947,.087*S});
+        for(const double X:{.431,.920})
+        {
+            const FPrintPoint Pin{X,S*(X>.7?.070:.088)};
+            Seal.Disk(Pin,.009,12);
+            Screw.Disk(Pin,.0064,12);
+            Key.Quad(Pin+FPrintPoint{-.004,-.001},Pin+FPrintPoint{.004,-.001},
+                     Pin+FPrintPoint{.004,.001},Pin+FPrintPoint{-.004,.001});
+        }
+    }
+    Seal.Quad({.365,-.061},{.367,-.061},{.367,.061},{.365,.061});
+    Seal.Quad({.986,-.052},{.988,-.052},{.988,.052},{.986,.052});
+    FPanelInk Name{Bridge,Team==1?Carbon:Ink,.82};
+    TeamWord(Name,Team,[&](double U,double V){
+        return FPrintPoint{1.028+.00525*V,(U-.50)*.304};
+    },{0,0,1});
+    // Circled electrical isolator and contrasting arrow behind the pitot.
+    const FPanelInk Alert{Bridge,Flash,1.18};
+    const FPrintPoint C{.605,.056};
+    Screw.Disk(C,.022,20);
+    Key.Disk(C,.018,20);
+    Alert.Quad(C+FPrintPoint{-.013,.003},C+FPrintPoint{-.012,.010},
+               C+FPrintPoint{.003,-.001},C+FPrintPoint{-.002,-.008});
+    Alert.Quad(C+FPrintPoint{.003,.008},C+FPrintPoint{.014,-.006},
+               C+FPrintPoint{.013,-.009},C+FPrintPoint{-.003,.001});
+}
+
 // A hand-designed racing motif. The sun sits on the continuous cooling
 // shoulder, with ruby and yellow tapered cuts sweeping into the aft duct.
 void SplitCooler(FSurface& Paint,FSurface& Carbon,FSurface& Shade,FSurface& Red,
