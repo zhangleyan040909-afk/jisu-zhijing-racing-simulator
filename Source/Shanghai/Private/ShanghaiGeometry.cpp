@@ -1,5 +1,6 @@
 #include "ShanghaiRace.h"
 #include "Sim/Walls.h"
+#include "Sim/VergeSegment.h"
 #include "Sim/Canopy.h"
 #include "Sim/AtmosphereMotion.h"
 #include "Sim/VenuePlan.h"
@@ -375,6 +376,12 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             if(Site.reserved(X,Y,18.) && std::abs(Circuit.project(X,Y).offset)>22.)V.Z=26.;
         }
     };
+    // Retention.r is pavement drainage only in the asphalt shader. In the
+    // grass branch white leaves all existing ground and survey vertices alone.
+    Grass.Swatches.Init(FLinearColor::White,Grass.Positions.Num());
+    TrackLayers.Turf.Swatches.Init(FLinearColor::White,TrackLayers.Turf.Positions.Num());
+    for(const auto& Strip:TrackLayers.Soil)
+        for(int32 K=0;K<4;++K)Grass.Swatches[Strip.First+K].R=1.f-Strip.Coverage[K];
     Grade(Grass,GrassBefore);
     Grade(TrackLayers.Turf,TrackLayers.Turf.Positions.Num());
     // Recompute normals after the terrain has been cut for the road and
@@ -426,10 +433,14 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             const bool Bank=Station>=408. && Station<735.;
             if(!Bank && FMath::Cos(Phase*.643)<=.931)return false;
             ++HighCrowns;
-            Crown.Specimen(Base,H,W,Phase,Soil,false,
-                [&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
-                    AvenueWood(Bark,A,B,Root,End,Twist,Facets);
-                });
+            auto Stem=[&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
+                AvenueWood(Bark,A,B,Root,End,Twist,Facets);
+            };
+            // Reuse existing high-detail slots across the lap. Preserve
+            // upright specimens in narrow stands and along the promenade.
+            const bool Broad=W>.229*H && FMath::Sin(Phase*1.37+.013*Station)>-.53;
+            if(Bank || Broad)Crown.BankTree(Base,H,W,Phase,Soil,Stem);
+            else Crown.Specimen(Base,H,W,Phase,Soil,false,Stem);
             return true;
         });
     int32 Planted=0;
@@ -461,6 +472,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     UE_LOG(LogTemp,Display,TEXT("Anting avenue trees: %d"),Planted);
     UE_LOG(LogTemp,Display,TEXT("Open canopies including T2 and promenade: %d"),HighCrowns);
     Crown.Upload(Pavement,32,Spray);
+    if(Spray)BranchWeather=Pavement->CreateDynamicMaterialInstance(32,Spray);
     Crown=FCanopyMesh{};
     // Road-local coordinates stay small in half precision. UV2 has lateral
     // metres and the tyre-line offset, UV3 has the longitudinal phase and
@@ -552,28 +564,61 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 
 void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
 {
-    // Generate only on first demand, after the much larger temporary
-    // road and venue arrays have been released.
+    // Independent bounds keep far-away blades out of the near shadow cascades.
     if(Level>0 && !bHasVerge)
     {
-        {
-            ShanghaiMesh::FCanopyMesh Verge;
-            Verge.Grass(Circuit);
-            Verge.Upload(Pavement,33,Spray);
+        UMaterialInterface* Solid=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_GrassBlade.M_GrassBlade"));
+        if(Solid)BladeWeather=UMaterialInstanceDynamic::Create(Solid,this);
+        if(Spray)TuftWeather=UMaterialInstanceDynamic::Create(Spray,this);
+        for(auto* Layer:{BladeWeather.Get(),TuftWeather.Get()})if(Layer){
+            Layer->SetScalarParameterValue(TEXT("VergeCover"),1.f);
+            Layer->SetScalarParameterValue(TEXT("VergeMoisture"),FMath::Max(0,Moisture)*.01f);
         }
-        // The cutout grass needs the masked atlas used by the crowns.
-        // Keep it in a single switchable section alongside the solid blades.
-        if(Spray){
-            ShanghaiMesh::FCanopyMesh GrassBand;
-            GrassBand.Tufts(Circuit);
-            GrassBand.Upload(Pavement,36,Spray);
+        constexpr int32 Step=144;
+        for(int32 Begin=0;Begin<int32(shsim::Circuit::Length);Begin+=Step){
+            const int32 End=FMath::Min(Begin+Step,int32(shsim::Circuit::Length));
+            ShanghaiMesh::FCanopyMesh Blades,Band;
+            if(Solid)Blades.Grass(Circuit,Begin,End);
+            if(Spray)Band.Tufts(Circuit,Begin,End);
+            if(!Blades.Points.Num() && !Band.Points.Num())continue;
+            auto* Cell=NewObject<UProceduralMeshComponent>(this);
+            Cell->SetupAttachment(GetRootComponent());
+            Cell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Cell->SetGenerateOverlapEvents(false);
+            Cell->SetCanEverAffectNavigation(false);
+            Cell->SetVisibleInRayTracing(false);
+            Cell->SetCastShadow(true);
+            Cell->bCastShadowAsTwoSided=true;
+            Blades.Upload(Cell,0,BladeWeather);
+            Band.Upload(Cell,1,TuftWeather);
+            Cell->RegisterComponent();
+            VergeCells.Add(Cell);
         }
         bHasVerge=true;
     }
-    if(bHasVerge){
-        Pavement->SetMeshSectionVisible(33,Level>0);
-        if(Spray) Pavement->SetMeshSectionVisible(36,Level>0);
+    bActiveVerge=Level>0;
+    if(!bActiveVerge)ClearVergePath();
+    for(auto& Cell:VergeCells){
+        Cell->SetCullDistance(Level>1?33400.f:23300.f);
+        Cell->SetVisibility(bActiveVerge);
     }
+}
+
+void AShanghaiCircuit::StirVerge(double X,double Y,double Yaw,double Speed,double Now)
+{
+    if(!bActiveVerge)return;
+    WheelWake.update(X,Y,Now);
+    const FLinearColor Runner(float(X),float(Y),float(FMath::Max(0.,Speed)),1.f);
+    const FLinearColor Bearing(float(FMath::Cos(Yaw)),float(FMath::Sin(Yaw)),1.f,1.f);
+    const auto Trail=[&](int32 I){
+        const auto& P=WheelWake.tail[I];
+        return FLinearColor(float(P.x),float(P.y),shsim::field::projectedStrength(WheelWake,I),1.f);
+    };
+    static const FName Keys[]={TEXT("VergeRunner"),TEXT("VergeBearing"),TEXT("VergePrintA"),
+                               TEXT("VergePrintB"),TEXT("VergePrintC")};
+    const FLinearColor Values[]={Runner,Bearing,Trail(0),Trail(1),Trail(2)};
+    for(auto* Layer:{BladeWeather.Get(),TuftWeather.Get()})if(Layer)
+        for(int32 I=0;I<5;++I)Layer->SetVectorParameterValue(Keys[I],Values[I]);
 }
 
 void AShanghaiCircuit::SetLights(int32 Count)

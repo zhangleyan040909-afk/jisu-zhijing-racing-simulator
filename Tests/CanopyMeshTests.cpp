@@ -18,6 +18,7 @@ struct FMath {
 struct FVector {
     double X,Y,Z;
     static const FVector UpVector;
+    FVector():X(0.),Y(0.),Z(0.){}
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
     FVector operator+(FVector b)const{return {X+b.X,Y+b.Y,Z+b.Z};}
     FVector operator-(FVector b)const{return {X-b.X,Y-b.Y,Z-b.Z};}
@@ -53,22 +54,23 @@ FVector At(const shsim::TrackPoint& p,double d,double z){return {p.x,p.y+d,z};}
 #undef UE_LOG
 #undef TEXT
 
-struct Bank {double Height(double x,double y)const{return .14*x-.08*y;}};
+struct Bank {double Height(double x,double y)const{return .14*x-.08*y+.021*x*y;}};
 int peakFaces=0,peakPoints=0;
-void tree(int seed){
+void tree(int seed,bool bank){
     auto check=[&](bool ok,const char* why){
-        if(!ok){std::fprintf(stderr,"Tree %d: %s\n",seed,why);std::exit(1);}
+        if(!ok){std::fprintf(stderr,"%s %d: %s\n",bank?"Bank":"Tree",seed,why);std::exit(1);}
     };
     FCanopyMesh m;
     int wood=0;
     std::vector<FVector> tips;
     const double r=1.65+(seed%47)*.079,h=r*(2.25+.061*(seed%47));
-    m.Specimen({0.,0.,0.},h,r,seed*2.39996,Bank{},seed%2!=0,
-        [&](FVector a,FVector b,double root,double tip,double angle,int n){
-            check((b-a).Size()>.001 && root>tip && tip>0. && std::isfinite(angle) && n>=3,"woody taper");
-            wood+=2*n; // two rings of vertices, two triangles per facet in AvenueWood
-            tips.push_back(b*100.);
-        });
+    auto stem=[&](FVector a,FVector b,double root,double tip,double angle,int n){
+        check((b-a).Size()>.001 && root>tip && tip>0. && std::isfinite(angle) && n>=3,"woody taper");
+        wood+=2*n; // two rings of vertices, two triangles per facet in AvenueWood
+        tips.push_back(b*100.);
+    };
+    if(bank)m.BankTree({0.,0.,0.},h,r,seed*2.39996,Bank{},stem);
+    else m.Specimen({0.,0.,0.},h,r,seed*2.39996,Bank{},seed%2!=0,stem);
     const int count=m.Points.Num();
     check(count==m.Normals.Num() && count==m.UV.Num() && count==m.Tint.Num() &&
           count==m.Wind.Num() && m.Triangles.Num()%3==0,"mesh channel lengths");
@@ -87,10 +89,22 @@ void tree(int seed){
         auto point=[&](int k){return m.Points.at(m.Triangles[j+k]);};
         check(FVector::CrossProduct(point(1)-point(0),point(2)-point(0)).Size()>.01,"collapsed face");
     }
-    int curved=0;
+    int curved=0,fallen=0,low=0,droop=0,shoots=0;
     for(int j=0;j<count;){
         check(j+3<count && m.Wind[j].Y==0. && m.Wind[j+1].Y==0.,"fixed base");
-        if(m.Wind[j+2].Y>0.){j+=4;continue;}
+        if(m.Wind[j+2].Y>0.){
+            if(bank && m.Wind[j+2].Y>1. && .5*(m.Points[j].Z+m.Points[j+1].Z)<h*49.)++shoots;
+            if(bank && m.Wind[j+2].Y<.05){
+                for(int k=0;k<4;++k){
+                    const auto p=m.Points[j+k]*.01;
+                    const double dz=p.Z-Bank{}.Height(p.X,p.Y);
+                    check(dz>.015 && dz<.020,"litter on slope");
+                }
+                ++fallen;
+            }
+            if(bank && m.Wind[j+2].Y>.05 && m.Wind[j+2].Y<1.)++low;
+            j+=4;continue;
+        }
         check(j+8<count && m.Wind[j+4].Y>0. && m.Wind[j+7].Y>m.Wind[j+4].Y,"bent tip");
         // Undo the atlas root inset on the centreline and find its wood joint.
         const auto base=m.Points[j+1],tip=m.Points[j+7];
@@ -98,12 +112,24 @@ void tree(int seed){
         check(std::any_of(tips.begin(),tips.end(),[&](FVector p){return (joint-p).Size()<1.e-6;}),
               "detached shoot");
         check(m.Points[j+4].Z>(base.Z+tip.Z)*.5,"flat shoot");
+        if(bank){
+            const auto v=tip-base;
+            check(std::abs(v.Z)<1.20*std::hypot(v.X,v.Y),"vertical sheet");
+            check(m.Tint[j+7].G<.88f && m.Tint[j+1].G<m.Tint[j+7].G,"shaded inner crown");
+            if(v.Z<0.)++droop;
+        }
         ++curved;j+=9;
     }
-    check(curved==m.BentSprays && curved>=40 && curved<=44,"branch coverage");
+    check(curved==m.BentSprays,"spray accounting");
+    if(bank)check(curved>=60 && curved<=66 && droop>=6 && fallen==12 && low==18 && shoots>=6,"bank tiers");
+    else check(curved>=40 && curved<=44,"branch coverage");
 }
 }
 int main(){
-    for(int i=0;i<1024;++i)tree(i);
-    std::printf("PASS 1024 specimen trees, up to %d vertices and %d triangles\n",peakPoints,peakFaces);
+    for(bool bank:{false,true}){
+        peakPoints=peakFaces=0;
+        for(int i=0;i<1024;++i)tree(i,bank);
+        std::printf("PASS 1024 %s trees, up to %d vertices and %d triangles\n",
+                    bank?"bank":"specimen",peakPoints,peakFaces);
+    }
 }

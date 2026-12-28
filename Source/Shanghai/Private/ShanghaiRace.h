@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
 #include "Sim/Drive.h"
+#include "Sim/VergeWake.h"
 #include "Sim/MirrorCadence.h"
 #include "Sim/DriverFeedback.h"
 #include "Sim/RaceControl.h"
@@ -21,6 +22,8 @@ class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 class UDirectionalLightComponent;
 class USkyLightComponent;
+class UVolumetricCloudComponent;
+class UMaterialInstanceDynamic;
 class UExponentialHeightFogComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
@@ -77,9 +80,19 @@ public:
     void SetLights(int32 Count);
     void SetDetail(int32 Level);
     void SetVerge(int32 Level,const shsim::Circuit& Circuit);
+    void StirVerge(double X,double Y,double Yaw,double Speed,double Now);
+    void ClearVergePath(){WheelWake={};}
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
     UPROPERTY() TObjectPtr<USkyLightComponent> Skylight;
+    UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Clouds;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CloudWeather;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BranchWeather;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BladeWeather;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TuftWeather;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> VergeCells;
+    shsim::field::Wake WheelWake;
+    bool bActiveVerge=false;
     int32 Daylight = 0;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Mist;
     bool bDawn = false;

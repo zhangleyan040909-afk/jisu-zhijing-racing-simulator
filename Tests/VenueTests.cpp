@@ -2,6 +2,8 @@
 // Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
 #include "../Source/Shanghai/Sim/RaceControl.h"
 #include "../Source/Shanghai/Sim/Walls.h"
+#include "../Source/Shanghai/Sim/GrassSection.h"
+#include "../Source/Shanghai/Sim/Canopy.h"
 #include "../Source/Shanghai/Sim/VenuePlan.h"
 #include <algorithm>
 #include <cmath>
@@ -360,6 +362,75 @@ int main(){
     UProceduralMeshComponent pavement;
     UMaterialInterface paint;
     AddTrackBed(circuit,grass,road,white,red,teal,layers,&pavement,&paint);
+    // Turf is tessellated outwards from the existing kerb. The ten-metre
+    // break in camber and run-off geometry must survive the soil mask.
+    {
+        double minimum=99.,maximum=0.,soil=0.;
+        int last=-1;
+        for(const auto& quad:layers.Soil){
+            require(quad.First>last && quad.First+3<grass.Positions.Num(),"soil packet offset");
+            last=quad.First;
+            const auto* v=grass.Positions.data()+last;
+            const auto a=FVector::CrossProduct(v[2]-v[0],v[1]-v[0]);
+            const auto b=FVector::CrossProduct(v[3]-v[0],v[2]-v[0]);
+            require(a.Z*b.Z>0.,"folded verge");
+            for(int k=0;k<4;++k){
+                const auto m=v[k]*.01;
+                const auto q=circuit.project(m.X,m.Y);
+                const auto bed=shsim::surfaceAt(q.s,q.offset);
+                minimum=std::min(minimum,std::abs(q.offset)-bed.halfWidth);
+                maximum=std::max(maximum,std::abs(m.Z-bed.z));
+                if(q.s>863. && q.s<869. && q.offset< -15.){
+                    const auto n=grass.Normals[last+k];
+                    require(std::abs(n.Size()-1.)<1.e-6 && n.Z>.85 && n.Z<.9999,
+                            "T3 wall-toe grass normal");
+                }
+                const float value=quad.Coverage[k];
+                require(value>=0.f && value<=1.f,"turf mask range");
+                soil=std::max(soil,double(value));
+            }
+        }
+        std::printf("Verge %zu quads, setback %.4f m, peak vertex error %.3f mm, peak soil %.3f\n",
+                    layers.Soil.size(),minimum,maximum*1000.,soil);
+        require(layers.Soil.size()>11000 && layers.Soil.size()<20000 && soil>.7,"full lap soil coverage");
+        require(minimum>1.08 && maximum<.004,"earth crosses kerb or separates from support");
+
+        const int before=quads;
+        FSurface sample;
+        for(int s=294;s<714;s+=6)
+            ShanghaiVergeRelief::Berm(circuit,sample,sample,s,294,714,-1);
+        sample.CheckPavingQuads();
+        double setback=99.,crest=0.;
+        for(int i=0;i<sample.Positions.Num();i+=4){
+            const auto* v=sample.Positions.data()+i;
+            for(int k=0;k<5;++k) {
+                const auto p=k==4?(v[0]+v[1]+v[2]+v[3])*.0025:v[k]*.01;
+                const auto q=circuit.project(p.X,p.Y);
+                setback=std::min(setback,std::abs(q.offset));
+                crest=std::max(crest,p.Z-shsim::surfaceAt(q.s,q.offset).z);
+            }
+        }
+        std::printf("T1 bank %d quads, setback %.3f m, max rise %.3f m\n",sample.emittedQuads,setback,crest);
+        require(setback>18.7 && crest>4. && crest<6.5,"bank cropped or obstructs road");
+        // Long 6 m berm chords can project a little inside the wall in
+        // plan view. Check that they remain buried under the runoff there.
+        FSurface slopes;
+        AddBanks(circuit,slopes,slopes);
+        slopes.CheckPavingQuads();
+        for(int j=0;j<slopes.Positions.Num();j+=4){
+            const auto* v=slopes.Positions.data()+j;
+            for(int u=0;u<=8;++u)for(int t=0;t<=8;++t){
+                const double x=u*.125,y=t*.125;
+                const auto p=(x>y?v[0]*(1.-x)+v[1]*(x-y)+v[2]*y:
+                                      v[0]*(1.-y)+v[2]*x+v[3]*(y-x))*.01;
+                const auto q=circuit.project(p.X,p.Y);
+                const double d=std::abs(q.offset);
+                require(d>=18. && (d>=18.85 || p.Z<shsim::surfaceAt(q.s,q.offset).z-.10),
+                        "berm above run-off apron");
+            }
+        }
+        quads=before;
+    }
     layers.Gravel.CheckPavingQuads();
     layers.Apron.CheckPavingQuads();
     require(layers.Gravel.emittedQuads>=16000 && layers.Gravel.emittedQuads<18000,"gravel bed budget");
@@ -462,6 +533,7 @@ int main(){
     AddTyreMarks(circuit,layers.Rubber,layers.Scuff);
     require(layers.Scuff.Positions.Num()-priorScuff>6000,"missing drains or tyre scuffs");
     FSurface net;
+    const auto firstWhite=white.quadStarts.size(),firstRed=red.quadStarts.size();
     AddTrackWalls(circuit,white,red,steel,layers.Rail,net);
     int expectedPanels=0;
     for(const auto& wall:shsim::wallsFor(circuit))
@@ -474,6 +546,7 @@ int main(){
         require((p[i+7]-p[i+4]).Size()>60. && (p[i+7]-p[i+4]).Size()<63.,"fence lip");
     }
     std::printf("Safety net: %d linked fence panels\n",expectedPanels);
+    const auto lastWhite=white.quadStarts.size(),lastRed=red.quadStarts.size();
     AddDistanceBoards(circuit,white,red,steel);
     const int first=grass.Positions.Num();
     AddInfield(circuit,grass);
@@ -484,8 +557,67 @@ int main(){
         setback=std::min(setback,std::abs(circuit.project(p.X,p.Y).offset));
     }
     std::printf("Infield %d vertices, min offset %.2f m\n",infield,setback);
-    require(infield>32000 && infield<53000 && setback>17.4,"landscape crosses course");
+    require(infield<32000 && setback>=19.1,"landscape crosses course");
+    // The triangle interior, not just the vertex, must clear the other
+    // ribbon of the hairpin. Sample both sides of the same diagonal as UE.
+    double clear=100.,area=0.;
+    for(int i=first;i<grass.Positions.Num();i+=4){
+        const auto a=grass.Positions[i]*.01,b=grass.Positions[i+1]*.01,
+                   c=grass.Positions[i+2]*.01,d=grass.Positions[i+3]*.01;
+        area+=.5*(std::abs(FVector::CrossProduct(b-a,c-a).Z)+std::abs(FVector::CrossProduct(c-a,d-a).Z));
+        const auto p=(a+b+c+d)*.25;
+        const auto q=circuit.project(p.X,p.Y);
+        if(q.s<260. || q.s>5205.)continue;
+        require(FVector::CrossProduct(b-a,c-a).Z*FVector::CrossProduct(c-a,d-a).Z>0.,
+                "folded infield strip");
+        for(int u=0;u<=8;++u)for(int t=0;t<=8;++t){
+            const double x=u*.125,y=t*.125;
+            const auto v=x>y?a*(1.-x)+b*(x-y)+c*y:a*(1.-y)+c*x+d*(y-x);
+            const auto at=circuit.project(v.X,v.Y);
+            if(at.s>=282. && at.s<5181.)clear=std::min(clear,std::abs(at.offset));
+        }
+    }
+    // Measure coverage in square metres when straight stretches share two
+    // 3 m spans. A vertex count alone no longer detects a missing slope.
+    std::printf("Infield projected area %.0f sq m\n",area);
+    require(area>330000. && area<360000.,"missing landscape coverage");
+    require(clear>=19.1 && clear<19.25,"Infield intrudes through retaining wall");
     AddBanks(circuit,grass,layers.Turf);
+    {
+        // Quad() in the test retains corners only. Add the two triangles
+        // before querying the same top surface used by the tree generator.
+        for(auto* skin:{&grass,&layers.Turf})for(int i:skin->quadStarts)
+            skin->Indices.Append({i,i+1,i+2,i,i+2,i+3});
+        shsim::PlantGround<FSurface> ground(grass,layers.Turf);
+        // Follow the exposed face between T2 and the T3 exit. The original
+        // oversized cells were culled here, cutting the bank off vertically.
+        double lastZ=0.;
+        for(int i=0;i<=160;++i){
+            const auto p=At(circuit.at(1040.+i*.25),-24.5,0.);
+            const double z=ground.Height(p.X,p.Y);
+            require(z>1. && (!i || std::abs(z-lastZ)<.3),"abrupt T2 bank edge");
+            lastZ=z;
+        }
+        double seat=100.,overlap=0.;
+        int panels=0;
+        auto check=[&](const FSurface& skin,size_t start,size_t end){
+            for(size_t j=start;j<end;++j){
+                const auto *p=skin.Positions.data()+skin.quadStarts[j];
+                if(std::abs(p[3].Z-p[0].Z-117.)>.0001)continue;
+                ++panels;
+                for(int k=0;k<=30;++k){
+                    const auto v=(p[0]+(p[1]-p[0])*(k/30.))*.01;
+                    const double soil=ground.Height(v.X,v.Y)-v.Z;
+                    seat=std::min(seat,soil);
+                    overlap=std::max(overlap,soil);
+                }
+            }
+        };
+        check(white,firstWhite,lastWhite);check(red,firstRed,lastRed);
+        std::printf("All turns clear %.4f m, %d panels, turf over wall base %.1f to %.1f mm\n",
+                    clear,panels,seat*1000.,overlap*1000.);
+        require(panels==2679 && seat>.01 && overlap<.14,"soil gap or buried retaining wall");
+    }
     AddLandmarks(circuit,white,red,teal,steel,glass);
     FSurface bark;
     AddTrees(circuit,steel,foliage,shade,light,bark);

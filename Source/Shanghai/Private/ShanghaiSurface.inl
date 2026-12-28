@@ -19,7 +19,11 @@ struct FTrackLayers
         int32 First, S, Step, Side, Rib;
     };
     std::vector<FShoulder> Shoulders;
+    struct FSoil {int32 First; float Coverage[4];};
+    std::vector<FSoil> Soil;
 };
+
+#include "ShanghaiVergeRelief.inl"
 
 double GrooveAt(double Station)
 {
@@ -246,6 +250,33 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 }
             }
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
+            if(ShanghaiVergeRelief::Active(S,Side) && !bOutside)
+            {
+                auto Verge=[&](double A0,double A1,double B0,double B1,bool Inner){
+                    const double T0=(S-Cell)/3.,T1=(S+Step-Cell)/3.;
+                    const PavingDetail::FPatch Patch{Vertex(A,A0,T0),Vertex(A,A1,T0),
+                                                    Vertex(B,B1,T1),Vertex(B,B0,T1)};
+                    const int32 First=Grass.Positions.Num();
+                    ShanghaiVergeRelief::Sward(Circuit,Grass,Layers,Patch,int32(S),Step,Side,Inner,bKerb);
+                    // A single flat normal on compressed hairpin triangles
+                    // reads as a step. Shade the outer grass with the grade
+                    // of the same surface the wheels use, shortening its
+                    // longitudinal tangent on the inside of the bend.
+                    if(!Inner && Step==1)for(int32 K=First;K<Grass.Positions.Num();++K)
+                    {
+                        const auto V=Grass.Positions[K]*.01;
+                        const auto Q=Circuit.project(V.X,V.Y);
+                        const auto P=Circuit.at(Q.s);
+                        const double Curve=.5*FMath::Sin(Circuit.at(Q.s+1.).yaw-Circuit.at(Q.s-1.).yaw);
+                        const double Grade=shsim::surfaceAt(Q.s,Q.offset).grade/std::max(.24,1.-Curve*Q.offset);
+                        Grass.Normals[K]=FVector(-FMath::Cos(P.yaw)*Grade,-FMath::Sin(P.yaw)*Grade,1.).GetSafeNormal();
+                    }
+                };
+                if(bKerb)Strip(Layers.Runoff,DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);
+                else Verge(DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.,true);
+                Verge(Side*10.,Outer,Side*10.,Outer,false);
+                continue;
+            }
             Strip((bKerb || bOutside) ? Layers.Runoff : Grass,
                   DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);
             if (bOutside)
@@ -317,7 +348,12 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
             Red.Box(A+Back*.19+Up*.59,{.071,.071,.042},Angle);
             continue;
         }
-        Face.Quad(A,B,B+Top,A+Top,Inward);
+        // The projected turf elevation can dip below a straight wall chord.
+        // Seat just the face into the grass. Rail, fence and collision stay put.
+        const bool bTurf=Wall.kind==shsim::WallKind::Outer && ShanghaiVergeRelief::Active(Wall.station,Wall.side) &&
+                         !shsim::hasRunoff(Wall.station,Wall.side);
+        const FVector Embed(0.,0.,bTurf?.05:0.);
+        Face.Quad(A-Embed,B-Embed,B+Top,A+Top,Inward);
         Graphite.Quad(A+Top,B+Top,B+Top+Back,A+Top+Back,FVector::UpVector);
         Rail.Quad(A+Back+Top,B+Back+Top,{B.X+Back.X,B.Y+Back.Y,-7.1},
                   {A.X+Back.X,A.Y+Back.Y,-7.1},-Inward);
@@ -331,7 +367,7 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         // Precast bases with expansion cuts and dark toe seals. The coloured
         // impact cassettes sit on the face, retaining the simulation outline.
         const FVector Seal=Inward*.012;
-        Graphite.Quad(A+Seal,B+Seal,B+Seal+FVector(0,0,.105),A+Seal+FVector(0,0,.105),Inward);
+        Graphite.Quad(A+Seal-Embed,B+Seal-Embed,B+Seal+FVector(0,0,.105),A+Seal+FVector(0,0,.105),Inward);
         if(bMain || bHeavy)
         {
             const FVector Joint=A+Span.GetSafeNormal()*.028;
@@ -455,14 +491,24 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
 // inverted and folded cells before they can form spikes at the hairpins.
 void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
 {
-    for(int32 S=282;S<5181;S+=3)for(double Side:{-1.,1.}){
-        const auto A=Circuit.at(S), B=Circuit.at(S+3.);
+    for(double Side:{-1.,1.})for(int32 S=282;S<5181;){
+        const auto A=Circuit.at(S);
+        // Halve the number of sections behind long straight walls.
+        // Keep every 3 m chord around tight bends and the first sector.
+        const int32 Step=(S+6<=378 || S>=1062) && S+6<=5181 && FMath::Abs(FMath::Sin(Circuit.at(S+6.).yaw-A.yaw))<.049?6:3;
+        const auto B=Circuit.at(S+Step);
         auto Edge=[&](const shsim::TrackPoint& P,double D,double Down){
             auto V=At(P,D*Side,0.);
-            V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331);
+            V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331)
+                +ShanghaiVergeRelief::Apron(P.station,D,Side);
             return V;
         };
-        FVector L=Edge(A,19.12,.13),R=Edge(B,19.12,.13);
+        auto Lip=[&](const shsim::TrackPoint& P){
+            // Allow the chord to bow inwards at the hairpin, but leave
+            // the lip inside the wall thickness (19 to 19.38 metres).
+            return Edge(P,19.12+.12*ShanghaiVergeRelief::Gain(P.station),.13);
+        };
+        FVector L=Lip(A),R=Lip(B);
         for(double D:{25.,32.,43.,57.}){
             const double H=D<26.?.25:D<33.?.48:D<44.?2.6:8.;
             const auto EndL=Edge(A,D,H),EndR=Edge(B,D,H);
@@ -476,10 +522,55 @@ void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
                 const double R2=Diff.X*Diff.X+Diff.Y*Diff.Y;
                 if(R2>Radius)Radius=R2;
             }
-            if(Distance<17.5+FMath::Sqrt(Radius))break;
-            Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
+            // Behind T2 the upper and lower terraces face each other.
+            // The raw 43 m grid intersects T3 before lateral setback.
+            // Check the compressed toe there, not the untrimmed grid.
+            const bool ReturnSlope=Side<0. && S>=771 && S<810 && D==43.;
+            if(!ReturnSlope && Distance<17.5+FMath::Sqrt(Radius))break;
+            if(Distance<26.5+FMath::Sqrt(Radius))
+            {
+                using ShanghaiVergeRelief::Setback;
+                const auto P=Setback(Circuit,L,S),Q=Setback(Circuit,R,S+Step);
+                const auto U=Setback(Circuit,EndL,S),V=Setback(Circuit,EndR,S+Step);
+                if(FVector::CrossProduct(Q-P,V-P).Z*FVector::CrossProduct(V-P,U-P).Z<=0.)break;
+                if(ReturnSlope)
+                {
+                    // A rounded shoulder and a shallow foot, pinched back to
+                    // the original straight profile at both ends of the bank.
+                    auto Ramp=[](FVector Crest,FVector Toe,double Station,double T){
+                        const double W=FMath::SmoothStep(771.,780.,Station)*(1.-FMath::SmoothStep(801.,810.,Station));
+                        auto Point=Crest+(Toe-Crest)*T;
+                        Point.Z+=(Toe.Z-Crest.Z)*W*(FMath::SmoothStep(0.,1.,T)-T);
+                        return Point;
+                    };
+                    auto Normal=[](FVector Crest,FVector Toe,double Station,double T){
+                        const double W=FMath::SmoothStep(771.,780.,Station)*(1.-FMath::SmoothStep(801.,810.,Station));
+                        const auto Span=Toe-Crest;
+                        const double Rise=-Span.Z*(1.-W+W*(6.*T*(1.-T)));
+                        const double Run2=Span.X*Span.X+Span.Y*Span.Y;
+                        return FVector(Span.X*Rise,Span.Y*Rise,Run2).GetSafeNormal();
+                    };
+                    FVector Left=P,Right=Q;
+                    double StartT=0.;
+                    for(double T:{.25,.75,1.}){
+                        const auto X=Ramp(P,U,S,T),Y=Ramp(Q,V,S+Step,T);
+                        const int32 Base=Grass.Positions.Num();
+                        Grass.Quad(Left,Right,Y,X,FVector::UpVector);
+                        const bool Flip=(Grass.Positions[Base+1]-X*100.).Size()<.001;
+                        Grass.Normals[Base]=Normal(P,U,S,StartT);
+                        Grass.Normals[Base+(Flip?3:1)]=Normal(Q,V,S+Step,StartT);
+                        Grass.Normals[Base+2]=Normal(Q,V,S+Step,T);
+                        Grass.Normals[Base+(Flip?1:3)]=Normal(P,U,S,T);
+                        StartT=T;
+                        Left=X;Right=Y;
+                    }
+                }
+                else Grass.Quad(P,Q,V,U,FVector::UpVector);
+            }
+            else Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
             L=EndL;R=EndR;
         }
+        S+=Step;
     }
 }
 
@@ -494,23 +585,7 @@ void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
     {
         for (int32 S=Bank.Start; S<Bank.End; S+=6)
         {
-            const auto A = Circuit.at(S), B = Circuit.at(S+6.);
-            auto Ridge = [&](const shsim::TrackPoint& Point, double D, double H)
-            {
-                // Blend back to the distant ground at the far side of a bank.
-                const double Blend = FMath::Sin(UE_DOUBLE_PI*(Point.station-Bank.Start)/(Bank.End-Bank.Start));
-                FVector Vertex = At(Point,D*Bank.Side,0.);
-                Vertex.Z = D>66. ? -7.1 : Vertex.Z+H*Blend;
-                return Vertex;
-            };
-            auto Hill = [&](FSurface& Skin, double L, double H0, double R, double H1)
-            {
-                Skin.Quad(Ridge(A,L,H0),Ridge(A,R,H1),Ridge(B,R,H1),Ridge(B,L,H0),FVector::UpVector);
-            };
-            Hill(Grass,19.,-.24,28.,.25);
-            Hill(Turf,28.,.25,46.,5.);
-            Hill(Grass,46.,5.,59.,6.);
-            Hill(Turf,59.,6.,67.,0.);
+            ShanghaiVergeRelief::Berm(Circuit,Grass,Turf,S,Bank.Start,Bank.End,Bank.Side);
         }
     }
 }

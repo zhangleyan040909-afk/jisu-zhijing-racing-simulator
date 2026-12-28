@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <vector>
 #include "Surface.h"
+#include "GrassSection.h"
+#include <optional>
 
 // Dimensions in metres, wind amplitude in cm. Shared by the UE mesh and QA.
 namespace shsim {
@@ -226,8 +228,10 @@ inline bool vergeFill(const GrassCluster& c,GrassCluster& fill){
     fill={c.station,centre,c.along*.67,width,.89*c.height,c.tone*.95,c.phase+.17,c.warmth-.13};
     return true;
 }
-template<class Add> void vergeClusters(Add add) {
-    for(int i=0;i<int(Circuit::Length);++i)for(int side:{-1,1}){
+template<class Add> void vergeClusters(Add add,int begin=0,int end=int(Circuit::Length)) {
+    // Cluster centres stay inside the metre that seeded them. A streaming
+    // section therefore never needs to enumerate the rest of the circuit.
+    for(int i=std::max(0,begin);i<std::min(int(Circuit::Length),end);++i)for(int side:{-1,1}){
         if((side>0 && pitPavement(i)) || hasRunoff(i,side))continue;
         for(int row=0;row<2;++row){
             const double t=i*1.751+side*3.89+row*5.23;

@@ -2,6 +2,14 @@
 
 [GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
 
+## 16.0 · 一至三号弯与赛道自然环境
+
+- [同机位实机画面与帧时间](Docs/v16.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v16.0.0) · [本版驾驶手册](Docs/FirstDrive.md)
+- 15.1 至 15.4 先固定巡航输入和 17 个取景条件，分支制作修剪带、土坡、树冠和林下植被。保留 15.0 地表的对照图。
+- 15.5 至 15.8 接入天气响应、风场和轮迹，测试 3 个时段与 101 个湿度值，增加 F3 后的 U 键和 12 个取景点。
+- 15.9 至 16.0 扩展到适合的路段。按 144 米分区显示草地，保留近景细分与弯道几何预算。复核护墙、5 帧草叶响应以及 0.30 米/秒的低速轮迹。
+- 分支已在本机审查。草地 `a3142ce`、树木 `8675d0d`、地形 `5613ba9`。构建版本 `d576345`。草叶响应只作用于玩家赛车，外场景观仍有程序化生成的部分。
+
 ## 15.0 · 上海主直道 200 米和三款赛车
 
 [Windows 发行](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v15.0.0) · [实机与性能记录](Docs/v15.0.md) · [三车 Blender 影棚](Docs/CarStudio.md)
