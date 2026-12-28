@@ -734,7 +734,7 @@ void AShanghaiCar::BuildCar(bool bRival)
         const auto& D=Pod.rings.back();
         const FRing Mouth{D.x,S*D.y,D.z,D.width,D.height,D.roundness,D.taper};
         const int32 PodIndex=SideColour.Indices.Num();
-        SculptPod(SideColour,Pod,S,bRival);
+        SculptPod(SideColour,Pod,S,bRival,bSilver?&Shell:&Carbon);
         {
             const FCarPanel Panel(SideColour,PodIndex,S);
             if(bBlue) BlueFlank(Panel,Accent,Fairings,TeamInk,bRival);
@@ -1131,6 +1131,11 @@ void AShanghaiCar::BuildCar(bool bRival)
     if(bStudioCell)HaloPillar(Halo,Dark);
     else Tube(Halo,{.163,0,.922},{.204,0,.587},.025);
     DriverFit(Dark,HelmetSeal,HelmetInk,Helmet,bRival);
+    if(!bRival)for(double Side:{-1.,1.})
+    {
+        HeadBolster(Dark,Carbon,Accent,Alloy,Style,Side);
+        FloorScroll(Carbon,bBlue?Fairings:Accent,Alloy,Style,Side);
+    }
     DriverHelmet(Variant,Helmet,Visor,HelmetInk,HelmetSeal,bRival);
 
     // The editable Principled slots on each Blender mould are the source

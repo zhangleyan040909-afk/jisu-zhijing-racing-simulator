@@ -214,3 +214,75 @@ void EndTurn(FSurface& Carbon,FSurface& Edge,const BodyProfile& Style,double Sid
         Carbon.Quad(Point(K,0.,.002),Point(K,1.,.002),Point(K,1.,-.002),
             Point(K,0.,-.002),{K?1.:-1.,0.,0.});
 }
+
+// Replace the single padded cheek with a rounded insert, rear latch and
+// welt. Keep all of these on the car when the suited driver gets out.
+void HeadBolster(FSurface& Foam,FSurface& Carbon,FSurface& Edge,FSurface& Alloy,
+                 const BodyProfile& Style,double Side)
+{
+    const bool Silver=Style.number==44,Red=Style.number==16;
+    auto At=[&](int32 K,int32 J)
+    {
+        const double T=K/16.,B=4.*T*(1.-T);
+        const double A=J*UE_DOUBLE_PI/12.;
+        auto Round=[](double U){return std::copysign(std::pow(std::abs(U),.68),U);};
+        const double W=.043-.025*T+.009*B;
+        const double H=.073-.051*T*T+(Red?.012:Silver?.002:.007)*B;
+        const double Centre=.760-.066*T*T+(Silver?-.011:Red?.007:.002)*B;
+        return FVector(-.730+(Red?.324:Silver?.298:.309)*T,
+            Side*(.190+.008*B+W*Round(FMath::Sin(A))),Centre+H*Round(FMath::Cos(A)));
+    };
+    ReturnSkin<17,24>(Side,Foam,Carbon,15,Carbon,At,true);
+    // The piping lies on an actual skin edge, avoiding a floating seam.
+    for(int32 K=0;K<16;++K)
+    {
+        const FVector A=At(K,2),B=At(K+1,2);
+        const auto In=FVector(0.,Side*.0005,.0009);
+        const auto U=(At(K,3)-A)*.29,V=(At(K+1,3)-B)*.29;
+        Edge.Quad(A+In,B+In,B+V+In,A+U+In,{0.,Side*.44,1.});
+        if(K==3 || K==12)
+            RingBolt(Alloy,Carbon,At(K,1),{0.,0.,1.},.0055);
+    }
+}
+
+// Rolled outer floor fence above the leading stays. The low rear blade
+// tapers before reaching the rear tyre, leaving a visible slot underneath.
+void FloorScroll(FSurface& Carbon,FSurface& Key,FSurface& Alloy,
+                 const BodyProfile& Style,double Side)
+{
+    const bool Blue=Style.number==1,Silver=Style.number==44;
+    auto Point=[&](int32 I,double Across,double Offset){
+        const double U=I/36.,B=4.*U*(1.-U);
+        const double X=-.938+U*(Blue?1.251:Silver?1.198:1.282);
+        const double Y=.765+.072*U+.033*B+Across*(.016+.018*B);
+        const double Fold=(Blue?.039:Silver?.031:.052)*B;
+        const double Z=.114+.013*U+Fold+Across*(.019*B+.006)-.009*Across*Across;
+        return FVector(X,Side*Y,Z+Offset);
+    };
+    for(int32 I=0;I<36;++I)
+    {
+        for(int32 J=0;J<4;++J)
+        {
+            auto& Top=J==3 && I>=6 && I<31?Key:Carbon;
+            auto Band=[&](FSurface& Skin,double H){
+                const double A=.25*J,B=A+.25;
+                Skin.Quad(Point(I,A,H),Point(I+1,A,H),Point(I+1,B,H),
+                    Point(I,B,H),{0.,0.,H});
+            };
+            Band(Top,.0021);
+            Band(Carbon,-.0021);
+        }
+        for(double U:{0.,1.})
+            Carbon.Quad(Point(I,U,.0021),Point(I+1,U,.0021),Point(I+1,U,-.0021),
+                        Point(I,U,-.0021),{0.,U>0.?Side:-Side,0.});
+        if(I>0 && I%6==0)
+        {
+            const auto A=Point(I,0.,0.);
+            SculptLink(Carbon,Carbon,A-FVector(0.,Side*.059,A.Z-.085),A,.011,.003);
+            RingBolt(Alloy,Carbon,Point(I,.34,.0021),{0.,0.,1.},.0045);
+        }
+    }
+    for(int32 I:{0,36})
+        Carbon.Quad(Point(I,0.,.0021),Point(I,1.,.0021),
+                    Point(I,1.,-.0021),Point(I,0.,-.0021),{I?1.:-1.,0.,0.});
+}
