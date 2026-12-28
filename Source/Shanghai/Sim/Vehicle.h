@@ -120,6 +120,7 @@ struct Vehicle {
     VehicleSetup setup{};
     BodyMotion body{};
     int compound = 1;
+    double wearMultiplier=1.;
     double ersCharge = .70;         // 0..1
     double ersPower = 0;            // kW at the axle, negative on regeneration
     double floorHeight = .044;      // m
@@ -154,6 +155,10 @@ struct Vehicle {
         compound = std::clamp(type, 0, TyreSpec::count-1);
         for (auto& wheel : wheels) wheel.fitTyre();
         diffTorque=0.;
+    }
+
+    bool limpMode() const {
+        return wheels[0].failed() || wheels[1].failed() || wheels[2].failed() || wheels[3].failed();
     }
 
     void advanceRack(const DriverInput& input) {
@@ -196,7 +201,7 @@ struct Vehicle {
         auto bump=road.bump;
         for(int i=0;i<4;++i) {
             const auto& w=wheels[i];
-            bump[i]-=.0014*w.flatAt(w.rollingAngle);
+            bump[i]-=.0014*w.flatAt(w.rollingAngle)+w.collapse;
             // The bed itself yields under the loaded tyre. Feeding each 4 ms
             // cut straight into the damper as a rigid step unloads the wheel,
             // followed by a rebound on the next step. Let the tyre and loose
@@ -345,7 +350,11 @@ struct Vehicle {
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
     void step(const DriverInput& input, double grip = 1.0, const GroundForces& ground = {}) {
         const auto& cfg = setup;
-        const double throttle = std::clamp(input.throttle, 0.0, 1.0);
+        // Recovery map after loss of a tyre. Cut engine torque above pit
+        // speed; do not brake or rewrite the vehicle's existing momentum.
+        const bool emergency=limpMode();
+        const double throttle = std::clamp(input.throttle, 0.0, 1.0)*
+            (emergency?.32*std::clamp((pitSpeed-speed)/2.,0.,1.):1.);
         const double brake = std::clamp(input.brake, 0.0, 1.0);
         grip = std::clamp(grip, 0.05, 2.0);
         const double v2 = speed * speed;
@@ -359,14 +368,14 @@ struct Vehicle {
         const double decelRequest = cfg.maxBrakeForce * brake;
         constexpr double motorEfficiency = .92, chargeEfficiency = .73;
         const double available = (std::min)(cfg.motorPower, ersCharge*cfg.battery*motorEfficiency/dt);
-        const double assist = input.boost && !input.limiter && brake < .001 && speed > 10.
+        const double assist = input.boost && !emergency && !input.limiter && brake < .001 && speed > 10.
             ? throttle * (std::min)(2200., available / speed) : 0.;
         const double recoveryLimit = (std::min)(cfg.motorPower, (1.-ersCharge)*cfg.battery/(chargeEfficiency*dt));
         double motorWatts = 0.;
         const double water = std::clamp(ground.wetness, 0., 1.);
         const auto& treadSpec=TyreSpec::get(compound);
 
-        drsOpen = input.drs && !input.limiter && brake < .001 && water <= .10;
+        drsOpen = input.drs && !emergency && !input.limiter && brake < .001 && water <= .10;
         const double weight = cfg.mass * 9.81 / std::sqrt(1. + ground.uphill*ground.uphill
             + ground.riseRight*ground.riseRight);
         const double wheelbase = cfg.frontArm + cfg.rearArm;
@@ -428,7 +437,7 @@ struct Vehicle {
                 brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt,
                 coachwork::TyreProfile::fitted(front).halfTread,front?0.:-side*diffTorque);
             peakSlip=(std::max)(peakSlip,wheel.slip);
-            const double tread=wheel.angularSpeed*WheelState::radius;
+            const double tread=wheel.angularSpeed*wheel.rollingRadius();
             // Blend regeneration into the requested rear braking. Only
             // delivered work is booked, never pedal demand or locked slip.
             double frictionWatts=brakeForce*std::abs(tread);
@@ -443,7 +452,7 @@ struct Vehicle {
             }
             const double rolling=wheel.rollingDrag(forward,front);
             wheel.heat(frictionWatts,wheel.scrubWatts,std::hypot(forward,across),localWater,compound,dt,side,
-                       rolling*forward);
+                       rolling*forward,wearMultiplier);
             // Material displacement resists travel on the loose verge.
             // Scale with the wheel's share of normal load and cap it on
             // deep gravel. Applying it at the hub gives a split-surface yaw.
@@ -496,7 +505,8 @@ struct Vehicle {
         const double kph = speed * 3.6;
         while (gear < 8 && kph >= upshift[gear - 1]) ++gear;
         while (gear > 1 && kph < upshift[gear - 2] * 0.90) --gear;
-        const double drivenKph=1.8*(wheels[2].angularSpeed+wheels[3].angularSpeed)*WheelState::radius;
+        const double drivenKph=1.8*(wheels[2].angularSpeed*wheels[2].rollingRadius()
+                                   +wheels[3].angularSpeed*wheels[3].rollingRadius());
         const double indicated=kph+.60*throttle*(drivenKph-kph);
         rpm = std::clamp(indicated / upshift[gear - 1] * 12100.0, 4100.0 + throttle * 1500.0, 14500.0);
     }

@@ -30,6 +30,9 @@ struct CasingShape {
         f.half=onJack?0.:w.patchHalfLength(tyre.halfTread)*100.;
         const auto sample=sector(w.rollingAngle-1.5707963267948966,Wheel::sectors);
         f.wear=scars(w,sample.cell,sample.blend,0.).lossCM();
+        // Never push the rigid lower wall through the road. Extra collapse
+        // is handled by the hub solver once the flexible bands bottom out.
+        f.travel=(std::min)(f.travel,radius-seam-.05-f.wear);
         f.support=radius-f.wear-f.travel;
         if(f.travel<=0.)return f;
         const bool dynamic=w.casing.sampled(w.load,front);
@@ -46,7 +49,9 @@ struct CasingShape {
         // rubber can reach the support beyond the elastic chord at low load.
         const double depth=f.travel+f.wear;
         const double chord=std::sqrt(depth*(2.*radius-depth));
-        f.reach=1.82*chord;
+        // A deflated casing can reach the lateral tangent. Keep the
+        // Hermite bridge strictly inside the circular shoulder.
+        f.reach=(std::min)(radius-.5,1.82*chord);
         const double edge=std::sqrt(radius*radius-f.reach*f.reach);
         f.edgeGap=radius-f.travel-edge;
         f.derivative=(std::min)(3.*f.edgeGap,f.reach*(f.reach-f.half)/edge);
@@ -61,7 +66,7 @@ struct CasingShape {
         // Downstream of the footprint the belt rolls away before the
         // sidewall has fully recovered. Reverse rotation swaps the flanks;
         // a locked tyre, even while sliding, has a symmetric radial profile.
-        if(dynamic)f.recovery=std::clamp(w.angularSpeed*Wheel::radius/90.,-1.,1.);
+        if(dynamic)f.recovery=std::clamp(w.angularSpeed*w.rollingRadius()/90.,-1.,1.);
         return f;
     }
 
