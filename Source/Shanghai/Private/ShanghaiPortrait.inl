@@ -17,8 +17,16 @@ struct FPortrait
         Look=(Look+FVector::UpVector*Incline).GetSafeNormal();
         const FVector Z=(FVector::UpVector+Side*Roll-Look*(Look.Z)).GetSafeNormal();
         Side=(Side-Z*Roll).GetSafeNormal();
-        const double W=.944+.021*(Style%6);
-        const double H=.95+.025*(Style%5);
+        // Choose features independently of the shirt, hat and skin
+        // palette. A narrow chin does not imply a narrower hairline.
+        const double WidthKey=FMath::Sin(Style*2.712);
+        const double LengthKey=FMath::Cos(Style*.792);
+        const double Expression=FMath::Cos(Style*1.736);
+        const double W=.945+.047*WidthKey;
+        const double H=1.012+.047*LengthKey;
+        const double JawWidth=.071*FMath::Sin(Style*1.438);
+        const double NoseDepth=.94+.128*FMath::Cos(Style*.953);
+        const double Malar=.003+.00165*FMath::Sin(Style*.362);
         auto P=[&](double X,double Y,double Height){
             return Jaw+Side*(X*W)+Look*Y+Z*(Height*H);
         };
@@ -41,18 +49,26 @@ struct FPortrait
             const int32 K=I<=18?I:36-I;
             const double A=I<=18?Arc[K]:-Arc[K];
             const auto& R=Face[J];
-            const double JawLine=J<6?1.+(Style%4-1.5)*.012*(6.-J):1.;
-            const double Nose=K<4?Ridge[K]*R.Bridge*(.945+.026*(Style%5)):0.;
-            const double Cheek=K>4 && K<10 && J>=9 && J<=11?.0031*FMath::Sin((K-4.)*.51):0.;
-            const double Socket=K>2 && K<9 && (J==11 || J==12) ? .0021*FMath::Sin((K-2.)*.46):0.;
-            return P(FMath::Sin(A)*R.Width*JawLine,R.Shift+R.Depth*FMath::Cos(A)+Nose+Cheek-Socket,R.Height);
+            constexpr double CheekHeight[]={0.,.24,.57,.85,1.,.44,0.};
+            const double JawLine=1.+JawWidth*FMath::Max(0.,(8.-J)*.125);
+            const double Nose=K<4?Ridge[K]*R.Bridge*NoseDepth:0.;
+            const double Cheek=K>4 && K<10 && J>=6 && J<=12?
+                Malar*CheekHeight[J-6]*FMath::Sin((K-4.)*.51):0.;
+            const double Socket=K>2 && K<9 && (J==11 || J==12) ?
+                (.0027+.0007*Expression)*FMath::Sin((K-2.)*.46):0.;
+            const double Chin=J<5 && K<8?.0024*WidthKey*(1.-J*.2)*(1.-K*.125):0.;
+            return P(FMath::Sin(A)*R.Width*JawLine,R.Shift+R.Depth*FMath::Cos(A)+Nose+Cheek-Socket+Chin,R.Height);
         };
+        // Write positions once then reuse the ring neighbours for
+        // smooth normals instead of resampling the face five times.
         const int32 Start=Skin.Positions.Num();
-        for(int32 I=0;I<36;++I)for(int32 J=0;J<17;++J){
-            const FVector Along=At(I,J==16?16:J+1)-At(I,J?J-1:0);
-            const FVector Across=At((I+1)%36,J)-At((I+35)%36,J);
+        for(int32 I=0;I<36;++I)for(int32 J=0;J<17;++J)
             Skin.Positions.Add(At(I,J)*100.);
-            Skin.Normals.Add((FVector::CrossProduct(Along,Across)*10000.).GetSafeNormal());
+        auto Position=[&](int32 I,int32 J){return Skin.Positions[Start+17*I+J];};
+        for(int32 I=0;I<36;++I)for(int32 J=0;J<17;++J){
+            const FVector Along=Position(I,J==16?16:J+1)-Position(I,J?J-1:0);
+            const FVector Across=Position((I+1)%36,J)-Position((I+35)%36,J);
+            Skin.Normals.Add(FVector::CrossProduct(Along,Across).GetSafeNormal());
             const int32 A=Start+I*17+J,B=Start+((I+1)%36)*17+J;
             if(J<16)Skin.Indices.Append({A,B,B+1,A,B+1,A+1});
         }
@@ -63,10 +79,11 @@ struct FPortrait
             const FVector Out=Side*S;
             // Follow the cheek in short ribbons so the corners sit back
             // against the face in a side view.
-            const double Smile=.0365+.00095*(Style%5);
+            const double Smile=.0385+.0032*Expression+.00065*S*LengthKey;
+            const double MouthSpan=.023+.0017*WidthKey+(Open?.0016:0.);
             auto Mouth=[&](int32 K,double Offset,double Depth){
                 const double U=K*.2;
-                return Q(.023*U,.0999-.0059*U*U+Depth,.037+U*U*(Smile-.037)+Offset);
+                return Q(MouthSpan*U,.0999-.0057*U*U+Depth,.037+U*U*(Smile-.037)+Offset);
             };
             for(int32 K=0;K<5;++K){
                 auto Lower=[&](int32 I){return Mouth(I,-(Open?.008:.0046)*(1.04-.04*I*I),-.0007);};
@@ -80,7 +97,9 @@ struct FPortrait
                         Mouth(K+1,-.00072,.0005),Mouth(K,-.00072,.0005),Look);
                 }
             }
-            Lip.Quad(Q(.003,.113,.065),Q(.011,.109,.066),Q(.011,.107,.063),Q(.004,.111,.064),Look);
+            const double Nar=.014*(NoseDepth-1.);
+            Lip.Quad(Q(.003,.113+Nar,.065),Q(.011,.109+Nar,.066),
+                     Q(.011,.107+Nar,.063),Q(.004,.111+Nar,.064),Look);
             const FVector Ear=Q(.081,-.004,.087);
             const FRing Helix[]={{Ear-Z*.028,.005,.009,-.8},{Ear-Z*.013,.012,.016,-.2},
                 {Ear+Z*.015,.014,.02,.17},{Ear+Z*.032,.006,.013,.86}};
@@ -97,7 +116,9 @@ struct FPortrait
             }
             auto Brow=[&](int32 K,double Height){
                 const double U=K*.125,X=.012+.044*U;
-                return Q(X,.102-X*X*8.5,.122+.004*FMath::Sin(U*UE_DOUBLE_PI)-.002*U+Height*(1.-.72*U*U));
+                const double Arch=.0048+.0013*LengthKey;
+                return Q(X,.102-X*X*8.5,.123+Arch*FMath::Sin(U*UE_DOUBLE_PI)
+                    -.003*U+.0017*Expression*(1.-U)+Height*(1.-.72*U*U));
             };
             for(int32 K=0;K<8;++K)
                 Hair.Quad(Brow(K,0.),Brow(K+1,0.),Brow(K+1,-.0065),Brow(K,-.0065),Look);
@@ -109,7 +130,8 @@ struct FPortrait
                 };
                 auto Lid=[&](int32 I,double Height,double Depth){
                     const double U=I*.125,A=.061+.939*FMath::Sin(U*UE_DOUBLE_PI);
-                    return Eye(.019+U*.027,.106+.0015*U+Height*A*.91,Depth);
+                    const double Aperture=.929-.102*Expression;
+                    return Eye(.019+U*.027,.106+(.0015+.0008*LengthKey)*U+Height*A*Aperture,Depth);
                 };
                 for(int32 I=0;I<8;++I){
                     White.Quad(Lid(I,.0054,0),Lid(I+1,.0054,0),Lid(I+1,-.004,0),Lid(I,-.004,0),Look);
@@ -118,7 +140,7 @@ struct FPortrait
                     Skin.Quad(Lid(I,.0069,.00025),Lid(I+1,.0069,.00025),
                         Lid(I+1,.0097,-.0004),Lid(I,.0097,-.0004),Look);
                 }
-                const double Centre=.0325+S*(Style%5-2)*.0006;
+                const double Centre=.0325+S*.0014*FMath::Sin(Style*.937);
                 auto Iris=[&](int32 I,double Sign){
                     const double A=-1.48+I*.37;
                     return Eye(Centre+.0057*FMath::Sin(A),.10744+Sign*.0041*FMath::Cos(A),.0006);
@@ -145,7 +167,7 @@ struct FPortrait
         }
         const bool Bare=Style%5<2;
         const bool Long=Style%5==1 && Style%2;
-        const double Lift=Bare?.009*(Style%4):.011;
+        const double Lift=Bare?.012+.009*LengthKey:.011;
         // Volumetric nape with a continuous curved hairline behind the ears.
         const int32 Base=Hair.Positions.Num();
         for(int32 I=0;I<=13;++I){
@@ -185,14 +207,14 @@ struct FPortrait
         if(Bare){
             // Low ridges flow from the off-centre part to a broken hairline.
             // Each lock follows the crown instead of protruding straight out.
-            const double Sweep=Style%2?1.:-1.;
+            const double Sweep=(Style%2?1.:-1.)*(1.+.19*LengthKey);
             for(int32 I=-8;I<8;++I){
                 auto Fringe=[&](int32 K,double T){
                     const double L=I+.62*K;
                     const double Wave=FMath::Sin(I*8.51+.79*Style);
                     const double Wind=Sweep*(.47+.062*Wave)*FMath::Sin(T*1.94);
                     const double A=L*.131+Wind+.033*FMath::Sin(7.*T+I);
-                    const double End=.136+.016*FMath::Cos(A*2.13)
+                    const double End=.144+.009*LengthKey+.016*FMath::Cos(A*2.13)
                         -.018*FMath::Sin(A*3.6+Sweep*1.1)+.007*Wave+.004*FMath::Abs(double(K));
                     const double H=.224+Lift+T*(End-.224-Lift);
                     const double U=(H-.15-Lift*.42)/(.077+Lift*.65);
@@ -205,8 +227,8 @@ struct FPortrait
         }else{
             auto Bill=[&](int32 I,double T,double Down){
                 const double U=.2*I;
-                return P(.082*U,.095-.054*U*U+T*(.081+.004*(Style%3)-.015*U*U),
-                    .153-.017*T-.021*U*U-Down);
+                return P((.081+.004*WidthKey)*U,.095-.054*U*U+T*(.081+.004*(Style%3)-.015*U*U),
+                    .153-(.018+.011*LengthKey)*T-(.021+.006*WidthKey)*U*U-Down);
             };
             for(int32 I=-5;I<5;++I){
                 for(double D:{0.,.005})Cap.Quad(Bill(I,0,D),Bill(I,1,D),Bill(I+1,1,D),Bill(I+1,0,D),D>0.?-Z:Z);
