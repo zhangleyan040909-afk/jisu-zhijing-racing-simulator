@@ -5,9 +5,11 @@
         const TCHAR* Numbers[]={TEXT("1"),TEXT("44"),TEXT("16")};
         const TCHAR* Profiles[]={TEXT("入弯灵敏"),TEXT("直道低阻"),TEXT("弯中稳定")};
         const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("后直道练习"),TEXT("进站演练"),TEXT("排位赛 + 正赛"),TEXT("快速正赛"),TEXT("序章 · 第一圈")};
-        const TCHAR* Summaries[]={
+        constexpr int32 StageLaps[]={3,5,10,14,28,56};
+        const int32 LapCount=StageLaps[Car->RaceLength];
+        const FString Summaries[]={
             TEXT("挑战个人最佳圈速"),TEXT("后直道起步    /    14 号弯"),TEXT("距车位 110 m    /    限速 80"),
-            TEXT("1 圈排位    /    3 圈正赛"),TEXT("3 圈    /    6 车    /    末位发车"),TEXT("清晨    /    车队无线电")};
+            FString::Printf(TEXT("1 圈排位    /    %d 圈正赛"),LapCount),FString::Printf(TEXT("%d 圈    /    6 车    /    末位发车"),LapCount),TEXT("清晨    /    车队无线电")};
         const TCHAR* Start=Mode==5?TEXT("进入座舱"):Mode==4?TEXT("开始正赛"):Mode==3?TEXT("开始排位"):TEXT("开始驾驶");
         const FLinearColor Scarlet(.82f,.024f,.016f), Rail(.005f,.006f,.008f), Selected(.019f,.022f,.026f);
         const FLinearColor Hairline=Fade(Soft,.21f);
@@ -38,7 +40,7 @@
             Label(TEXT("选择模式"),46,126,40,White);
             Box(46,212,374,1,Hairline);
             for(int32 I=0;I<6;++I) {
-                const float Y=213+64*I;
+                const float Y=UiLayout::modeRow(I).y;
                 const bool Active=Mode==I;
                 const FLinearColor RowInk=Active?InkBlue:White;
                 if(Active) {
@@ -101,7 +103,7 @@
             Keycap(TEXT("D"),635,599,30,1.f);
             for(int32 I=0;I<3;++I) {
                 const bool Active=I==Team;
-                const float X=98+172*I;
+                const float X=UiLayout::carRow(I).x;
                 if(Active) {
                     Box(X,560,172,102,Selected);
                     Box(X,657,172,5,Scarlet);
@@ -113,7 +115,7 @@
                 Text(Names[I],X+86,619,13,Active?White:Soft,.5f);
             }
             Box(614,560,1,102,Hairline);
-            if(Car->HasWheel()) Text(TEXT("方向盘在线"),784,601,15,Mint,.5f);
+            Text(Car->HasWheel()?TEXT("方向盘在线"):TEXT("鼠标右键暂停"),784,601,15,Car->HasWheel()?Mint:Soft,.5f);
             Skew(896,574,327,73,Scarlet,14);
             Label(Start,966,595,25,White);
             Keycap(TEXT("ENTER"),1081,599,54,1.f);
@@ -124,7 +126,7 @@
             Hint(TEXT("1 - 6"),TEXT("驾驶模式"),183,43);
             Hint(TEXT("F2"),TEXT("驾驶设置"),321,30);
             Hint(TEXT("B"),Car->IsClay()?TEXT("恢复涂装"):TEXT("白模"),447,26);
-            Text(TEXT("↑ ↓  高度     滚轮  缩放"),581,683,15,Soft);
+            Text(TEXT("拖动环绕   滚轮缩放"),581,683,15,Soft);
             Hint(TEXT("F3"),TEXT("摄影  /  F4 机位  F9 拍照"),758,31);
             Hint(TEXT("0"),TEXT("重播开场"),1005,25);
             Hint(TEXT("ESC"),TEXT("退出"),1148,44);

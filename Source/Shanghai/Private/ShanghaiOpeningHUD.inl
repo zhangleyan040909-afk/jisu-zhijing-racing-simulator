@@ -154,7 +154,7 @@ void AShanghaiHUD::OpeningHUD(const AShanghaiCar* Car)
         DrawRect(FLinearColor::Black,0,0,W,Height);
         DrawRect(FLinearColor::Black,0,H-Height,W,Height);
         if(T>4.9f && T<29.1f)
-            Text(TEXT("空格    /    跳过"),1215,661,14,Fade(Soft,Bars*.72f),1.f);
+            Text(TEXT("鼠标左键或空格    /    跳过"),1215,661,14,Fade(Soft,Bars*.72f),1.f);
         return;
     }
     #include "ShanghaiImmersiveGarage.inl"
