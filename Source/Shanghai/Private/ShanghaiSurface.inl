@@ -250,7 +250,7 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 }
             }
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
-            if(ShanghaiVergeRelief::Active(S) && !bOutside)
+            if(ShanghaiVergeRelief::Active(S,Side) && !bOutside)
             {
                 auto Verge=[&](double A0,double A1,double B0,double B1,bool Inner){
                     const double T0=(S-Cell)/3.,T1=(S+Step-Cell)/3.;
@@ -336,7 +336,7 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         }
         // The projected turf elevation can dip below a straight wall chord.
         // Seat just the face into the grass. Rail, fence and collision stay put.
-        const bool bTurf=ShanghaiVergeRelief::Active(Wall.station) &&
+        const bool bTurf=Wall.kind==shsim::WallKind::Outer && ShanghaiVergeRelief::Active(Wall.station,Wall.side) &&
                          !shsim::hasRunoff(Wall.station,Wall.side);
         const FVector Embed(0.,0.,bTurf?.05:0.);
         Face.Quad(A-Embed,B-Embed,B+Top,A+Top,Inward);
@@ -477,8 +477,12 @@ void AddTyreMarks(const shsim::Circuit& Circuit, FSurface& Rubber, FSurface& Scu
 // inverted and folded cells before they can form spikes at the hairpins.
 void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
 {
-    for(int32 S=282;S<5181;S+=3)for(double Side:{-1.,1.}){
-        const auto A=Circuit.at(S), B=Circuit.at(S+3.);
+    for(double Side:{-1.,1.})for(int32 S=282;S<5181;){
+        const auto A=Circuit.at(S);
+        // Halve the number of sections behind long straight walls.
+        // Keep every 3 m chord around tight bends and the first sector.
+        const int32 Step=(S+6<=378 || S>=1062) && S+6<=5181 && FMath::Abs(FMath::Sin(Circuit.at(S+6.).yaw-A.yaw))<.049?6:3;
+        const auto B=Circuit.at(S+Step);
         auto Edge=[&](const shsim::TrackPoint& P,double D,double Down){
             auto V=At(P,D*Side,0.);
             V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331)
@@ -508,12 +512,15 @@ void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
             if(Distance<26.5+FMath::Sqrt(Radius))
             {
                 using ShanghaiVergeRelief::Setback;
-                Grass.Quad(Setback(Circuit,L,S),Setback(Circuit,R,S+3.),
-                           Setback(Circuit,EndR,S+3.),Setback(Circuit,EndL,S),FVector::UpVector);
+                const auto P=Setback(Circuit,L,S),Q=Setback(Circuit,R,S+Step);
+                const auto U=Setback(Circuit,EndL,S),V=Setback(Circuit,EndR,S+Step);
+                if(FVector::CrossProduct(Q-P,V-P).Z*FVector::CrossProduct(V-P,U-P).Z<=0.)break;
+                Grass.Quad(P,Q,V,U,FVector::UpVector);
             }
             else Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
             L=EndL;R=EndR;
         }
+        S+=Step;
     }
 }
 
@@ -528,28 +535,7 @@ void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
     {
         for (int32 S=Bank.Start; S<Bank.End; S+=6)
         {
-            if(Bank.Start==294)
-            {
-                ShanghaiVergeRelief::Berm(Circuit,Grass,Turf,S,Bank.Start,Bank.End,Bank.Side);
-                continue;
-            }
-            const auto A = Circuit.at(S), B = Circuit.at(S+6.);
-            auto Ridge = [&](const shsim::TrackPoint& Point, double D, double H)
-            {
-                // Blend back to the distant ground at the far side of a bank.
-                const double Blend = FMath::Sin(UE_DOUBLE_PI*(Point.station-Bank.Start)/(Bank.End-Bank.Start));
-                FVector Vertex = At(Point,D*Bank.Side,0.);
-                Vertex.Z = D>66. ? -7.1 : Vertex.Z+H*Blend;
-                return Vertex;
-            };
-            auto Hill = [&](FSurface& Skin, double L, double H0, double R, double H1)
-            {
-                Skin.Quad(Ridge(A,L,H0),Ridge(A,R,H1),Ridge(B,R,H1),Ridge(B,L,H0),FVector::UpVector);
-            };
-            Hill(Grass,19.,-.24,28.,.25);
-            Hill(Turf,28.,.25,46.,5.);
-            Hill(Grass,46.,5.,59.,6.);
-            Hill(Turf,59.,6.,67.,0.);
+            ShanghaiVergeRelief::Berm(Circuit,Grass,Turf,S,Bank.Start,Bank.End,Bank.Side);
         }
     }
 }

@@ -1,9 +1,10 @@
-// In the first-sector pilot every width and height on the driving side is
+// In the graded corridor every width and height on the driving side is
 // sampled from the original verge. Only the ground behind the wall is graded.
 namespace ShanghaiVergeRelief
 {
-    constexpr double Start=378.,End=1062.;
-    bool Active(double S){return S>=Start && S<End;}
+    constexpr double Start=282.,End=5181.;
+    bool Active(double S){return shsim::sward::active(S);}
+    bool Active(double S,int Side){return shsim::sward::active(S,Side);}
     double Gain(double S)
     {
         return FMath::SmoothStep(Start,Start+22.,S)*(1.-FMath::SmoothStep(End-27.,End,S));
@@ -114,12 +115,16 @@ namespace ShanghaiVergeRelief
                              +.095*FMath::Cos(U*.292+D*.52);
             const double Wiggle=I==0?0.:I<3?.19*Fold:Fold;
             const double Envelope=FMath::Sin(UE_DOUBLE_PI*(U-StartS)/(StopS-StartS));
-            V.Z=I==9?-7.1:V.Z+Envelope*(Height[I]+Wiggle);
+            const double Scale=StartS==294?1.:.79+.11*FMath::Sin(StartS*.019+U*.013);
+            V.Z=I==9?-7.1:V.Z+Envelope*(Height[I]*Scale+Wiggle);
             return V;
         };
         FVector L=Point(A,0),R=Point(B,0);
         for(int32 I=1;I<=9;++I)
         {
+            // Five spans on the distant banks. The denser first sector
+            // retains four additional contours across the cutting.
+            if(StartS!=294 && (I==1 || I==3 || I==4 || I==6))continue;
             const FVector NextL=Point(A,I),NextR=Point(B,I);
             auto& Skin=I==1 || (I>=4 && I<=7)?Grass:Turf;
             Skin.Quad(L,NextL,NextR,R,FVector::UpVector);
