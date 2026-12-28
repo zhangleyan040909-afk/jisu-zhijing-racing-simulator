@@ -349,6 +349,7 @@ void AShanghaiCar::BeginPlay()
     BuildCockpit();
     BuildGloves();
     Preferences(false);
+    if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiCapture")))CameraMode=0;
     FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&AShanghaiCar::ReleaseControls);
     if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
     {
@@ -435,8 +436,9 @@ void AShanghaiCar::AdjustCamera()
     for(const auto& Hand:GripHands) Hand->SetVisibility(bDriver);
     for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(bDriver);
     if(bDriver) PoseForearms();
-    Body->SetMeshSectionVisible(8,InCockpit());
-    Body->SetMeshSectionVisible(32,InCockpit());
+    if(GhostMesh) GhostMesh->SetHiddenInGame(bPhoto || bGarage);
+    Body->SetMeshSectionVisible(8,HasMirrorView());
+    Body->SetMeshSectionVisible(32,HasMirrorView());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
@@ -471,9 +473,14 @@ void AShanghaiCar::AdjustCamera()
         Camera->SetFieldOfView(57.f);
         return;
     }
-    Camera->SetRelativeLocation(bCockpit ? FVector(-51,0,98.5) : FVector(-734,0,266));
-    Camera->SetRelativeRotation(FRotator(bCockpit ? -7.0 : -12.0, 0, 0));
-    Camera->SetFieldOfView(bCockpit ? static_cast<float>(CockpitFov) : 78.f);
+    UpdateDriverView();
+}
+
+void AShanghaiCar::SetDriveCamera(int32 View)
+{
+    CameraMode=FMath::Clamp(View,0,5);
+    bCockpit=CameraMode==1 || CameraMode==3;
+    if(!bGarage && !bPhoto && Screen==EDriveScreen::Racing)AdjustCamera();
 }
 
 int32 AShanghaiCar::GetRadioCue() const { return RaceAudio->CurrentCue(); }
@@ -518,6 +525,10 @@ void AShanghaiCar::StartDrive(int32 Mode)
     if(Mode==5) bTelemetry=false;
     StopRumble();
     Race={};
+    static constexpr int32 Limits[]={3,5,10,14,28,56};
+    static constexpr double Rates[]={1.,2.,3.,5.,0.};
+    Race.lapLimit=Limits[FMath::Clamp(RaceLength,0,5)];
+    Drive.wearMultiplier=Rates[FMath::Clamp(WearRate,0,4)];
     WetTarget=0.;
     Drive.wetness=0.;
     if (Mode==3) Race.qualify(Drive);
@@ -526,7 +537,10 @@ void AShanghaiCar::StartDrive(int32 Mode)
     TelemetryFile.Reset();
     TelemetryNext=0.;
     if (Mode!=3 && Mode!=4) Drive.run.bestLap = BestTimes[Drive.paint];
-    AdjustCamera();
+    LoadRecord();
+    Nearby.reset();
+    if(CaptureFrame==0)SetDriveCamera(CameraMode);
+    else AdjustCamera();
     ApplyPose();
     RaceAudio->ResetDrive(Mode==5);
     RaceAudio->SetScene(InCockpit(),Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
@@ -535,8 +549,8 @@ void AShanghaiCar::StartDrive(int32 Mode)
 
 void AShanghaiCar::UpdateMirrors()
 {
-    if (!InCockpit() || !RearFeed || !RightMirrorFeed) { Mirrors={};return; }
-    const auto Due=Mirrors.next(GetWorld()->GetTimeSeconds(),Quality);
+    if (!HasMirrorView() || !RearFeed || !RightMirrorFeed) { Mirrors={};return; }
+    const auto Due=Mirrors.next(GetWorld()->GetTimeSeconds(),CameraMode==2?0:Quality);
     if(Due.left)RearCamera->CaptureScene();
     if(Due.right)RightMirrorCamera->CaptureScene();
 }
@@ -627,9 +641,12 @@ void AShanghaiCar::ReleaseControls()
 
 // Apply only to the final racing view. Neither the prologue nor the camera
 // component retains the last frame's exposure when switching to the garage.
+#include "ShanghaiGuide.inl"
+
 void AShanghaiCar::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime,OutResult);
+    if(Raceway)UpdateGuide();
     if(Raceway)Raceway->TrackMeadow(OutResult.Location,OutResult.Rotation.Vector());
     if(Raceway && Screen==EDriveScreen::Racing)Raceway->MeterSky(OutResult);
 }
@@ -679,18 +696,33 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if(Screen==EDriveScreen::Select && (PC->WasInputKeyJustPressed(EKeys::F2)||PC->WasInputKeyJustPressed(EKeys::F3) ||
         PC->WasInputKeyJustPressed(EKeys::Gamepad_RightThumbstick)))
         AdvanceSelect(0.f,true);
+    static const bool bPointerCheck=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiPointerCheck")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("unattended")) && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")) &&
+        FCString::Strifind(FCommandLine::Get(),TEXT("-UserDir="))!=nullptr;
+    if(bPointerCheck && !bKeyCheck && GetWorld()->WorldType==EWorldType::Game){
+        DeltaSeconds=1.f/60.f;
+        PointerReview(PC);
+    }
+    if(MenuInput(PC,DeltaSeconds))return;
     if(PhotoInput(PC,DeltaSeconds))return;
     if(SettingsInput(PC))return;
     if(Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk)RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
     const auto Press=[&](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
     const bool Accept=Press(EKeys::Enter)||Press(EKeys::Gamepad_FaceButton_Bottom);
     if (Press(EKeys::V)) RaceAudio->ToggleMute();
-    if (Press(EKeys::G) || (!bGarage && Press(EKeys::Gamepad_Special_Left))) { Garage(false); return; }
+    using UI=shsim::MenuPointer;
+    const bool Protect=Screen==EDriveScreen::Racing && Race.phase!=shsim::RacePhase::Finished &&
+        (Practice==3 || Practice==4 || (Practice==0 && Drive.run.clock>0.));
+    if (Press(EKeys::G) || (!bGarage && Press(EKeys::Gamepad_Special_Left))) {
+        if(Protect){bHolding=true;MouseUI.question=UI::ToGarage;ReleaseControls();}
+        else Garage(false);
+        return;
+    }
     if (bGarage && Press(EKeys::Zero)) { Garage(true); return; }
     if (Screen==EDriveScreen::Opening || Screen==EDriveScreen::Walk || Screen==EDriveScreen::Power)
     {
         AdvanceOpening(FMath::Min(DeltaSeconds,.1f),Accept || Press(EKeys::SpaceBar) || Press(EKeys::Escape)
-            || Press(EKeys::Gamepad_FaceButton_Right) || Press(EKeys::LeftMouseButton));
+            || Press(EKeys::Gamepad_FaceButton_Right));
         return;
     }
     if(!bGarage && (Press(EKeys::Escape)||Press(EKeys::Gamepad_Special_Right))) {
@@ -702,15 +734,23 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if(bHolding) {
         const int32 Prev=Press(EKeys::Up)||Press(EKeys::Gamepad_DPad_Up);
         const int32 Next=Press(EKeys::Down)||Press(EKeys::Gamepad_DPad_Down);
-        PauseChoice=(PauseChoice+4+Next-Prev)%4;
+        const int32 Item=MouseUI.event-UI::Pause0;
+        const bool Click=Item>=0 && Item<UI::pauseCount;
+        PauseChoice=Click?Item:(PauseChoice+UI::pauseCount+Next-Prev)%UI::pauseCount;
+        const bool Confirmed=Accept || Click;
         if(Press(EKeys::Gamepad_FaceButton_Right)) bHolding=false;
-        else if(Press(EKeys::R) || (Accept && PauseChoice==2)) {
+        else if(Press(EKeys::P) || (Confirmed && PauseChoice==4)) MouseUI.pit=true;
+        else if(Press(EKeys::R) || (Confirmed && PauseChoice==2)) {
+            if(Protect){MouseUI.question=UI::Restart;return;}
             if(Practice==5){ Garage(false); Practice=5; BeginBoarding(); }
             else StartDrive(Practice);
         }
-        else if(Accept && PauseChoice==3) Garage(false);
-        else if(Accept && PauseChoice==1) bSettings=true;
-        else if(Accept) bHolding=false;
+        else if(Confirmed && PauseChoice==3){
+            if(Protect)MouseUI.question=UI::ToGarage;
+            else Garage(false);
+        }
+        else if(Confirmed && PauseChoice==1) BeginSettings();
+        else if(Confirmed) bHolding=false;
         return;
     }
     int32 ChosenMode = INDEX_NONE;
@@ -724,7 +764,6 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     {
         if(Press(EKeys::Tab) || Press(EKeys::Gamepad_FaceButton_Top)) bModeList=!bModeList;
         if(bModeList && (Press(EKeys::Escape)||Press(EKeys::Gamepad_FaceButton_Right))) { bModeList=false; return; }
-        if (Press(EKeys::Escape)) { UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return; }
         if (Press(EKeys::B)||Press(EKeys::Gamepad_FaceButton_Left)) ShowClay(!bClay);
         if (Press(EKeys::Gamepad_DPad_Up) || (bModeList && Press(EKeys::Up))) Practice=(Practice+5)%6;
         if (Press(EKeys::Gamepad_DPad_Down) || (bModeList && Press(EKeys::Down))) Practice=(Practice+1)%6;
@@ -743,16 +782,19 @@ void AShanghaiCar::Tick(float DeltaSeconds)
         if (Press(EKeys::D) || Press(EKeys::Right) || Press(EKeys::Gamepad_DPad_Right))
             RequestCar(1);
         if (ChosenMode != INDEX_NONE) {Practice=ChosenMode; bModeList=false;}
-        AdvanceSelect(DeltaSeconds,Accept || Press(EKeys::LeftMouseButton));
+        AdvanceSelect(DeltaSeconds,Accept);
         RaceAudio->SetScene(false,Drive.paint,EngineLevel*.1f,AmbientLevel*.1f,RadioLevel*.1f);
         RaceAudio->Intro(22.f);
         AnimateStage(DeltaSeconds,-1.f);
-        if (Accept || Press(EKeys::LeftMouseButton))
+        if (Accept)
         {
             if(Practice==5) BeginBoarding();
             else StartDrive(Practice);
         }
         return;
+    }
+    if (ChosenMode!=INDEX_NONE && Protect){
+        bHolding=true;MouseUI.question=UI::Mode0+ChosenMode;ReleaseControls();return;
     }
     if (ChosenMode==5) {Garage(false);Practice=5;BeginBoarding();return;}
     if (ChosenMode != INDEX_NONE) StartDrive(ChosenMode);
@@ -772,8 +814,9 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     WheelMenu=FMath::Max(0.f,WheelMenu-DeltaSeconds);
     if (Press(EKeys::C)||Press(EKeys::Gamepad_FaceButton_Top))
     {
-        bCockpit = !bCockpit;
-        AdjustCamera();
+        SetDriveCamera((CameraMode+1)%6);
+        GConfig->SetInt(TEXT("Shanghai.Driver"),TEXT("CameraMode"),CameraMode,GGameUserSettingsIni);
+        GConfig->Flush(false,GGameUserSettingsIni);
     }
     if (Race.phase==shsim::RacePhase::Finished) { StopRumble(); return; }
     if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid)
@@ -824,4 +867,14 @@ void AShanghaiHUD::DrawHUD()
     const auto* Car = Cast<AShanghaiCar>(GetOwningPawn());
     if (!Car || !Canvas || !GEngine) return;
     OpeningHUD(Car);
+    const auto& Mouse=Car->MouseUI;
+    using UI=shsim::MenuPointer;
+    if(Mouse.cursor==1 && Mouse.hover!=UI::None && Mouse.hover!=UI::Rotate &&
+       Mouse.hover!=UI::Skip && !Car->bPhoto){
+        const float K=FMath::Min(Canvas->SizeX/1280.f,Canvas->SizeY/720.f);
+        const auto R=Mouse.region;
+        const float X=Canvas->SizeX*.5f+(R.x-640.f)*K,Y=Canvas->SizeY*.5f+(R.y-360.f)*K;
+        DrawRect(FLinearColor(.94f,.94f,1.f,Mouse.pressed==Mouse.hover?.23f:.09f),X,Y,R.w*K,R.h*K);
+        DrawRect(FLinearColor(.98f,.49f,.14f,.96f),X,Y+(R.h-3.f)*K,R.w*K,3.f*K);
+    }
 }

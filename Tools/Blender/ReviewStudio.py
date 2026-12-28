@@ -230,7 +230,7 @@ def build(name):
                 space.region_3d.view_perspective='CAMERA'
                 space.region_3d.view_camera_zoom=17.
     text=bpy.data.texts.new('00 · 审模说明.txt')
-    text.write(f'''急速之境   /   {name}   /   v15 静态审模
+    text.write(f'''极速之境   /   {name}   /   v15 静态审模
 这份文件供检查游戏网格与曲面接缝。车辆来自项目主树 {commit[:10]} 的生成器。
 整车共 70 个网格，{triangles:,} 个三角形。单位为米，X 朝车头，Y 朝车手左侧，Z 向上。
 

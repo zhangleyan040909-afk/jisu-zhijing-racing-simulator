@@ -11,6 +11,8 @@
 #include "Sim/RaceControl.h"
 #include "ShanghaiWheel.h"
 #include "ShanghaiAtlas.h"
+#include "Sim/MenuPointer.h"
+#include "Sim/LapTrace.h"
 #include "ShanghaiRace.generated.h"
 
 struct FShanghaiMeadow;
@@ -132,6 +134,7 @@ public:
     bool IsPausedDrive() const { return bHolding; }
     bool IsInGarage() const { return bGarage; }
     bool InCockpit() const { return bCockpit && !bGarage && !bPhoto; }
+    bool HasMirrorView() const { return (bCockpit || CameraMode==2) && !bGarage && !bPhoto; }
     bool IsClay() const { return bClay; }
     int32 GetPractice() const { return Practice; }
     int32 GetRadioCue() const;
@@ -163,6 +166,26 @@ private:
     double PhotoYaw=36., PhotoLift=124., PhotoZoom=1.;
     bool PhotoInput(APlayerController* PC,float Dt);
     void SetPhotoView(double Yaw,double Lift,double Magnification);
+    shsim::MenuPointer MouseUI;
+    int32 GuideMode=1,HudStyle=1,MapMode=1,CameraMode=2;
+    int32 PedalMode=1,BrakeAssist=0,TractionAssist=0,LineWeight=1,SeatHeight=2,SeatPitch=2,ShowAdvice=1;
+    int32 SuggestedGear=0;
+    int32 RaceLength=0,WearRate=0,GhostMode=0;
+    void SetDriveCamera(int32 View);
+    void BeginSettings();
+    bool MenuInput(APlayerController* PC,float Dt);
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> GuideMesh;
+    TSharedPtr<struct FShanghaiGuide> GuideState;
+    void UpdateGuide();
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> GhostMesh;
+    shsim::LapTrace Trace;
+    shsim::RaceGaps Nearby;
+    void UpdateTrace();
+    void BuildGhost();
+    void PointerReview(APlayerController* PC);
+    void LoadRecord();
+    void StoreRecord();
+    void ExperienceReview();
     int32 SettingRow=0,Quality=1,CockpitFov=94,Motion=1,Hands=1;
     int32 SessionLight=0, FinishWetness=INDEX_NONE;
     void ReleaseControls();

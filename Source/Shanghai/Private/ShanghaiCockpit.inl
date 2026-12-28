@@ -1,4 +1,5 @@
 #include "Sim/Ingress.h"
+#include "Sim/CockpitFit.h"
 // Included after ShanghaiMesh::FSurface in ShanghaiGeometry.cpp.
 // Cockpit dimensions in millimetres. The driver faces +X; the front of the
 // display is the -X face. All parts share the same tilted steering spindle.
@@ -14,6 +15,13 @@ namespace ShanghaiCockpit
 
     constexpr int32 NeutralGlyph=FirstDigit+40;
     constexpr int32 FirstBand=NeutralGlyph+1;
+    constexpr int32 ChargeCount=5,FirstCharge=FirstBand+5;
+    constexpr int32 WingLamp=FirstCharge+ChargeCount,TeamStamp=WingLamp+1;
+
+    static FVector Spindle()
+    {
+        return FVector(100.*shsim::cockpit::spindleX,0.,100.*shsim::cockpit::spindleZ);
+    }
 
     static FVector MM(double X, double Y, double Z)
     {
@@ -128,7 +136,40 @@ namespace ShanghaiCockpit
             const double C=FMath::Cos(V), S=FMath::Sin(V);
             Stroke(Detail,-27.35,Y+S*R*.62,Z+C*R*.62,Y+S*R*.755,Z+C*R*.755,.84);
         }
+        // Machined flutes down the selector skirt. Keep them in the existing
+        // rim batch so all five selectors still submit as shared geometry.
+        for(int32 Tooth=0;Tooth<24;++Tooth)
+        {
+            const double T=Tooth*UE_DOUBLE_PI/12.;
+            auto Land=[&](double X,double A,double Scale) {
+                return MM(X,Y+FMath::Sin(A)*R*Scale,Z+FMath::Cos(A)*R*Scale);
+            };
+            const FVector Front=Land(-26.9,T,.835),Back=Land(-18.,T,.835);
+            for(double Sign:{-1.,1.})
+                Rim.Quad(Front,Back,Land(-18.,T+Sign*.092,.78),Land(-26.9,T+Sign*.092,.78),
+                    Front-MM(-26.9,Y,Z));
+        }
         Stroke(Index,-27.7,Y,Z,Y+FMath::Sin(Position)*R*.71,Z+FMath::Cos(Position)*R*.71,2.6);
+    }
+
+    // A rotating thumb barrel between two anodised journals. Its axis is
+    // transverse to the display spindle. Faces alternate between rib and gap.
+    static void Barrel(FSurface& Body,FSurface& Lugs,FSurface& Knurl,FSurface& Tick,double Y)
+    {
+        Body.Box(MM(-16,Y,-39),MM(2.,10.,5.1));
+        for(double Sign:{-1.,1.})
+            Lugs.Box(MM(-19,Y+Sign*8.7,-39),MM(3.1,1.1,4.7));
+        auto Groove=[Y](int32 Step,double Along) {
+            const double T=Step*UE_DOUBLE_PI/20.;
+            const double R=(Step%2)==0?4.5:3.85;
+            return MM(-19.-R*FMath::Cos(T),Y+Along,-39.+R*FMath::Sin(T));
+        };
+        for(int32 K=0;K<40;++K)
+        {
+            FSurface& Surface=(K==0||K==39)?Tick:(K%2?Knurl:Body);
+            const FVector A=Groove(K,-7.65),B=Groove(K,7.65);
+            Surface.Quad(A,B,Groove(K+1,7.65),Groove(K+1,-7.65),A+B-MM(-38.,2.*Y,-78.));
+        }
     }
 
     static void Number(FSurface& Layer, int32 Value, double Y, double Height)
@@ -167,7 +208,7 @@ namespace ShanghaiCockpit
 void AShanghaiCar::BuildCockpit()
 {
     using namespace ShanghaiCockpit;
-    SteeringWheel->SetRelativeLocation(FVector(-11.5,0,82));
+    SteeringWheel->SetRelativeLocation(Spindle());
     SteeringWheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     FSurface Parts[FirstDigit];
     Plate(Parts[Fascia],Parts[Edge]);
@@ -198,6 +239,16 @@ void AShanghaiCar::BuildCockpit()
             const auto Colour=I==0 ? PaintAmber : (I==2 ? Marking :
                 ((I==1)==(Side<0.) ? PaintRed : PaintAqua));
             Drum(Parts[Colour],-22,Y,Z,5.65,5);
+        }
+        // Guarded pictograms and thumb adjusters flank the LCD. The white
+        // button uses a dark centre so the symbols survive direct sunlight.
+        Barrel(Parts[Rubber],Parts[Silver],Parts[Edge],Parts[PaintAmber],Side*79.);
+        Stroke(Parts[Glass],-22.3,Side*72.-2.7,30.,Side*72.+2.7,30.,1.22);
+        if(Side>0.)Stroke(Parts[Glass],-22.3,72.,27.3,72.,32.7,1.22);
+        for(double Z : {-20.,48.})
+        {
+            Drum(Parts[Silver],-19.4,Side*59.,Z,1.58,2.2,12);
+            Drum(Parts[Glass],-19.65,Side*59.,Z,.87,.34,6);
         }
         for(double Y : {61.,73.})
         {
@@ -232,6 +283,11 @@ void AShanghaiCar::BuildCockpit()
     // GEAR, KM/H.
     Caption(Parts[Lcd],-20,-52.55,-6,1.65,{0x796f,0x79e7,0x2bed,0x6bad});
     Caption(Parts[Lcd],-20,3,-6,1.8,{0x5bad,0x5fed,0x12a4,0x5bed});
+    // Thin ERS strip above the speed readout. No standalone percentage next
+    // to the tyre status lamps. Five independently addressable lamps.
+    Caption(Parts[Lcd],-20,-19.,44.5,1.28,{0x79e7,0x6bad,0x79cf});
+    for(int32 I=0;I<ChargeCount;++I)
+        Stroke(Parts[Edge],-19.68,-3.+11.35*I,42.,7.+11.35*I,42.,4.25);
     // PIT and LIM status windows.
     Caption(Parts[PitLamp],-15,-91,-46,1.6,{0x6ba4,0x7497,0x7492});
     Caption(Parts[LimitLamp],-15,73,-46,1.6,{0x4927,0x7497,0x5fed});
@@ -287,6 +343,15 @@ void AShanghaiCar::BuildCockpit()
         Stroke(Band,-20.2,-18.+C*14.,-13.,-7.+C*14.,-13.,4.);
         Band.Upload(SteeringWheel,FirstBand+C,Light,Bands[C]);
     }
+    for(int32 I=0;I<ChargeCount;++I)
+    {
+        FSurface Bar;
+        Stroke(Bar,-20.1,-3.+11.35*I,42.,7.+11.35*I,42.,4.25);
+        Bar.Upload(SteeringWheel,FirstCharge+I,Light,{.43f,1.77f,.055f});
+    }
+    FSurface Wing;
+    Caption(Wing,-20,-49.,44.5,1.28,{0x6b6e,0x6bad,0x79cf});
+    Wing.Upload(SteeringWheel,WingLamp,Light,{.05f,2.35f,.43f});
     UpdateCockpit();
 }
 
@@ -303,7 +368,7 @@ void AShanghaiCar::UpdateCockpit()
     // are children of the rim, so grip and sleeve IK remain registered.
     const auto Join=Screen==EDriveScreen::Power && Hands && !bClay
         ? shsim::ingress::column(Intro) : shsim::ingress::Coupling{};
-    SteeringWheel->SetRelativeLocationAndRotation(FVector(-11.5+Join.x,Join.y,82.+Join.z),
+    SteeringWheel->SetRelativeLocationAndRotation(Spindle()+FVector(Join.x,Join.y,Join.z),
         FRotator(-15.+Join.pitch,0.,RollDegrees+Join.roll));
     if(!bGarage && Hands && !bClay) PoseForearms();
     auto Show=[this](int32 Section,bool bVisible)
@@ -316,6 +381,8 @@ void AShanghaiCar::UpdateCockpit()
     Show(Lcd,On);
     Show(PitLamp,On && (Drive.run.requested || (Test && Intro>31.9f && Intro<34.f)));
     Show(LimitLamp,On && Drive.limiter);
+    Show(WingLamp,On && Sim.drsOpen);
+    for(int32 I=0;I<ChargeCount;++I)Show(FirstCharge+I,On && Sim.ersCharge*ChargeCount>I);
     for(int32 I=0; I<LampCount; ++I)Show(FirstLamp+I,!bGarage && (Test ? Intro>=31.5f+I*.13f && Intro<34.1f+I*.045f : Sim.rpm>=6100.+405.*I));
     const int32 Kph=FMath::Clamp(FMath::RoundToInt(Sim.speed*3.6),0,999);
     const bool Neutral=Test || Drive.prologue.waiting() || Drive.run.servicing();

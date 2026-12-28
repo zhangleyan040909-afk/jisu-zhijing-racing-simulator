@@ -210,7 +210,7 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
 {
     if(bSettings || (Screen!=EDriveScreen::Racing && Screen!=EDriveScreen::Select))return false;
     const auto Press=[PC](const FKey& K){return PC->WasInputKeyJustPressed(K);};
-    if(Press(EKeys::F3) || (bPhoto && Press(EKeys::Escape))) {
+    if(Press(EKeys::F3) || (bPhoto && (Press(EKeys::Escape)||Press(EKeys::RightMouseButton)))) {
         SetInspection(INDEX_NONE);
         bPhoto=!bPhoto;
         FreezeSprays(bPhoto || bHolding || bSettings);

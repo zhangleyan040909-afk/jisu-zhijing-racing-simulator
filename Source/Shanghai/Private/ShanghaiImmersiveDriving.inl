@@ -10,6 +10,16 @@
     const FLinearColor Team=TeamColours[Sim.paint];
     const FString Best=Run.bestLap>0.?Clock(Run.bestLap):FString(TEXT("--:--.---"));
     const FString LapTime=Clock(Grid || Run.awaitingLine()?0.:Run.lapTime);
+    const bool Quiet=Car->HudStyle==2;
+    const bool Novice=Car->HudStyle==0;
+    const bool Pod=Car->CameraMode==2 || Car->CameraMode==4;
+    const auto& Trace=Car->Trace;
+    const TCHAR* Corners[]={TEXT("左前"),TEXT("右前"),TEXT("左后"),TEXT("右后")};
+    int32 Worst=0;
+    auto Risk=[](const auto& W){return W.failed()?300:W.leaking()?200:W.wearPercent();};
+    for(int32 I=1;I<4;++I)if(Risk(V.wheels[I])>Risk(V.wheels[Worst]))Worst=I;
+    const auto& WorstWheel=V.wheels[Worst];
+    const int32 RiskLevel=Risk(WorstWheel);
     if(Finished){
         Veil(.65f);
         Sprint(480,75,320);
@@ -23,6 +33,11 @@
         Text(TEXT("最快单圈"),408,345,18,Soft);
         Text(Best,872,341,23,White,1,true);
         Text(FString::Printf(TEXT("发车   P%d          进站   %d          接触   %d"),R.gridPosition,Run.stops,R.contacts),408,400,18,Soft);
+        const FString Debrief=Trace.lossTurn>0
+            ? FString::Printf(TEXT("最大失时  T%02d   +%.3f s"),Trace.lossTurn,Trace.loss)
+            : FString::Printf(TEXT("抱死  %d 次"),Trace.locks);
+        Text(FString::Printf(TEXT("最高车速  %.0f km/h"),Trace.topSpeed),408,432,16,Mint);
+        Text(Debrief,872,432,16,Soft,1);
         Box(408,461,464,1,Muted);
         Keycap(TEXT("5"),409,488,28,1);
         Text(TEXT("再赛一场"),449,490,17,White);
@@ -35,8 +50,8 @@
             Text(FString::Printf(TEXT("P%d"),R.position),54,39,35,White,0,true);
             Text(FString::Printf(TEXT("/ %d"),shsim::RaceControl::fieldSize),104,58,15,Soft,0,true);
             Label(TEXT("圈数"),152,59,14,Soft);
-            Text(FString::FromInt(R.lap),191,44,29,White,0,true);
-            Text(FString::Printf(TEXT("/ %d"),shsim::RaceControl::laps),212,58,15,Soft,0,true);
+            Text(FString::FromInt(R.lap),181,45,26,White,0,true);
+            Text(FString::Printf(TEXT("/ %d"),R.lapLimit),213,58,15,Soft,0,true);
         }else{
             const TCHAR* Mode=Qualifying?TEXT("排位赛"):Tutorial?TEXT("序章"):Car->Practice==1?TEXT("直道练习"):
                 Car->Practice==2?TEXT("进站演练"):TEXT("单圈计时");
@@ -47,19 +62,63 @@
         Skew(265,55,4,9,White,1.5f);
         Skew(271,55,4,9,White,1.5f);
 
-        if(!Run.servicing() && !Sim.lane()){
-            const bool Known=Run.hasLapDelta;
-            const double Gap=Run.lapDelta;
-            const FString Reading=Known?FString::Printf(TEXT("%+.3f"),Gap):FString(TEXT("--.---"));
-            const FLinearColor Pen=Known?InkBlue:Soft;
-            Skew(1111,34,130,43,Known?(Gap<=0.?Mint:Warm):Base,8);
-            Segment(1129,60,1134,49,Pen,2);
-            Segment(1134,49,1139,60,Pen,2);
-            Segment(1128,60,1140,60,Pen,2);
-            Text(Reading,1226,41,FMath::Min(23.f,143.f/Reading.Len()),Pen,1,true);
+        if(!PitUI && !Grid && !Quiet && !DataOpen && Field && R.safetyLeft<=0. && Run.valid && !Run.awaitingLine()){
+            auto ShowInterval=[&](float Y,const TCHAR* Title,double Value,int32 Place){
+                if(Place<1||Place>shsim::RaceControl::fieldSize)return;
+                Box(40,Y,194,25,Base);
+                Label(Title,50,Y+4,14,Soft);
+                Text(FString::Printf(TEXT("P%d"),Place),105,Y+3,15,White,0,true);
+                Text(Value>=0?FString::Printf(TEXT("%.3f s"),Value):FString(TEXT("—")),223,Y+3,16,White,1,true);
+            };
+            ShowInterval(88,TEXT("前车"),Car->Nearby.ahead,R.position-1);
+            ShowInterval(114,TEXT("后车"),Car->Nearby.behind,R.position+1);
         }
-
-        if(!Car->InCockpit() && !Run.servicing()){
+        if(!Run.servicing() && !Sim.lane() && !Quiet){
+            for(int32 I=0;I<3;++I) {
+                const float X=1024+73*I;
+                const bool Active=!Grid && !Run.awaitingLine() && I==Run.completedSectors;
+                Box(X,31,71,19,Active?(Run.valid?Mint:Warm):Base);
+                Text(FString::Printf(TEXT("S%d"),I+1),X+35,32,14,Active?InkBlue:White,.5f,true);
+            }
+            Box(1024,51,217,77,Base);
+            const bool Known=Trace.known && Run.valid && !Grid && !Run.outLap && !Run.awaitingLine();
+            Label(TEXT("本圈"),1035,55,15,Soft);
+            Text(LapTime,1229,53,19,Run.valid?White:Warm,1,true);
+            Label(TEXT("最佳"),1035,78,15,Soft);
+            Text(Trace.best.empty()?Best:Clock(Trace.best.back().time),1229,76,19,White,1,true);
+            Box(1033,99,196,1,Muted);
+            Label(TEXT("实时 Δ"),1035,104,15,White);
+            Text(Known?FString::Printf(TEXT("%+.3f"),Trace.delta):FString(TEXT("--.---")),1229,101,21,
+                Known?(Trace.delta<=0.?Mint:Warm):Soft,1,true);
+        }
+        if(!PitUI && !Tutorial && !DataOpen && !Run.servicing()){
+            if(!Quiet && Pod){
+                Skew(535,613,213,66,Base,7);
+                Text(FString::FromInt(V.gear),574,610,51,White,.5f,true);
+                Text(FString::Printf(TEXT("%.0f"),V.speed*3.6),678,611,36,White,1,true);
+                Text(TEXT("KM/H"),730,629,13,Soft,1,true);
+                Text(FString::Printf(TEXT("ERS %.0f%%"),V.ersCharge*100.),614,654,14,Mint,0,true);
+                Text(TEXT("DRS"),732,654,14,V.drsOpen?Mint:Sim.drsAvailable?Warm:Soft,1,true);
+                for(int32 J=0;J<15;++J)Box(543+J*13.5f,605,11,5,V.rpm>6100.+405.*J?(J<5?Mint:J<10?Red:White):Muted);
+                Box(542,681,98,4,Muted);Box(644,681,98,4,Muted);
+                Box(542,681,98*Sim.input.brake,4,Red);Box(644,681,98*Sim.input.throttle,4,Mint);
+            }
+            if(!Quiet && (Novice || Pod || Car->InCockpit() || RiskLevel>=75)){
+                const float Top=(!Pod&&!Car->InCockpit())?494.f:563.f;
+                Box(1026,Top,214,106,Base);
+                Label(TEXT("轮胎磨损"),1038,Top+8,15,White);
+                Text(Tyres[Run.compound],1227,Top+8,15,Compounds[Run.compound],1);
+                for(int32 I=0;I<4;++I){
+                    const auto& Wh=V.wheels[I];
+                    const float X=1038+(I%2)*100,Y=Top+36+(I/2)*33;
+                    const FLinearColor Tone=Risk(Wh)>=95?Red:Risk(Wh)>=85?Warm:White;
+                    Label(Corners[I],X,Y,14,Soft);
+                    Text(FString::Printf(TEXT("%d%%"),Wh.wearPercent()),X+86,Y-2,17,Tone,1,true);
+                    Box(X,Y+21,86,2,Muted);Box(X,Y+21,86.f*Wh.wearPercent()*.01f,2,Tone);
+                }
+            }
+        }
+        if(!Car->InCockpit() && !Run.servicing() && (!Pod || DataOpen || PitUI || Tutorial || Quiet)){
             Skew(977,624,70,66,Fade(InkBlue,.36f),8);
             Skew(976,621,70,66,FLinearColor(.92f,.90f,.86f),8);
             Text(FString::FromInt(V.gear),1014,618,57,InkBlue,.5f,true);
@@ -90,11 +149,43 @@
             Label(Run.outLap?TEXT("出站圈"):Run.awaitingLine()?TEXT("等待过线"):TEXT("本圈无效"),102,94,15,Warm,.5f);
         }
         if(!Grid && !PitUI && Sim.wetness>.31 && Run.compound<3){
-            Skew(980,88,259,32,Base,6);
-            Label(Sim.wetness>.68?TEXT("积水较深    M  选择全雨胎"):TEXT("赛道湿滑    M  选择半雨胎"),1110,94,15,Warm,.5f);
+            Skew(980,131,259,32,Base,6);
+            Label(Sim.wetness>.68?TEXT("积水较深    M  选择全雨胎"):TEXT("赛道湿滑    M  选择半雨胎"),1110,137,15,Warm,.5f);
         }
     }
 
+    if(!Finished && !Grid && RiskLevel>=85 && !Run.servicing() && !Tutorial){
+        const auto Tone=RiskLevel>=95?Red:Warm;
+        const TCHAR* Note=WorstWheel.failed()?TEXT("爆胎  ·  减速靠边"):WorstWheel.leaking()?TEXT("持续漏气  ·  减速进站"):
+            RiskLevel>=95?TEXT("临界磨损  ·  本圈进站"):TEXT("高磨损  ·  建议进站");
+        const float WarningY=PitUI?168.f:94.f;
+        Box(434,WarningY,412,39,Base);
+        Box(434,WarningY,5,39,Tone);
+        Text(FString::Printf(TEXT("%s  %d%%    %s"),Corners[Worst],WorstWheel.wearPercent(),Note),640,WarningY+8,19,Tone,.5f);
+    }
+    if(!Finished && Car->MapMode && !DataOpen && !PitUI && !Tutorial) {
+        const bool CloseView=Car->InCockpit();
+        auto XY=TrackOutline(CloseView?52:45,CloseView?575:487,CloseView?105:156,CloseView?80:151,White,2.f);
+        for(double S:{0.,1430.,2999.}){
+            const auto Gate=Sim.track.at(S);const auto P=XY({-Gate.x,-Gate.y});
+            Box(P.X-2.5f,P.Y-2.5f,5,5,Mint);
+        }
+        if(Field)for(const auto& Bot:R.bots){
+            const auto P=XY({-Bot.car.x,-Bot.car.y});
+            Box(P.X-3,P.Y-3,6,6,Warm);
+        }
+        const auto P=XY({-V.x,-V.y});
+        Box(P.X-6,P.Y-6,12,12,InkBlue);Box(P.X-4,P.Y-4,8,8,Mint);
+        int32 Turn=0;while(Turn<16&&shsim::Circuit::TurnS[Turn]<Sim.road.s)++Turn;
+        const double To=shsim::Circuit::TurnS[Turn%16]+(Turn==16?shsim::Circuit::Length:0.)-Sim.road.s;
+        Skew(56,649,137,29,Base,4);
+        Text(FString::Printf(TEXT("T%02d     %.0f m"),Turn%16+1,To),125,653,17,White,.5f,true);
+    }
+    if(!DataOpen && !Grid && !Finished && !Quiet && !PitUI && Car->SuggestedGear>0 && !Tutorial) {
+        Skew(585,558,110,32,Base,5);
+        Label(TEXT("建议挡位"),596,565,15,Soft);
+        Text(FString::FromInt(Car->SuggestedGear),681,560,23,Warm,1,true);
+    }
     if(DataOpen){
         // A wheel's roadGrip is the surface multiplier, separate from tyre temperature and wear.
         Box(40,128,307,352,Base);
@@ -119,7 +210,7 @@
             Text(FString::Printf(TEXT("%.0f°"),Wheel.tyreTemp),ColX[1],Y,14,Heat,1,true);
             Text(FString::Printf(TEXT("%.0f°"),Wheel.brakeTemp),ColX[2],Y,14,Wheel.brakeTemp>900.?Warm:White,1,true);
             Text(FString::Printf(TEXT("%.1f"),Wheel.pressure),ColX[3],Y,14,White,1,true);
-            Text(FString::Printf(TEXT("%.0f%%"),Wheel.wear*100.),ColX[4],Y,14,White,1,true);
+            Text(FString::Printf(TEXT("%.0f%%"),double(Wheel.wearPercent())),ColX[4],Y,14,White,1,true);
             Text(FString::Printf(TEXT("%+.0f%%"),Wheel.slipRatio*100.),ColX[5],Y,13,Locked?Red:White,1,true);
             Text(FString::Printf(TEXT("%.2f"),Wheel.roadGrip),ColX[6],Y,14,Wheel.roadGrip<.85?Warm:White,1,true);
             Box(54,Y+18,279,1,Muted);

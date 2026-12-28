@@ -2,6 +2,7 @@
 // All visible geometry arrives through surface indices, including both mirrors.
 #include "../Source/Shanghai/Sim/Livery.h"
 #include "../Source/Shanghai/Sim/CockpitFit.h"
+#include "../Source/Shanghai/Sim/Ingress.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -146,11 +147,29 @@ int checkMap(const FSurface& mesh){
 }
 void inspectElbows(){
     constexpr double radians=3.141592653589793/180.;
-    double maxLateral=0.;
+    using namespace shsim::cockpit;
+    double maxLateral=0.,maxWrist=0.;
+    // The shortest possible elbow distance and longest reach stay within the
+    // two-bone solver for the complete approach, column latch and release.
+    for(int step=0;step<=480;++step)for(int hand=0;hand<2;++hand) {
+        const double time=30.+step/240.;
+        const auto c=shsim::ingress::column(time);
+        const auto pose=reach(time,hand);
+        const double side=hand==0?-1.:1.,theta=pose.roll*radians;
+        const double x=-.060+.01*pose.forward;
+        const double y=side*(.14+.022*std::cos(theta))-.022*std::sin(theta)+.01*pose.across;
+        const double z=-.022*std::cos(theta)-side*.022*std::sin(theta)+.01*pose.rise;
+        const double a=c.roll*radians,b=(15.-c.pitch)*radians,h=z*std::cos(a)-y*std::sin(a);
+        const FVector palm(spindleX+.01*c.x+x*std::cos(b)+h*std::sin(b),
+            .01*c.y+y*std::cos(a)+z*std::sin(a),spindleZ+.01*c.z-x*std::sin(b)+h*std::cos(b));
+        const double d=(palm-FVector(-.51,side*.185,.76)).size();
+        require(d>.02 && d<.60,"hand out of reach during column coupling");
+        if(time>=31.82)require(std::abs(palm.Y-side*.162)<1.e-7,"hand missed seated grip");
+    }
     for(double side:{-1.,1.})for(int degree=-450;degree<=450;++degree){
         const double angle=degree*radians,h=-side*.162*std::sin(angle)-.022*std::cos(angle);
-        const FVector wrist(-.115-.06*std::cos(15.*radians)+h*std::sin(15.*radians),
-            side*.162*std::cos(angle)-.022*std::sin(angle),.82+.06*std::sin(15.*radians)+h*std::cos(15.*radians));
+        const FVector wrist(spindleX-.06*std::cos(15.*radians)+h*std::sin(15.*radians),
+            side*.162*std::cos(angle)-.022*std::sin(angle),spindleZ+.06*std::sin(15.*radians)+h*std::cos(15.*radians));
         const FVector shoulder(-.51,side*.185,.76);
         const auto axis=(wrist-shoulder).GetSafeNormal(1.e-18);
         const double distance=(wrist-shoulder).size(),reach=(distance*distance+.31*.31-.29*.29)/(2.*distance);
@@ -159,7 +178,9 @@ void inspectElbows(){
         const auto elbow=shoulder+axis*reach+out*std::sqrt(.31*.31-reach*reach);
         require(std::abs((elbow-wrist).size()-.29)<1.e-7,"grip stretch");
         maxLateral=std::max(maxLateral,std::abs(elbow.Y));
+        maxWrist=std::max(maxWrist,wrist.Z);
     }
+    require(maxWrist+.044<.985,"upper cuff crossed driver eye line");
     require(maxLateral<.274,"sleeve clearance at coaming");
     std::printf("PASS 1802 steering poses, max lateral elbow %.4f m\n",maxLateral);
 }

@@ -53,7 +53,7 @@ auto Banner=[&](const TCHAR* Title){
     Box(-OX/K,-OY/K,W/K,80+OY/K,FLinearColor(.005f,.006f,.008f));
     Box(-OX/K,79,W/K,1,Fade(White,.12f));
     SymbolAt(46,22,63,1);
-    Label(TEXT("急速之境"),120,23,26,White);
+    Label(TEXT("极速之境"),120,23,26,White);
     Box(245,28,1,24,Muted);
     Label(Title,269,28,19,White);
     auto XY=TrackOutline(928,17,47,46,White,1.5f);

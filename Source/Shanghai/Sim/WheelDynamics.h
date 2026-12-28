@@ -39,6 +39,44 @@ struct WheelState : TreadHistory {
     double sweptAngle=0., patchAngle=.15; // rad, last spin solve / footprint half angle
     double wear = 0;               // 0..1
     footprint::CasingDynamics casing;
+    // Remaining excess gas, a permanent puncture flag and loaded loss of
+    // radius. All coefficients here are game calibration in SI units.
+    double reserve=1., collapse=0., breach=0., supportLoad=0.;
+    bool pierced=false;
+    bool failed() const {return wear>=1.-1.e-9 || reserve<=.18;}
+    bool leaking() const {return pierced && !failed();}
+    double deflation() const {return 1.-reserve;}
+    double rollingRadius() const {return radius-collapse;}
+    int wearPercent() const {
+        return failed()?100:std::clamp(static_cast<int>(wear*100.+.5),0,99);
+    }
+    void updateSeal(double speed,double dt) {
+        // A saturated ring converges to one with rounding error. Near the
+        // end of life, a sustained overheated slide or a deeply gouged spot
+        // can also open a slow leak. No random probability per rendered frame.
+        if(!pierced && wear>.85 && load>1.) {
+            const double damage=std::clamp((tyreTemp-135.)/40.,0.,1.)+
+                                std::clamp((flatSpot-.80)*5.,0.,1.);
+            breach+=dt*damage*std::clamp(speed/25.,0.,1.)*std::clamp(load/3800.,0.,2.);
+            if(breach>=2.)pierced=true;
+        }
+        if(!failed() && !pierced)return;
+        if(failed())wear=1.;
+        const double rate=failed()?6.5:.033;
+        reserve/=(1.+rate*dt);
+        if(reserve<=.18)wear=1.;
+        if(reserve<.001)reserve=0.;
+        // Lost gauge pressure cannot be restored by a temperature change.
+        pressure*=reserve;
+        // The failed corner unloads through its spring. Lag the crush to
+        // prevent alternating unloaded/fully collapsed damper impulses.
+        supportLoad+=(load-supportLoad)*dt/(.035+dt);
+        // Leave the rigid lower sidewall at 317.8 mm clear even when the
+        // nominal rolling radius is 5 mm smaller than the free tyre mesh.
+        // The remaining flex comes from the pneumatic casing below.
+        const double target=(std::min)(.0335,.053*deflation()*supportLoad/(supportLoad+1050.));
+        collapse+=(target-collapse)*dt/(.16+dt);
+    }
 
     void fitTyre() {
         static_cast<TreadHistory&>(*this)=TreadHistory{};
@@ -52,21 +90,25 @@ struct WheelState : TreadHistory {
         spinPrimed = false;
         tyreTemp = gasTemp = 72;
         pressure = 22;
+        reserve=1.;collapse=breach=supportLoad=0.;pierced=false;
         gravelCover=grassCover=waterFilm=0.;
         wear = 0;
     }
 
     void roll(double forward, double dt) {
         // Kinematic helper for a presentation-only pose.
-        rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/radius,6.283185307179586);
+        rollingAngle = std::fmod(rollingAngle + forward*(1.-brakeLock)*dt/rollingRadius(),6.283185307179586);
     }
 
     double radialDeflectionM(bool front) const {
-        return casing.sampled(load,front)?casing.radial:footprint::deflectionM(load,pressure,front);
+        const double crush=casing.sampled(load,front)?casing.radial:footprint::deflectionM(load,pressure,front);
+        // Up to 4.61 mm extra local tread loss is applied by the renderer.
+        return load>0.?(std::min)(.037,crush+collapse):0.;
     }
     double patchHalfLength(double halfTread) const {
-        if(casing.sourceLoad==load && casing.sourceWidth==halfTread)return casing.half;
-        return footprint::halfLengthM(load,pressure,halfTread);
+        const double half=casing.sourceLoad==load && casing.sourceWidth==halfTread?
+            casing.half:footprint::halfLengthM(load,pressure,halfTread);
+        return half*(1.+.28*deflation());
     }
 
     // Load-controlled test stand. Normal driving advances both halves
@@ -74,8 +116,8 @@ struct WheelState : TreadHistory {
     void advanceCasing(double dt,bool front) {
         if(dt<=0.)return;
         const double half=coachwork::TyreProfile::fitted(front).halfTread;
-        casing.compress(load,pressure,half,angularSpeed*radius,dt);
-        casing.shear(longitudinalForce,lateralForce,angularSpeed*radius,dt);
+        casing.compress(load,pressure,half,angularSpeed*rollingRadius(),dt);
+        casing.shear(longitudinalForce,lateralForce,angularSpeed*rollingRadius(),dt);
     }
 
     // Dissipative hub force, along the rolling direction. A sliding, locked
@@ -84,7 +126,7 @@ struct WheelState : TreadHistory {
         if(load<=0.)return 0.;
         const double crush=radialDeflectionM(front);
         const double cold=std::clamp((85.-tyreTemp)/65.,0.,1.);
-        const double drag=.0084+.31*crush+.0016*cold+.0012*waterFilm;
+        const double drag=.0084+.31*crush+.0016*cold+.0012*waterFilm+.16*deflation();
         return load*drag*(1.-brakeLock)*std::clamp(forward,-1.,1.);
     }
 
@@ -96,8 +138,10 @@ struct WheelState : TreadHistory {
                        double shaftTorque=0.) {
         const double speed=std::abs(forward);
         const double reference=(std::max)(speed,3.5);
-        const double h=dt*radius*radius/inertia;
-        const double old=spinPrimed ? angularSpeed*radius : forward;
+        const double r=rollingRadius();
+        const double h=dt*r*r/inertia;
+        const double old=spinPrimed ? angularSpeed*r : forward;
+        stiffness*=1.-.88*deflation();
         spinPrimed=true;
         const double direction=std::clamp(forward/.5,-1.,1.);
         const double rolling=std::clamp(speed/4.,0.,1.);
@@ -106,7 +150,7 @@ struct WheelState : TreadHistory {
         // The shell flexes over a base travel plus an amount proportional
         // to the footprint. An unloaded contact has no stored ground shear.
         casing.compress(load,pressure,halfTread,old,dt);
-        const double patch=casing.half;
+        const double patch=patchHalfLength(halfTread);
         const double lateralLength=.156+2.20*patch;
         const double longitudinalLength=.047+1.25*patch;
         const double length=(std::max)(speed,5.)*dt;
@@ -128,7 +172,7 @@ struct WheelState : TreadHistory {
         const double margin=std::sqrt(1.-turn*turn);
         // Apply the internal differential impulse without rewriting the
         // previous spin. A braked shaft held at zero must not rotate visually.
-        const double coupled=old+shaftTorque*dt*radius/inertia;
+        const double coupled=old+shaftTorque*dt*r/inertia;
         const double requested=0.11*reference*margin;
         const double available=budget*margin+std::clamp((requested-(coupled-forward))*.24/h,-budget,.3*budget);
         const double driveScale=drive>0. ? std::clamp(available/drive,0.,1.) : 1.;
@@ -138,7 +182,7 @@ struct WheelState : TreadHistory {
         // and Fx=C*k', eliminate k' before applying the combined-slip cap.
         // Fade stored shear at walking speed to avoid judder near a stop.
         const double memory=longitudinalLength/length*blend;
-        const double stiffnessX=19.*(std::max)(load,1.);
+        const double stiffnessX=19.*(1.-.82*deflation())*(std::max)(load,1.);
         const double oldSlip=(old-forward)/reference;
         const double slide=std::clamp((std::abs(oldSlip)-.12)/.70,0.,1.);
         const double sliding=1.-.12*slide*slide*(3.-2.*slide);
@@ -166,7 +210,7 @@ struct WheelState : TreadHistory {
         // A clamped brake can hold the wheel at zero but cannot drive it backwards.
         const double unbraked=free-h*longitudinalForce;
         const double next=locked ? 0. : unbraked-std::clamp(unbraked,-h*brake,h*brake);
-        angularSpeed=next/radius;
+        angularSpeed=next/r;
         slipRatio=(next-forward)/reference;
         // Preserve only elastic deflection. Sliding rubber cannot store a
         // full locked-wheel slip that would hold the brake after release.
@@ -175,8 +219,8 @@ struct WheelState : TreadHistory {
         const double yieldRatio=std::sqrt((std::max)(0.,limit*limit-lateralForce*lateralForce))/stiffnessX;
         relaxedRatio=touching ? std::clamp((memory*relaxedRatio+slipRatio)/(1.+memory),
                                           -yieldRatio,yieldRatio) : 0.;
-        sweptAngle=.5*(old+next)*dt/radius;
-        patchAngle=patch/radius;
+        sweptAngle=.5*(old+next)*dt/r;
+        patchAngle=patch/r;
         rollingAngle=std::fmod(rollingAngle+sweptAngle,6.283185307179586);
         brakeLock=brake>0. ? std::clamp((-slipRatio*direction-.025)/.89,0.,1.) : 0.;
         lateralForce*=1.-.24*brakeLock;
@@ -234,8 +278,11 @@ struct WheelState : TreadHistory {
         const double uneven=(std::max)(0.,worst-wear);
         const double damage=.13*pickup+.065*graining+.055*flatAt(rollingAngle)+.11*uneven
                           +.062*heatAge+.084*blisterAt(rollingAngle);
+        const double cliff=std::clamp((wear-.75)*4.,0.,1.);
+        const double support=(failed()?.46:1.)*(1.-.64*deflation());
         return TyreSpec::get(compound).grip(tyreTemp,wear)
-                              * (1. - .13*inflation*inflation)*(1.-damage);
+                              * (1. - .13*inflation*inflation)*(1.-damage)
+                              * (1.-.29*cliff*cliff)*support;
     }
 
     double brakeEfficiency() const {
@@ -247,7 +294,7 @@ struct WheelState : TreadHistory {
     // Wheel work is split between friction brakes, the motor-generator
     // and contact heating using the independently integrated surface speeds.
     void heat(double rollingPower, double slipPower, double speed, double water,
-              int compound, double dt, double side=1., double flexWatts=0.) {
+              int compound, double dt, double side=1., double flexWatts=0., double wearRate=1.) {
         const auto& spec=TyreSpec::get(compound);
         const double air = 28. - water*6.;
         const double cooling = (1. + .021*speed + water*.45) / 31.;
@@ -283,9 +330,9 @@ struct WheelState : TreadHistory {
             const double paving=std::clamp(1.-gravelCover-grassCover,0.,1.);
             blisterDose[i]=work*share[i]*hotSkin*hotSkin*paving*(1.-.8*water)/2250000.;
         }
-        if(load<=1.)return;
+        if(load<=1.){updateSeal(speed,dt);return;}
         const double distance=std::abs(speed)*dt;
-        const double travel=(std::max)(distance,std::abs(sweptAngle)*radius);
+        const double travel=(std::max)(distance,std::abs(sweptAngle)*rollingRadius());
         const double loose=std::clamp(gravelCover+.64*grassCover,0.,1.);
         pickup=std::clamp(pickup+travel*(.085*loose*(1.-pickup)-(.018+.012*water)*(1.-loose)*pickup),0.,1.);
         const double skin=(tempBand[0]+tempBand[1]+tempBand[2])/3.;
@@ -301,10 +348,12 @@ struct WheelState : TreadHistory {
         const double dose=(distance*(.65+.28*stress)+work*.0019)*(1.+1.5*hot)
                          *(1.+dryPenalty)*(1.-.52*loose)
                          *(1.+.23*heatAge+.31*blisterAt(rollingAngle))/(5451.*spec.nominalLaps);
-        if(dose<=0.)return;
-        const double lock=std::clamp((brakeLock-.76)/.24,0.,1.);
-        const double gouge=work*lock*(1.-loose)*(1.-.6*water)/69000.;
-        wear=(std::min)(1.,wear+abrade(rollingAngle,sweptAngle,patchAngle,dose,gouge,share,blisterDose));
+        if(dose>0. && !failed()) {
+            const double lock=std::clamp((brakeLock-.76)/.24,0.,1.);
+            const double gouge=work*lock*(1.-loose)*(1.-.6*water)/69000.;
+            wear=(std::min)(1.,wear+abrade(rollingAngle,sweptAngle,patchAngle,dose*wearRate,gouge,share,blisterDose));
+        }
+        updateSeal(speed,dt);
     }
 };
 

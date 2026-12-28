@@ -1,6 +1,20 @@
-# Project Shanghai 开发看板
+# 极速之境 · 开发看板
 
 [GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
+
+## 25.0 · 从菜单选车到故障回站
+
+[驾驶手册](Docs/FirstDrive.md) · [实机与测试范围](Docs/v25.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v25.0.0)
+
+| 开发范围 | 交付内容 | 核查方法 |
+| --- | --- | --- |
+| 20.1–21.0 | 统一《极速之境》名称。车库、暂停、设置、进站、确认与鼠标焦点 | 菜单命中、指针回放、跨启动设置 |
+| 21.1–22.0 | 独立轮胎失压、力矩与滚阻、胎侧塌陷、破裂与行驶声、低速回站 | 四个轮位、五种配方、恢复与换胎对照 |
+| 22.1–23.0 | 动态赛车线、蓝色进站指引、弯心与制动点 | T14 模拟、三车十二组制动、五种显示 |
+| 23.1–24.0 | T-Cam、六机位、HUD、分段、圈速差与幽灵车 | 三车构图、左右后视镜、无效圈与逆行计时 |
+| 24.1–25.0 | 座舱细节、制动牌、进站标识、踏板、ABS 与牵引辅助、长赛和性能 | 视线、路面摩擦、比赛回放、打包版帧时间 |
+
+功能在三个独立开发分支上并行制作，在集成分支交叉检查，统一以 25.0.0 交付。以上为工作范围，未单独发行中间版本。
 
 ## 20.0 · 场地、车群与太阳方位
 

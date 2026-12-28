@@ -1,4 +1,19 @@
 // Immersive panels share the opening HUD's 1280 x 720 safe area.
+using UiLayout=shsim::MenuPointer;
+if(Car->MouseUI.question){
+    const auto Target=Car->MouseUI.question;
+    Veil(.68f);
+    Box(400,234,480,255,Base);Box(400,234,480,4,Red);
+    Label(Target==UiLayout::Quit?TEXT("退出极速之境？"):Target==UiLayout::ToGarage?TEXT("返回车库？"):
+        Target==UiLayout::Restart?TEXT("重新开始？"):TEXT("切换驾驶模式？"),640,277,30,White,.5f);
+    Text(Target==UiLayout::Quit?TEXT("确认后将关闭游戏。"):TEXT("这会结束当前场次，未完成的成绩将丢失。"),640,336,17,Soft,.5f);
+    const auto YesArea=UiLayout::accept(),NoArea=UiLayout::cancel();
+    Box(NoArea.x,NoArea.y,NoArea.w,NoArea.h,Muted);
+    Box(YesArea.x,YesArea.y,YesArea.w,YesArea.h,Red);
+    Label(TEXT("取消    ESC"),539,407,17,White,.5f);
+    Label(TEXT("确认    ENTER"),741,407,17,White,.5f);
+    return;
+}
 if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
 {
     const FLinearColor Panel(.007f,.009f,.012f), Focus(.92f,.90f,.85f);
@@ -26,8 +41,14 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
             Text(TEXT("调整"),201,683,15,White);
             Keycap(TEXT("R"),260,680,26,1);
             Text(TEXT("恢复默认"),296,683,15,White);
-            Keycap(TEXT("ENTER / ESC"),1067,680,100,1);
-            Text(TEXT("保存返回"),1176,683,15,White);
+            Keycap(TEXT("TAB"),413,680,42,1);
+            Text(TEXT("切换页面"),465,683,15,White);
+            Text(TEXT("点击选项或滚轮调整"),604,683,15,Soft);
+            Keycap(TEXT("ESC"),890,680,42,1);
+            Text(TEXT("取消更改"),944,683,15,White);
+            Box(1054,670,180,43,Red);
+            Keycap(TEXT("ENTER"),1067,680,62,1);
+            Text(TEXT("保存返回"),1142,683,15,White);
         }else{
             Keycap(TEXT("ENTER"),145,680,60,1);
             Text(TEXT("确认"),215,683,15,White);
@@ -61,11 +82,85 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
         Box(600,NoteY-12,680,674-NoteY,Fade(InkBlue,.47f));
         Box(-OX/K,80,600+OX/K,582,Panel);
         Banner(TEXT("设置"));
-        Label(TEXT("驾驶设置"),46,110,33,White);
+        const TCHAR* TabTitles[]={TEXT("驾驶设置"),TEXT("比赛与辅助"),TEXT("操控与视角")};
+        for(int32 Page=0;Page<UiLayout::tabCount;++Page){
+            const auto R=UiLayout::tabRect(Page);
+            const bool Active=Page==Car->MouseUI.tab;
+            Box(R.x,R.y,R.w,R.h,Active?Fade(White,.13f):Fade(White,.045f));
+            if(Active)Box(R.x,R.y+R.h-3,R.w,3,Red);
+            Label(TabTitles[Page],R.x+R.w*.5f,R.y+13,21,Active?White:Soft,.5f);
+        }
+        if(Car->MouseUI.tab){
+            const bool HandlingPage=Car->MouseUI.tab==2;
+            const TCHAR* RaceLabels[]={TEXT("动态赛车线"),TEXT("驾驶界面"),TEXT("赛道小地图"),TEXT("驾驶机位"),
+                TEXT("正赛距离"),TEXT("轮胎消耗"),TEXT("最佳圈幽灵车")};
+            const TCHAR* Guide[]={TEXT("关闭"),TEXT("仅弯道"),TEXT("全程"),TEXT("仅刹车"),TEXT("仅弯心")};
+            const TCHAR* Styles[]={TEXT("新手"),TEXT("标准"),TEXT("沉浸")};
+            const TCHAR* Views[]={TEXT("跟车"),TEXT("座舱"),TEXT("T-Cam"),TEXT("头盔"),TEXT("前翼"),TEXT("远跟车")};
+            const TCHAR* Lengths[]={TEXT("3 圈"),TEXT("5 圈"),TEXT("10 圈"),TEXT("14 圈"),TEXT("28 圈"),TEXT("56 圈")};
+            const TCHAR* Rates[]={TEXT("1 倍"),TEXT("2 倍"),TEXT("3 倍"),TEXT("5 倍"),TEXT("自动")};
+            const TCHAR* RaceValues[]={Guide[Car->GuideMode],Styles[Car->HudStyle],Car->MapMode?TEXT("开"):TEXT("关"),
+                Views[Car->CameraMode],Lengths[Car->RaceLength],Rates[Car->WearRate],Car->GhostMode?TEXT("开"):TEXT("关")};
+            const TCHAR* RaceTips[]={TEXT("红色减速，黄色收油，绿色可加速。提示不会接管方向。"),
+                TEXT("选择适合驾驶习惯的信息量，地图可单独开关。"),TEXT("控制小地图。按 H 另可查看四轮遥测。"),
+                TEXT("驾驶时按 C 也可以切换机位。"),TEXT("用于下一场正赛，不改变当前比赛的终点。"),
+                TEXT("用于下一场驾驶。倍数越高，轮胎磨损越快。"),TEXT("有个人最佳有效圈轨迹后可进行对照。")};
+            const TCHAR* HandlingLabels[]={TEXT("键盘油门与制动"),TEXT("防抱死辅助"),TEXT("牵引力辅助"),TEXT("赛车线宽度"),
+                TEXT("车载机位高度"),TEXT("车载机位俯仰"),TEXT("建议挡位")};
+            const TCHAR* Pedals[]={TEXT("直接"),TEXT("渐进"),TEXT("柔和")};
+            const TCHAR* Strength[]={TEXT("关闭"),TEXT("低"),TEXT("高")};
+            const TCHAR* LineWidths[]={TEXT("窄"),TEXT("标准"),TEXT("宽")};
+            const TCHAR* Heights[]={TEXT("-4 cm"),TEXT("-2 cm"),TEXT("0 cm"),TEXT("+2 cm"),TEXT("+4 cm")};
+            const TCHAR* Pitches[]={TEXT("-4°"),TEXT("-2°"),TEXT("0°"),TEXT("+2°"),TEXT("+4°")};
+            const TCHAR* HandlingValues[]={Pedals[Car->PedalMode],Strength[Car->BrakeAssist],Strength[Car->TractionAssist],
+                LineWidths[Car->LineWeight],Heights[Car->SeatHeight],Pitches[Car->SeatPitch],Car->ShowAdvice?TEXT("开"):TEXT("关")};
+            const TCHAR* HandlingTips[]={TEXT("仅调整键盘油门与刹车的响应速度，保留手柄和踏板输入。"),
+                TEXT("重刹接近抱死时减小制动力。关闭后由车手控制。"),
+                TEXT("驱动轮打滑时收小油门，帮助控制出弯加速。"),
+                TEXT("调整路面标记的宽度。请在比赛与辅助页开启赛车线。"),
+                TEXT("正值上移，负值下移。适用于座舱、头盔及 T-Cam。"),
+                TEXT("正值抬头，负值低头。适用于座舱、头盔及 T-Cam。"),
+                TEXT("控制推荐挡位提示，实际挡位仍由仪表显示。")};
+            const auto Extra=HandlingPage?HandlingLabels:RaceLabels;
+            const auto Values=HandlingPage?HandlingValues:RaceValues;
+            const auto Tips=HandlingPage?HandlingTips:RaceTips;
+            static_assert(UE_ARRAY_COUNT(RaceLabels)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingLabels)==UiLayout::extraCount &&
+                UE_ARRAY_COUNT(RaceValues)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingValues)==UiLayout::extraCount &&
+                UE_ARRAY_COUNT(RaceTips)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingTips)==UiLayout::extraCount);
+            for(int32 I=0;I<UiLayout::extraCount;++I){
+                const bool Chosen=Row==I;
+                const float Y=UiLayout::rowY(I,true);
+                const FLinearColor Tone=Chosen?InkBlue:White;
+                Box(46,Y+48,512,1,Rule);
+                if(Chosen){Box(46,Y,512,49,Focus);Box(46,Y,5,49,Red);}
+                Label(Extra[I],64,Y+13,18,Tone);
+                Label(Values[I],476,Y+13,18,Tone,.5f);
+                for(int32 D=-1;D<=1;D+=2){
+                    Segment(476+D*52,Y+19,476+D*57,Y+24,Tone,1.5f);
+                    Segment(476+D*57,Y+24,476+D*52,Y+29,Tone,1.5f);
+                }
+            }
+            Label(FString(Extra[Row])+TEXT("     ")+Values[Row],646,NoteY-2,24,White);
+            Text(Tips[Row],646,NoteY+42,16,White);
+            if(Row==0 && HandlingPage){
+                const TCHAR* Explanations[]={TEXT("按下立即响应，松开时快速卸力。"),TEXT("按住逐渐加深，松开后回落。"),
+                    TEXT("用更长时间建立输入，方便细调。")};
+                Keycap(TEXT("W"),646,NoteY+94,29,1);
+                Keycap(TEXT("S"),682,NoteY+94,29,1);
+                Text(Explanations[Car->PedalMode],730,NoteY+97,16,Soft);
+            }else if(Row==0){
+                for(int32 I=0;I<6;++I) Skew(659+64*I,NoteY+96,50,19,I<2?Red:I<4?Warm:Mint,6);
+                Text(TEXT("制动"),662,NoteY+130,16,White);
+                Text(TEXT("收油"),790,NoteY+130,16,White);
+                Text(TEXT("加速"),918,NoteY+130,16,White);
+            }
+            Footer();
+            return;
+        }
         FString Current;
         for(int32 I=0;I<9;++I){
             const bool Chosen=Row==I;
-            const float Y=176.f+I*48.8f+(I>=1?10.f:0.f)+(I>=6?10.f:0.f);
+            const float Y=UiLayout::rowY(I,false);
             const FLinearColor Tone=Chosen?InkBlue:White;
             if(I==0 || I==1 || I==6)Box(46,Y,512,1,Rule);
             Box(46,Y+48,512,1,Rule);
@@ -133,13 +228,17 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
     }
     if(Screen==S::Racing && Car->bHolding)
     {
+        if(Car->MouseUI.pit){
+            #include "ShanghaiStrategy.inl"
+            return;
+        }
         const auto& Event=Car->Race;
         const bool Field=Event.showField();
         const bool Pit=Run.servicing() || Sim.lane();
         const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("后直道练习"),TEXT("进站演练"),TEXT("周末正赛"),TEXT("快速正赛"),TEXT("第一圈")};
         const TCHAR* Teams[]={TEXT("红牛车队"),TEXT("梅赛德斯车队"),TEXT("法拉利车队")};
-        const TCHAR* Items[]={TEXT("继续驾驶"),TEXT("驾驶设置"),TEXT("重新开始"),TEXT("返回车库")};
-        const TCHAR* Keys[]={TEXT("ESC"),TEXT("F2"),TEXT("R"),TEXT("G")};
+        const TCHAR* Items[]={TEXT("继续驾驶"),TEXT("驾驶设置"),TEXT("重新开始"),TEXT("返回车库"),TEXT("进站策略")};
+        const TCHAR* Keys[]={TEXT("ESC"),TEXT("F2"),TEXT("R"),TEXT("G"),TEXT("P")};
         Veil(.31f);
         LeftShade(837,.95f);
         Shade(341,.91f,true);
@@ -147,12 +246,12 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
         Box(50,138,4,13,Red); Box(58,138,4,13,Red);
         Label(Event.phase==shsim::RacePhase::Qualifying?TEXT("排位赛"):Modes[Car->Practice],77,134,17,Soft);
         Label(Field?TEXT("比赛暂停"):TEXT("驾驶暂停"),46,168,40,White);
-        for(int32 I=0;I<4;++I){
-            const float Y=265+I*66.25f;
+        for(int32 I=0;I<UiLayout::pauseCount;++I){
+            const float Y=UiLayout::pauseRow(I).y;
             const bool Chosen=Car->PauseChoice==I;
             const FLinearColor Tone=Chosen?InkBlue:White;
-            Box(46,Y+65,373,1,Rule);
-            if(Chosen){Box(46,Y,373,66,Focus);Box(46,Y,5,66,Red);}
+            Box(46,Y+62,373,1,Rule);
+            if(Chosen){Box(46,Y,373,62,Focus);Box(46,Y,5,62,Red);}
             auto Stroke=[&](float X1,float Y1,float X2,float Y2){
                 Segment(76+X1,Y+33+Y1,76+X2,Y+33+Y2,Tone,1.65f);
             };
@@ -169,6 +268,8 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
                     Stroke(6.5f*FMath::Cos(A),6.5f*FMath::Sin(A),6.5f*FMath::Cos(A+.26f),6.5f*FMath::Sin(A+.26f));
                 }
                 Stroke(-7,-7,-7,-1);Stroke(-7,-1,-1,-1);
+            }else if(I==4){
+                Ring(76,Y+33,8,Tone,1.6f);Ring(76,Y+33,3,Tone,1.6f);
             }else{
                 Stroke(-8,7,8,7);Stroke(-7,5,-7,-5);Stroke(-7,-5,0,-8);Stroke(0,-8,7,-5);Stroke(7,-5,7,5);
                 Stroke(-4,5,-4,-2);Stroke(4,5,4,-2);Stroke(-4,-2,4,-2);Stroke(-4,1,4,1);
@@ -192,7 +293,7 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
             Col+=109;
             Text(TEXT("圈数"),Col,527,16,White);
             Text(FString::FromInt(Event.lap),Col,551,33,White,0,true);
-            Text(FString::Printf(TEXT("/ %d"),shsim::RaceControl::laps),Col+28,563,21,Soft,0,true);
+            Text(FString::Printf(TEXT("/ %d"),Event.lapLimit),Col+28,563,21,Soft,0,true);
             Col+=109;
         }
         if(Pit){

@@ -22,10 +22,16 @@ struct Rival {
     Contact contact{};
     DriverInput command{};
     bool touchingPlayer=false;
+    enum class Stop { None, Requested, Enter, Service, Exit };
+    Stop stop=Stop::None;
+    int serviceTicks=0, stops=0;
+    double bay() const {return 5240.+20.*color;}
 };
 
 struct RaceControl {
     static constexpr int laps=3;
+    int lapLimit=laps;
+    double raceMetres() const {return playerDistance;}
     static constexpr int fieldSize=6;
     // Shared one-based slots for physical cars, painted boxes and launch rubber.
     static constexpr double gridStation(int place) { return -8.*place; }
@@ -42,7 +48,9 @@ struct RaceControl {
     }
 
     void qualify(Drive& d) {
+        const int length=lapLimit;
         *this=RaceControl{};
+        lapLimit=length;
         phase=RacePhase::Qualifying;
         d.reset(0,d.paint);
         previousStation=d.road.s;
@@ -51,6 +59,9 @@ struct RaceControl {
 
     // A direct start skips qualifying. A valid timed lap sets the grid order.
     void grid(Drive& d) {
+        if(lapLimit!=3 && lapLimit!=5 && lapLimit!=10 && lapLimit!=14 && lapLimit!=28 && lapLimit!=56)
+            lapLimit=laps;
+        finish=Circuit::Length*lapLimit;
         if (plan.empty()) buildPlan(d.track);
         phase=RacePhase::Grid;
         // Mirror UpdateField's two seats per constructor, skipping the player's
@@ -77,6 +88,7 @@ struct RaceControl {
         }
         gridPosition=position;
         d.reset(0,d.paint);
+        d.eventLaps=lapLimit;
         d.place(gridStation(position),gridLane(position));
         // Prime Session on the negative side of the timing line. Its first
         // crossing synchronises the clock and cannot award a free lap.
@@ -138,7 +150,7 @@ private:
     struct Sample { double speed, line; };
     static constexpr int count=1817;
     static constexpr double step=Circuit::Length/count;
-    static constexpr double finish=Circuit::Length*laps;
+    double finish=Circuit::Length*laps;
     // Dry standing-start targets in seconds. Pace is intentionally varied in
     // the race to create overtaking opportunities even from a sorted grid.
     static constexpr double qualifyingPace[fieldSize-1]={143.,151.,160.,174.,194.};
@@ -184,6 +196,7 @@ private:
     using Pack=std::array<Traffic,fieldSize-1>;
     void moveRival(Rival& b,const Drive& d,const Pack& traffic) {
         auto& v=b.car;
+        v.wearMultiplier=d.wearRate();
         const auto reference=d.track.at(b.s);
         v.x=reference.x-b.offset*std::sin(reference.yaw);
         v.y=reference.y+b.offset*std::cos(reference.yaw);
@@ -197,8 +210,18 @@ private:
         const auto& next=plan[(index+1)%count];
         const double blend=f-std::floor(f);
         double limit=(a.speed+(next.speed-a.speed)*blend)*pace[b.color]*(1.-.27*wetness);
-        double tyre=0.;
-        for(const auto& wheel:v.wheels)tyre+=wheel.tyreGrip(v.compound)*.25;
+        double tyre=0., worst=0.;
+        for(const auto& wheel:v.wheels) {
+            tyre+=wheel.tyreGrip(v.compound)*.25;
+            worst=(std::max)(worst,wheel.leaking()?1.:wheel.wear);
+        }
+        using Stop=Rival::Stop;
+        if(worst>=.84 && b.stop==Stop::None && b.finishTime<=0.)b.stop=Stop::Requested;
+        if(b.stop==Stop::Requested && b.s>=4900. && b.s<5075.)b.stop=Stop::Enter;
+        if(b.stop==Stop::Exit && b.s>=230. && b.s<4900.)b.stop=Stop::None;
+        if(b.stop!=Stop::None)b.passUntil=0.;
+        if(v.limpMode())limit=(std::min)(limit,14.);
+        else if(worst>=.95)limit=(std::min)(limit,27.);
         limit*=std::sqrt(std::clamp(tyre,.55,1.));
         if (b.finishTime>0.) limit*=.78; // clear the timing line on a cooldown lap
         if (safetyLeft>0.) limit=(std::min)(limit,vscLimit);
@@ -227,8 +250,12 @@ private:
         };
         for(int i=0;i<fieldSize-1;++i)if(i!=b.color)
             observe(traffic[i].s,traffic[i].offset,traffic[i].speed);
-        observe(d.road.s,d.road.offset,d.car.speed);
-        if (b.passUntil<elapsed && closest<8.+.7*b.speed && limit>leadSpeed+.6 &&
+        // A parked car at the player box is clear of the through lane.
+        // Do not let projected headway queue every rival behind that bay.
+        const bool inBox=d.lane() && std::abs(d.road.s-Session::boxS)<4. &&
+                         std::abs(d.road.offset-Session::boxOffset)<1.75 && d.car.speed<.2;
+        if(!inBox)observe(d.road.s,d.road.offset,d.car.speed);
+        if (b.stop==Stop::None && b.passUntil<elapsed && closest<8.+.7*b.speed && limit>leadSpeed+.6 &&
             safetyLeft<=0. && b.distance>60.) {
             const double target=leadOffset>0. ? -3.45 : 3.45;
             if (target<0.?leftFree:rightFree) {
@@ -247,12 +274,40 @@ private:
             limit=(std::min)(limit,(std::max)(0.,(std::min)(follow,safe)));
         }
         if (elapsed<.12+.032*(b.color%3))limit=0.;
+        const bool inLane=b.stop==Stop::Enter || b.stop==Stop::Service || b.stop==Stop::Exit;
+        if(b.stop==Stop::Requested) {
+            // A wounded car lets traffic by on its left, subject to room.
+            if(rightFree && maxLine>2.)line=(std::min)(maxLine,2.95);
+        }
+        if(inLane) {
+            // Enter to the right before the divider. Keep a through lane
+            // beside the stationary cars and stagger the five service bays.
+            const double left=b.bay()-b.s;
+            if(b.stop==Stop::Exit) {
+                limit=(std::min)(limit,16.);
+                line=b.s>5000. || b.s<138.?11.35:2.6;
+            } else {
+                limit=(std::min)(limit,14.);
+                line=b.s<5050.?3.65:left>34.?11.35:15.1;
+                if(left<65.) {
+                    const double remaining=(std::max)(0.,left-1.25);
+                    limit=(std::min)({limit,std::sqrt(6.*remaining),1.7*remaining});
+                    if(remaining<.6)limit=0.;
+                }
+                if(b.stop==Stop::Enter && std::abs(left)<4. && b.offset>13.5 && b.speed<.20)
+                    b.stop=Stop::Service;
+                if(b.stop==Stop::Service)limit=0.;
+                // A missed bay must never grant a new set. Leave the lane
+                // normally and request a stop again on the next approach.
+                if(left< -4.)b.stop=Stop::Exit;
+            }
+        }
         // A rate-limited preview target keeps the driver in formation during
         // a pass. Only the car's forces can turn the actual tyres and chassis.
         b.aim+=std::clamp(line-b.aim,-3.0*Vehicle::dt,3.0*Vehicle::dt);
         const double lateral=v.speed*std::sin(b.yawOffset)+v.lateralSpeed*std::cos(b.yawOffset);
         const double future=b.offset+.34*lateral;
-        const double escape=std::clamp(future,-3.8,3.8)-future;
+        const double escape=inLane?0.:std::clamp(future,-3.8,3.8)-future;
         const double aim=b.aim+escape;
         const double preview=4.4+.45*v.speed;
         const auto sight=d.track.at(b.s+preview);
@@ -270,6 +325,18 @@ private:
         control.throttle=limit>0.?std::clamp(demand/engine,0.,1.):0.;
         control.brake=std::clamp((-demand-440.)/cfg.maxBrakeForce,0.,.36);
         if(limit==0. && v.speed<1.)control.brake=.13;
+        if(inLane)control.limiter=true;
+        if(b.stop==Stop::Service) {
+            // Stationary service only, in a dedicated box. The car is held
+            // on jacks and is released after the same dwell as the player.
+            v.speed=v.lateralSpeed=v.yawRate=0.;
+            if(++b.serviceTicks==Session::serviceTicks) {
+                v.fitTyres(wetness>.68?4:wetness>.31?3:2);
+                ++b.stops;
+                b.serviceTicks=0;
+                b.stop=Stop::Exit;
+            }
+        }
         b.command=control;
         v.step(control,1.,b.contact.forces);
 
@@ -424,7 +491,7 @@ private:
             finishTime=elapsed-std::clamp((playerDistance-finish)/travel,0.,1.)*Vehicle::dt;
             phase=RacePhase::Finished;
         }
-        lap=std::clamp(1+static_cast<int>(playerDistance/Circuit::Length),1,laps);
+        lap=std::clamp(1+static_cast<int>(playerDistance/Circuit::Length),1,lapLimit);
         Pack traffic;
         for(const auto& b:bots)traffic[b.color]={b.s,b.offset,b.speed};
         for(auto& b:bots)moveRival(b,d,traffic);
