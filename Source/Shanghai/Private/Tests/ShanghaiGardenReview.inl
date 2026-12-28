@@ -47,6 +47,38 @@
         if(CaptureFrame==88)FPlatformMisc::RequestExit(false);
         return;
     }
+    static const bool bAtlas=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiAtlas"));
+    if(bAtlas){
+        struct FView {const TCHAR* Name;FVector Eye,Target;float Fov;};
+        static const FView V[]={
+            {TEXT("Lawn"),{461.,64.,1.78},{505.,69.,.84},57.f},
+            {TEXT("Island"),{61.,117.,2.1},{101.,203.,1.8},59.f},
+            {TEXT("Runoff"),{372.,-39.,1.43},{413.,-15.,1.64},62.f},
+            {TEXT("FarBank"),{210.,-225.,2.86},{140.,-152.,1.84},60.f},
+            {TEXT("Park"),{74.,452.,2.45},{144.,497.,1.55},63.f},
+            {TEXT("Stand"),{-63.,-4.5,6.},{-32.,-23.,9.},54.f},
+            {TEXT("Boxes"),{-51.,6.4,5.3},{-8.,34.,7.7},55.f},
+            {TEXT("Suite"),{-42.,14.8,9.9},{-37.,19.6,9.46},52.f},
+            {TEXT("Friends"),{-31.52,-14.53,3.04},{-29.,-15.98,3.04},45.f},
+            {TEXT("PitWalk"),{-36.55,17.05,1.57},{-35.75,25.3,1.67},72.f},
+            {TEXT("GridSun"),{-58.,1.1,1.53},{24.,2.,2.62},76.f},
+            {TEXT("Apron"),{-41.,13.,2.54},{-29.,24.,5.4},61.f},
+            {TEXT("Marsh"),{514.,-76.,3.05},{460.,-130.,.82},66.f},
+            {TEXT("Gallery"),{-29.,-10.,3.52},{-39.,-16.61,3.02},59.f}};
+        const int32 Index=(CaptureFrame-1)/57,Frame=(CaptureFrame-1)%57;
+        if(Index>=int32(UE_ARRAY_COUNT(V))){FPlatformMisc::RequestExit(false);return;}
+        if(Frame==0){
+            bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
+            Drive.place(172.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=Index==11?.72:0.;
+            Raceway->SetDaylight(Index==10?2:0);Raceway->SetWeather(Drive.wetness);
+            bPhoto=true;ApplyPose();
+            const auto& ShotView=V[Index];
+            Camera->SetWorldLocationAndRotation(ShotView.Eye*100.,(ShotView.Target-ShotView.Eye).Rotation());
+            Camera->SetFieldOfView(ShotView.Fov);
+        }
+        if(Frame==53)Shot(V[Index].Name);
+        return;
+    }
     if(bNature){
         static constexpr const TCHAR* Names[]={TEXT("Blade"),TEXT("Rake"),TEXT("Bend"),TEXT("Inside"),
             TEXT("Outer"),TEXT("Exit"),TEXT("Verge"),TEXT("Canopy"),TEXT("Reeds"),TEXT("T11"),TEXT("Trees"),
