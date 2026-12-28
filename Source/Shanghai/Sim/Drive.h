@@ -241,7 +241,10 @@ private:
         const double duration=.365+.43*speed2/(speed2+800.);
         constexpr double scales[]={1.21,1.,.79};
         const double full=duration*scales[std::clamp(keyResponse,0,2)];
-        keyTravel_=(std::min)(1.,keyTravel_+Vehicle::dt/full);
+        // Reduce additional wind-on at front saturation. When the player
+        // steers into a rear slide, shorten only the remaining hold ramp.
+        const auto feel=keyAssist?CornerResponse::read(car,direction):CornerResponse{1.,1.};
+        keyTravel_=(std::min)(1.,keyTravel_+Vehicle::dt*feel.wind*feel.catchRate/full);
         const double t=keyTravel_;
         // A small linear term gives feedback from the first physics tick.
         // The quintic ramps up gently, then settles near full lock.

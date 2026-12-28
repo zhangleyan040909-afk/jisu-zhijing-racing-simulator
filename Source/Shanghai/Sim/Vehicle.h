@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WheelDynamics.h"
+#include "CornerResponse.h"
 #include "Transaxle.h"
 #include "TyreProfile.h"
 #include <algorithm>
@@ -475,8 +476,9 @@ struct Vehicle {
         double forceX = -drag - floorDrag - wetDrag - coast;
         if(!localLoss)forceX-=cfg.mass*speed*ground.resistance;
         // Side force acts behind the CG and damps high-speed yaw.
-        double forceY = -1.5 * lateralSpeed * std::hypot(speed, lateralSpeed);
-        double yawMoment = -0.82 * forceY, peakSlip = 0;
+        const auto wind=Crossflow::at(speed,lateralSpeed,yawRate);
+        double forceY = wind.lateral;
+        double yawMoment = wind.moment, peakSlip = 0;
         forceY+=skidSide;
         yawMoment+=skidYaw;
         const double dragAtRear=totalLoad>1.?gearbox.overrun:0.;
