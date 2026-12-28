@@ -211,8 +211,8 @@ struct Vehicle {
         return std::clamp(gain*delta,-capacity,capacity);
     }
 
-    // Coupled heave, pitch and roll at physics rate. The effective sprung
-    // mass includes the wheels. There is no unsprung inertia or flight mode.
+    // Rigid sprung platform plus four independent high-frequency wheel
+    // responses. Quasi-static weight includes each upright, exactly once.
     void suspension(double weight,double totalLoad,double frontLoad,const GroundForces& road,
                     double aeroMoment=0.) {
         const auto& cfg=setup;
@@ -222,13 +222,14 @@ struct Vehicle {
         double vertical=totalLoad, pitch=frontLoad*length-totalLoad*cfg.rearArm, roll=overturn+aeroMoment;
         auto bump=road.bump;
         for(int i=0;i<4;++i) {
-            const auto& w=wheels[i];
+            auto& w=wheels[i];
+            bump[i]=w.wheelRelief(road.bump[i],speed,dt);
             bump[i]-=.0014*w.flatAt(w.rollingAngle)+w.collapse;
             // The bed itself yields under the loaded tyre. Feeding each 4 ms
             // cut straight into the damper as a rigid step unloads the wheel,
             // followed by a rebound on the next step. Let the tyre and loose
             // layer follow that relief over a finite settling time. No delay
-            // is applied to hard pavement, kerbs, or the contact geometry.
+            // is applied here to hard pavement or kerb samples.
             if(road.gravelCover[i]>0.) {
                 const double response=dt/(dt+.024*road.gravelCover[i]);
                 bump[i]=w.lastBump+response*(bump[i]-w.lastBump);
@@ -286,10 +287,11 @@ struct Vehicle {
             auto& wheel=wheels[i];
             wheel.bodyRate=body.velocity(offsetX,offsetY);
             wheel.compression=std::clamp(body.travel(offsetX,offsetY)+bump[i],-.023,.042);
-            // Preserve vertical force budget used by the planar tyre solver.
-            // Redistribute the budget in proportion to compressive reactions.
+            // Distribute the slowly varying suspension demand first.
+            // The planar solver receives the instantaneous contact force.
             wheel.load=sum>1. ? wheel.load*totalLoad/sum :
                 .5*(i<2?frontLoad:totalLoad-frontLoad);
+            wheel.resolveHop(road.bump[i],i<2,dt);
         }
     }
 
@@ -582,7 +584,6 @@ struct Vehicle {
             x += (c * vx - s * vy) * dt;
             y += (s * vx + c * vy) * dt;
         }
-
     }
 };
 

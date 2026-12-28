@@ -190,13 +190,13 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
         const double film=result.forces.film(i);
         result.forces.friction[i]=pavementGrip(p.s,p.offset,tyre.halfWidth,film,
                      length,half,angle,result.forces.friction[i],&layer)*(1.-(.038+.018*film)*field.debris);
-        result.wheelZ[i] = bed[i]+result.forces.bump[i];
+        result.wheelZ[i] = bed[i]+result.forces.bump[i]+car.wheels[i].lift;
         // The rendered wheel is at the current sample. Suspension travel
         // belongs to the previous one and may be at a mechanical stop.
         // Reconstruct from the common body plane to avoid one-tick kerb pops.
         body[i] = bed[i] - car.body.travel(x,y);
     }
-    // Wheel centres stay on the road while the cockpit and floor follow
+    // Wheels track the local surface or lift clear. Cockpit and floor follow
     // sprung height. These visual angles never feed back into road gravity.
     const auto& h = body;
     const double front = .5*(h[0]+h[1]), rear = .5*(h[2]+h[3]);

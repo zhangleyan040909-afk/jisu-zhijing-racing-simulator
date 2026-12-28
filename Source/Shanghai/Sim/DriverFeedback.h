@@ -8,18 +8,19 @@ namespace shsim {
 struct DriverFeedback {
     double pitch=0., bank=0., glance=0., surge=0., sway=0., lift=0., lens=0.;
     double trail=0., buzz=0., distance=0.;
-    double chassis=0., wheelKnock=0., steeringTap=0.;
+    double chassis=0., wheelKnock=0., steeringTap=0., rimKick=0.;
     template<class Car> void contact(const Car& car) {
         double front=0., rear=0., stones=0.;
         for(int i=0;i<4;++i) {
             const auto& tyre=car.wheels[i];
             const double impulse=treadview::thump(tyre.rollingAngle-tyre.flatPhase,tyre.angularSpeed,
                                                    tyre.flatSpot,tyre.load);
-            (i<2?front:rear)+=impulse;
+            (i<2?front:rear)+=impulse+.85*tyre.landingPulse;
             if(tyre.load>0.)stones+=tyre.gravelCover+.18*tyre.grassCover;
         }
         wheelKnock=std::clamp(.52*front+.31*rear,0.,1.);
         steeringTap=.032*front;
+        rimKick=.060*(car.wheels[1].landingPulse-car.wheels[0].landingPulse);
         chassis=std::clamp(.30*treadview::grind(car.skidWatts)+.046*stones,0.,.43);
     }
     void advance(double dt, double speed, double ax, double ay, double yawRate,
@@ -28,7 +29,7 @@ struct DriverFeedback {
         const auto respond=[dt](double& state,double demand,double delay) {
             state+=(demand-state)*(-std::expm1(-dt/delay));
         };
-        speed=std::clamp(speed,0.,110.);
+        speed=std::clamp(std::abs(speed),0.,110.);
         const double stop=std::clamp(-ax/40.,-.48,1.);
         const double turn=std::clamp(ay/38.,-1.,1.);
         const double pace=std::clamp(speed/85.,0.,1.);
@@ -48,7 +49,8 @@ struct DriverFeedback {
         const double ripple=.66*std::sin(distance*.75)+.34*std::sin(distance*1.25);
         lift=((.12*pace+.76*buzz)*ripple+.105*wheelKnock)*rolling;
         const double weighted=std::isfinite(torque)?std::tanh(torque/230.):0.;
-        respond(trail,weighted*(1.-.55*std::clamp(lock,0.,1.)-steeringTap)*rolling,.038);
+        const double rack=weighted*(1.-.55*std::clamp(lock,0.,1.)-steeringTap)+rimKick;
+        respond(trail,std::clamp(rack,-1.,1.)*rolling,.038);
     }
 };
 

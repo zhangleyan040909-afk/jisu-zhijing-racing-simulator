@@ -27,7 +27,7 @@ int main() {
     assert(thump(0.,0.,1.,1650.)==0. && thump(0.,25.,1.,0.)==0.);
     struct Tyre {
         double rollingAngle=0.,flatPhase=0.,angularSpeed=100.,flatSpot=.8,load=2300.;
-        double gravelCover=.8,grassCover=.1;
+        double gravelCover=.8,grassCover=.1,landingPulse=0.;
     };
     struct Car { Tyre wheels[4]; double skidWatts=30000.; } car;
     shsim::DriverFeedback feedback;
@@ -38,6 +38,16 @@ int main() {
     car.skidWatts=0.;
     feedback.contact(car);
     assert(feedback.wheelKnock==0. && feedback.chassis==0.);
+    car.wheels[0].landingPulse=1.;
+    feedback.contact(car);
+    const double kick=feedback.rimKick;
+    assert(kick<0. && feedback.wheelKnock>0.);
+    car.wheels[1].landingPulse=1.;
+    feedback.contact(car);
+    assert(feedback.rimKick==0.);
+    car.wheels[0].landingPulse=0.;
+    feedback.contact(car);
+    assert(feedback.rimKick==-kick);
     using shsim::sound::TreadImpacts;
     TreadImpacts strike;
     strike.aim(.01,20.*strike.turn,0.,.8,0.,0.,3200.);
