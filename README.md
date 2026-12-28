@@ -4,18 +4,18 @@
 
 从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-[**下载 v15.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v15.0.0/Shanghai-15.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v15.0.0/Shanghai-15.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v15.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v15.0.md)
+[**下载 v16.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v16.0.0/Shanghai-16.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v16.0.0/Shanghai-16.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v16.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v16.0.md)
 
-![v15.0 游戏实机画面，六台方程式赛车在上海国际赛车场主直道发车](Docs/Images/V150-Pack.png)
+![上海二号弯，赛车外侧轮胎与草地，16.0 游戏实机](Docs/Images/V160-Contact.png)
 
 ## 第一次上赛道
 
-1. **启动游戏**　安装版运行 `Shanghai-15.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
+1. **启动游戏**　安装版运行 `Shanghai-16.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
 2. **在车库选车**　用 **A / D** 切换红牛 RB20、梅赛德斯 W15 和法拉利 SF-24，**Q / E** 环绕观察，**B** 查看白模。按 **Tab** 展开模式列表，也可按下表的数字键选择，再按 **Enter** 出发。
 3. **先试后直道**　选 **2**，按 **W** 加速。轻点 **A / D** 修线，持续按住逐渐增加转角，松开后回正。按 **H** 查看按键时长和实际前轮角。觉得方向太灵敏时，到 **F2** 把「渐进」调成「柔和」。
 4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v15.0.0/SHA256SUMS.txt) 核验文件。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v16.0.0/SHA256SUMS.txt) 核验文件。
 
 ## 六种驾驶模式
 
@@ -30,7 +30,24 @@
 
 首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。启动时传入 `-SkipIntro` 可直接进入车库。
 
-## v15.0 先看主直道
+## v16.0 从一号弯看到三号弯
+
+**进入赛道后按 F3，再按 U。** 从贴近地面的草尖开始，沿路肩看向一号弯，再切到弯内的修剪带、外侧护网、土坡和林带。十二个机位中还包括十一号弯和螺旋弯俯瞰。第十三次按 U 回到赛车。
+
+| 15.0 同一处草带 | 16.0 草叶、枯梢和阴影 |
+| --- | --- |
+| ![旧版草带](Docs/Images/V160-OldBlade.png) | ![新版近景草叶](Docs/Images/V160-Blade.png) |
+| ![旧版坡上树冠](Docs/Images/V160-OldCanopy.png) | ![新版枝梢与坡面灌木](Docs/Images/V160-Canopy.png) |
+
+中、高画质会绘制立体草叶。树梢和草尖随同一阵风摇动，轮胎经过草带时会压弯草叶，驶离后草叶逐渐立起。低画质保留草地基底。压草效果作用于玩家赛车，原有的轮胎和路面物理单独计算。
+
+| 弯道与云层 | 湿地与护网 |
+| --- | --- |
+| ![弯道外侧起伏和树冠](Docs/Images/V160-Reeds.png) | ![湿路反射和空气透视](Docs/Images/V160-Damp.png) |
+
+[查看地面、植被、天气及帧时间实测](Docs/v16.0.md)
+
+## v15.0 主直道与车库
 
 **选蓝车进入练习，按 F3，再按 K。** 依次查看 29 和 30 号车库、两间工作区、主看台与计时线。第六次按 K 回到赛车，按 F3 恢复驾驶。摄影模式外，正赛 K 键仍用于演练虚拟安全车。
 
@@ -107,13 +124,13 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 
 ## 实测结果与限制
 
-68 个独立 C++ 测试程序全部通过。UE 固定步长与进站测试通过。打包版另行验证了键盘、静态与动态轮胎、8 种路况的 288 个采样、片头、电台、排位和正式发车。六车三圈重复三次，SF-24 均从 P6 到 P4，用时 517.775 秒，车辆接触次数为零。每场的五辆对手都与独立 C++ 回放吻合。
+71 个独立 C++ 测试程序全部通过。UE 固定步长与进站测试通过。打包版另行验证了键盘、静态与动态轮胎、8 种路况的 288 个采样、片头、电台、排位和正式发车。六车三圈重复三次，SF-24 均从 P6 到 P4，用时 517.775 秒，车辆接触次数为零。每场的五辆对手都与独立 C++ 回放吻合。
 
-Windows 打包版在本机以 1920 × 1080 跟车视角离屏运行，两个版本各跑三场六车三圈，每场 7,782 个帧时间样本。三场中值由 14.0 到 15.0 的变化为 P50 从 11.21 到 11.25 毫秒，P95 从 13.88 到 14.07 毫秒，P99 从 14.48 到 14.63 毫秒。新版 23,346 个样本中有 0 个超过 33.33 毫秒。测试使用加速的控制输入，不能直接推算其他硬件、车载视角或所有状况的帧率。
+Windows 打包版以 1920 × 1080 跟车视角离屏运行。15.0 和 16.0 在本机各跑三次六车三圈，每场采样 7,782 帧。三次正赛分别取各分位数的中位值，P50 从 11.25 到 10.94 毫秒，P95 从 14.07 到 13.76 毫秒，P99 从 14.63 到 14.41 毫秒。两版的进程内存峰值分别为 2869 和 3038 MiB。草地按距离剔除绘制，已生成的网格仍驻留内存。新版 23,346 个样本中有 0 个超过 33.33 毫秒。测试使用加速的控制输入，不能直接推算其他硬件或所有场景的帧率。
 
 轮胎、底盘和漆面还有拟合参数。玩家四轮具备动态变形，对手使用简化轮胎外形。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-[本版实测记录](Docs/v15.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
+[本版实测记录](Docs/v16.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 
@@ -130,6 +147,10 @@ $stage = Join-Path $PWD 'Builds\UE-Shipping-Candidate\Windows'
 .\Tools\TransientWin64.ps1 -Archive $stage
 .\Tools\GroundWin64.ps1 -Archive $stage
 .\Tools\ContactWin64.ps1 -Archive $stage
+.\Tools\GardenWin64.ps1 -Archive $stage -Mode Study
+.\Tools\GardenWin64.ps1 -Archive $stage -Mode Timing
+.\Tools\GardenWin64.ps1 -Archive $stage -Mode Probe
+.\Tools\GardenWin64.ps1 -Archive $stage -Mode Boundary
 .\Tools\EnduranceWin64.ps1 -Archive $stage
 ```
 
