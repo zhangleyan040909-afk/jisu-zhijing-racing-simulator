@@ -77,18 +77,19 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
             TEXT("调整阴影、反射与后视镜刷新率，保持分辨率。"),TEXT("扩大视野能看到更多两侧路况。默认 94°。"),
             TEXT("开启后，视角随加速、刹车和转向轻微移动。"),TEXT("控制驾驶舱内的手臂显示，方向盘照常转动。"),
             TEXT("调整动力单元、换挡和轮胎声的音量。"),TEXT("调整对手、赛道环境和湿地声的音量。"),TEXT("调整工程师通话的音量。")};
-        const float NoteY=Row==0?398.f:554.f;
-        Shade(Row==0?485.f:310.f,.98f,true);
+        const bool Extended=Car->MouseUI.tab>=3;
+        const float NoteY=Extended?446.f:Row==0?398.f:554.f;
+        Shade(Extended?652.f:Row==0?485.f:310.f,.98f,true);
         Box(600,NoteY-12,680,674-NoteY,Fade(InkBlue,.47f));
         Box(-OX/K,80,600+OX/K,582,Panel);
         Banner(TEXT("设置"));
-        const TCHAR* TabTitles[]={TEXT("驾驶设置"),TEXT("比赛与辅助"),TEXT("操控与视角")};
+        const TCHAR* TabTitles[]={TEXT("通用"),TEXT("比赛"),TEXT("操控"),TEXT("驾驶"),TEXT("设备")};
         for(int32 Page=0;Page<UiLayout::tabCount;++Page){
             const auto R=UiLayout::tabRect(Page);
             const bool Active=Page==Car->MouseUI.tab;
             Box(R.x,R.y,R.w,R.h,Active?Fade(White,.13f):Fade(White,.045f));
             if(Active)Box(R.x,R.y+R.h-3,R.w,3,Red);
-            Label(TabTitles[Page],R.x+R.w*.5f,R.y+13,21,Active?White:Soft,.5f);
+            Label(TabTitles[Page],R.x+R.w*.5f,R.y+15,18,Active?White:Soft,.5f);
         }
         if(Car->MouseUI.tab){
             const bool HandlingPage=Car->MouseUI.tab==2;
@@ -121,9 +122,42 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
                 TEXT("正值上移，负值下移。适用于座舱、头盔及 T-Cam。"),
                 TEXT("正值抬头，负值低头。适用于座舱、头盔及 T-Cam。"),
                 TEXT("控制推荐挡位提示，实际挡位仍由仪表显示。")};
-            const auto Extra=HandlingPage?HandlingLabels:RaceLabels;
-            const auto Values=HandlingPage?HandlingValues:RaceValues;
-            const auto Tips=HandlingPage?HandlingTips:RaceTips;
+            const bool DevicePage=Car->MouseUI.tab==4;
+            const TCHAR* SessionLabels[]={TEXT("变速箱"),TEXT("键盘抓地辅助"),TEXT("座舱 Halo"),TEXT("场次天气"),
+                TEXT("十四号弯教练"),TEXT("显示模式"),TEXT("帧率上限")};
+            const TCHAR* SkyNames[]={TEXT("动态"),TEXT("干地"),TEXT("小雨"),TEXT("大雨")};
+            const TCHAR* Displays[]={TEXT("保持"),TEXT("窗口"),TEXT("无边框")};
+            const TCHAR* Caps[]={TEXT("不限"),TEXT("60"),TEXT("90"),TEXT("120"),TEXT("144")};
+            const TCHAR* SessionValues[]={Car->Transmission?TEXT("手动"):TEXT("自动"),Car->GripAssist?TEXT("开"):TEXT("关"),
+                Car->ShowHalo?TEXT("显示"):TEXT("隐藏"),SkyNames[Car->WeatherMode],Car->CoachMode?TEXT("开"):TEXT("关"),
+                Displays[Car->DisplayMode],Caps[Car->FrameLimit]};
+            const TCHAR* SessionTips[]={TEXT("手动模式用 Q 降挡、E 升挡。停稳按 X 切换倒挡。"),
+                TEXT("关闭后保留按键渐进，油刹和转向不再按抓地余量修正。"),
+                TEXT("控制座舱和头盔视角的保护架。T-Cam 仍显示完整结构。"),
+                TEXT("下一场生效。动态正赛会变天，练习时按 N 切换降雨。"),
+                TEXT("后直道练习显示刹车点、抱死和弯心速度。按 2 重试。"),
+                TEXT("保存后应用。无边框使用桌面分辨率。"),
+                TEXT("上限用于控制功耗和帧时间，实际帧率取决于硬件。")};
+            const TCHAR* HardwareLabels[]={TEXT("方向盘"),TEXT("物理转动范围"),TEXT("满舵行程"),TEXT("油门轴"),
+                TEXT("制动轴"),TEXT("反转踏板"),TEXT("附加转向死区")};
+            const TCHAR* Devices[]={TEXT("关闭"),TEXT("启用"),TEXT("力反馈")};
+            const TCHAR* Arcs[]={TEXT("360°"),TEXT("540°"),TEXT("720°"),TEXT("900°"),TEXT("1080°")};
+            const TCHAR* Locks[]={TEXT("300°"),TEXT("360°"),TEXT("450°"),TEXT("540°")};
+            const TCHAR* Channels[]={TEXT("Y"),TEXT("Z"),TEXT("Rx"),TEXT("Ry"),TEXT("Rz"),TEXT("滑块 1"),TEXT("滑块 2")};
+            const TCHAR* Reversed[]={TEXT("无"),TEXT("油门"),TEXT("制动"),TEXT("双踏板")};
+            const TCHAR* Dead[]={TEXT("0%"),TEXT("2%"),TEXT("4%"),TEXT("6%")};
+            const TCHAR* HardwareValues[]={Devices[Car->DeviceMode],Arcs[Car->WheelArc],Locks[Car->LockArc],Channels[Car->GasChannel],
+                Channels[Car->BrakeChannel],Reversed[Car->PedalInvert],Dead[Car->WheelDead]};
+            const TCHAR* HardwareTips[]={TEXT("力反馈须单独选中，保存后生效。连接后请先松开踏板。"),
+                TEXT("选择驱动内设置的总转角，例如 900°。"),
+                TEXT("方向盘转过一半行程时达到单边最大转角。"),
+                TEXT("踩下油门，检查绿色进度条。松开时应回到零。"),
+                TEXT("踩下刹车，检查红色进度条。请使用独立踏板轴。"),
+                TEXT("松开踏板时读数为满格，可尝试反转对应踏板。"),
+                TEXT("回正后仍有漂移时，可在基础死区上再加少量余量。")};
+            const auto Extra=DevicePage?HardwareLabels:Extended?SessionLabels:HandlingPage?HandlingLabels:RaceLabels;
+            const auto Values=DevicePage?HardwareValues:Extended?SessionValues:HandlingPage?HandlingValues:RaceValues;
+            const auto Tips=DevicePage?HardwareTips:Extended?SessionTips:HandlingPage?HandlingTips:RaceTips;
             static_assert(UE_ARRAY_COUNT(RaceLabels)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingLabels)==UiLayout::extraCount &&
                 UE_ARRAY_COUNT(RaceValues)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingValues)==UiLayout::extraCount &&
                 UE_ARRAY_COUNT(RaceTips)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingTips)==UiLayout::extraCount);
@@ -142,7 +176,43 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
             }
             Label(FString(Extra[Row])+TEXT("     ")+Values[Row],646,NoteY-2,24,White);
             Text(Tips[Row],646,NoteY+42,16,White);
-            if(Row==0 && HandlingPage){
+            if(Extended){
+                Box(622,134,612,283,Fade(Panel,.86f));
+                Box(622,134,3,283,Red);
+                Label(DevicePage?TEXT("实时输入"):TEXT("快速操作"),657,157,24,White);
+                if(DevicePage){
+                    const bool Duplicate=Car->DeviceMode && Car->GasChannel==Car->BrakeChannel;
+                    const bool Offline=Car->DeviceMode && !Car->HasWheel();
+                    const TCHAR* Connection=Car->bWheelOverride?TEXT("启动参数优先"):Duplicate?TEXT("踏板轴重复"):
+                        Offline?TEXT("未检测到方向盘"):Car->HasWheel()?TEXT("方向盘已连接"):TEXT("键盘  /  手柄");
+                    Text(Connection,1200,162,16,Duplicate || Offline?Warm:Soft,1);
+                    const double Data[]={Car->TestAxes.steer,Car->TestAxes.throttle,Car->TestAxes.brake};
+                    const TCHAR* AxisNames[]={TEXT("转向"),TEXT("油门"),TEXT("制动")};
+                    for(int32 I=0;I<3;++I){
+                        const float Y=225+I*52;
+                        Text(AxisNames[I],657,Y-11,16,Soft);
+                        Box(736,Y-4,360,8,Muted);
+                        const float Origin=I?736:916;
+                        const float Amount=Data[I]*(I?360:180);
+                        if(FMath::Abs(Amount)>.1f)Box(Origin+FMath::Min(0.f,Amount),Y-4,FMath::Abs(Amount),8,I==2?Red:I?Mint:White);
+                        if(!I)Box(915,Y-9,2,18,Soft);
+                        Text(FString::Printf(TEXT("%.0f%%"),100.*Data[I]),1200,Y-12,18,White,1,true);
+                    }
+                    Text(TEXT("F5   重新检测           预览时不会输出力反馈"),657,373,15,Soft);
+                }else{
+                    const TCHAR* Actions[]={TEXT("升挡  /  降挡"),TEXT("切换倒挡"),TEXT("轮胎策略"),TEXT("确认进站"),TEXT("回看驾驶")};
+                    const TCHAR* Keyboard[]={TEXT("E  /  Q"),TEXT("X"),TEXT("M"),TEXT("P"),TEXT("F6")};
+                    const TCHAR* Gamepad[]={TEXT("A  /  十字键下"),TEXT("按左摇杆"),TEXT("十字键右"),TEXT("X"),TEXT("暂停菜单")};
+                    Text(TEXT("键盘"),935,165,15,Soft,1);Text(TEXT("手柄"),1198,165,15,Soft,1);
+                    for(int32 I=0;I<5;++I){
+                        const float Y=211+I*39;
+                        Box(657,Y-8,541,1,Fade(White,.1f));
+                        Text(Actions[I],657,Y,16,Soft);
+                        Label(Keyboard[I],935,Y,16,White,1);
+                        Label(Gamepad[I],1198,Y,16,White,1);
+                    }
+                }
+            }else if(Row==0 && HandlingPage){
                 const TCHAR* Explanations[]={TEXT("按下立即响应，松开时快速卸力。"),TEXT("按住逐渐加深，松开后回落。"),
                     TEXT("用更长时间建立输入，方便细调。")};
                 Keycap(TEXT("W"),646,NoteY+94,29,1);

@@ -100,6 +100,27 @@ void BuildBrakes(UProceduralMeshComponent* Caliper,UProceduralMeshComponent* Rot
     }
     WheelStudy::Spindle(Bell,Slots,bFront,Side);
     WheelStudy::Cooling(Mount,Casting,Hardware,bFront,Side);
+    // Attach the knuckle and its bell seat to the same non-rolling frame
+    // as the caliper. Use the actual link coordinates for every socket.
+    const auto Rig=shsim::coachwork::linkage::corners(
+        shsim::coachwork::profiles[Variant],bFront,0.,Side);
+    auto Ball=[&](int32 I){
+        const auto P=Rig.arms[I].joint;
+        return FVector(P.x,P.y,P.z);
+    };
+    const FVector Lower=Ball(0),Upper=Ball(2),Rocker=Ball(4),Toe=Ball(5);
+    const FVector Carrier(0.,Lower.Y-Side*.014,0.);
+    Tube(Mount,Carrier-Out*.033,Out*(Pack.center-.024),.052);
+    Tube(Casting,Lower-Out*.014,Upper-Out*.014,.028);
+    Tube(Casting,Carrier,Toe,.018);
+    Tube(Mount,Carrier,Rocker,.023);
+    Tube(Hardware,Carrier+Out*.031,Carrier+Out*.039,.054);
+    for(const FVector& Centre:{Lower,Upper,Rocker,Toe})
+    {
+        Tube(Mount,Centre-Out*.034,Centre+Out*.004,.022);
+        Tube(Hardware,Centre-Out*.036,Centre-Out*.029,.018);
+        RingBolt(Hardware,Mount,Centre-Out*.036,-Out,.011);
+    }
     const FLinearColor Finish[]={{.125f,.139f,.172f},{.252f,.31f,.328f},{.306f,.122f,.092f}};
     Mount.Upload(Caliper,0,Paint,{.009f,.011f,.014f},2.f,.34f,.18f);
     Casting.Upload(Caliper,1,Paint,Finish[Variant],0.f,.27f,.69f);

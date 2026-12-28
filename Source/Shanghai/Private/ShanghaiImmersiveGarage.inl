@@ -4,11 +4,11 @@
         const TCHAR* Names[]={TEXT("红牛车队"),TEXT("梅赛德斯车队"),TEXT("法拉利车队")};
         const TCHAR* Numbers[]={TEXT("1"),TEXT("44"),TEXT("16")};
         const TCHAR* Profiles[]={TEXT("入弯灵敏"),TEXT("直道低阻"),TEXT("弯中稳定")};
-        const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("后直道练习"),TEXT("进站演练"),TEXT("排位赛 + 正赛"),TEXT("快速正赛"),TEXT("序章 · 第一圈")};
+        const TCHAR* Modes[]={TEXT("单圈计时"),TEXT("十四号弯训练"),TEXT("进站演练"),TEXT("排位赛 + 正赛"),TEXT("快速正赛"),TEXT("序章 · 第一圈")};
         constexpr int32 StageLaps[]={3,5,10,14,28,56};
         const int32 LapCount=StageLaps[Car->RaceLength];
         const FString Summaries[]={
-            TEXT("挑战个人最佳圈速"),TEXT("后直道起步    /    14 号弯"),TEXT("距车位 110 m    /    限速 80"),
+            TEXT("挑战个人最佳圈速"),TEXT("重刹练习    /    415 m 计时段"),TEXT("距车位 110 m    /    限速 80"),
             FString::Printf(TEXT("1 圈排位    /    %d 圈正赛"),LapCount),FString::Printf(TEXT("%d 圈    /    6 车    /    末位发车"),LapCount),TEXT("清晨    /    车队无线电")};
         const TCHAR* Start=Mode==5?TEXT("进入座舱"):Mode==4?TEXT("开始正赛"):Mode==3?TEXT("开始排位"):TEXT("开始驾驶");
         const FLinearColor Scarlet(.82f,.024f,.016f), Rail(.005f,.006f,.008f), Selected(.019f,.022f,.026f);
@@ -31,7 +31,7 @@
                 TEXT("沿后直道加速，在发卡弯前练习重刹。"),
                 TEXT("已预约软胎。对准停车线，按住制动完成换胎。"),
                 TEXT("排位成绩决定发车顺序。无效圈从末位发车。"),
-                TEXT("从第六位发车，直接进行三圈正赛。"),
+                TEXT("从第六位发车，正赛距离可在设置中选择。"),
                 TEXT("进入座舱，回应工程师后从维修区起步。")};
             Box(-OX/K,80,W/K,582,Fade(InkBlue,.34f));
             LeftShade(950,1.f);
@@ -52,7 +52,22 @@
                 Label(Modes[I],101,Y+20,19,RowInk);
                 Chevron(386,Y+32,6,RowInk,1.8f);
             }
-            TrackOutline(548,340,175,155,White,5.f);
+            const auto MapModeXY=TrackOutline(544,259,238,234,Soft,2.5f);
+            const double StartAt=Mode==1?3390.:Mode==2?5240.:Mode==5?5350.:0.;
+            const double Span=Mode==1?1521.:Mode==2?110.:Mode==5?260.:shsim::Circuit::Length;
+            auto Locate=[&](double Along){const auto P=Sim.track.at(Along);return MapModeXY({-P.x,-P.y});};
+            auto From=Locate(StartAt);
+            for(int32 J=1;J<=120;++J){
+                const auto To=Locate(StartAt+Span*J/120.);
+                Segment(From.X,From.Y,To.X,To.Y,Mode==1?Scarlet:White,3.5f);
+                From=To;
+            }
+            const auto Pin=Locate(Mode==1?4796.:StartAt);
+            Ring(Pin.X,Pin.Y,6,Mint,3.f);
+            Label(Models[Team],854,303,33,White);
+            Text(Car->Transmission?TEXT("手动变速箱     Q / E  换挡"):TEXT("自动变速箱     X  倒挡"),854,362,17,Soft);
+            Text(Summaries[Mode],854,402,17,White);
+            Text(TEXT("F2     调整驾驶设置"),854,445,15,Soft);
             Label(Modes[Mode],540,520,37,White);
             Text(Details[Mode],540,579,19,White);
             Hint(TEXT("1 - 6"),TEXT("直接选择"),46,45);
@@ -115,7 +130,8 @@
                 Text(Names[I],X+86,619,13,Active?White:Soft,.5f);
             }
             Box(614,560,1,102,Hairline);
-            Text(Car->HasWheel()?TEXT("方向盘在线"):TEXT("鼠标右键暂停"),784,601,15,Car->HasWheel()?Mint:Soft,.5f);
+            Text(Car->Transmission?TEXT("手动    /    8 速"):TEXT("自动    /    8 速"),784,585,17,White,.5f);
+            Text(Car->HasWheel()?TEXT("方向盘在线"):TEXT("鼠标右键暂停"),784,618,14,Car->HasWheel()?Mint:Soft,.5f);
             Skew(896,574,327,73,Scarlet,14);
             Label(Start,966,595,25,White);
             Keycap(TEXT("ENTER"),1081,599,54,1.f);

@@ -1,5 +1,5 @@
 // The tyre panel and the telemetry panel share the same side of the HUD.
-const bool Strategy=Run.requested || Car->WheelMenu>0.f;
+const bool Strategy=Car->WheelMenu>0.f;
 const FLinearColor Signal(.82f,.024f,.016f), Yellow(1.f,.61f,.006f);
 auto TyreIcon=[&](int32 Index,float X,float Y,float Radius){
     const TCHAR* Mark[]={TEXT("S"),TEXT("M"),TEXT("H"),TEXT("I"),TEXT("W")};
@@ -58,12 +58,12 @@ if(Run.servicing()){
             Wheel.wearPercent()),106,209,14,Wheel.failed()?Red:Severity(Wheel)>=85?Warm:Soft);
         Text(FString::Printf(TEXT("湿度 %.0f%%"),Sim.wetness*100.),311,195,14,White,1);
         Box(52,238,266,1,Muted);
-        Text(TEXT("下次换胎"),61,249,15,Soft);
+        Text(TEXT("回车确定   ESC 收起"),61,249,15,Soft);
         Keycap(TEXT("M"),247,246,27,1);
         Text(TEXT("切换"),282,250,14,Soft);
         for(int32 I=0;I<5;++I){
             const float Y=UiLayout::tyreRow(I).y;
-            const bool Active=Run.selected==I;
+            const bool Active=Car->TyrePreview==I;
             if(Active){
                 Box(52,Y,266,42,FLinearColor(.92f,.9f,.86f));
                 Ring(84,Y+21,9,InkBlue,16);
@@ -100,8 +100,9 @@ if(Run.servicing()){
     else if(Sim.lane() && Sim.road.s>=150. && Sim.road.s<240) Goal=TEXT("向左并线     L   解除限速器");
     else if(Sim.lane()) Goal=Sim.limiter?TEXT("维修区限速 80 km/h     W   加速     S   制动"):TEXT("维修区限速 80 km/h     L   开启限速器");
     else if(Sim.limiter) Goal=TEXT("L    解除维修区限速器");
-    else if(Run.requested) Goal=TEXT("进站已确认    赛道右侧驶入     L   限速     S   停车");
-    else if(Step==Phase::Box) Goal=TEXT("轮胎策略     M   选择中性胎     P   请求进站");
+    else if(Run.requested) Goal=FString::Printf(TEXT("进站   /   %s      右侧入口  %.0f m      L   限速"),Tyres[Run.selected],
+        FMath::Fmod(5050.-Sim.road.s+shsim::Circuit::Length,shsim::Circuit::Length));
+    else if(Step==Phase::Box) Goal=TEXT("轮胎策略     M   选中性胎  回车确认     P   请求进站");
     else if(Step==Phase::WarmUp) Goal=TEXT("暖胎圈     逐步加速，过计时线后开始计时");
     else if(Step==Phase::Complete && Run.clock-Sim.prologue.phaseStart<10) Goal=TEXT("序章完成   ·   第一圈      继续自由驾驶");
     else if(Step==Phase::Timed && Run.clock-Sim.prologue.phaseStart<12.) Goal=TEXT("计时开始     完成一个计时圈");

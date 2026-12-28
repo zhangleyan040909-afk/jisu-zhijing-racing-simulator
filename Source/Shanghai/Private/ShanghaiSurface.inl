@@ -419,12 +419,22 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         }
         if (Wall.station%6==0)
         {
-            Rail.Box(A+Foot+FVector(0,0,1.24),{.047,.047,1.27},Angle);
+            // Hollow square tubes socket into concrete at the bottom and
+            // meet the canted rail at the top. Four walls replace six faces.
+            const FVector Post=A+Foot-FVector(0.,0.,.03);
+            const FVector W=FVector(FMath::Cos(Angle),FMath::Sin(Angle),0.)*.047;
+            const FVector T=Inward*.047,Height(0.,0.,2.54);
+            for(double End:{-1.,1.})
+            {
+                const auto Outer=Post+W*End,Edge=Post+T*End;
+                Rail.Quad(Outer-T,Outer+T,Outer+T+Height,Outer-T+Height,W*End);
+                Rail.Quad(Edge-W,Edge+W,Edge+W+Height,Edge-W+Height,T*End);
+            }
             if(bMain || Wall.station%48==0 || (bHeavy && Wall.station%12==0))
                 TrackDetail::Bracket(Rail,Graphite,A+Foot,A+Tip,A+Lip,Inward,
                 Span.GetSafeNormal());
-            const FVector W = Span.GetSafeNormal()*.05;
-            Rail.Quad(A+Tip-W,A+Tip+W,A+Lip+W,A+Lip-W,Inward);
+            const FVector R = Span.GetSafeNormal()*.05;
+            Rail.Quad(A+Tip-R,A+Tip+R,A+Lip+R,A+Lip-R,Inward);
         }
     }
 }

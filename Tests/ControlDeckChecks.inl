@@ -59,6 +59,52 @@ void CheckControlDeck(const shsim::Circuit& circuit)
         auto probe=[&](double d){return At(p,d,.645+.728*k)+x*(-4.851+u);};
         require(IntersectsTribune(f,probe(22.15),probe(22.31)),"spare wheel is hollow");
     }
+    // Verify work stations per door, separately from the empty shell.
+    // Door 32 shares the same structural bay as 31 but remains shuttered.
+    int equipment=0,crew=0;
+    for(int index:{14,15}) {
+        const auto axis=circuit.at(-221.+13.*index);
+        const FVector along(std::cos(axis.yaw),std::sin(axis.yaw),0.);
+        FSurface shop,skin;
+        ShanghaiPitStudios::Team(axis,index,shop,shop,shop,shop,shop,shop,shop,skin,nullptr);
+        equipment+=shop.emittedQuads;
+        for(auto* batch:{&shop,&skin})for(int j=0;j<batch->Positions.Num();j+=4){
+            const auto* q=batch->Positions.data()+j;
+            const auto a=FVector::CrossProduct(q[1]-q[0],q[2]-q[0]);
+            const auto b=FVector::CrossProduct(q[2]-q[0],q[3]-q[0]);
+            require(a.X*b.X+a.Y*b.Y+a.Z*b.Z>1.e-12,"folded workshop equipment");
+            for(int k=0;k<4;++k){
+                const auto v=q[k]*.01;
+                const auto lane=circuit.project(v.X,v.Y);
+                const double h=v.Z-shsim::surfaceAt(lane.s,lane.offset).z;
+                require(lane.offset>19.03 && lane.offset<=31.64 && h>.125 && h<4.93,
+                        "equipment crosses apron or balcony");
+                const auto delta=v-At(axis,0.,0.);
+                const double t=delta.X*along.X+delta.Y*along.Y;
+                require(index!=15 || t<0.,"equipment crosses shutter 32");
+                require(h<.15 || h>3.21 || std::abs(std::abs(t)-3.)>=1.23 ||
+                        lane.offset>30.5,"equipment blocks garage centre");
+            }
+        }
+        for(double side:{-1.,1.}) {
+            if(index==15 && side>0.)continue;
+            auto pt=[&](double u,double d,double z){return At(axis,d,z)+along*(side*3.+u);};
+            for(double u:{-1.18,0.,1.18})for(double h:{.27,1.08,1.95,2.78})
+                require(!IntersectsTribune(shop,pt(u,19.04,h),pt(u,30.49,h)),"crew in vehicle route");
+            const double head=index==15?1.637:side>0.?1.69:1.753;
+            require(IntersectsTribune(skin,pt(side*1.814,19.78,head),pt(side*1.814,21.,head)),
+                    "missing or misplaced mechanic");
+            ++crew;
+            if(index==15){
+                require(IntersectsTribune(shop,pt(1.72,20.,1.333),pt(1.72,20.68,1.333)),
+                    "missing wing cradle");
+                require(IntersectsTribune(shop,pt(.58,30.48,2.13),pt(.58,31.61,2.13)),
+                    "third bay missing rear telemetry");
+            }
+        }
+    }
+    require(crew==3 && equipment<2570,"crew detail budget");
+    std::printf("Service row 29-31: %d mechanics, %d extra equipment quads\n",crew,equipment);
     FSurface outer,banks;
     for(int bay=0;bay<31;++bay)
         if(bay<ShanghaiStandSpan::First || bay>ShanghaiStandSpan::Last)

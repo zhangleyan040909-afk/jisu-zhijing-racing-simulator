@@ -114,6 +114,18 @@ inline bool hasRunoff(double s, int side) {
     return false;
 }
 
+// Estimated crown heights in metres, not laser measurements. A shallow
+// approach, raised inside and flatter exit share the same tapered edges.
+// The road mesh, skid plane and footprint all use this profile.
+inline double kerbCrown(double s,int side) {
+    if(s>=4625. && s<=4940.)return side>0?.048:(s<4770.?.027:.031);
+    if(s<1140.)return side>0?.040:.033;
+    if(s<1800.)return side>0?.045:.030;
+    if(s<2800.)return side>0?.036:.042;
+    if(s<3700.)return side>0?.038:.034;
+    return .032;
+}
+
 inline Surface surfaceAt(double station, double d = 0.) {
     const double s = profile::station(station);
     const auto h = profile::centreline(s);
@@ -122,7 +134,7 @@ inline Surface surfaceAt(double station, double d = 0.) {
     const double t = (std::abs(d)-width)/1.10;
     const double k = (t>0. && t<1.) ? kerbZone(s,d>0.?1:-1)*4.*t*(1.-t) : 0.;
     const double lateral = std::clamp(d,-10.,10.);
-    return {h.value + lateral*tilt.value + .04*k, h.slope + lateral*tilt.slope,
+    return {h.value + lateral*tilt.value + kerbCrown(s,d>0.?1:-1)*k, h.slope + lateral*tilt.slope,
             std::abs(d)<10. ? tilt.value : 0., width, k};
 }
 } // namespace shsim

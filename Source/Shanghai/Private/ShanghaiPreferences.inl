@@ -1,3 +1,33 @@
+void AShanghaiCar::ConfigureWheel(bool bTest)
+{
+    WheelController.Suspend();
+    WheelController.bPreview=bTest;
+    if(bWheelOverride)return;
+    WheelController.Close();
+    if(!DeviceMode || GasChannel==BrakeChannel || GIsEditor || FApp::IsUnattended())return;
+    constexpr float Arc[]={360.f,540.f,720.f,900.f,1080.f};
+    constexpr float Travel[]={300.f,360.f,450.f,540.f};
+    WheelRange=Arc[WheelArc]; WheelLock=Travel[LockArc];
+    WheelController.Inversion=PedalInvert;
+    WheelController.DeadZone=.02*WheelDead;
+    WheelController.Open(!bTest && DeviceMode==2,GasChannel+1,BrakeChannel+1);
+}
+
+void AShanghaiCar::PollPreview(APlayerController* PC)
+{
+    const auto Rim=WheelController.Poll(0.);
+    shsim::DriverInput Pad,Keys;
+    Keys.throttle=PC->IsInputKeyDown(EKeys::W)?1.:0.;
+    Keys.brake=PC->IsInputKeyDown(EKeys::S)?1.:0.;
+    Keys.steer=double(PC->IsInputKeyDown(EKeys::D))-double(PC->IsInputKeyDown(EKeys::A));
+    Pad.steer=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
+    Pad.throttle=PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
+    Pad.brake=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
+    auto Tested=Rim;
+    Tested.steer=shsim::wheelTravel(Rim.steer,WheelRange,WheelLock);
+    TestAxes=shsim::combineInput(Keys,Pad,Tested);
+}
+
 // Game-only preferences. Never alter the editor's scalability preferences.
 void AShanghaiCar::Preferences(bool bSave)
 {
@@ -31,6 +61,39 @@ void AShanghaiCar::Preferences(bool bSave)
     Value(TEXT("SeatHeight"),SeatHeight,0,4);
     Value(TEXT("SeatPitch"),SeatPitch,0,4);
     Value(TEXT("ShowAdvice"),ShowAdvice,0,1);
+    Value(TEXT("Transmission"),Transmission,0,1);
+    Value(TEXT("GripAssist"),GripAssist,0,1);
+    Value(TEXT("ShowHalo"),ShowHalo,0,1);
+    Value(TEXT("WeatherMode"),WeatherMode,0,3);
+    Value(TEXT("CoachMode"),CoachMode,0,1);
+    Value(TEXT("DisplayMode"),DisplayMode,0,2);
+    Value(TEXT("FrameLimit"),FrameLimit,0,4);
+    Value(TEXT("DeviceMode"),DeviceMode,0,2);
+    Value(TEXT("WheelArc"),WheelArc,0,4);
+    Value(TEXT("LockArc"),LockArc,0,3);
+    Value(TEXT("GasChannel"),GasChannel,0,6);
+    Value(TEXT("BrakeChannel"),BrakeChannel,0,6);
+    Value(TEXT("PedalInvert"),PedalInvert,0,3);
+    Value(TEXT("WheelDead"),WheelDead,0,3);
+    Drive.manualShift=Transmission!=0;
+    Drive.keyAssist=GripAssist!=0;
+    ConfigureWheel(false);
+    if(!GIsEditor && !FApp::IsUnattended() && GEngine && bSave){
+        if(auto* Options=GEngine->GetGameUserSettings()){
+            if(DisplayMode){
+                const auto Size=Options->GetDesktopResolution();
+                const bool Window=DisplayMode==1;
+                Options->SetFullscreenMode(Window?EWindowMode::Windowed:EWindowMode::WindowedFullscreen);
+                Options->SetScreenResolution(Window?FIntPoint(FMath::Min(1600,Size.X*5/6),FMath::Min(900,Size.Y*5/6)):Size);
+                Options->ApplyResolutionSettings(false);
+                Options->ConfirmVideoMode();
+            }
+            constexpr float Rates[]={0.f,60.f,90.f,120.f,144.f};
+            Options->SetFrameRateLimit(Rates[FrameLimit]);
+            Options->ApplyNonResolutionSettings();
+            Options->SaveSettings();
+        }
+    }
     Drive.pedalMode=PedalMode;
     Drive.brakeAssist=BrakeAssist;
     Drive.tractionAssist=TractionAssist;
@@ -63,8 +126,10 @@ void AShanghaiCar::BeginSettings()
     if(Screen==EDriveScreen::Select)AdvanceSelect(0.f,true);
     MouseUI.backup={Drive.keyResponse,SessionLight,Quality,CockpitFov,Motion,Hands,EngineLevel,AmbientLevel,RadioLevel,
         GuideMode,HudStyle,MapMode,CameraMode,RaceLength,WearRate,GhostMode,
-        PedalMode,BrakeAssist,TractionAssist,LineWeight,SeatHeight,SeatPitch,ShowAdvice};
+        PedalMode,BrakeAssist,TractionAssist,LineWeight,SeatHeight,SeatPitch,ShowAdvice,
+        Transmission,GripAssist,ShowHalo,WeatherMode,CoachMode,DisplayMode,FrameLimit,DeviceMode,WheelArc,LockArc,GasChannel,BrakeChannel,PedalInvert,WheelDead};
     MouseUI.startTabs();
+    TestAxes={};
     SettingRow=0;
     bSettings=true;
     ReleaseControls();
@@ -83,12 +148,14 @@ bool AShanghaiCar::SettingsInput(APlayerController* PC)
     const int32 Click=MouseUI.event;
     int32* const Values[]={&Drive.keyResponse,&SessionLight,&Quality,&CockpitFov,&Motion,&Hands,&EngineLevel,&AmbientLevel,&RadioLevel,
         &GuideMode,&HudStyle,&MapMode,&CameraMode,&RaceLength,&WearRate,&GhostMode,
-        &PedalMode,&BrakeAssist,&TractionAssist,&LineWeight,&SeatHeight,&SeatPitch,&ShowAdvice};
+        &PedalMode,&BrakeAssist,&TractionAssist,&LineWeight,&SeatHeight,&SeatPitch,&ShowAdvice,
+        &Transmission,&GripAssist,&ShowHalo,&WeatherMode,&CoachMode,&DisplayMode,&FrameLimit,&DeviceMode,&WheelArc,&LockArc,&GasChannel,&BrakeChannel,&PedalInvert,&WheelDead};
     static_assert(UE_ARRAY_COUNT(Values)==UI::optionCount);
     const bool Cancel=Click==UI::Discard||Hit(EKeys::Escape)||Hit(EKeys::RightMouseButton)||Hit(EKeys::Gamepad_FaceButton_Right);
     if(Cancel || Click==UI::Defaults || Hit(EKeys::R)){
         for(int32 I=0;I<UI::optionCount;++I)*Values[I]=Cancel?MouseUI.backup[I]:UI::defaults[I];
-        if(Cancel)bSettings=false;
+        if(Cancel){bSettings=false;ConfigureWheel(false);}
+        else ConfigureWheel(true);
         return true;
     }
     if(Click==UI::Submit||Hit(EKeys::Enter)||Hit(EKeys::F2)||Hit(EKeys::Gamepad_FaceButton_Bottom)||Hit(EKeys::Gamepad_RightThumbstick))
@@ -97,11 +164,13 @@ bool AShanghaiCar::SettingsInput(APlayerController* PC)
         bSettings=false;
         return true;
     }
-    const bool TabClick=Click>=UI::Basic && Click<=UI::Handling;
+    if(MouseUI.tab==4)PollPreview(PC);
+    const bool TabClick=Click>=UI::Basic && Click<=UI::Hardware;
     if(TabClick || Hit(EKeys::Tab) || Hit(EKeys::Gamepad_RightShoulder) || Hit(EKeys::Gamepad_LeftShoulder)){
         const bool Previous=Hit(EKeys::Gamepad_LeftShoulder) || (Hit(EKeys::Tab) &&
             (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)));
         SettingRow=MouseUI.showTab(TabClick?Click-UI::Basic:MouseUI.tab+(Previous?-1:1),SettingRow);
+        if(MouseUI.tab==4)ConfigureWheel(true);
         return true;
     }
     const int32 Count=MouseUI.rowCount();
@@ -122,7 +191,9 @@ bool AShanghaiCar::SettingsInput(APlayerController* PC)
         }
     }
     int32& Value=*Values[MouseUI.optionIndex(SettingRow)];
+    const int32 Before=Value;
     Value=MouseUI.adjusted(SettingRow,Value,D,Click==UI::Row0+SettingRow);
+    if(MouseUI.tab==4 && (Before!=Value || Hit(EKeys::F5)))ConfigureWheel(true);
     return true;
 }
 #include "ShanghaiMenuInput.inl"

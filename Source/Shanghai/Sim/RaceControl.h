@@ -43,6 +43,27 @@ struct RaceControl {
     std::vector<Rival> bots=std::vector<Rival>(fieldSize-1);
     int position=fieldSize, gridPosition=fieldSize, lap=1, lights=0, contacts=0;
     double elapsed=0, qualifyingTime=0, safetyLeft=0, wetness=0, finishTime=0;
+    double rainfall=0.; // instant precipitation, independent of retained surface water
+    static double preset(int mode){return mode==2?.42:mode==3?.82:0.;}
+    void startSky(Drive& d,int mode) {
+        manualWeather=mode!=0;
+        wetness=rainfall=rainTarget=d.wetness=preset(mode);
+        if(wetness>.31){
+            d.run.selected=d.run.compound=wetness>.68?4:3;
+            d.car.fitTyres(d.run.compound);
+            if(showField())for(auto& b:bots)b.car.fitTyres(d.run.compound);
+        }
+    }
+    // Deterministic fronts, so a retry at a different frame rate is comparable.
+    static double storm(double clock,int distance) {
+        const double arrival=distance<=3?65.:95.+(distance%7)*19.;
+        if(clock>=arrival && clock<arrival+(distance<=3?125.:225.))return .48;
+        if(distance<10 || clock<arrival+510.)return 0.;
+        const double age=clock-arrival-510.;
+        const double cycle=std::fmod(age,1350.);
+        const bool heavy=static_cast<int>(age/1350.)%2==0;
+        return cycle<240.?(heavy?.77:.51):cycle<315.?.31:0.;
+    }
     bool showField() const {
         return phase==RacePhase::Grid || phase==RacePhase::Racing || phase==RacePhase::Finished;
     }
@@ -83,7 +104,7 @@ struct RaceControl {
             seed.paint=b.team;
             seed.place(b.s,b.offset);
             b.car=seed.car;
-            b.car.fitTyres(b.color%3);
+            b.car.fitTyres(wetness>.68?4:wetness>.31?3:b.color%3);
             b.contact=contactAt(d.track,b.car,wetness);
         }
         gridPosition=position;
@@ -98,7 +119,11 @@ struct RaceControl {
         lap=1;
         contacts=lights=gridTicks=0;
         safetyLeft=elapsed=finishTime=buffer=0.;
-        if (!manualWeather) wetness=rainTarget=0.;
+        if (!manualWeather) wetness=rainfall=rainTarget=d.wetness=0.;
+        else if(wetness>.31){
+            d.run.selected=d.run.compound=wetness>.68?4:3;
+            d.car.fitTyres(d.run.compound);
+        }
     }
 
     void deploySafety() {
@@ -168,7 +193,8 @@ private:
     }
     void weather() {
         if (!manualWeather && phase==RacePhase::Racing)
-            rainTarget=(elapsed>=65. && elapsed<190.)?.48:0.;
+            rainTarget=storm(elapsed,lapLimit);
+        rainfall+=std::clamp(rainTarget-rainfall,-.045*Vehicle::dt,.032*Vehicle::dt);
         const double rate=(rainTarget>wetness?.012:.006)*Vehicle::dt;
         wetness+=std::clamp(rainTarget-wetness,-rate,rate);
     }
@@ -182,14 +208,14 @@ private:
             const double s=i*step;
             const double k=curve(track,s);
             const double line=std::clamp(148.*k - 84.*curve(track,s+82.),-2.85,2.85);
-            plan[i]={std::sqrt(9.8/(std::max)(std::abs(k),.00183)),line};
+            plan[i]={std::sqrt(9.8/(std::max)(std::abs(k),.00128)),line};
         }
         // Back-propagate corner limits using v^2 = u^2 + 2as. Two sweeps
         // allow the braking envelope to cross the lap boundary.
         for (int i=2*count-1;i>=0;--i) {
             const double v=plan[(i+1)%count].speed;
             double& u=plan[i%count].speed;
-            u=(std::min)(u,std::sqrt(v*v+2.*8.4*step));
+            u=(std::min)(u,std::sqrt(v*v+2.*(8.4+std::clamp((v-48.)*.095,0.,3.2))*step));
         }
     }
     struct Traffic {double s,offset,speed;};
@@ -216,7 +242,12 @@ private:
             worst=(std::max)(worst,wheel.leaking()?1.:wheel.wear);
         }
         using Stop=Rival::Stop;
-        if(worst>=.84 && b.stop==Stop::None && b.finishTime<=0.)b.stop=Stop::Requested;
+        // A quick shower costs less than two stops. Sustained weather and
+        // longer races justify crossing the compound thresholds with hysteresis.
+        const bool changes=(manualWeather || lapLimit>=5) && b.distance>800. && finish-b.distance>2000. &&
+            ((v.compound<3 && wetness>.39 && rainTarget>=.39) || (v.compound==3 && wetness>.73) ||
+             (v.compound==4 && wetness<.50 && rainTarget<.5) || (v.compound>=3 && wetness<.18 && rainTarget<.18));
+        if((worst>=.84 || changes) && b.stop==Stop::None && b.finishTime<=0.)b.stop=Stop::Requested;
         if(b.stop==Stop::Requested && b.s>=4900. && b.s<5075.)b.stop=Stop::Enter;
         if(b.stop==Stop::Exit && b.s>=230. && b.s<4900.)b.stop=Stop::None;
         if(b.stop!=Stop::None)b.passUntil=0.;
@@ -319,11 +350,16 @@ private:
         DriverInput control;
         control.steer=std::clamp(rack/v.steeringRange(control.steeringSource),-1.,1.);
         const double wind=cfg.aeroDrag*v.speed*v.speed+140.+cfg.mass*9.81*b.contact.forces.uphill;
-        const double accel=std::clamp(3.35*(limit-v.speed),-13.,10.8);
+        const double accel=std::clamp(3.35*(limit-v.speed),-13.-std::clamp((v.speed-48.)*.22,0.,8.),10.8);
         const double demand=cfg.mass*accel+wind;
         const double engine=(std::min)(cfg.maxDriveForce,cfg.wheelPower/(std::max)(v.speed,1.));
         control.throttle=limit>0.?std::clamp(demand/engine,0.,1.):0.;
-        control.brake=std::clamp((-demand-440.)/cfg.maxBrakeForce,0.,.36);
+        control.brake=std::clamp((-demand-440.)/cfg.maxBrakeForce,0.,.58);
+        if(!inLane && safetyLeft<=0. && limit>v.speed-.8 && control.brake<.001 && !v.limpMode()){
+            control.drs=Drive::drsZone(b.s) && v.speed>20. && wetness<=.10 && std::abs(v.steering)<.05;
+            control.boost=control.drs && control.throttle>.82 && v.ersCharge>.16 &&
+                (b.passUntil>elapsed || (b.s>3700.+b.color*45. && b.s<4310.));
+        }
         if(limit==0. && v.speed<1.)control.brake=.13;
         if(inLane)control.limiter=true;
         if(b.stop==Stop::Service) {
