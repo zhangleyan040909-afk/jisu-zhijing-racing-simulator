@@ -135,7 +135,7 @@ struct WheelState : TreadHistory {
     // Drive, brake and contact are forces at the tread, not hub torques.
     double resolveSpin(double forward,double across,double drive,double brake,
                        double budget,double stiffness,double inertia,double dt,double halfTread,
-                       double shaftTorque=0.) {
+                       double shaftTorque=0.,bool launchAid=true) {
         const double speed=std::abs(forward);
         const double reference=(std::max)(speed,3.5);
         const double r=rollingRadius();
@@ -176,7 +176,7 @@ struct WheelState : TreadHistory {
         const double requested=0.11*reference*margin;
         const double slipInGear=drive<0.?forward-coupled:coupled-forward;
         const double available=budget*margin+std::clamp((requested-slipInGear)*.24/h,-budget,.3*budget);
-        const double driveScale=drive!=0. ? std::clamp(available/std::abs(drive),0.,1.) : 1.;
+        const double driveScale=launchAid && drive!=0. ? std::clamp(available/std::abs(drive),0.,1.) : 1.;
         const double free=coupled+drive*driveScale*h;
         // Backward Euler on both wheel speed and contact shear. If
         // k'=(m*k + (free-forward-h*(braking+Fx))/reference)/(1+m)

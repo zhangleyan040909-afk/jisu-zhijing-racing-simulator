@@ -61,6 +61,15 @@ void keyMetering() {
     }
     check(d.input.brake==1. && metered.input.brake<.6 &&
           d.input.steer>metered.input.steer && d.car.brakeValve[0]==1.,"independent metering");
+    d.reset(1);
+    d.wetness=1.;
+    d.place(3870.,0.,12.);
+    metered=d;
+    metered.keyAssist=true;
+    const auto gas=combineInput({1.},{},{});
+    for(int tick=0;tick<160;++tick){d.tick(gas);metered.tick(gas);}
+    check(d.input.freePower && !metered.input.freePower && d.car.wheels[2].slipRatio>
+          metered.car.wheels[2].slipRatio+.15,"driver can spin the rear tyres with metering off");
 }
 }
 
