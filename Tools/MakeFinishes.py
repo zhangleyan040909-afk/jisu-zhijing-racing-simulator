@@ -1,5 +1,6 @@
 """Run with the UE PythonScript commandlet. The finished materials are cooked as regular assets."""
 import os
+import runpy
 import unreal as u
 # Refresh only the venue graph without touching the independent vehicle,
 # foliage, crowd or safety fence assets.
@@ -32,6 +33,8 @@ def road_texture():
     return tex
 
 stone_tex=road_texture()
+script_dir=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),'Tools')
+link_sward=runpy.run_path(os.path.join(script_dir,'SwardPins.py'))['link_sward']
 
 def stone_input(custom):
     pins=list(custom.get_editor_property('inputs'))
@@ -414,6 +417,15 @@ if(Layer>.5 && Layer<1.5)
                 float3(.058,.079,.013)*thatch*cutMask;
             c=lerp(c,float3(.077,.054,.032)*(1.+.37*tufts+.24*blades),eroded*.91);
             r=lerp(r,.89,eroded*.74);
+            if(SwardRect.z>.0){
+                float2 st=(SwardWorld.xy*.01-SwardRect.xy)*SwardRect.z;
+                float2 fade=saturate(min(st,1.-st)*12.);
+                float trackMask=Texture2DSampleLevel(SwardMap,SwardMapSampler,saturate(st),0.).r*fade.x*fade.y;
+                float exposed=saturate((trackMask-.15)*1.24);
+                float3 bedColor=float3(.062,.042,.025)*(.89+.47*stem+.42*tufts)*(1.-.40*RainAmount);
+                c=lerp(c*(1.-.26*trackMask),bedColor,exposed*.83);
+                r=lerp(r,.76-.42*RainAmount,trackMask);
+            }
         }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.
@@ -456,70 +468,85 @@ if(Layer>.5 && Layer<1.5)
         c*=1.-.23*RainAmount;
     }
     else if(Layer>.05 && Layer<.39) {
-        float variation=n.Grain(q*.0032);
-        float pitting=n.Grain(p*.56)*saturate(1.15-.38*px);
-        float patina=n.Grain(p*.059)*saturate(1.21-.041*px);
-        float anodised=step(.15,Layer)*(1.-step(.25,Layer));
-        float glazing=step(.25,Layer);
-        float alloy=n.Grain(q*float2(.072,1.51))*saturate(1.12-px*.86);
-        c*=1.+.086*variation+.059*patina+.077*pitting+.106*alloy*anodised;
-        r+=.091*pitting+.054*variation+.12*anodised*alloy;
-        // Facade metadata is in metres along the wall and above ground.
-        // A weak sky gradient and slatted interior remain behind the
-        // screen-space reflections even at grazing incidence.
+        // Architecture RGB encodes sky access, inverse bounce and rain
+        // exposure. Unpainted batches and remote towers keep white vertices.
+        float skyAccess=clamp(Retention.r,.35,1.);
+        float returnLight=saturate(1.-Retention.g);
+        float exposure=saturate(Retention.b);
+        float wetWall=RainAmount*exposure;
         float2 wall=RoadFrame;
-        float band=n.Hash(floor(wall*float2(.52,.285)))-.5;
-        float2 frame=abs(frac(wall*float2(.52,.285))-.5);
-        float edge=1.-smoothstep(.42,.498,max(frame.x,frame.y));
-        float slopeLight=smoothstep(-.28,.43,-ViewDir.z+.11*variation);
-        float shade=smoothstep(.12,.81,frac(wall.y*4.3)) * saturate(1.-px*.083);
-        float streak=n.Grain(wall*float2(15.7,.81)+band*.32)*saturate(1.24-.1*px);
-        float3 lining=lerp(float3(.52,.65,.81),float3(1.23,1.17,1.16),slopeLight);
-        c*=lerp(1.,lining*(.84+.23*edge+.46*band+.089*shade+.062*streak),glazing);
-        r=lerp(r,.139+.06*variation+.035*patina+.05*band+.081*(1.-edge),glazing);
-        float chalk=1.-step(.15,Layer);
-        float run=smoothstep(.18,.42,streak+.25*patina);
-        float pit=smoothstep(.28,.46,pitting+.31*patina);
-        float ground=1.-smoothstep(.1,2.3,wall.y+.11*variation);
-        float rainTrail=n.Grain(wall*float2(6.2,.75)+.26*patina);
-        float soot=smoothstep(.15,.45,rainTrail+.34*streak+.36*variation);
-        float sill=1.-smoothstep(.0,.09,frac(wall.y/3.51));
-        c*=1.-chalk*(.145*run+.12*streak+.32*pit+.17*variation+.27*soot+.20*ground);
-        // Cool canopy reflections over individual bays with different
-        // blind positions, hot spots on the mullions and a recessed sill.
-        float2 bay=frac(wall*float2(.52,.285));
-        float blind=step(.26,band)*smoothstep(.48-band,.52-band,bay.y);
-        float louvers=.5+.5*cos(bay.y*108.);
-        float wipe=saturate(1.21-px*.045);
-        float tinted=saturate(.51+.73*band-.39*variation);
-        float sheen=.89+.41*tinted-.30*sill-.12*soot+
-            .15*sin(17.*ViewDir.x+wall.x*.26+.91*variation);
-        c*=lerp(1.,sheen*lerp(.74,1.,edge),glazing);
-        c+=float3(.040,.032,.022)*glazing*blind*(.46+.54*louvers*wipe);
-        // Project to a shallow backing plane in the window's own frame.
-        // The glass and mullions stay fixed while recessed fins, the ceiling
-        // and fitted lights reveal different proportions from the cockpit.
-        if(glazing>.5 && dot(RoadSeal,RoadSeal)>.65) {
-            float front=abs(dot(ViewDir.xy,RoadSeal));
-            float lateral=abs(RoadSeal.x)>abs(RoadSeal.y)?ViewDir.y:ViewDir.x;
-            float2 inside=(wall-.63*float2(lateral,ViewDir.z)/max(.31,front))*float2(.52,.285);
-            float2 room=frac(inside);
-            float visibility=edge*smoothstep(.08,.64,front)*saturate(1.42-.021*px);
-            float fin=smoothstep(.39,.47,abs(room.x-.5));
-            float ceiling=smoothstep(.70,.79,room.y);
-            float stripLight=(1.-smoothstep(.018,.055,abs(room.y-.82)))
-                *(1.-smoothstep(.21,.35,abs(room.x-.5)))*saturate(1.29-.061*px);
-            float3 backing=c*(.45+.32*ceiling-.29*fin);
-            backing+=float3(.145,.122,.085)*stripLight*(.72+.51*band);
-            c=lerp(c,backing,.74*visibility*(1.-.71*blind));
-            c+=float3(.016,.021,.026)*(1.-front)*(1.-front);
+        float variation=n.Grain(q*.0032);
+        float patina=n.Grain(p*.059)*saturate(1.21-.041*px);
+        float streak=n.Grain(wall*float2(11.73,.53)+.24*patina)*saturate(1.35-.087*px);
+        float drips=smoothstep(.12,.52,streak+.23*patina+.17*variation);
+        float baseDirt=1.-smoothstep(.12,1.54,wall.y+.11*variation);
+        float fineWall=saturate(1.23-.34*px);
+        if(Layer<.15){
+            // Cast concrete. Sparse pores, lime bloom and staining near
+            // ground level; suppress the formwork seam below a pixel.
+            float grain=n.Grain(p*.56)*fineWall;
+            float pores=smoothstep(.25,.44,grain+.27*patina);
+            float bloom=smoothstep(.09,.44,patina+.26*variation);
+            float2 form=abs(frac(wall*float2(.417,.832)+.5)-.5);
+            float seam=(1.-smoothstep(.001,.009,min(form.x,form.y)))*fineWall;
+            c*=max(.45,.883+.079*grain+.12*variation+.053*bloom-.21*pores
+                -.085*seam-.103*drips-.177*baseDirt);
+            c*=lerp(float3(.949,.963,1.),float3(1.,.98,.93),bloom);
+            r=clamp(r+.043*streak+.101*pores+.026*bloom,.62,.91);
+        } else if(Layer<.25){
+            // Folded aluminium. Use facade length / height rather than
+            // diagonal world noise for the direction of the brushed grain.
+            float alloy=n.Grain(wall*float2(3.21,174.1))*saturate(1.23-1.31*px);
+            float mill=n.Grain(wall*float2(.43,24.4))*saturate(1.31-.21*px);
+            c*=max(.59,.976+.109*variation+.145*mill+.191*alloy-.072*drips-.14*baseDirt);
+            r=clamp(r+.175*alloy+.083*mill+.042*variation+.074*drips,.19,.72);
+        } else {
+            // Recessed glazing. Only large upright panes carry a normal in
+            // RoadSeal. A ray is clipped to the *current* room at its wall,
+            // ceiling or back, so oblique views never scroll into the next.
+            float2 repeat=float2(1./2.88,1./3.51);
+            float2 layoutUV=wall*repeat;
+            float band=n.Hash(floor(layoutUV))-.5;
+            float2 bay=frac(layoutUV);
+            float shade=smoothstep(-.33,.41,-ViewDir.z+.07*variation);
+            float edge=smoothstep(.006,.054,.5-max(abs(bay.x-.5),abs(bay.y-.5)));
+            c*=lerp(float3(.58,.69,.77),float3(1.13,1.16,1.18),shade)
+                *(.91+.32*band+.062*streak);
+            r=.146+.038*variation+.027*patina+.047*band+.034*drips;
+            if(dot(RoadSeal,RoadSeal)>.65){
+                float front=abs(dot(ViewDir.xy,RoadSeal));
+                float lateral=abs(RoadSeal.x)>abs(RoadSeal.y)?ViewDir.y:ViewDir.x;
+                float2 ray=-float2(lateral,ViewDir.z)*repeat;
+                float2 leave=lerp(bay,1.-bay,step(0.,ray))/max(.0001,abs(ray));
+                float back=(1.69+.37*band)/max(.001,front);
+                float depth=min(back,min(leave.x,leave.y));
+                float2 room=saturate(bay+depth*ray);
+                float top=smoothstep(.937,.994,room.y);
+                float side=smoothstep(.432,.498,abs(room.x-.5));
+                float recess=saturate(depth/back);
+                float returnShade=.94-.42*side-.29*recess-.12*drips;
+                float3 roomColour=lerp(float3(.016,.023,.033),float3(.079,.081,.073),top);
+                float luminaire=(1.-smoothstep(.168,.244,abs(room.x-.5)))*
+                    (1.-smoothstep(.028,.077,abs(recess-.54)))*top;
+                float blind=step(.121,band)*smoothstep(.89-band,.903-band,bay.y);
+                float slats=.5+.5*cos(bay.y*127.)*saturate(1.28-px*.074);
+                roomColour=roomColour*returnShade+float3(.26,.192,.116)*luminaire;
+                roomColour=lerp(roomColour,float3(.112,.114,.109)*(.61+.39*slats),blind);
+                float fresnel=1.-saturate(front);
+                float reflectance=.041+.914*fresnel*fresnel*fresnel*fresnel*fresnel;
+                float visibility=(1.-reflectance)*edge*saturate(1.29-.023*px);
+                c=lerp(c,roomColour,.73*visibility);
+                c+=lerp(float3(.022,.025,.029),float3(.071,.092,.106),shade)*reflectance;
+                c*=.79+.21*edge;
+                r+=.056*(1.-edge);
+            }
         }
-        c*=1.-.157*anodised*soot-.14*ground*anodised;
-        r+=glazing*(.034*soot+.037*sill)+anodised*.084*soot;
-        r+=chalk*(.072*streak+.17*pit);
-        c*=1.+anodised*(.13*band+.09*streak);
-        c*=1.-.23*RainAmount;
-        r=lerp(r,max(.08,r*.64),RainAmount);
+        // A small warm return from the terrace deck cools towards the
+        // shadowed recess. UE retains the actual sun and skylight response.
+        c*=lerp(float3(.794,.87,.967),float3(1.,1.,1.),skyAccess)*skyAccess;
+        c+=float3(.024,.016,.009)*returnLight;
+        c*=1.-.19*wetWall;
+        r=lerp(r,max(.083,r*.636),wetWall);
     }
 }
 return float4(c,saturate(r));
@@ -548,6 +575,7 @@ if u.EditorAssetLibrary.does_asset_exist(surface_path):
         base.set_editor_property('inputs',inputs+[pin])
         assert m.connect_material_expressions(node('VertexColor',-1660,-2220),'',base,'Retention')
     stone_input(base)
+    link_sward(mat,base,True)
     road_output(base)
     base.set_editor_property("code",code)
     # Save after the receiving normal pin is connected successfully.
@@ -573,6 +601,7 @@ else:
     for key,expression in inputs.items():
         assert m.connect_material_expressions(expression,'',n,key),key
     stone_input(n)
+    link_sward(mat,n,True)
     road_output(n)
     for selector, prop, y in [(False,'BASE_COLOR',-110),(True,'ROUGHNESS',210)]:
         mask=node('ComponentMask',-300,y,r=not selector,g=not selector,b=not selector,a=selector)
@@ -665,6 +694,12 @@ else if (Kind>5.5) {
     slope=wind*(.057*windWave+.047*capillary)+crossWind*(.023*sin(5.71*b+.2*a+WaveTime*.95));
     return normalize(float3(slope*saturate(1.31-.013*span),1.));
 } else if (Kind>3.5) {slope=grain*.22;}
+else if(Kind>.05 && Kind<.39) {
+    // Concrete pores, directional rolling marks and smooth glazing.
+    float2 finish=Kind<.15?float2(.092,.092):Kind<.25?float2(.016,.065):float2(.004,.004);
+    slope=grain*finish*saturate(1.24-.73*span);
+    return normalize(float3(slope,1.));
+}
 else {
     // Beads on the clear coat bend the reflected environment. Scale fades
     // before aliasing at racing distance. Dry orange peel is independent.

@@ -1,14 +1,14 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([string]$Archive,[ValidateSet('Study','Timing','Probe','Boundary')][string]$Mode='Study',
+param([string]$Archive,[ValidateSet('Study','Timing','Probe','Boundary','Atlas','Sward')][string]$Mode='Study',
       [string]$Prefix='garden')
 $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if(!$Archive){$Archive=Join-Path $root 'Builds\UE-Shipping\Windows'}
 if($Prefix -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use a short directory name'}
 $stage=(Resolve-Path -LiteralPath $Archive).Path
-$save=Join-Path $root ('.local\v160\'+$Prefix+'-'+$Mode+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
-$flag=@{Study='-ShanghaiGarden';Timing='-ShanghaiGardenTiming';Probe='-ShanghaiVergeProbe';Boundary='-ShanghaiBankCheck'}[$Mode]
+$save=Join-Path $root ('.local\v200\'+$Prefix+'-'+$Mode+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$flag=@{Sward='-ShanghaiSward';Atlas='-ShanghaiAtlas';Study='-ShanghaiGarden';Timing='-ShanghaiGardenTiming';Probe='-ShanghaiVergeProbe';Boundary='-ShanghaiBankCheck'}[$Mode]
 New-Item -ItemType Directory -Path $save|Out-Null
 $argsList=@('-ShanghaiCapture','-ShanghaiGallery',$flag,'-RenderOffscreen','-Windowed','-ResX=1920',
     '-ResY=1080','-muteaudio','-unattended','-nosplash','-NoScreenMessages','-noP4','-corelimit=4',
@@ -20,6 +20,8 @@ if($proc.ExitCode){throw "Review failed $($proc.ExitCode)"}
 $folder=Join-Path $save 'Saved\ShanghaiCapture'
 if($Mode -ne 'Timing'){
     $stops='Blade','Rake','Bend','Inside','Outer','Exit','Verge','Canopy','Reeds','T11','Trees','River','Damp','Low','Cloud','Contact','Track'
+    if($Mode -eq 'Sward'){$stops='Uncut','WheelPaths','Reset'}
+    if($Mode -eq 'Atlas'){$stops='Lawn','Island','Runoff','FarBank','Park','Stand','Boxes','Suite','Friends','PitWalk','GridSun','Apron','Marsh','Gallery'}
     if($Mode -eq 'Probe'){$stops='Calm','Wind','Pressure','Trail','Return'}
     if($Mode -eq 'Boundary'){$stops='Lip','Bank'}
     foreach($stop in $stops){

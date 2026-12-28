@@ -2,6 +2,9 @@
 #include "Sim/Walls.h"
 #include "Sim/VergeSegment.h"
 #include "Sim/Canopy.h"
+#include "Sim/Meadow.h"
+#include "Sim/ShortGrass.h"
+#include "Sim/AntingSky.h"
 #include "Sim/AtmosphereMotion.h"
 #include "Sim/VenuePlan.h"
 #include "Misc/FileHelper.h"
@@ -36,6 +39,10 @@ namespace ShanghaiMesh
         {
             const int32 Base=Positions.Num();
             const float Vary=.84f+.034f*float((Style*43)%10);
+            const auto Room=shsim::exposure::gallery(Waist.X,Waist.Y);
+            Tone.R*=Room.gain()+.12f*Room.reflected;
+            Tone.G*=Room.gain();
+            Tone.B*=Room.gain()+.038f*Room.shelter;
             const double Phase=shsim::ambient::audience(Waist.X,Waist.Y,Style);
             const double Sway=shsim::ambient::sway(Style);
             for(int32 I=0;I<Part.Positions.Num();++I)
@@ -259,6 +266,8 @@ namespace ShanghaiMesh
     #include "ShanghaiVenue.inl"
 }
 
+#include "ShanghaiMeadow.inl"
+
 void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
 {
     using namespace ShanghaiMesh;
@@ -294,6 +303,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     }
     Net=FSurface{};
     AddDistanceBoards(Circuit,White,Red,Graphite);
+    const int32 BeforeBanks=Grass.Positions.Num(),BeforeTurfBanks=TrackLayers.Turf.Positions.Num();
     AddInfield(Circuit,Grass);
     AddBanks(Circuit,Grass,TrackLayers.Turf);
 
@@ -417,6 +427,17 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
         GridPass(TrackLayers.Turf,bWrite);
     }
     AddLandmarks(Circuit,White,Red,Teal,Graphite,Glass,&Site);
+    Meadow=MakeShared<FShanghaiMeadow>();
+    MeadowCells.SetNum(shsim::meadow::Pool::capacity);
+    using EGround=shsim::meadow::Kind;
+    Meadow->Collect(Grass,EGround::Field,BeforeBanks,GrassBefore);
+    Meadow->Collect(TrackLayers.Turf,EGround::Field,BeforeTurfBanks);
+    Meadow->Collect(Pond,EGround::Water);
+    for(const auto* Paved:{&Road,&TrackLayers.Apron,&TrackLayers.Runoff,&TrackLayers.Gravel,&Granite,&Promenade})
+        Meadow->Collect(*Paved,EGround::Cover,-1,-1,.012);
+    // Ignore small fittings on buildings, but mask their horizontal slabs.
+    for(const auto* Built:{&Graphite,&White,&Red,&Glass})
+        Meadow->Collect(*Built,EGround::Cover,-1,-1,.32);
     FCanopyMesh Crown;
     const FPlantGround Soil(Grass,TrackLayers.Turf);
     int32 HighCrowns=0;
@@ -430,6 +451,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             Tone,Phase*.02,.09,.23*FMath::Sin(Phase));
     },[&Site](double X,double Y,double Radius){return Site.reserved(X,Y,Radius);},&Soil,
         [&](const FVector& Base,double H,double W,double Phase,double Station){
+            Meadow->Map.shelter(Base.X,Base.Y,W*.79);
             const bool Bank=Station>=408. && Station<735.;
             if(!Bank && FMath::Cos(Phase*.643)<=.931)return false;
             ++HighCrowns;
@@ -446,6 +468,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     int32 Planted=0;
     Site.forTrees([&](double X,double Y,double R,int32 Seed){
         if((std::abs(X)<260. && Y>-80. && Y<210.) || std::abs(Circuit.project(X,Y).offset)<34.)return;
+        Meadow->Map.shelter(X,Y,R*.72);
         const double Phase=.7624*Seed;
         const double H=R*(2.56+.38*FMath::Sin(Phase*3.17));
         const bool OnPlaza=FMath::Square(X-155.)+FMath::Square(Y+387.)<220.*220.;
@@ -557,15 +580,18 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     LeafLight.Consume(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
     Bark.Consume(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
     AddVenue(Circuit,Pavement,Paint,&Site);
+    if(Pavement->GetMaterial(34))CrowdWeather=Pavement->CreateDynamicMaterialInstance(34);
     Pond.Consume(Pavement,38,Paint,{.019f,.071f,.072f},6.f,.162f,.19f);
     Granite.Consume(Pavement,39,Paint,{.349f,.312f,.265f},7.f,.683f);
     Promenade.Consume(Pavement,40,Paint,{.156f,.166f,.173f},7.f,.727f);
+    Meadow->MaskVenue(Pavement);
 }
 
 void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
 {
     // Independent bounds keep far-away blades out of the near shadow cascades.
-    if(Level>0 && !bHasVerge)
+    if(Meadow)Meadow->Quality=Level;
+    if(!BladeWeather && !TuftWeather)
     {
         UMaterialInterface* Solid=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_GrassBlade.M_GrassBlade"));
         if(Solid)BladeWeather=UMaterialInstanceDynamic::Create(Solid,this);
@@ -574,11 +600,14 @@ void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
             Layer->SetScalarParameterValue(TEXT("VergeCover"),1.f);
             Layer->SetScalarParameterValue(TEXT("VergeMoisture"),FMath::Max(0,Moisture)*.01f);
         }
+    }
+    if(Level>0 && !bHasVerge)
+    {
         constexpr int32 Step=144;
         for(int32 Begin=0;Begin<int32(shsim::Circuit::Length);Begin+=Step){
             const int32 End=FMath::Min(Begin+Step,int32(shsim::Circuit::Length));
             ShanghaiMesh::FCanopyMesh Blades,Band;
-            if(Solid)Blades.Grass(Circuit,Begin,End);
+            if(BladeWeather)Blades.Grass(Circuit,Begin,End);
             if(Spray)Band.Tufts(Circuit,Begin,End);
             if(!Blades.Points.Num() && !Band.Points.Num())continue;
             auto* Cell=NewObject<UProceduralMeshComponent>(this);
@@ -596,11 +625,11 @@ void AShanghaiCircuit::SetVerge(int32 Level,const shsim::Circuit& Circuit)
         }
         bHasVerge=true;
     }
-    bActiveVerge=Level>0;
+    bActiveVerge=Level>0 || Meadow.IsValid();
     if(!bActiveVerge)ClearVergePath();
     for(auto& Cell:VergeCells){
         Cell->SetCullDistance(Level>1?33400.f:23300.f);
-        Cell->SetVisibility(bActiveVerge);
+        Cell->SetVisibility(Level>0);
     }
 }
 

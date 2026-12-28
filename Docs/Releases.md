@@ -7,6 +7,7 @@
 | 目标 | 源码 | 安装与运行 |
 |---|---|---|
 | 当前开发 | 公开仓库 `main`，含[开场原稿](Opening/README.md) | 本机双击根目录 `StartRace.cmd`。新环境先按 [UE 说明](Unreal.md) 构建 |
+| 20.0.0 场馆、草地和自然光 | [构建提交 b7c1c87](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/b7c1c87a163aea5e3b149d24d37225bfbafeadab) · [实测与限制](v20.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v20.0.0) |
 | 16.0.0 一号弯至三号弯与赛道环境 | [构建提交 d576345](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/d5763456ed89e40885094da79fa648f717d597cb) · [草地、光照和帧时间](v16.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v16.0.0) |
 | 15.0.0 主直道 200 米与三车座舱 | [构建提交 d89f892](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/d89f892dab3ae7f26a4862769ad15d819857f580) · [实机与台架记录](v15.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v15.0.0) |
 | 14.0.0 上赛主直道与轮胎动态形变 | [构建提交 727d511](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/tree/727d511d5d8ea1059fc442208a5dfa08e00edea0) · [实机与台架记录](v14.0.md) · [驾驶手册](FirstDrive.md) | [安装程序、ZIP 和校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v14.0.0) |

@@ -81,6 +81,15 @@ void AShanghaiCar::SetPhotoView(double Yaw,double Lift,double Magnification)
         Camera->SetFieldOfView(float(54./PhotoZoom));
         return;
     }
+    if(PhotoSite>=42 && PhotoSite<=55){
+        const auto& Site=ShanghaiAtlas::Views[PhotoSite-42];
+        const FVector Ray=Site.Eye-Site.Target;
+        const FVector Eye=Site.Target+FVector(Ray.X*FMath::Cos(A)-Ray.Y*FMath::Sin(A),
+            Ray.X*FMath::Sin(A)+Ray.Y*FMath::Cos(A),Ray.Z+(PhotoLift-120.)*.006);
+        Camera->SetWorldLocationAndRotation(Eye*100.,(Site.Target-Eye).Rotation());
+        Camera->SetFieldOfView(float(Site.Fov/PhotoZoom));
+        return;
+    }
     if(PhotoSite>=30 && PhotoSite<=41){
         struct FStop {double S,D,H,LookS,LookD,LookH,Lens;};
         static constexpr FStop Stops[]={
@@ -216,6 +225,12 @@ bool AShanghaiCar::PhotoInput(APlayerController* PC,float Dt)
         PhotoSite=0;
         SetInspection(InspectWheel==0?2:InspectWheel==2?INDEX_NONE:0);
         SetPhotoView(InspectWheel==INDEX_NONE?(bGarage?42.:145.):0.,120.,1.);
+        return true;
+    }
+    if(Press(EKeys::I)){
+        SetInspection(INDEX_NONE);
+        PhotoSite=PhotoSite>=42 && PhotoSite<55?PhotoSite+1:PhotoSite==55?0:42;
+        SetPhotoView(PhotoSite?0.:bGarage?42.:145.,120.,1.);
         return true;
     }
     if(Press(EKeys::U)){

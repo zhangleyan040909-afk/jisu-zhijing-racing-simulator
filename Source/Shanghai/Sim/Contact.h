@@ -5,7 +5,7 @@
 namespace shsim {
 struct Contact {
     GroundForces forces;
-    std::array<double,4> wheelZ{}, wheelS{}, wheelOffset{};
+    std::array<double,4> wheelZ{}, wheelS{}, wheelOffset{}, wheelX{}, wheelY{};
     std::array<double,3> skidZ{};
     std::array<bool,3> solidSkid{};
     double onKerb = 0., loose = 0.;
@@ -139,7 +139,9 @@ inline Contact contactAt(const Circuit& track, const Vehicle& car, double wetnes
     for (int i=0; i<4; ++i) {
         const double x = i<2 ? setup.frontArm : -setup.rearArm;
         const double y = setup.contactTrack(i<2)*(i%2==0 ? -.5 : .5);
-        const auto p = track.project(car.x + forwardX*x - forwardY*y,car.y + forwardY*x + forwardX*y);
+        result.wheelX[i]=car.x + forwardX*x - forwardY*y;
+        result.wheelY[i]=car.y + forwardY*x + forwardX*y;
+        const auto p = track.project(result.wheelX[i],result.wheelY[i]);
         result.wheelS[i]=p.s;
         result.wheelOffset[i]=p.offset;
         const auto tyre = surfaceAt(p.s,p.offset);

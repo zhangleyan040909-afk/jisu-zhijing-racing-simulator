@@ -2,6 +2,19 @@
 
 [GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
 
+## 20.0 · 场地、车群与太阳方位
+
+[实机对照与性能](Docs/v20.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v20.0.0) · [驾驶手册](Docs/FirstDrive.md)
+
+| 开发范围 | 集成内容 | 检查 |
+| --- | --- | --- |
+| 16.1 至 17.0 | 场内外草地分块、全车共用碾压和露土状态 | 低中高三档，水面与铺装屏蔽，连续跨格和湿草回驶 |
+| 17.1 至 18.0 | 31 跨维修楼、主看台下层、分区遮雨与材料 | 124 条视线，通道、楼板、雨棚与扶手净空 |
+| 18.1 至 19.0 | 看台与阳台观众、通讯人员和维修动作 | 近景动作、头部旋转、手势数据和网格预算 |
+| 19.1 至 20.0 | 分段和测速设施、上海太阳方位、Blender 漫射遮挡、性能 | 三组光轴、受力回放、相机离地、完整三圈和帧时间 |
+
+合入记录包括草地 `d14f96b`、维修楼 `5597158` 与 `3c28d9f`、人物 `356d3b5`、计时设备 `9a5546e`、离线光照 `d390f1e`。`9598aba` 修正坡面相机，`b7c1c87` 在高草下补足短草层并复用中景根系。发行构建使用 `b7c1c87`。在合并场馆测试时同时保留了遮雨和人物动画断言。版本区间表示开发阶段，统一发行 20.0.0。
+
 ## 16.0 · 一至三号弯与赛道自然环境
 
 - [同机位实机画面与帧时间](Docs/v16.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v16.0.0) · [本版驾驶手册](Docs/FirstDrive.md)

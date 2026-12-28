@@ -10,8 +10,10 @@
 #include "Sim/DriverFeedback.h"
 #include "Sim/RaceControl.h"
 #include "ShanghaiWheel.h"
+#include "ShanghaiAtlas.h"
 #include "ShanghaiRace.generated.h"
 
+struct FShanghaiMeadow;
 class UFont;
 class UTexture2D;
 
@@ -81,6 +83,8 @@ public:
     void SetDetail(int32 Level);
     void SetVerge(int32 Level,const shsim::Circuit& Circuit);
     void StirVerge(double X,double Y,double Yaw,double Speed,double Now);
+    void TrackMeadow(const FVector& ViewLocation,const FVector& ViewForward);
+    void TrackTraffic(const shsim::Drive& Drive,const shsim::RaceControl& Race,bool bDriving);
     void ClearVergePath(){WheelWake={};}
 private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> KeyLight;
@@ -91,6 +95,13 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BladeWeather;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TuftWeather;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> VergeCells;
+    TSharedPtr<FShanghaiMeadow> Meadow;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> MeadowCells;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CrowdWeather;
+    UPROPERTY() TObjectPtr<UTexture2D> TurfTexture;
+    double TurfNext=-1.;
+    bool bTurfBound=false;
+    uint64 TurfSession=0;
     shsim::field::Wake WheelWake;
     bool bActiveVerge=false;
     int32 Daylight = 0;

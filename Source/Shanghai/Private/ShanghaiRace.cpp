@@ -9,6 +9,7 @@
 #include "HAL/PlatformTime.h"
 #include "Sim/Controls.h"
 #include "Sim/Daylight.h"
+#include "Sim/AntingSun.h"
 #include "Sim/AirLight.h"
 #include "Camera/CameraComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -137,8 +138,8 @@ void AShanghaiCircuit::SetMorning(bool bEnabled)
 void AShanghaiCircuit::SetDaylight(int32 Preset)
 {
     Daylight=FMath::Clamp(Preset,0,2);
-    const FRotator Direction[]={FRotator(-36.,-41.,0.),FRotator(-22.,62.,0.),FRotator(-13.,-122.,0.)};
-    KeyLight->SetRelativeRotation(bDawn?FRotator(-18,57,0):Direction[Daylight]);
+    const auto Ray=shsim::anting::preset(Daylight);
+    KeyLight->SetRelativeRotation(bDawn?FRotator(-18,57,0):FRotator(Ray.pitch,Ray.yaw,0.));
     // Keep close shadows stable under the car across focal lengths, limiting
     // screen ray length to 18 cm instead of a fraction of the whole frame.
     // Restore the authored prologue shadow settings on every return to dawn.
@@ -540,11 +541,14 @@ void AShanghaiCar::UpdateMirrors()
     if(Due.right)RightMirrorCamera->CaptureScene();
 }
 
+#include "ShanghaiTurf.inl"
+
 void AShanghaiCar::ApplyPose()
 {
     const auto& Car = Drive.car;
     if(Raceway)
         Raceway->StirVerge(Car.x,Car.y,Car.yaw,Car.speed,GetWorld()->GetTimeSeconds());
+    if(Raceway)Raceway->TrackTraffic(Drive,Race,Screen==EDriveScreen::Racing);
     const int32 Film=FMath::RoundToInt(Drive.wetness*50.);
     if(!bClay && (Film!=FinishWetness || ShownCompound==INDEX_NONE))
     {
@@ -626,6 +630,7 @@ void AShanghaiCar::ReleaseControls()
 void AShanghaiCar::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime,OutResult);
+    if(Raceway)Raceway->TrackMeadow(OutResult.Location,OutResult.Rotation.Vector());
     if(Raceway && Screen==EDriveScreen::Racing)Raceway->MeterSky(OutResult);
 }
 

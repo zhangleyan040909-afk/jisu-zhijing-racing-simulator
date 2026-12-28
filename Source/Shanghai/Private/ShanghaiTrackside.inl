@@ -322,10 +322,89 @@ namespace Trackside
         }
     }
 
+    // FIA Chinese GP 2026, Document 7, circuit map p.2. Sector distances
+    // are cumulative. TurnS is a landmark estimate for the speed trap.
+    // These are visual assets only; Session owns all lap and sector timing.
+    struct FTimingSite {double Station; int32 Side,Notches;};
+    constexpr FTimingSite TimingSites[]={
+        {1430.,1,1},{1430.+1569.,-1,2},{shsim::Circuit::TurnS[13]-240.,-1,3}
+    };
+
+    // Original optical pickup and service pedestal. S1 is opposite the T6
+    // brake board. The trap fits inside the rear stand's setback.
+    void TimingHead(const shsim::Circuit& Circuit,const FTimingSite& Site,FSurface& Enamel,
+                    FSurface& Metal,FSurface& Seal,FSurface& Lens,FSurface& Trim)
+    {
+        const auto Axis=Circuit.at(Site.Station);
+        const FVector X(FMath::Cos(Axis.yaw),FMath::Sin(Axis.yaw),0.);
+        const FVector In(X.Y*Site.Side,-X.X*Site.Side,0.),Z=FVector::UpVector;
+        const auto Base=At(Axis,19.81*Site.Side,0.);
+        auto P=[&](double U,double D,double H){return Base+X*U+In*D+Z*H;};
+        auto Face=[&](FSurface& M,double U,double D,double H,double W,double R){
+            const auto C=P(U,D,H),A=X*W,B=Z*R;
+            M.Quad(C-A-B,C+A-B,C+A+B,C-A+B,In);
+        };
+        // Buried foot, stainless mast and fork, braced back to the mast.
+        Enamel.Box(P(0.,0.,-.281),{.167,.159,.402},Axis.yaw);
+        Metal.Box(P(0.,0.,.141),{.149,.138,.021},Axis.yaw);
+        Metal.Box(P(0.,0.,1.273),{.052,.061,1.118},Axis.yaw);
+        Seal.Box(P(0.,.027,2.391),{.178,.139,.027},Axis.yaw);
+        for(double Sign:{-1.,1.}){
+            VenueBrace(Metal,P(.039*Sign,.005,2.155),P(.144*Sign,.049,2.381),.016);
+            VenueBrace(Metal,P(.149*Sign,.021,2.399),P(.149*Sign,.021,2.615),.022);
+        }
+        // A recessed dielectric lens, concentric shade and clamping ring.
+        const auto C=P(0.,.035,2.621);
+        const auto Sight=(At(Axis,0.,.76)-C).GetSafeNormal();
+        const auto Up=(Z-Sight*Sight.Z).GetSafeNormal();
+        auto Radial=[&](int32 K){
+            const double A=K*(UE_DOUBLE_PI*.25);
+            return X*FMath::Cos(A)+Up*FMath::Sin(A);
+        };
+        Enamel.Box(C,{.135,.156,.131},Axis.yaw);
+        const auto Back=C+Sight*.131, Rim=C+Sight*.269, Eye=C+Sight*.215;
+        for(int32 K=0;K<8;++K){
+            const auto A=Radial(K),B=Radial(K+1);
+            Seal.Quad(Back+A*.117,Back+B*.117,Rim+B*.103,Rim+A*.103,A+B);
+            Metal.Quad(Rim+A*.103,Rim+B*.103,Rim+B*.084,Rim+A*.084,Sight);
+            Seal.Quad(Rim+A*.084,Rim+B*.084,Eye+B*.078,Eye+A*.078,-A-B);
+        }
+        auto L=[&](int32 K){return Eye+Radial(K)*.078;};
+        Lens.Quad(L(0),L(1),L(2),L(3),Sight);
+        Lens.Quad(L(0),L(3),L(4),L(7),Sight);
+        Lens.Quad(L(7),L(4),L(5),L(6),Sight);
+        Enamel.Box(P(0.,.119,2.769),{.177,.249,.019},Axis.yaw);
+        for(double Sign:{-1.,1.}){
+            const auto A=P(Sign*.177,-.105,2.752);
+            Seal.Quad(A,A+In*.472,A+In*.433-Z*.074,A-Z*.074,X*Sign);
+        }
+        // Side-mounted distribution box, folded drip edge, cooling slots
+        // and a cable loop with strain relief at the optical housing.
+        VenueBrace(Metal,P(.043,0.,1.911),P(.229,0.,1.911),.041);
+        Enamel.Box(P(.377,0.,1.886),{.192,.118,.317},Axis.yaw);
+        Face(Seal,.377,.121,1.886,.176,.301);
+        Face(Metal,.377,.124,1.886,.157,.282);
+        for(int32 J=0;J<4;++J)Face(Seal,.372,.127,1.693+.036*J,.108,.009);
+        Face(Seal,.498,.129,1.974,.016,.049);
+        Face(Seal,.329,.128,2.055,.091,.059);
+        for(int32 J=0;J<Site.Notches;++J)Face(Enamel,.278+.05*J,.131,2.055,.011,.037);
+        const auto Edge=P(.158,-.116,2.207);
+        Metal.Quad(Edge,Edge+X*.438,Edge+X*.438+In*.298-Z*.018,Edge+In*.298-Z*.018,Z);
+        // The two-colour registration strip faces approaching cars.
+        for(int32 J=0;J<4;++J){
+            const auto A=P(.182,-.096,1.685+J*.1);
+            (J%2==0?Trim:Seal).Quad(A,A+In*.194,A+In*.194+Z*.099,A+Z*.099,-X);
+        }
+        const FVector Cable[]={P(.363,-.069,1.581),P(.363,-.069,1.468),P(.024,-.071,1.423),
+            P(.024,-.154,2.332),P(.024,-.116,2.541)};
+        for(int32 J=0;J<4;++J)VenueBrace(Seal,Cable[J],Cable[J+1],.011);
+    }
+
     void Facilities(const shsim::Circuit& Circuit,FSurface& Navy,FSurface& Pearl,
                     FSurface& Cherry,FSurface& Jade,FSurface& Ochre,FSurface& Aluminium,
                     FSurface& Amber,FSurface& Crystal,const shsim::VenuePlan* Site=nullptr)
     {
+        for(const auto& Sensor:TimingSites)TimingHead(Circuit,Sensor,Pearl,Aluminium,Navy,Crystal,Amber);
         Truss(Circuit,322.,Navy,Cherry,Pearl,Aluminium,Amber);
         Truss(Circuit,4377.,Navy,Crystal,Pearl,Jade,Amber);
         Truss(Circuit,2930.,Navy,Crystal,Pearl,Cherry,Amber);

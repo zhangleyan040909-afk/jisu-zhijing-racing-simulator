@@ -1,6 +1,7 @@
 // Execute the actual static venue generators without a renderer or UE SDK.
 // Coordinates are in metres until Quad(), just as in ShanghaiGeometry.cpp.
 #include "../Source/Shanghai/Sim/RaceControl.h"
+#include "../Source/Shanghai/Sim/BankViews.h"
 #include "../Source/Shanghai/Sim/Walls.h"
 #include "../Source/Shanghai/Sim/GrassSection.h"
 #include "../Source/Shanghai/Sim/Canopy.h"
@@ -104,11 +105,18 @@ int quads=0;
 int sharedStandVertices=0,sharedStandTriangles=0;
 int uploaded[35]={};
 struct FSurface {
+    struct FacadeTints : std::vector<FLinearColor>{
+        int Num()const{return int(size());}
+        void Add(FLinearColor c){push_back(c);}
+    } Swatches;
     VecList Positions,Normals;
     IndexList Indices;
     int emittedQuads=0;
     std::vector<int> quadStarts;
     int swatches=0;
+    struct CrowdUV:std::vector<std::pair<double,double>>{
+        void Emplace(double x,double y){emplace_back(x,y);}
+    } LineUV;
     void Dress(FSurface& part,FVector waist,int style,FLinearColor tone,const FVector* =nullptr) {
         require(tone.a>.15f && tone.a<.96f && style>=0,"invalid spectator colour");
         const int base=Positions.Num();
@@ -181,7 +189,35 @@ struct FSurface {
     void Upload(UProceduralMeshComponent*,int slot,UMaterialInterface*,FLinearColor,
                 float=0.f,float=.56f,float=0.f) const {
         require(((slot>=18 && slot<32)||slot==34) && !uploaded[slot],"venue material slot");
-        if(slot==34)require(swatches>120000 && swatches==Positions.Num(),"spectator materials");
+        if(slot==19 || slot==28 || slot==30){
+            require(Swatches.Num()==Positions.Num(),"missing facade attributes");
+            int covered=0,plain=0;
+            for(const auto& colour:Swatches){
+                require(colour.r>=.349f && colour.r<=1.f && colour.g>=0.f && colour.g<=1.f &&
+                         colour.b>=0.f && colour.b<=1.f && colour.a==1.f,"invalid building exposure");
+                covered+=colour.b<.51;
+                plain+=colour.b==1.f;
+            }
+            require(covered>400 && plain>400,"shelter and open sky masks");
+        }
+        if(slot==34){
+            require(swatches>120000 && swatches==Positions.Num(),"spectator materials");
+            require(LineUV.size()==Positions.size(),"crowd motion stream alignment");
+            int head=0,phone=0,clap=0,wave=0;
+            for(const auto& pair:LineUV){
+                const double x=std::abs(pair.first),y=pair.second;
+                if(x<32.){
+                    const double radius=std::hypot(x,y);
+                    require(radius<21.0001,"head rotation radius");
+                    if(radius>.1)++head;
+                }else{
+                    require(y>=0. && y<=1.,"gesture weight");
+                    if(y>.8){phone+=x==64.;clap+=x==128.;wave+=x==192.;}
+                }
+            }
+            require(head>40000 && phone>100 && clap>100 && wave>100,"missing crowd motion channels");
+            std::printf("Crowd tagged vertices: heads %d phones %d claps %d waves %d\n",head,phone,clap,wave);
+        }
         const int extra=Positions.Num()-emittedQuads*4;
         require(extra%6==0 && Indices.size()%3==0 && static_cast<int>(Indices.size())>=2*extra,"crowd topology");
         for(int index:Indices)require(index>=0 && index<Positions.Num(),"crowd index");
@@ -589,6 +625,11 @@ int main(){
         for(auto* skin:{&grass,&layers.Turf})for(int i:skin->quadStarts)
             skin->Indices.Append({i,i+1,i+2,i,i+2,i+3});
         shsim::PlantGround<FSurface> ground(grass,layers.Turf);
+        for(const auto& camera:{shsim::views::bank,shsim::views::park}){
+            const double clearance=camera.z-ground.Height(camera.x,camera.y);
+            require(clearance>.55 && clearance<1.1,"low landscape lens below grass or too far off bank");
+            std::printf("Bank lens clearance %.3f m\n",clearance);
+        }
         // Follow the exposed face between T2 and the T3 exit. The original
         // oversized cells were culled here, cutting the bank off vertically.
         double lastZ=0.;

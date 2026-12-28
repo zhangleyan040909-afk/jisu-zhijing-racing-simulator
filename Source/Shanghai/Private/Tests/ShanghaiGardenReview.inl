@@ -47,6 +47,54 @@
         if(CaptureFrame==88)FPlatformMisc::RequestExit(false);
         return;
     }
+    static const bool bAtlas=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiAtlas"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("ShanghaiSward"))){
+        if(CaptureFrame==1){
+            bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
+            Drive.place(648.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=.62;
+            Raceway->SetDaylight(0);Raceway->SetWeather(.62);bPhoto=true;ApplyPose();
+            const auto Site=Drive.track.at(665.45);
+            const FVector Along(FMath::Cos(Site.yaw),FMath::Sin(Site.yaw),0.);
+            const FVector Right(-Along.Y,Along.X,0.);
+            const FVector Aim=FVector(Site.x,Site.y,shsim::surfaceAt(665.45,11.2).z)+Right*11.2;
+            const FVector Eye=Aim-Along*2.6+Right*.63+FVector::UpVector*2.1;
+            Camera->SetWorldLocationAndRotation(Eye*100.,(Aim-Eye).Rotation());
+            Camera->SetFieldOfView(53.f);
+        }
+        // Two axles, damp grass, fixed camera. Keep the actual vehicle 17 m
+        // away to exclude the normal near-car turbulence from these views.
+        if(CaptureFrame==58){
+            for(int32 Wheel=0;Wheel<4;++Wheel)for(int32 J=0;J<160;++J){
+                const auto P=Drive.track.at(661.+.05*J);
+                const double D=Wheel%2?12.02:10.42;
+                Drive.history.sward.press(P.x-FMath::Sin(P.yaw)*D,P.y+FMath::Cos(P.yaw)*D,
+                    Drive.history.elapsed(),.05,1.,3400.,.62,.42,Wheel<2?.158:.19);
+            }
+            Raceway->TrackTraffic(Drive,Race,true);
+        }
+        if(CaptureFrame==54)Shot(TEXT("Uncut"));
+        if(CaptureFrame==72)Shot(TEXT("WheelPaths"));
+        if(CaptureFrame==86){Drive.history.reset();Raceway->TrackTraffic(Drive,Race,true);}
+        if(CaptureFrame==105)Shot(TEXT("Reset"));
+        if(CaptureFrame>=110)FPlatformMisc::RequestExit(false);
+        return;
+    }
+    if(bAtlas){
+        const auto& V=ShanghaiAtlas::Views;
+        const int32 Index=(CaptureFrame-1)/57,Frame=(CaptureFrame-1)%57;
+        if(Index>=int32(UE_ARRAY_COUNT(V))){FPlatformMisc::RequestExit(false);return;}
+        if(Frame==0){
+            bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
+            Drive.place(172.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=Index==11?.72:0.;
+            Raceway->SetDaylight(Index==10?2:0);Raceway->SetWeather(Drive.wetness);
+            bPhoto=true;ApplyPose();
+            const auto& ShotView=V[Index];
+            Camera->SetWorldLocationAndRotation(ShotView.Eye*100.,(ShotView.Target-ShotView.Eye).Rotation());
+            Camera->SetFieldOfView(ShotView.Fov);
+        }
+        if(Frame==53)Shot(V[Index].Name);
+        return;
+    }
     if(bNature){
         static constexpr const TCHAR* Names[]={TEXT("Blade"),TEXT("Rake"),TEXT("Bend"),TEXT("Inside"),
             TEXT("Outer"),TEXT("Exit"),TEXT("Verge"),TEXT("Canopy"),TEXT("Reeds"),TEXT("T11"),TEXT("Trees"),

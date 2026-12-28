@@ -36,6 +36,10 @@ namespace FMath {
     double Max(double x,double y){return std::max(x,y);}
     double Sqrt(double x){return std::sqrt(x);}
     double Clamp(double x,double a,double b){return std::clamp(x,a,b);}
+    double SmoothStep(double a,double b,double x){
+        const double t=Clamp((x-a)/(b-a),0.,1.);
+        return t*t*(3.-2.*t);
+    }
     FVector Lerp(FVector a,FVector b,double t){return a+(b-a)*t;}
 }
 namespace ShanghaiMesh {
@@ -77,6 +81,29 @@ void check(bool ok,int frame,int section,const char* message){
 
 int main(){
     CheckPortraits();
+    // Verify the UV2 pivot and the four guest actions in both stand frames.
+    struct Rig {
+        ShanghaiMesh::List<FVector> Positions;
+        struct UV:std::vector<std::pair<double,double>>{
+            void Emplace(double x,double y){emplace_back(x,y);}
+        } LineUV;
+    };
+    for(double direction:{-1.,1.})for(int style=0;style<613;++style){
+        const FVector right(direction,0,0),front(0,direction,0);
+        const bool staff=style%17==0 && style%7!=4 && style%11!=6 && style%11!=0;
+        const ShanghaiSpectators::FGuest guest({18.,27.,9.},right,front,style,true,false,staff);
+        Rig rig;
+        const auto centre=guest.Jaw*100.;
+        rig.Positions.Add(centre+right*9.+FVector::UpVector*11.);
+        rig.Positions.Add(centre+front*35.+right*7.+FVector::UpVector*39.);
+        rig.Positions.Add(centre-FVector::UpVector*77.);
+        guest.Rig(rig,0,front,right);
+        const double role=guest.Phone?64.:guest.Clap?128.:guest.Cheer?192.:0.;
+        check(rig.LineUV.size()==3 && rig.LineUV[0].first==direction*9. && rig.LineUV[0].second==0.,
+              style,0,"neck pivot");
+        check(rig.LineUV[1].first==(guest.Phone?role:direction*role) && rig.LineUV[1].second==(role?1.:0.) &&
+              rig.LineUV[2].second==0.,style,0,"gesture mask");
+    }
     using namespace ShanghaiService;
     // With the worker facing X, the two boot soles are either side of
     // Y=0. A stride must lift only the free boot, never the support foot.
