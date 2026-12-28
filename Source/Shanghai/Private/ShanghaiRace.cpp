@@ -540,11 +540,14 @@ void AShanghaiCar::UpdateMirrors()
     if(Due.right)RightMirrorCamera->CaptureScene();
 }
 
+#include "ShanghaiTurf.inl"
+
 void AShanghaiCar::ApplyPose()
 {
     const auto& Car = Drive.car;
     if(Raceway)
         Raceway->StirVerge(Car.x,Car.y,Car.yaw,Car.speed,GetWorld()->GetTimeSeconds());
+    if(Raceway)Raceway->TrackTraffic(Drive,Race,Screen==EDriveScreen::Racing);
     const int32 Film=FMath::RoundToInt(Drive.wetness*50.);
     if(!bClay && (Film!=FinishWetness || ShownCompound==INDEX_NONE))
     {
@@ -626,6 +629,7 @@ void AShanghaiCar::ReleaseControls()
 void AShanghaiCar::CalcCamera(float DeltaTime,FMinimalViewInfo& OutResult)
 {
     Super::CalcCamera(DeltaTime,OutResult);
+    if(Raceway)Raceway->TrackMeadow(OutResult.Location,OutResult.Rotation.Vector());
     if(Raceway && Screen==EDriveScreen::Racing)Raceway->MeterSky(OutResult);
 }
 

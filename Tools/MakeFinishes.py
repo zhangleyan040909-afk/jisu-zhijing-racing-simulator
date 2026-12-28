@@ -1,5 +1,6 @@
 """Run with the UE PythonScript commandlet. The finished materials are cooked as regular assets."""
 import os
+import runpy
 import unreal as u
 # Refresh only the venue graph without touching the independent vehicle,
 # foliage, crowd or safety fence assets.
@@ -32,6 +33,8 @@ def road_texture():
     return tex
 
 stone_tex=road_texture()
+script_dir=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),'Tools')
+link_sward=runpy.run_path(os.path.join(script_dir,'SwardPins.py'))['link_sward']
 
 def stone_input(custom):
     pins=list(custom.get_editor_property('inputs'))
@@ -414,6 +417,15 @@ if(Layer>.5 && Layer<1.5)
                 float3(.058,.079,.013)*thatch*cutMask;
             c=lerp(c,float3(.077,.054,.032)*(1.+.37*tufts+.24*blades),eroded*.91);
             r=lerp(r,.89,eroded*.74);
+            if(SwardRect.z>.0){
+                float2 st=(SwardWorld.xy*.01-SwardRect.xy)*SwardRect.z;
+                float2 fade=saturate(min(st,1.-st)*12.);
+                float trackMask=Texture2DSampleLevel(SwardMap,SwardMapSampler,saturate(st),0.).r*fade.x*fade.y;
+                float exposed=saturate((trackMask-.15)*1.24);
+                float3 bedColor=float3(.062,.042,.025)*(.89+.47*stem+.42*tufts)*(1.-.40*RainAmount);
+                c=lerp(c*(1.-.26*trackMask),bedColor,exposed*.83);
+                r=lerp(r,.76-.42*RainAmount,trackMask);
+            }
         }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.
@@ -563,6 +575,7 @@ if u.EditorAssetLibrary.does_asset_exist(surface_path):
         base.set_editor_property('inputs',inputs+[pin])
         assert m.connect_material_expressions(node('VertexColor',-1660,-2220),'',base,'Retention')
     stone_input(base)
+    link_sward(mat,base,True)
     road_output(base)
     base.set_editor_property("code",code)
     # Save after the receiving normal pin is connected successfully.
@@ -588,6 +601,7 @@ else:
     for key,expression in inputs.items():
         assert m.connect_material_expressions(expression,'',n,key),key
     stone_input(n)
+    link_sward(mat,n,True)
     road_output(n)
     for selector, prop, y in [(False,'BASE_COLOR',-110),(True,'ROUGHNESS',210)]:
         mask=node('ComponentMask',-300,y,r=not selector,g=not selector,b=not selector,a=selector)

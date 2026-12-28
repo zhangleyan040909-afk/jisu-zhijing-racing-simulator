@@ -6,6 +6,7 @@ import unreal as u
 project = u.Paths.convert_relative_path_to_full(u.Paths.project_dir())
 runpy.run_path(os.path.join(project, 'Tools', 'MakeRoad15.py'))
 m = u.MaterialEditingLibrary
+link_sward = runpy.run_path(os.path.join(project, 'Tools', 'SwardPins.py'))['link_sward']
 
 # World-space positions exclude the offset itself. Units are metres until
 # the final offset, where the procedural mesh stores flex in centimetres.
@@ -42,6 +43,22 @@ for pt in ('PrintA', 'PrintB', 'PrintC'):
 }
 """.replace('MARK', pt)
 motion += """
+if(Passing.z>.5){
+    float2 offset=turfXY-Passing.xy;
+    float2 heading=float2(cos(Passing.z-7.),sin(Passing.z-7.));
+    float aft=-dot(offset,heading);
+    float left=dot(offset,float2(-heading.y,heading.x));
+    float other=saturate(1.-abs(aft-4.)*.122)*saturate(aft+1.5)*
+                saturate(1.-abs(left)/max(1.5,2.5+.19*aft));
+    windTravel.xy+=heading*other*1.45;
+    windTravel.z-=.54*other;
+}
+if(SwardRect.z>.0){
+    float2 st=(turfXY-SwardRect.xy)*SwardRect.z;
+    float2 fade=saturate(min(st,1.-st)*12.);
+    float crush=Texture2DSampleLevel(SwardMap,SwardMapSampler,saturate(st),0.).r;
+    fold=max(fold,crush*fade.x*fade.y);
+}
 float2 draft = (nose*1.12+side*clamp(across,-1.,1.)*.76)*wake;
 float tip = min(1.,Flex.y*1.724);
 float3 laid = float3(nose*fold*3.7,-fold*4.1-.86*wake)*tip;
@@ -57,7 +74,7 @@ def update(name, uv, clock):
     current = list(offset.get_editor_property('inputs'))
     existing = {str(i.get_editor_property('input_name')) for i in current}
     links = {}
-    for key in ('FieldPosition', 'Moisture', 'Cover', 'Runner', 'Bearing', 'PrintA', 'PrintB', 'PrintC'):
+    for key in ('FieldPosition', 'Moisture', 'Cover', 'Runner', 'Bearing', 'PrintA', 'PrintB', 'PrintC', 'Passing'):
         if key in existing:
             continue
         y = 1470+len(links)*220
@@ -80,6 +97,7 @@ def update(name, uv, clock):
         offset.set_editor_property('inputs', current)
     for key, src in links.items():
         assert m.connect_material_expressions(src, '', offset, key)
+    link_sward(mat, offset, False)
     offset.set_editor_property('code', motion.replace('Seconds', clock).replace('Flex.', uv+'.'))
     if name == 'M_Spray' and not any(isinstance(n, u.MaterialExpressionTwoSidedSign) for n in nodes):
         # Preserve authored crown normals on back faces, just like solid blades.

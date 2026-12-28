@@ -574,6 +574,7 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
     LeafLight.Consume(Pavement,17,Paint,{.062f,.105f,.028f},4.32f,.80f);
     Bark.Consume(Pavement,35,Paint,{.068f,.043f,.024f},.04f,.86f);
     AddVenue(Circuit,Pavement,Paint,&Site);
+    if(Pavement->GetMaterial(34))CrowdWeather=Pavement->CreateDynamicMaterialInstance(34);
     Pond.Consume(Pavement,38,Paint,{.019f,.071f,.072f},6.f,.162f,.19f);
     Granite.Consume(Pavement,39,Paint,{.349f,.312f,.265f},7.f,.683f);
     Promenade.Consume(Pavement,40,Paint,{.156f,.166f,.173f},7.f,.727f);
