@@ -17,8 +17,8 @@ $testFolder=Join-Path $work ("qa-$tag")
 $install=Join-Path $testFolder '上海 试装'
 $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ShanghaiFirstDrive'
 $links=@(
-    (Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)) '上海 · 极速之境.lnk'),
-    (Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)) '上海 · 极速之境.lnk')
+    (Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)) '极速之境.lnk'),
+    (Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)) '极速之境.lnk')
 )
 foreach ($path in @($key)+$links) {
     if (Test-Path -LiteralPath $path) { throw "A registration or shortcut already exists. Refusing to touch it: $path" }

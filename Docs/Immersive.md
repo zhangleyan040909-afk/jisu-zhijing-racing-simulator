@@ -1,4 +1,4 @@
-# 急速之境 7.0.1 · 沉浸视野
+# 极速之境 7.0.1 · 沉浸视野
 
 [下载 Windows 版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v7.0.1) · [驾驶手册](FirstDrive.md) · [离线图集](Immersive.html) · [分支审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pull/17)
 

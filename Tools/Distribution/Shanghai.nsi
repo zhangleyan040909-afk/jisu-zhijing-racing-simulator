@@ -1,4 +1,4 @@
-﻿; This package is per-user. It never removes user profile data or recursively deletes an
+; This package is per-user. It never removes user profile data or recursively deletes an
 ; install folder. The manifest comes from the release payload at build time.
 Unicode true
 !include "MUI2.nsh"
@@ -7,7 +7,7 @@ Unicode true
 !include "WinVer.nsh"
 !include "WordFunc.nsh"
 
-!define TITLE "上海 · 极速之境"
+!define TITLE "极速之境"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ShanghaiFirstDrive"
 !define ICONPATH "..\..\Build\Windows\Application.ico"
 !define VC_KEY "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64"

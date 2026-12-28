@@ -126,7 +126,7 @@ $side=New-ShanghaiRaster 492 942 {
     $text=[Drawing.Font]::new('Segoe UI',18,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
     $format=[Drawing.StringFormat]::new()
     $format.Alignment='Center'
-    $g.DrawString('上海 · 极速之境',$headline,$white,246,382,$format)
+    $g.DrawString('极速之境',$headline,$white,246,382,$format)
     $g.DrawString('S H A N G H A I     /     C I R C U I T',$text,$mist,246,457,$format)
     foreach($d in -2..12){
         $color=if($d -eq 0){'F11C23'}elseif($d -eq 3){'E0E7EE'}else{'2C3746'}
