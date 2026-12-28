@@ -104,6 +104,10 @@ int quads=0;
 int sharedStandVertices=0,sharedStandTriangles=0;
 int uploaded[35]={};
 struct FSurface {
+    struct FacadeTints : std::vector<FLinearColor>{
+        int Num()const{return int(size());}
+        void Add(FLinearColor c){push_back(c);}
+    } Swatches;
     VecList Positions,Normals;
     IndexList Indices;
     int emittedQuads=0;
@@ -182,6 +186,17 @@ struct FSurface {
                 float=0.f,float=.56f,float=0.f) const {
         require(((slot>=18 && slot<32)||slot==34) && !uploaded[slot],"venue material slot");
         if(slot==34)require(swatches>120000 && swatches==Positions.Num(),"spectator materials");
+        if(slot==19 || slot==28 || slot==30){
+            require(Swatches.Num()==Positions.Num(),"missing facade attributes");
+            int covered=0,plain=0;
+            for(const auto& colour:Swatches){
+                require(colour.r>=.349f && colour.r<=1.f && colour.g>=0.f && colour.g<=1.f &&
+                         colour.b>=0.f && colour.b<=1.f && colour.a==1.f,"invalid building exposure");
+                covered+=colour.b<.51;
+                plain+=colour.b==1.f;
+            }
+            require(covered>400 && plain>400,"shelter and open sky masks");
+        }
         const int extra=Positions.Num()-emittedQuads*4;
         require(extra%6==0 && Indices.size()%3==0 && static_cast<int>(Indices.size())>=2*extra,"crowd topology");
         for(int index:Indices)require(index>=0 && index<Positions.Num(),"crowd index");
