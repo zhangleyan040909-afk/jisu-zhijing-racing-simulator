@@ -31,6 +31,9 @@ void AShanghaiCar::Preferences(bool bSave)
     Value(TEXT("SeatHeight"),SeatHeight,0,4);
     Value(TEXT("SeatPitch"),SeatPitch,0,4);
     Value(TEXT("ShowAdvice"),ShowAdvice,0,1);
+    Drive.pedalMode=PedalMode;
+    Drive.brakeAssist=BrakeAssist;
+    Drive.tractionAssist=TractionAssist;
     if(Raceway){Raceway->SetDetail(Quality);Raceway->SetVerge(Quality,Drive.track);Raceway->SetDaylight(SessionLight);}
     if(bSave) GConfig->Flush(false,GGameUserSettingsIni);
     if(!bSave && FParse::Param(FCommandLine::Get(),TEXT("FixedCamera")))Motion=0;
