@@ -1,6 +1,7 @@
 // Cross-platform recorder for the actual paint and panel clipping functions.
 // All visible geometry arrives through surface indices, including both mirrors.
 #include "../Source/Shanghai/Sim/Livery.h"
+#include "../Source/Shanghai/Sim/CoachTrim.h"
 #include "../Source/Shanghai/Sim/CockpitFit.h"
 #include "../Source/Shanghai/Sim/Ingress.h"
 #include <cstdio>
@@ -15,18 +16,20 @@ struct FVector {
     double X,Y,Z;
     FVector()=default;
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
-    static const FVector ZeroVector;
+    static const FVector ZeroVector,ForwardVector;
+    FVector operator-()const{return {-X,-Y,-Z};}
     FVector operator*(double t)const{return {X*t,Y*t,Z*t};}
     FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
     FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
     static double DotProduct(FVector a,FVector b){return dot(a,b);}
     double Size()const{return size();}
     double size()const{return std::sqrt(X*X+Y*Y+Z*Z);}
-    FVector GetSafeNormal(double eps)const{return size()*size()>eps?*this*(1./size()):ZeroVector;}
+    FVector GetSafeNormal(double eps=1.e-8)const{return size()*size()>eps?*this*(1./size()):ZeroVector;}
     static FVector CrossProduct(FVector a,FVector b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
     static double dot(FVector a,FVector b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
 };
 const FVector FVector::ZeroVector(0,0,0);
+const FVector FVector::ForwardVector(1,0,0);
 struct FVector2D {
     double X,Y;
     FVector2D(double x,double y):X(x),Y(y){}
@@ -83,6 +86,53 @@ void ClosedRings(int n,int around,bool,Sample sample,Surface target){
 
 void require(bool ok,const char* message){
     if(!ok){std::fprintf(stderr,"Livery failed %s\n",message);std::exit(EXIT_FAILURE);}
+}
+// The test records the actual coachwork surfaces. The generic cylinders
+// and fasteners are checked at their anchors only, outside the skin audit.
+using FTyreSection=TyreProfile;
+void Tube(FSurface&,FVector a,FVector b,double r){
+    require((a-b).size()>r && r>0.,"tube anchors");
+}
+void RingBolt(FSurface&,FSurface&,FVector point,FVector axis,double r){
+    require(point.size()>r && axis.size()>.99 && r>0.,"bolt mounting plane");
+}
+#include "../Source/Shanghai/Private/ShanghaiCoachTrim.inl"
+
+void inspectTrim(){
+    int count=0;
+    for(int team=0;team<3;++team)for(double side:{-1.,1.}){
+        FSurface halo,line,ink,shell,carbon,accent,metal,dark,shield,trim;
+        const auto& style=profiles[team];
+        const FPod pod(style);
+        RailFinish(halo,line,ink,team,side);
+        MirrorBridge(shell,carbon,accent,metal,dark,pod,side);
+        SculptDeflector(shield,trim,style.number,side);
+        EndTurn(carbon,accent,style,side);
+        HeadBolster(dark,carbon,accent,metal,style,side);
+        FloorScroll(carbon,accent,metal,style,side);
+        const FRing intake{-.686,0.,1.043,team==0?.137:team==1?.165:.120,
+            team==2?.105:.095,team==0?.86:team==1?.62:.72,team==2?-.46:-.09};
+        RollDuct(carbon,shell,accent,metal,intake,style.number);
+        for(const auto* s:{&halo,&line,&ink,&shell,&carbon,&accent,&dark,&shield,&trim}){
+            require(s->Indices.Num()>0,"missing trim");
+            for(int i=0;i<s->Indices.Num();i+=3){
+                const auto a=s->Positions[s->Indices[i]],b=s->Positions[s->Indices[i+1]];
+                const auto c=s->Positions[s->Indices[i+2]];
+                const auto n=FVector::CrossProduct(c-a,b-a);
+                require(n.size()>1.e-7,"collapsed trim triangle");
+                for(int j=0;j<3;++j){
+                    const auto p=s->Normals[s->Indices[i+j]];
+                    require(std::abs(p.size()-1.)<1.e-8,"invalid trim normal");
+                    if(FVector::dot(p,n)<=0.){
+                        std::fprintf(stderr,"team=%d side=%.0f pos %.3f %.3f %.3f\n",team,side,a.X,a.Y,a.Z);
+                        require(false,"inverted trim normal");
+                    }
+                }
+                ++count;
+            }
+        }
+    }
+    std::printf("PASS: %d trim triangles, 3 cars, both sides\n",count);
 }
 double verify(const FCarPanel& panel,const FSurface& ink,double maxLift,int& count){
     require(ink.Positions.Num()==ink.Normals.Num() && ink.Indices.Num()>=9,"empty transfer");
@@ -306,6 +356,7 @@ void inspectAnchors(){
 }
 void run(){
     inspectElbows();
+    inspectTrim();
     for(int i=0;i<3;++i)inspectCell(i);
     inspectTop();
     inspectAnchors();
@@ -330,8 +381,9 @@ void run(){
     for(bool low:{false,true})for(double side:{-1.,1.}){
         const auto& body=profiles[0];
         FPod pod(body);
-        FSurface shell,red,gold,ink;
-        SculptPod(shell,pod,side,low);
+        FSurface shell,red,gold,ink,keel;
+        SculptPod(shell,pod,side,low,&keel);
+        require(keel.Indices.Num()>0,"blue car lower carbon");
         const FCarPanel flank(shell,0,side);
         BlueFlank(flank,gold,red,ink,low);
         const auto letters=verify(flank,ink,1.22,count);
@@ -349,8 +401,9 @@ void run(){
     for(int team:{1,2})for(bool low:{false,true})for(double side:{-1.,1.}){
         const auto& body=profiles[team];
         FPod pod(body);
-        FSurface shell,primary,secondary,base,ink;
-        SculptPod(shell,pod,side,low);
+        FSurface shell,primary,secondary,base,ink,returns;
+        SculptPod(shell,pod,side,low,&returns);
+        require(returns.Indices.Num()>0,"silver crown and red car lower carbon");
         const FCarPanel flank(shell,0,side);
         if(team==1)W15Flank(flank,primary,secondary,base,ink,low);
         else SF24Flank(flank,primary,secondary,base,ink,low);
