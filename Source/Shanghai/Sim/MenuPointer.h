@@ -9,7 +9,7 @@ struct MenuPointer {
     enum Page { Hidden, Intro, Garage, Modes, Paused, Options, Strategy, Results, Confirm, Radio, LivePit, Photo };
     enum Action {
         None, Skip, DriveNow, ModesToggle, Return, Setup, Replay, Clay, Inspect, Quit, Prev, Next, Rotate, OrbitL, OrbitR,
-        Submit, Discard, Defaults, Basic, Assist, Request, Limit, Continue, Yes, No, Answer, ReplayRace, ToGarage, Restart,
+        Submit, Discard, Defaults, Basic, Assist, Handling, Request, Limit, Continue, Yes, No, Answer, ReplayRace, ToGarage, Restart,
         Car0=40, Mode0=50, Pause0=60, Tyre0=70, Row0=80, Less0=100, More0=120, Level0=140
     };
     struct Rect {
@@ -24,11 +24,19 @@ struct MenuPointer {
             return {640+(px-width*.5f)/scale,360+(py-height*.5f)/scale};
         }
     };
-    static constexpr int extraCount=7;
+    static constexpr int basicCount=9,extraCount=7,tabCount=3;
     static constexpr int pauseCount=5;
-    static constexpr int optionCount=9+extraCount;
+    static constexpr int optionCount=basicCount+extraCount*(tabCount-1);
+    // General, race, driving. Keep this order in the snapshot and the field
+    // bindings. Centre camera offsets use position 2 (zero degrees / cm).
+    static constexpr std::array<int,optionCount> defaults{
+        1,0,1,94,1,1,10,9,10,   1,1,1,2,0,0,0,   1,0,0,1,2,2,1};
+    static constexpr std::array<int,optionCount> upper{
+        2,2,2,108,1,1,10,10,10, 4,2,1,5,5,4,1,   2,2,2,2,4,4,1};
     std::array<int,optionCount> backup{};
-    bool extra=false,pit=false,focused=true;
+    std::array<int,tabCount> remembered{};
+    int tab=0;
+    bool pit=false,focused=true;
     int cursor=-1,question=None;
     int hover=None,pressed=None,event=None;
     Page page=Hidden;
@@ -42,8 +50,23 @@ struct MenuPointer {
     static Rect tyreRow(int i){return {52,279+42.f*i,266,42};}
     static Rect modeRow(int i){return {46,213+64.f*i,374,64};}
     static Rect carRow(int i){return {98+172.f*i,560,172,102};}
-    static Rect basicTab(){return {46,100,237,54};}
-    static Rect assistTab(){return {291,100,267,54};}
+    static Rect tabRect(int index){return {46.f+173.f*index,100,166,54};}
+    int rowCount() const {return tab?extraCount:basicCount;}
+    int optionIndex(int row) const {return row+(tab?basicCount+extraCount*(tab-1):0);}
+    void startTabs(){remembered={};tab=0;clear();}
+    int showTab(int index,int row){
+        remembered[tab]=std::clamp(row,0,rowCount()-1);
+        tab=(index%tabCount+tabCount)%tabCount;
+        clear(); // cancel a press made before the page changed
+        return remembered[tab];
+    }
+    int adjusted(int row,int value,int delta,bool cycle) const {
+        const int index=optionIndex(row);
+        if(cycle && (tab || row<3 || row==4 || row==5))return (value+1)%(upper[index]+1);
+        if(!delta)return value;
+        if(upper[index]==1)return 1-value;
+        return std::clamp(value+delta*(index==3?2:1),index==3?78:0,upper[index]);
+    }
     static Rect back(){return {890,524,300,55};}
     static Rect accept(){return {651,395,180,49};}
     static Rect cancel(){return {449,395,180,49};}
@@ -80,11 +103,11 @@ struct MenuPointer {
             for(int i=0;i<5;++i)test(Tyre0+i,tyreRow(i));
             test(Request,{40,501,290,49});test(Limit,{51,606,268,73});break;
         case Options:
-            test(Basic,basicTab());test(Assist,assistTab());
+            for(int i=0;i<tabCount;++i)test(Basic+i,tabRect(i));
             test(Defaults,{249,665,150,53});test(Discard,{878,665,170,53});test(Submit,{1054,665,200,53});
-            for(int i=0;i<(extra?extraCount:9);++i){
-                const auto y=rowY(i,extra);
-                if(!extra && i>=6)test(Level0+i,{259,y,144,48});
+            for(int i=0;i<rowCount();++i){
+                const auto y=rowY(i,tab!=0);
+                if(!tab && i>=6)test(Level0+i,{259,y,144,48});
                 test(Less0+i,{403,y,44,48});test(More0+i,{507,y,51,48});
                 test(Row0+i,{46,y,512,48});
             }
@@ -96,15 +119,15 @@ struct MenuPointer {
         }
         return target;
     }
-    void clear(){hover=pressed=None;region={};page=Hidden;last={};}
+    void clear(){hover=pressed=event=None;region={};page=Hidden;last={};}
     int update(Page view,Point p,bool down,bool up,bool held) {
         if(page!=view){clear();page=view;}
         hover=hit(page,p,region);
         if(down)pressed=hover;
-        const int event=up && pressed==hover?pressed:None;
+        const int released=up && pressed==hover?pressed:None;
         if(up || (!down && !held))pressed=None;
         last=p;
-        return event;
+        return released;
     }
 };
 } // namespace shsim

@@ -82,27 +82,51 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
         Box(600,NoteY-12,680,674-NoteY,Fade(InkBlue,.47f));
         Box(-OX/K,80,600+OX/K,582,Panel);
         Banner(TEXT("设置"));
-        for(int32 Page=0;Page<2;++Page){
-            const auto R=Page?UiLayout::assistTab():UiLayout::basicTab();
-            const bool Active=Page==int32(Car->MouseUI.extra);
+        const TCHAR* TabTitles[]={TEXT("驾驶设置"),TEXT("比赛与辅助"),TEXT("操控与视角")};
+        for(int32 Page=0;Page<UiLayout::tabCount;++Page){
+            const auto R=UiLayout::tabRect(Page);
+            const bool Active=Page==Car->MouseUI.tab;
             Box(R.x,R.y,R.w,R.h,Active?Fade(White,.13f):Fade(White,.045f));
             if(Active)Box(R.x,R.y+R.h-3,R.w,3,Red);
-            Label(Page?TEXT("比赛与辅助"):TEXT("驾驶设置"),R.x+R.w*.5f,R.y+13,21,Active?White:Soft,.5f);
+            Label(TabTitles[Page],R.x+R.w*.5f,R.y+13,21,Active?White:Soft,.5f);
         }
-        if(Car->MouseUI.extra){
-            const TCHAR* Extra[]={TEXT("动态赛车线"),TEXT("驾驶界面"),TEXT("赛道小地图"),TEXT("驾驶机位"),
+        if(Car->MouseUI.tab){
+            const bool HandlingPage=Car->MouseUI.tab==2;
+            const TCHAR* RaceLabels[]={TEXT("动态赛车线"),TEXT("驾驶界面"),TEXT("赛道小地图"),TEXT("驾驶机位"),
                 TEXT("正赛距离"),TEXT("轮胎消耗"),TEXT("最佳圈幽灵车")};
             const TCHAR* Guide[]={TEXT("关闭"),TEXT("仅弯道"),TEXT("全程"),TEXT("仅刹车"),TEXT("仅弯心")};
             const TCHAR* Styles[]={TEXT("新手"),TEXT("标准"),TEXT("沉浸")};
             const TCHAR* Views[]={TEXT("跟车"),TEXT("座舱"),TEXT("T-Cam"),TEXT("头盔"),TEXT("前翼"),TEXT("远跟车")};
             const TCHAR* Lengths[]={TEXT("3 圈"),TEXT("5 圈"),TEXT("10 圈"),TEXT("14 圈"),TEXT("28 圈"),TEXT("56 圈")};
             const TCHAR* Rates[]={TEXT("1 倍"),TEXT("2 倍"),TEXT("3 倍"),TEXT("5 倍"),TEXT("自动")};
-            const TCHAR* Values[]={Guide[Car->GuideMode],Styles[Car->HudStyle],Car->MapMode?TEXT("开"):TEXT("关"),
+            const TCHAR* RaceValues[]={Guide[Car->GuideMode],Styles[Car->HudStyle],Car->MapMode?TEXT("开"):TEXT("关"),
                 Views[Car->CameraMode],Lengths[Car->RaceLength],Rates[Car->WearRate],Car->GhostMode?TEXT("开"):TEXT("关")};
-            const TCHAR* Tips[]={TEXT("红色减速，黄色收油，绿色可加速。提示不会接管方向。"),
+            const TCHAR* RaceTips[]={TEXT("红色减速，黄色收油，绿色可加速。提示不会接管方向。"),
                 TEXT("选择适合驾驶习惯的信息量，地图可单独开关。"),TEXT("控制小地图。按 H 另可查看四轮遥测。"),
                 TEXT("驾驶时按 C 也可以切换机位。"),TEXT("用于下一场正赛，不改变当前比赛的终点。"),
                 TEXT("用于下一场驾驶。倍数越高，轮胎磨损越快。"),TEXT("有个人最佳有效圈轨迹后可进行对照。")};
+            const TCHAR* HandlingLabels[]={TEXT("键盘油门与制动"),TEXT("防抱死辅助"),TEXT("牵引力辅助"),TEXT("赛车线宽度"),
+                TEXT("车载机位高度"),TEXT("车载机位俯仰"),TEXT("建议挡位")};
+            const TCHAR* Pedals[]={TEXT("直接"),TEXT("渐进"),TEXT("柔和")};
+            const TCHAR* Strength[]={TEXT("关闭"),TEXT("低"),TEXT("高")};
+            const TCHAR* LineWidths[]={TEXT("窄"),TEXT("标准"),TEXT("宽")};
+            const TCHAR* Heights[]={TEXT("-4 cm"),TEXT("-2 cm"),TEXT("0 cm"),TEXT("+2 cm"),TEXT("+4 cm")};
+            const TCHAR* Pitches[]={TEXT("-4°"),TEXT("-2°"),TEXT("0°"),TEXT("+2°"),TEXT("+4°")};
+            const TCHAR* HandlingValues[]={Pedals[Car->PedalMode],Strength[Car->BrakeAssist],Strength[Car->TractionAssist],
+                LineWidths[Car->LineWeight],Heights[Car->SeatHeight],Pitches[Car->SeatPitch],Car->ShowAdvice?TEXT("开"):TEXT("关")};
+            const TCHAR* HandlingTips[]={TEXT("仅调整键盘油门与刹车的响应速度，保留手柄和踏板输入。"),
+                TEXT("重刹接近抱死时减小制动力。关闭后由车手控制。"),
+                TEXT("驱动轮打滑时收小油门，帮助控制出弯加速。"),
+                TEXT("调整路面标记的宽度。请在比赛与辅助页开启赛车线。"),
+                TEXT("正值上移，负值下移。适用于座舱、头盔及 T-Cam。"),
+                TEXT("正值抬头，负值低头。适用于座舱、头盔及 T-Cam。"),
+                TEXT("控制推荐挡位提示，实际挡位仍由仪表显示。")};
+            const auto Extra=HandlingPage?HandlingLabels:RaceLabels;
+            const auto Values=HandlingPage?HandlingValues:RaceValues;
+            const auto Tips=HandlingPage?HandlingTips:RaceTips;
+            static_assert(UE_ARRAY_COUNT(RaceLabels)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingLabels)==UiLayout::extraCount &&
+                UE_ARRAY_COUNT(RaceValues)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingValues)==UiLayout::extraCount &&
+                UE_ARRAY_COUNT(RaceTips)==UiLayout::extraCount && UE_ARRAY_COUNT(HandlingTips)==UiLayout::extraCount);
             for(int32 I=0;I<UiLayout::extraCount;++I){
                 const bool Chosen=Row==I;
                 const float Y=UiLayout::rowY(I,true);
@@ -118,7 +142,13 @@ if(Car->bSettings || (Screen==S::Racing && Car->bHolding))
             }
             Label(FString(Extra[Row])+TEXT("     ")+Values[Row],646,NoteY-2,24,White);
             Text(Tips[Row],646,NoteY+42,16,White);
-            if(Row==0){
+            if(Row==0 && HandlingPage){
+                const TCHAR* Explanations[]={TEXT("按下立即响应，松开时快速卸力。"),TEXT("按住逐渐加深，松开后回落。"),
+                    TEXT("用更长时间建立输入，方便细调。")};
+                Keycap(TEXT("W"),646,NoteY+94,29,1);
+                Keycap(TEXT("S"),682,NoteY+94,29,1);
+                Text(Explanations[Car->PedalMode],730,NoteY+97,16,Soft);
+            }else if(Row==0){
                 for(int32 I=0;I<6;++I) Skew(659+64*I,NoteY+96,50,19,I<2?Red:I<4?Warm:Mint,6);
                 Text(TEXT("制动"),662,NoteY+130,16,White);
                 Text(TEXT("收油"),790,NoteY+130,16,White);

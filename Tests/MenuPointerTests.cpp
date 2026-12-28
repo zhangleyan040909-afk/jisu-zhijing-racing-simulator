@@ -43,19 +43,35 @@ int main(){
         click(UI::Confirm,495,408,UI::No);
         click(UI::Confirm,745,408,UI::Yes);
         click(UI::Options,148,126,UI::Basic);
-        click(UI::Options,390,126,UI::Assist);
+        click(UI::Options,325,126,UI::Assist);
+        click(UI::Options,457,126,UI::Handling);
         click(UI::Options,895,688,UI::Discard);
         click(UI::Options,1150,690,UI::Submit);
-        for(bool extra:{false,true}){
-            state.extra=extra;
-            for(int i=0;i<(extra?UI::extraCount:9);++i){
-                const float y=UI::rowY(i,extra)+24;
+        state.startTabs();
+        int count=0;
+        for(int tab=0;tab<UI::tabCount;++tab){
+            state.showTab(tab,0);
+            for(int i=0;i<state.rowCount();++i){
+                assert(count++==state.optionIndex(i));
+                const float y=UI::rowY(i,tab!=0)+24;
                 click(UI::Options,416,y,UI::Less0+i);
                 click(UI::Options,116,y,UI::Row0+i);
                 click(UI::Options,528,y,UI::More0+i);
-                if(!extra && i>=6)click(UI::Options,322,y,UI::Level0+i);
+                if(!tab && i>=6)click(UI::Options,322,y,UI::Level0+i);
             }
         }
+        assert(count==UI::optionCount);
+        state.startTabs();
+        assert(state.showTab(-1,8)==0 && state.tab==2);
+        assert(state.showTab(3,4)==8 && state.tab==0);
+        assert(state.showTab(1,7)==0 && state.tab==1);
+        assert(state.showTab(2,6)==4 && state.tab==2);
+        assert(state.showTab(1,5)==6 && state.tab==1);
+        assert(state.showTab(0,3)==7 && state.tab==0);
+        // Release a held button over the same position after switching tabs.
+        state.update(UI::Options,aim(532,200),true,false,true);
+        state.showTab(2,1);
+        assert(state.update(UI::Options,aim(532,200),false,true,false)==UI::None);
         state.update(UI::Intro,aim(1070,615),true,false,true);
         assert(state.update(UI::Garage,aim(1070,615),false,true,false)==UI::None);
         state.update(UI::Garage,aim(1070,615),true,false,true);
@@ -65,8 +81,26 @@ int main(){
         assert(state.update(UI::Garage,aim(1070,615),false,true,false)==UI::None);
         assert(state.update(UI::Garage,aim(1112,606),true,true,false)==UI::DriveNow);
     }
+    constexpr int expectedDefault[]={1,0,0,1,2,2,1};
+    constexpr int expectedMax[]={2,2,2,2,4,4,1};
+    static_assert(UI::defaults[12]==2 && UI::optionCount==23);
+    state.startTabs();
+    assert(state.adjusted(3,108,1,false)==108);
+    assert(state.adjusted(3,80,-1,false)==78);
+    assert(state.adjusted(3,78,-1,false)==78);
+    state.showTab(2,0);
+    for(int i=0;i<UI::extraCount;++i){
+        const int n=state.optionIndex(i),maxValue=expectedMax[i];
+        assert(UI::defaults[n]==expectedDefault[i]);
+        assert(UI::upper[n]==maxValue);
+        assert(state.adjusted(i,0,1,false)==1);
+        assert(state.adjusted(i,maxValue,-1,false)==maxValue-1);
+        assert(state.adjusted(i,maxValue,0,true)==0);
+        assert(state.adjusted(i,maxValue,1,false)==(maxValue>1?maxValue:0));
+        assert(state.adjusted(i,0,-1,false)==(maxValue>1?0:1));
+    }
     UI::Rect rect;
     assert(state.hit(UI::Garage,UI::Point::logical(0,864,2560,1080),rect)==UI::None);
     assert(state.hit(UI::Garage,UI::Point::logical(-1,-1,0,0),rect)==UI::None);
-    puts("PASS menu pointer: seven viewport sizes, modes, settings, held clicks, confirmation, strategy and results");
+    puts("PASS menu pointer: seven viewport sizes, modes, 23 settings, tab focus, held clicks, confirmation, strategy and results");
 }
