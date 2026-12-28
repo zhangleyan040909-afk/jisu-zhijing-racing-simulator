@@ -11,6 +11,7 @@ void require(bool ok,const char* why){
     if(!ok){std::fprintf(stderr,"Avenue test failed: %s\n",why);std::exit(1);}
 }
 using Joint=shsim::TreeJoint;
+double maxReplayError=0.;
 double length(Joint a,Joint b){
     return std::hypot(std::hypot(a.x-b.x,a.y-b.y),a.z-b.z);
 }
@@ -51,9 +52,19 @@ int check(int seed,double radius){
     require(count>=10 && sectors==15 && byLeaf[0]>=3 && byLeaf[1]>=3,"open, balanced branch distribution");
     int replay=0;
     shsim::avenueForks(h,radius,phase,[&](const shsim::ArborFork& b){
-        require(replay<count && length(b.elbow,limbs[replay].elbow)==0. &&
-            length(b.outside,limbs[replay].outside)==0. && length(b.inside,limbs[replay].inside)==0.,
-            "unstable branch generation");
+        require(replay<count,"extra branch");
+        const auto& original=limbs[replay];
+        // Distinct emitters can compile to different libm sin/cos paths.
+        // Measure all four joints in metres, including the trunk collar.
+        require(original.tile==b.tile,"leaf identity changed");
+        for(double error:{length(b.stem,original.stem),length(b.elbow,original.elbow),
+                          length(b.outside,original.outside),length(b.inside,original.inside)}){
+            if(!(error<=1.e-11)){
+                std::fprintf(stderr,"seed %d branch %d error %.17g m\n",seed,replay,error);
+                require(false,"unstable branch generation");
+            }
+            if(error>maxReplayError)maxReplayError=error;
+        }
         ++replay;
     });
     require(replay==count,"unstable branch count");
@@ -94,5 +105,6 @@ int main(){
     require(trees>65 && forks<=1500,"promenade detail coverage");
     int samples=0;
     for(int seed=0;seed<4096;++seed)samples+=check(seed,1.+(seed%43)*.15);
-    std::printf("PASS avenue %d forks on %d surveyed trees, %d additional fork samples\n",forks,trees,samples);
+    std::printf("PASS avenue %d forks on %d surveyed trees, %d additional fork samples, max drift %.17g m\n",
+                forks,trees,samples,maxReplayError);
 }
