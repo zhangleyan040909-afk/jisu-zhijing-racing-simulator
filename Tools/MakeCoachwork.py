@@ -38,7 +38,9 @@ def custom(label):
 
 
 coat_output('Coat', '0', .72)
-coat_output('Polish', '1', .205)
+# The top dielectric film varies over droplets and machining marks. Keep
+# the same per-team value exposed to the material instance.
+polish = scalar('Polish', .205, 740)
 finish = custom('Shanghai paint finish')
 normal = custom('Shanghai paint detail')
 pins = list(finish.get_editor_property('inputs'))
@@ -46,6 +48,21 @@ if not any(str(p.get_editor_property('input_name')) == 'Family' for p in pins):
     pin = u.CustomInput()
     pin.set_editor_property('input_name', 'Family')
     finish.set_editor_property('inputs', pins + [pin])
+pins=list(finish.get_editor_property('inputs'))
+if not any(str(p.get_editor_property('input_name')) == 'Lobe' for p in pins):
+    pin=u.CustomInput()
+    pin.set_editor_property('input_name','Lobe')
+    finish.set_editor_property('inputs',pins+[pin])
+assert ed.connect_material_expressions(polish,'',finish,'Lobe')
+outs=list(finish.get_editor_property('additional_outputs'))
+if not any(str(p.get_editor_property('output_name')) == 'ClearWidth' for p in outs):
+    ext=u.CustomOutput()
+    ext.set_editor_property('output_name','ClearWidth')
+    ext.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT1)
+    finish.set_editor_property('additional_outputs',outs+[ext])
+top = next(getattr(u.MaterialProperty, key) for key in ('MP_CUSTOM_DATA1','MP_CUSTOM_DATA_1')
+           if hasattr(u.MaterialProperty,key))
+assert ed.connect_material_property(finish,'ClearWidth',top)
 # Layer is also wired to Kind on the normal expression.
 assert ed.connect_material_expressions(scalar('Layer', 0., 930), '', finish, 'Family')
 
@@ -94,16 +111,21 @@ float film = saturate(RainFilm);
 """ + common + """
 float3 base = Pigment.rgb;
 float rough = Finish;
+// Normal variance is folded into the film width before the underlying
+// pattern vanishes at a distance. A wet bead forms its own narrower lobe.
+float variance = .004+.006*(1.-grainMask);
 [branch] if (Family > 1.5) {
     // Satin alloy. Filter even the coarser machining grooves at distance.
     float radial = sin(95.*p.y+1.4*sin(p.x*.23))*(1.-smoothstep(.014,.043,footprint));
     base *= 1.+.045*radial;
     rough += .035*radial;
+    variance += .021*radial;
 } else if (Family > .5) {
 """ + twill + """
     // Fade fine strands before the woven bundles themselves.
     float strand = sin(lane*31.416)*(1.-smoothstep(.012,.042,footprint));
     base *= 1.+visible*(.19*(over-.5)+.21*(crown-.6667)-.28*seam+.045*strand);
+    variance += visible*(.024*seam-.018*(crown-.6667))+.012*(1.-visible);
     rough += visible*(.08*seam+.061*(over-.5)-.062*(crown-.6667));
 } else {
     // A continuous satin or gloss film over pigmented and metallic bases.
@@ -119,7 +141,13 @@ float rough = Finish;
     base *= 1.+.006*peelHeight+(.08+.19*MetalLevel)*grain;
     base += float3(.052,.056,.061)*flake*MetalLevel;
     rough += .018*peelHeight+.029*grain-.037*flake+.008*(1.-micro);
+    // Clear lacquer flows over multiple flake cells. Use a smooth, local
+    // variation instead of changing the roughness of entire body panels.
+    float flow = sin(.56*p.x+.67*sin(.84*p.y))*sin(.42*p.y-.31*p.x);
+    variance += (.017*peelHeight+.019*grain-.034*flake+.014*flow)
+                *(1.-smoothstep(.62,2.6,footprint));
 }
+ClearWidth=clamp(Lobe+variance*(1.-film)-.046*drops,.046,.55);
 return float4(saturate(base*(1.-.07*film-.13*drops)),clamp(rough*(1.-.24*film)-.074*drops,.088,.65));
 """
 relief = """
@@ -146,4 +174,4 @@ return normalize(float3(slope,1.));
 finish.set_editor_property('code', colour)
 normal.set_editor_property('code', relief)
 assert u.EditorAssetLibrary.save_loaded_asset(mat, False)
-u.log('SHANGHAI M_Coachwork v14 satin paint, filtered twill and machined metal')
+u.log('SHANGHAI M_Coachwork v37 split lacquer, filtered twill, beads and machined metal')
