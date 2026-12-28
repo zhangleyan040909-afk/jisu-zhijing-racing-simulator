@@ -69,6 +69,10 @@ namespace ShanghaiVisibility
                     Slice.ProcIndexBuffer.Add(uint32(Index));
                 }
                 for(uint32 Key:IDs)Local[Key]=INDEX_NONE;
+                // Leaf tips and animated spectators can move past a flat
+                // cell boundary. Pad their actual displacement in cm.
+                if(Slot==32 || Slot==34)
+                    Slice.SectionLocalBox=Slice.SectionLocalBox.ExpandBy(Slot==32?80.:30.);
                 const int32 Next=Chunk->GetNumSections();
                 Chunk->SetProcMeshSection(Next,Slice);
                 Chunk->SetMaterial(Next,Source->GetMaterial(Slot));

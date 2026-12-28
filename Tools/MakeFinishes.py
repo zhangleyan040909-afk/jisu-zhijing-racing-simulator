@@ -603,7 +603,7 @@ surface_path=directory+'/M_Surface'
 if u.EditorAssetLibrary.does_asset_exist(surface_path):
     mat=u.load_asset(surface_path)
     nodes=[e for e in m.get_material_expressions(mat) if isinstance(e,u.MaterialExpressionCustom)]
-    nodes=[e for e in nodes if e.get_editor_property('desc')!='Shanghai material detail']
+    nodes=[e for e in nodes if e.get_editor_property('desc') not in ('Shanghai material detail','Shanghai lateral skylight')]
     if len(nodes)!=1:
         raise RuntimeError("Surface graph changed, expected one custom node")
     base=nodes[0]
@@ -759,7 +759,7 @@ return normalize(float3(slope*saturate(1.22-span*1.5),1.));
 """
     if asset=='M_Surface':
         colour=next(e for e in expressions if isinstance(e,u.MaterialExpressionCustom)
-                    and e.get_editor_property('desc')!=mark)
+                    and e.get_editor_property('desc') not in (mark,'Shanghai lateral skylight'))
         props=list(expr.get_editor_property('inputs'))
         if not any(str(x.get_editor_property('input_name'))=='RoadDetail' for x in props):
             pin=u.CustomInput()
@@ -814,7 +814,7 @@ def world_uv(asset):
         assert m.connect_material_expressions(blocks,'',scale,'A')
         assert m.connect_material_expressions(local,'',combine,'A')
         assert m.connect_material_expressions(scale,'',combine,'B')
-    targets=[e for e in exprs if isinstance(e,u.MaterialExpressionCustom) and e.get_editor_property('desc')!='Shanghai paint finish']
+    targets=[e for e in exprs if isinstance(e,u.MaterialExpressionCustom) and e.get_editor_property('desc') not in ('Shanghai paint finish','Shanghai lateral skylight')]
     assert len(targets)==(2 if asset=='M_Surface' else 1)
     for target in targets:
         pin='P' if target.get_editor_property('desc') in ('Shanghai material detail','Shanghai paint detail') else 'Coords'

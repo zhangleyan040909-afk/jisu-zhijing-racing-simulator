@@ -14,7 +14,8 @@ project = u.Paths.convert_relative_path_to_full(u.Paths.project_dir())
 runpy.run_path(os.path.join(project, 'Tools', 'MakeFinishes.py'), init_globals={'ROAD_ONLY': True})
 
 custom = [n for n in u.MaterialEditingLibrary.get_material_expressions(mat)
-          if isinstance(n, u.MaterialExpressionCustom)]
+          if isinstance(n, u.MaterialExpressionCustom)
+          and n.get_editor_property('desc')!='Shanghai lateral skylight']
 normal, = (n for n in custom if n.get_editor_property('desc') == 'Shanghai material detail')
 surface, = (n for n in custom if n.get_editor_property('desc') != 'Shanghai material detail')
 assert sum(str(p.get_editor_property('output_name')) == 'RoadResponse'
