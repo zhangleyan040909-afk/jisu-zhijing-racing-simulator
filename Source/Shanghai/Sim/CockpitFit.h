@@ -4,6 +4,11 @@
 
 namespace shsim::cockpit {
 
+// Fixed driver fit in metres. Move the spindle down and away from the eye
+// line without reducing steering lock or scaling the rendered driver's arms.
+// The quick-release sequence and seated pose share this datum.
+inline constexpr double spindleX=-.070,spindleZ=.765;
+
 // Blend the elbow bend direction as the hand passes the wheel centre.
 // Tuck the elbow in on its own side, retaining reach at opposite lock.
 // Wrist offset in centimetres, positive towards the same-side rail.

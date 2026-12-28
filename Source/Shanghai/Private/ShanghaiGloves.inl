@@ -8,6 +8,23 @@ void AShanghaiCar::BuildGloves()
     const FLinearColor SuitTones[]={{.009f,.019f,.048f},{.009f,.013f,.019f},{.49f,.008f,.009f}};
     const FLinearColor Inlays[]={{.703f,.019f,.012f},{.54f,.615f,.631f},{.007f,.009f,.015f}};
     const FLinearColor Welts[]={{1.f,.58f,.012f},{.024f,.701f,.57f},{1.f,.82f,.54f}};
+    // Swap the small team-specific plate with the gloves. The dial hardware,
+    // LCD glyphs and live indicator banks remain resident between selections.
+    {
+        using namespace ShanghaiCockpit;
+        FSurface PlateInk;
+        if(Livery==0)Caption(PlateInk,-15.,-1.83,-66.8,1.22,{0x2c97});
+        else if(Livery==1)Caption(PlateInk,-15.,-4.27,-66.8,1.22,{0x5bc9,0x5bc9});
+        else Caption(PlateInk,-15.,-4.27,-66.8,1.22,{0x2c97,0x79ef});
+        for(double Side:{-1.,1.})
+        {
+            for(int32 K=0;K<=Livery;++K)
+                Stroke(PlateInk,-14.7,Side*(12.+4.*K),-71.,Side*(16.+4.*K),-66.,1.7);
+            Stroke(PlateInk,-14.7,Side*23.,66.,Side*52.,66.,2.);
+            Stroke(PlateInk,-14.7,Side*17.,66.,Side*20.,66.,2.);
+        }
+        PlateInk.Upload(SteeringWheel,TeamStamp,Paint,Welts[Livery],0.f,.36f,.19f);
+    }
     struct FRing
     {
         double X,Y,Z,Width,Height;
@@ -57,6 +74,21 @@ void AShanghaiCar::BuildGloves()
                         Mesh.Normals[V]=(Point-Center(K+(bNext ? 1 : 0))).GetSafeNormal();
                     }
                 }
+            // Two raised, staggered rows of short stitches follow the curved
+            // palm reinforcement. Keep the thread on the outside of the glove.
+            if(bPalm)for(int32 K=1;K<=4;++K)for(int32 Run=0;Run<2;++Run)
+            {
+                const int32 J=Side>0.?5+Run:19-Run;
+                const FVector A=Vertex(K,J),B=Vertex(K+1,J);
+                const FVector N=(A+B-Center(K)-Center(K+1)).GetSafeNormal();
+                const FVector W=FVector::CrossProduct(N,B-A).GetSafeNormal()*.00043;
+                for(int32 SeamIndex=0;SeamIndex<3;++SeamIndex)
+                {
+                    const double T=(SeamIndex+.12*Run)/3.;
+                    const FVector P=A+(B-A)*T+N*.00062,Q=P+(B-A)*.235;
+                    Piping.Quad(P-W,P+W,Q+W,Q-W,N);
+                }
+            }
             for (int32 K : {0,Last})
                 for (int32 J=0; J<16; J+=2)
                     Rings[K].Skin->Quad(Center(K),Vertex(K,J),Vertex(K,J+1),Vertex(K,J+2),
@@ -90,8 +122,8 @@ void AShanghaiCar::BuildGloves()
                {-28,113,24,13,14,&Piping},{-26,110,23,13,14,&Leather},
                {-19,104,21,12,13,&Leather},{-10,102,19,10,11,&Fabric},
                {-5,102,18,6,8,&Fabric},{-3,102,18,2,3,&Fabric}});
-        Fabric.Upload(GripHands[Hand],0,Paint,SuitTones[Livery],3.f,.81f);
-        Leather.Upload(GripHands[Hand],1,Paint,Inlays[Livery],3.f,.56f);
+        Fabric.Upload(GripHands[Hand],0,Paint,SuitTones[Livery],2.f,.81f);
+        Leather.Upload(GripHands[Hand],1,Paint,Inlays[Livery],0.f,.56f);
         Piping.Upload(GripHands[Hand],2,Paint,Welts[Livery],0.f,.49f);
     }
 
@@ -126,8 +158,11 @@ void AShanghaiCar::BuildGloves()
             const FVector A=Ring(K,J), B=Ring(K,J+1);
             Cloth.Quad(A,B,Ring(K+1,J+1),Ring(K+1,J),FVector(0.,A.Y+B.Y,A.Z+B.Z));
             const int32 N=Cloth.Normals.Num()-4;
-            Cloth.Normals[N]=Normal(K,J);Cloth.Normals[N+1]=Normal(K,J+1);
-            Cloth.Normals[N+2]=Normal(K+1,J+1);Cloth.Normals[N+3]=Normal(K+1,J);
+            // Quad can swap B and D to enforce outward winding. Apply smooth
+            // normals to the actual emitted order to avoid a faceted sleeve.
+            const bool bFlipped=(Cloth.Positions[N+1]-B*100.).SizeSquared()>1.e-14;
+            Cloth.Normals[N]=Normal(K,J);Cloth.Normals[N+(bFlipped?3:1)]=Normal(K,J+1);
+            Cloth.Normals[N+2]=Normal(K+1,J+1);Cloth.Normals[N+(bFlipped?1:3)]=Normal(K+1,J);
             // Two staggered rows of short embroidered stitches over the strap.
             if((K==4 || K==7) && J%2==0)
             {
@@ -137,7 +172,7 @@ void AShanghaiCar::BuildGloves()
         }
     for(const auto& Sleeve:Forearms)
     {
-        Suit.Upload(Sleeve,0,Paint,SuitTones[Livery],3.f,.83f);
+        Suit.Upload(Sleeve,0,Paint,SuitTones[Livery],2.f,.83f);
         Stripe.Upload(Sleeve,1,Paint,Inlays[Livery],0.f,.65f);
         Band.Upload(Sleeve,2,Paint,Welts[Livery],0.f,.57f);
     }
