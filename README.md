@@ -1,21 +1,21 @@
-# 极速之境-赛车模拟器
+# 极速之境
 
-**上海国际赛车场 · 5.451 公里 · 六车三圈 · Windows x64 单人离线**
+**上海国际赛车场 · 5.451 公里 · 六车正赛 · 3 至 56 圈 · Windows x64 单人离线**
 
 从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-[**下载 v20.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v20.0.0/Shanghai-20.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v20.0.0/Shanghai-20.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v20.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v20.0.md)
+[**下载 v25.0.0 安装包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v25.0.0/Shanghai-25.0.0-Win64-Setup.exe)　·　[**下载免安装 ZIP**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v25.0.0/Shanghai-25.0.0-Win64.zip)　·　[版本说明](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v25.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[实机测试](Docs/v25.0.md)
 
-![上海国际赛车场黄昏发车直道，20.0 游戏实机](Docs/Images/V200-GridSun.png)
+![游戏实机 · RB20 头顶机位与动态赛车线](Docs/Images/V250-TcamRedBull.png)
 
 ## 第一次上赛道
 
-1. **启动游戏**　安装版运行 `Shanghai-20.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
-2. **在车库选车**　用 **A / D** 切换红牛 RB20、梅赛德斯 W15 和法拉利 SF-24，**Q / E** 环绕观察，**B** 查看白模。按 **Tab** 展开模式列表，也可按下表的数字键选择，再按 **Enter** 出发。
-3. **先试后直道**　选 **2**，按 **W** 加速。轻点 **A / D** 修线，持续按住逐渐增加转角，松开后回正。按 **H** 查看按键时长和实际前轮角。觉得方向太灵敏时，到 **F2** 把「渐进」调成「柔和」。
+1. **启动游戏**　安装版运行 `Shanghai-25.0.0-Win64-Setup.exe`。免安装版请完整解压，打开 `Shanghai/Shanghai.exe`，保留旁边的 `Engine` 和 `Shanghai` 子目录。GitHub 自动生成的 Source code 压缩包只用于开发。
+2. **用鼠标选车**　左键跳过片头，点选 RB20、W15 或 SF-24，拖动车辆展示区观察外形，滚轮缩放。点「驾驶模式」选练习或比赛，右下角发车。右键暂停后可直接进入设置或策略。
+3. **先试后直道**　选「后直道练习」，按 **W** 加速，**S** 制动。轻点 **A / D** 修线，按住逐步增加转角。默认从 T-Cam 出发，按 **C** 切换视角。在「驾驶设置 → 比赛与辅助」选赛车线，跟着红色标记减速，观察路边距离牌。
 4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v20.0.0/SHA256SUMS.txt) 核验文件。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v25.0.0/SHA256SUMS.txt) 核验文件。
 
 ## 六种驾驶模式
 
@@ -24,11 +24,28 @@
 | **1** | 整圈计时 | 记录有效圈，比较三个计时段，找到丢时间的弯道。 |
 | **2** | 后直道练习 | 在相同制动标记处刹车，比较三辆车的转向、制动和载荷变化。 |
 | **3** | 停车换胎 | 练习进站限速、对准车位、停稳和放行后的并线。 |
-| **4** | 排位与正赛 | 跑一个计时圈，与五个预设排位基准比较，决定三圈正赛的发车顺序。无效圈从末位发车。 |
-| **5** | 直接正赛 | 从 P6 出发，与五台对手同场比赛。正赛会经历降雨和回干，进站时机由你决定。 |
+| **4** | 排位与正赛 | 跑一个计时圈，与五个预设排位基准比较，决定正赛的发车顺序。无效圈从末位发车。 |
+| **5** | 直接正赛 | 从 P6 出发，与五台对手同场比赛。默认 3 圈，最长 56 圈。正赛会经历降雨和回干，进站时机由你决定。 |
 | **6** | 车库序章 | 跟随车手进入座舱，完成电台确认、出站、暖胎、计时和回站换胎。按 **T** 回应工程师。 |
 
 首次完整看完片头后，下次启动会播放短版。在车库按 **0** 可重看完整版。启动时传入 `-SkipIntro` 可直接进入车库。
+
+## 25.0 · 从车库到赛道
+
+| 选车与驾驶设置 | 主直道发车 |
+| --- | --- |
+| ![可用鼠标选择的车库](Docs/Images/V250-PointerGarage.png) | ![六车发车与 T-Cam](Docs/Images/V250-TcamGrid.png) |
+
+- **车手视角**　T-Cam 能看到前轮、车鼻和 Halo。可调高度、俯仰和视野。三台车的方向盘按键、握把、手套与拨片增加细节。标准 HUD 分开显示四轮磨损与 ERS 电量，沉浸模式保留关键安全提示。
+- **学刹车**　赛车线默认只在弯道显示，也可以选全程、仅制动、仅弯心或关闭。提示随车速、轮胎和湿度变化。进入单圈计时，跑出有效圈后，可以跟同一台车的最佳圈轨迹比较。
+- **救车与回站**　单轮磨损达到 100% 就会失压。故障轮的支撑、制动和抓地力下降，车辆有惯性，仍可低速回站。回正不会修胎，必须完成换胎。用右键暂停再点「进站策略」，或按 **M** 打开行驶中的轮胎选择。
+- **比赛与辅助**　支持 3、5、10、14、28 和 56 圈。键盘踏板响应、防抱死与牵引力辅助可分开调整。对手也会损耗轮胎和进站。
+
+| 高磨损预警 | 左前轮失压 |
+| --- | --- |
+| ![受控模拟，磨损接近上限](Docs/Images/V250-Worn.png) | ![同一场景，爆胎后进入应急模式](Docs/Images/V250-Failed.png) |
+
+[三页设置与键鼠操作](Docs/FirstDrive.md) · [制动点、轮胎和性能实测](Docs/v25.0.md)
 
 ## v20.0 在内场、看台与维修区之间
 
@@ -121,13 +138,13 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 | 动作 | 键盘 | Xbox 布局手柄 |
 | --- | --- | --- |
 | 加速、刹车、转向 | W、S、A / D | RT、LT、左摇杆 |
-| 切换座舱与跟车视角、回正 | C、R | Y、B |
+| 切换六种机位、回正 | C、R | Y、B |
 | 请求 ERS 辅助、打开 DRS | 左 Shift、空格 | RB、LB |
 | 请求或取消进站、选胎、开关限速器 | P、M、L | X、十字键右、十字键左 |
 | 详细遥测、无线电回应 | H、T | 十字键上、十字键下 |
 | 设置、暂停、回车库 | F2、Esc、G | 按下右摇杆、Start、Back |
 
-**进站换胎**　用 **M** 在软胎、中性胎、硬胎、半雨胎和全雨胎之间选择，按 **P** 预约。靠右进入维修区，按 **L** 启用 80 km/h 限速器。对准青色车位停稳约 2.5 秒，放行后再起步。通过限速终点后解除限速并向左并线。维修开始时锁定选胎。
+**进站换胎**　按 **M** 打开轮胎面板，可用鼠标选择软胎、中性胎、硬胎、半雨胎和全雨胎，按 **P** 预约。靠右进入维修区，按 **L** 启用 80 km/h 限速器。对准青色车位停稳约 2.5 秒，放行后再起步。通过限速终点后解除限速并向左并线。维修开始时锁定选胎。
 
 **天气与能量**　按 **N** 切换手动天气，雨势和水膜逐渐变化。制动时可以回收能量。干地顺向行驶且车速达到 72 km/h 后，可在指定区间请求 DRS。当前采用练习规则，未实现前车时间差判定。正赛按 **K** 可演练 18 秒虚拟安全车控速。
 
@@ -143,13 +160,11 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 
 ## 实测结果与限制
 
-76 个独立 C++ 测试程序全部通过。UE 固定步长与进站测试通过。打包版另行验证了键盘、静态与动态轮胎、8 种路况的 288 个采样、片头、电台、排位和正式发车。六车三圈重复三次，SF-24 均从 P6 到 P4，用时 517.775 秒，车辆接触次数为零。每场的五辆对手都与独立 C++ 回放吻合。
-
-同一台 Windows 电脑在 1920 × 1080 跟车视角下离屏运行。16.0 和 20.0 各有三次六车三圈记录，每场采样 7,782 帧。取三场各分位数的中位值，P50 从 10.94 到 11.3 毫秒，P95 从 13.76 到 13.98 毫秒，P99 从 14.41 到 14.56 毫秒。记录到的进程内存峰值从 3038 到 3109 MiB。新版 23,346 个样本中有 1 个超过 33.33 毫秒。测试使用加速控制输入，无法据此推算所有场景或其他硬件的帧率。
+[查看 25.0 的实测与测试方法](Docs/v25.0.md)。涵盖输入、车辆和轮胎、引导线、赛程、六种机位、开场与赛道。旧版本的性能基线见 [20.0 测试记录](Docs/v20.0.md)。
 
 轮胎、底盘和漆面还有拟合参数。近看草簇和人脸仍有简化，部分窗后空间使用视差贴图。玩家四轮具备动态变形，对手使用简化轮胎外形。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-[本版实测记录](Docs/v20.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
+[本版实测记录](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 
@@ -162,6 +177,10 @@ $engine = 'E:\EpicGames\UE_5.9'
 .\Tools\Release.ps1 -EngineRoot $engine -Candidate -SkipEditor
 $stage = Join-Path $PWD 'Builds\UE-Shipping-Candidate\Windows'
 .\Tools\SmokeWin64.ps1 -Archive $stage -Launcher
+.\Tools\PointerWin64.ps1 -Archive $stage
+.\Tools\KeyboardWin64.ps1 -Archive $stage
+.\Tools\ExperienceWin64.ps1 -Archive $stage
+.\Tools\ReviewOpening.ps1 -StageDir $stage
 .\Tools\FlexWin64.ps1 -Archive $stage
 .\Tools\TransientWin64.ps1 -Archive $stage
 .\Tools\GroundWin64.ps1 -Archive $stage
