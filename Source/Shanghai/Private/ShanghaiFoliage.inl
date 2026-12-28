@@ -299,85 +299,7 @@ struct FCanopyMesh {
                  B.tilt*B.halfWidth,B.brightness);
         });
     }
-    void Tufts(const shsim::Circuit& Circuit){
-        shsim::vergeClusters([&](const shsim::GrassCluster& C){
-            const auto P=Circuit.at(C.station);
-            // A flat ribbon on a cambered shoulder floats at one end.
-            // Sample its two roots against the actual crossfall and grade.
-            const FVector A=At(Circuit.at(C.station-C.along),C.offset-C.lateral,-.006);
-            const FVector B=At(Circuit.at(C.station+C.along),C.offset+C.lateral,-.006);
-            const FVector Right(-FMath::Sin(P.yaw),FMath::Cos(P.yaw),0.);
-            const FVector Tip=(FVector::UpVector+Right*(.21*FMath::Sin(C.phase)))*C.height;
-            const FVector Root=(A+B)*.5;
-            const FVector Span=(B-A)*(.439+.05*FMath::Cos(C.phase));
-            Card(Root,Span,Tip*.97,FVector::UpVector,3,
-                 .11*C.height*FMath::Sin(C.phase),C.tone,C.phase,.47,C.warmth);
-            // Stagger a second low clump in the verge, varying its axis so it
-            // still reads as grass looking along the racing line at speed.
-            shsim::GrassCluster Fill;
-            if(shsim::vergeFill(C,Fill)){
-                const FVector E=At(Circuit.at(Fill.station-Fill.along),Fill.offset-Fill.lateral,-.008);
-                const FVector F=At(Circuit.at(Fill.station+Fill.along),Fill.offset+Fill.lateral,-.008);
-                Card((E+F)*.5,(F-E)*.48,Tip*.89,FVector::UpVector,3,
-                     -.06*C.height,Fill.tone,Fill.phase,.38,Fill.warmth);
-            }
-        });
-    }
-    // Individual pointed blades break the tuft outlines at low camera angles.
-    void Blade(const FVector& Base,const FVector& Span,const FVector& Tip,
-               double Bright,double Phase,double Hue)
-    {
-        const int32 First=Points.Num();
-        for(int32 J=0;J<3;++J)
-        {
-            const bool bTip=J==2;
-            Points.Add((Base+(bTip?Tip:Span*(J==0?-1.:1.)))*100.);
-            Normals.Add((FVector::UpVector+(bTip?Tip*3.:Span*double(J==0?-14:14))).GetSafeNormal());
-            UV.Emplace(J==0?0.:J==1?1.:.5,bTip?1.:0.);
-            Wind.Emplace(Phase,bTip?.58:0.);
-            const float T=float(Bright*(bTip?1.34:.68));
-            // Straw-coloured tips occur in groups, not as an even tint
-            // over the whole verge. Keep the basal leaf sheath greener.
-            const float Dry=bTip?float(FMath::SmoothStep(.48,1.,Hue)):0.f;
-            Tint.Emplace(T*(float(.078+.024*Hue)+.052f*Dry),T*(.14f-.012f*Dry),
-                         T*(float(.034-.008*Hue)+.009f*Dry),1.f);
-        }
-        Triangles.Append({First,First+2,First+1});
-    }
-    void Grass(const shsim::Circuit& Circuit) {
-        for(int32 I=0;I<shsim::Circuit::Length;++I)for(int32 Side:{-1,1}){
-            if((Side>0 && shsim::pitPavement(I)) || shsim::hasRunoff(I,Side))continue;
-            const auto Frame=Circuit.at(I+.5);
-            const FVector Along(FMath::Cos(Frame.yaw),FMath::Sin(Frame.yaw),0.);
-            const FVector Right(-Along.Y,Along.X,0.);
-            const double Density=.5+.28*FMath::Sin(I*.33+Side)+.19*FMath::Cos(I*.093);
-            const int32 Groups=3+int32(Density*4.);
-            const bool EndCut=shsim::hasRunoff(I-1,Side) || shsim::hasRunoff(I+1,Side) ||
-                (Side>0 && (shsim::pitPavement(I-1) || shsim::pitPavement(I+1)));
-            for(int32 K=0; K<Groups; ++K){
-                const double T=I*5.093+Side*1.873+K*2.399963;
-                const double U=(K+.51+.416*FMath::Sin(1.27*T))/Groups;
-                // Keep the swept tips inside the cut at a gravel or pit transition.
-                const auto P=Circuit.at(I+(EndCut?.17+.66*U:U));
-                const double Inside=shsim::vergeEdge(P.station,Side)+.08;
-                const double Band=.5+.5*FMath::Sin(T*.759);
-                const double D=Inside+.05+Band*Band*2.7;
-                const double Height=(.026+.054*Band)*(.88+.292*Density+.164*FMath::Cos(T));
-                const FVector Root=At(P,Side*D,-.009);
-                const double Hue=FMath::Cos(T*.737);
-                for(int32 J=0;J<3;++J){
-                    const double A=T+J*2.09;
-                    const FVector Axis=Along*FMath::Cos(A)+Right*FMath::Sin(A);
-                    const FVector Span=Along*(-FMath::Sin(A))+Right*FMath::Cos(A);
-                    const double Reach=.48+.37*FMath::Sin(T*.322+J);
-                    const double Length=Height*(.95+.25*FMath::Cos(T*.83+J*2.47));
-                    const FVector Tip=(FVector::UpVector*(1.+.21*FMath::Sin(A))+Axis*Reach)*Length;
-                    Blade(Root+Axis*(.009+.01*Band),Span*(.003+.0023*Band),Tip,
-                          .79+.16*Density+.126*FMath::Sin(T),3.14*FMath::Sin(T*.44),Hue);
-                }
-            }
-        }
-    }
+    #include "ShanghaiGrass.inl"
     void Upload(UProceduralMeshComponent* Target,int32 Slot,UMaterialInterface* Material) const {
         if(Slot==33)
             Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_GrassBlade.M_GrassBlade"));
@@ -386,7 +308,7 @@ struct FCanopyMesh {
             TArray<FVector2D>(),TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>(),false,false);
         Target->SetMaterial(Slot,Material);
         if(Slot==33) {
-            UE_LOG(LogTemp,Display,TEXT("Shanghai verge blades %d"),Points.Num()/3);
+            UE_LOG(LogTemp,Display,TEXT("Shanghai verge vertices %d triangles %d"),Points.Num(),Triangles.Num()/3);
         } else {
             UE_LOG(LogTemp,Display,TEXT("Shanghai foliage section %d cards %d"),Slot,(Points.Num()-9*BentSprays)/4+BentSprays);
         }
