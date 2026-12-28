@@ -375,6 +375,12 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             if(Site.reserved(X,Y,18.) && std::abs(Circuit.project(X,Y).offset)>22.)V.Z=26.;
         }
     };
+    // Retention.r is pavement drainage only in the asphalt shader. In the
+    // grass branch white leaves all existing ground and survey vertices alone.
+    Grass.Swatches.Init(FLinearColor::White,Grass.Positions.Num());
+    TrackLayers.Turf.Swatches.Init(FLinearColor::White,TrackLayers.Turf.Positions.Num());
+    for(const auto& Strip:TrackLayers.Soil)
+        for(int32 K=0;K<4;++K)Grass.Swatches[Strip.First+K].R=1.f-Strip.Coverage[K];
     Grade(Grass,GrassBefore);
     Grade(TrackLayers.Turf,TrackLayers.Turf.Positions.Num());
     // Recompute normals after the terrain has been cut for the road and
