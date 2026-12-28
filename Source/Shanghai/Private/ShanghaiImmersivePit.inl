@@ -49,14 +49,20 @@ if(Run.servicing()){
         Text(Run.requested?TEXT("已确认"):TEXT("待确认"),310,143,14,Run.requested?Mint:Soft,1);
         TyreIcon(Run.compound,77,206,17);
         Label(Tyres[Run.compound],106,183,17,White);
-        Text(FString::Printf(TEXT("%.0f°C   /   磨损 %.0f%%"),Run.temperature,Run.wear*100.),106,209,14,Soft);
+        const TCHAR* Corner[]={TEXT("左前"),TEXT("右前"),TEXT("左后"),TEXT("右后")};
+        int32 Worst=0;
+        auto Severity=[](const shsim::WheelState& Wheel){return (Wheel.failed()?300:Wheel.leaking()?150:0)+Wheel.wearPercent();};
+        for(int32 I=1;I<4;++I)if(Severity(Sim.car.wheels[I])>Severity(Sim.car.wheels[Worst]))Worst=I;
+        const auto& Wheel=Sim.car.wheels[Worst];
+        Text(FString::Printf(TEXT("%s %s %d%%"),Corner[Worst],Wheel.failed()?TEXT("失压"):Wheel.leaking()?TEXT("漏气"):TEXT("磨损"),
+            Wheel.wearPercent()),106,209,14,Wheel.failed()?Red:Severity(Wheel)>=85?Warm:Soft);
         Text(FString::Printf(TEXT("湿度 %.0f%%"),Sim.wetness*100.),311,195,14,White,1);
         Box(52,238,266,1,Muted);
         Text(TEXT("下次换胎"),61,249,15,Soft);
         Keycap(TEXT("M"),247,246,27,1);
         Text(TEXT("切换"),282,250,14,Soft);
         for(int32 I=0;I<5;++I){
-            const float Y=279+42*I;
+            const float Y=UiLayout::tyreRow(I).y;
             const bool Active=Run.selected==I;
             if(Active){
                 Box(52,Y,266,42,FLinearColor(.92f,.9f,.86f));
