@@ -36,7 +36,36 @@ stone_tex=road_texture()
 script_dir=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),'Tools')
 link_sward=runpy.run_path(os.path.join(script_dir,'SwardPins.py'))['link_sward']
 
+def quarry_input(custom):
+    # The tile stores material properties, not sRGB colour. Keep it external
+    # to the driving solver: the tyre works on the common course profile.
+    name = directory+'/T_Quarry'
+    if not u.EditorAssetLibrary.does_asset_exist(name):
+        source=os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()),
+                            '.local','texture-source','T_Quarry.tga')
+        if not os.path.isfile(source):
+            raise RuntimeError('Bake Tools/Blender/Quarry.py before first import')
+        task=u.AssetImportTask()
+        for key,val in dict(filename=source,destination_path=directory,automated=True,save=True).items():
+            task.set_editor_property(key,val)
+        tools.import_asset_tasks([task])
+    tex=u.load_asset(name)
+    assert tex and tex.blueprint_get_size_x()==1024 and tex.blueprint_get_size_y()==1024
+    if tex.get_editor_property('srgb') or tex.get_editor_property('compression_settings')!=u.TextureCompressionSettings.TC_BC7:
+        tex.set_editor_property('srgb',False)
+        tex.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7)
+        assert u.EditorAssetLibrary.save_loaded_asset(tex,False)
+    pins=list(custom.get_editor_property('inputs'))
+    if not any(str(p.get_editor_property('input_name'))=='QuarryMap' for p in pins):
+        src=node('TextureObject',-1640,2080,texture=tex,sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        src.set_editor_property('desc','Asphalt relief | 2.56 metres')
+        pin=u.CustomInput()
+        pin.set_editor_property('input_name','QuarryMap')
+        custom.set_editor_property('inputs',pins+[pin])
+        assert m.connect_material_expressions(src,'',custom,'QuarryMap')
+
 def stone_input(custom):
+    quarry_input(custom)
     pins=list(custom.get_editor_property('inputs'))
     if any(str(p.get_editor_property('input_name'))=='StoneMap' for p in pins):
         return
@@ -119,6 +148,16 @@ float3 c = Tint.rgb;
 float r = BaseRough;
 if(Layer>.5 && Layer<1.5)
 {
+    // Reproject the larger stones and the binder independently. The broad
+    // pass uses only coverage, never 5x enlarged stone normals. Filter both
+    // before testing the track ribbon to keep UV derivatives valid.
+    float2 matrixUV=p/256.;
+    float2 layUV=float2(.96*p.x-.28*p.y,.28*p.x+.96*p.y)/1327.;
+    float4 crownMap=Texture2DSampleGrad(QuarryMap,QuarryMapSampler,matrixUV,ddx(matrixUV),ddy(matrixUV));
+    float4 layMap=Texture2DSampleGrad(QuarryMap,QuarryMapSampler,layUV,ddx(layUV),ddy(layUV));
+    float exposed=crownMap.b-.51;
+    float bonded=crownMap.a-.50;
+    float trowel=layMap.a-.50;
     float2 uv=p/102.4;
     float4 chips=Texture2DSampleGrad(StoneMap,StoneMapSampler,uv,ddx(uv),ddy(uv));
     float2 uv2=float2(.8*uv.x+.6*uv.y,.8*uv.y-.6*uv.x)*.618;
@@ -131,7 +170,9 @@ if(Layer>.5 && Layer<1.5)
     float2 clastRG=chip2.rg-.5;
     float2 chipSlope=(chips.rg-.5)*(1.27*fineScale)+
         float2(.8*clastRG.x-.6*clastRG.y,.6*clastRG.x+.8*clastRG.y)*(.61*coarseScale);
-    float clasts=(chips.b-.496)*1.71+(chip2.b-.496)*.67;
+    float reliefFade=1.-smoothstep(1.36,8.2,px);
+    chipSlope=chipSlope*.84+(crownMap.rg-.5)*(.74*reliefFade);
+    float clasts=(chips.b-.496)*1.55+(chip2.b-.496)*.63+.69*exposed;
     float stone = n.Grain(p*.33)*saturate(1.4-px*.19);
     float pebbles=n.Grain(q*.117)*saturate(1.32-px*.073);
     float pores=smoothstep(.23,.44,stone-.4*pebbles)*saturate(1.35-px*.18);
@@ -254,7 +295,7 @@ if(Layer>.5 && Layer<1.5)
         float facets=saturate(dot(chipSlope,chipSlope)*7.4);
         // Preserve the physical drainage field at both endpoints. Pores
         // fill first, while the tops of isolated stones stay exposed.
-        float microPool=clamp(.86*(pools-.5)+.48*voids-.34*stoneFace,-.78,.78);
+        float microPool=clamp(.86*(pools-.5)+.48*voids-.34*stoneFace-.27*bonded+.49*trowel,-.78,.78);
         float waterFilm=saturate(film+film*(1.-film)*microPool);
         float standingFilm=smoothstep(.29,.93,waterFilm)*smoothstep(.25,.83,pools);
         float glint=standingFilm*smoothstep(.48,.96,waterFilm+.12*rainGrain);
@@ -307,6 +348,12 @@ if(Layer>.5 && Layer<1.5)
         float polished=stoneFace*saturate(.35+.53*wash+.26*scuffed-.21*respray);
         asphalt*=1.-voids*(.24+.16*waterFilm)-.069*facets;
         asphalt+=float3(.0097,.0093,.0086)*polished;
+        // Pale exposed stone, darkened bitumen and sub-metre rolling marks.
+        // Crossfade the two pitches before the repeat becomes visible.
+        float cut=clamp(.76*exposed+.33*bonded+.52*trowel,-.42,.42);
+        float openGrain=smoothstep(.02,.25,cut)*(1.-.58*polished);
+        asphalt*=1.+cut*(.92-.52*scuffed);
+        asphalt+=float3(.0066,.0051,.0038)*openGrain;
         asphalt=max(.002,asphalt);
         c=asphalt*(1.-waterFilm*.55)*(1.-.11*glint)*(1.-.55*scuffed);
         float baseR=.79-.55*ribbon+.06*marbles-.09*wash+.09*patch+.09*stone+.078*fine+binder-.12*roller-.145*joint-.072*scuffed;
@@ -316,7 +363,7 @@ if(Layer>.5 && Layer<1.5)
         float relief=saturate(1.-.41*scuffed-.29*respray-.18*polished+.13*voids);
         RoadResponse=float4(chipSlope*relief,waterFilm,standingFilm);
         // A rubbered-in dry surface must not show mirror-like wet streaks.
-        baseR=max(.395+.037*stone,baseR);
+        baseR=max(.38+.037*stone,baseR+.12*cut+.059*openGrain-.044*wheelMask);
         r=lerp(lerp(baseR,.115+.21*(1.-pools)+.12*pebbles,waterFilm),.070+.027*rainGrain,glint);
     }
 } else if(Layer>1.5 && Layer<2.5) {
