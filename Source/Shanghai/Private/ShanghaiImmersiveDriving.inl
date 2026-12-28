@@ -180,6 +180,11 @@
         Skew(56,649,137,29,Base,4);
         Text(FString::Printf(TEXT("T%02d     %.0f m"),Turn%16+1,To),125,653,17,White,.5f,true);
     }
+    if(!DataOpen && !Grid && !Finished && !Quiet && !PitUI && Car->SuggestedGear>0 && !Tutorial) {
+        Skew(585,558,110,32,Base,5);
+        Label(TEXT("建议挡位"),596,565,15,Soft);
+        Text(FString::FromInt(Car->SuggestedGear),681,560,23,Warm,1,true);
+    }
     if(DataOpen){
         // A wheel's roadGrip is the surface multiplier, separate from tyre temperature and wear.
         Box(40,128,307,352,Base);

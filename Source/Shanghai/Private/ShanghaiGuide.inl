@@ -10,6 +10,7 @@ struct FShanghaiGuide
     static constexpr int32 Capacity=FWindow::count*Stride;
     shsim::guide::Plan Plan;
     FWindow Last{};
+    int32 LastWeight=-1;
     TArray<FVector> Vertices,Normals;
     TArray<FVector2D> Zero;
     TArray<FLinearColor> Colours;
@@ -47,10 +48,11 @@ struct FShanghaiGuide
         default:return {.026f,.95f,.26f,.8f};
         }
     }
-    void Draw(UProceduralMeshComponent* Mesh,const shsim::Circuit& Track,const FWindow& Frame)
+    void Draw(UProceduralMeshComponent* Mesh,const shsim::Circuit& Track,const FWindow& Frame,int32 Weight)
     {
         const auto& Path=Frame.gates;
-        bool bChanged=Last.visible!=Frame.visible;
+        bool bChanged=Last.visible!=Frame.visible || LastWeight!=Weight;
+        LastWeight=Weight;
         for(int32 I=0;I<FWindow::count && !bChanged;++I) {
             const auto& A=Last.gates[I];
             const auto& B=Path[I];
@@ -81,7 +83,7 @@ struct FShanghaiGuide
                 const auto Ink=bBand || bTip?FLinearColor(.03f,.023f,.017f,.93f):Colour;
                 const double C=FMath::Cos(P.yaw),S=FMath::Sin(P.yaw);
                 for(int32 Sign:{-1,1}) {
-                    const double D=Right+Width*Sign;
+                    const double D=Right+Width*Sign*(.65+.35*Weight);
                     const auto Bed=shsim::surfaceAt(P.station,D);
                     const double Z=Bed.z+shsim::paving::ripple(P.station,D)+.023;
                     Vertices[Next]=FVector(P.x-S*D,P.y+C*D,Z)*100.;
@@ -100,6 +102,7 @@ struct FShanghaiGuide
 
 void AShanghaiCar::UpdateGuide()
 {
+    SuggestedGear=0;
     static const int32 Override=[]{
         int32 Value=-1;
         FParse::Value(FCommandLine::Get(),TEXT("ShanghaiGuideCheck="),Value);
@@ -131,6 +134,15 @@ void AShanghaiCar::UpdateGuide()
         GuideState->Build(GuideMesh,Palette);
         GuideMesh->RegisterComponent();
     }
-    GuideState->Draw(GuideMesh,Drive.track,Frame);
+    if(ShowAdvice && !Limits.pit && !Limits.vsc){
+        double Target=Limits.speed;
+        for(const auto& G:Frame.gates)if(G.cue!=shsim::guide::Cue::None)Target=FMath::Min(Target,G.target);
+        if(Target<Limits.speed-3.){
+            constexpr double Shift[]={95,137,173,208,241,272,304};
+            SuggestedGear=1;
+            for(double Limit:Shift)if(Target*3.6>=Limit)++SuggestedGear;
+        }
+    }
+    GuideState->Draw(GuideMesh,Drive.track,Frame,LineWeight);
     if(!GuideMesh->IsVisible())GuideMesh->SetVisibility(true);
 }

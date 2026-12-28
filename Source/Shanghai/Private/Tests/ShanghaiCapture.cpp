@@ -14,6 +14,7 @@
 #include "Misc/CommandLine.h"
 #include "Sim/TyreConditioning.h"
 #include "ShanghaiEndurance.inl"
+#include "ShanghaiExperience.inl"
 
 // Opt-in offscreen integration run. Exercise the real pawn, camera, HUD,
 // materials, and service loop without injecting keyboard events on the desktop.
@@ -21,6 +22,10 @@ void AShanghaiCar::CaptureDrive()
 {
     if (FScreenshotRequest::IsScreenshotRequested()) return;
     ++CaptureFrame;
+    static const bool bUX=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiExperience")) &&
+        FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")) &&
+        FCString::Strifind(FCommandLine::Get(),TEXT("-UserDir="))!=nullptr;
+    if(bUX){ExperienceReview();return;}
     static const bool bLong=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiLongRun"));
     if(bLong){CaptureEndurance();return;}
     auto Shot = [](const TCHAR* Name)

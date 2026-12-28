@@ -167,6 +167,8 @@ private:
     void SetPhotoView(double Yaw,double Lift,double Magnification);
     shsim::MenuPointer MouseUI;
     int32 GuideMode=1,HudStyle=1,MapMode=1,CameraMode=2;
+    int32 PedalMode=1,BrakeAssist=0,TractionAssist=0,LineWeight=1,SeatHeight=2,SeatPitch=2,ShowAdvice=1;
+    int32 SuggestedGear=0;
     int32 RaceLength=0,WearRate=0,GhostMode=0;
     void SetDriveCamera(int32 View);
     void BeginSettings();

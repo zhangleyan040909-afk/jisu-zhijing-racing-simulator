@@ -43,6 +43,10 @@ void AShanghaiCar::UpdateDriverView()
         Aim=FRotator(-12.+Eye.pitch*.27,Eye.glance*.66,Eye.bank*.23);
         Fov=78.+Eye.lens*5.2;
     }
+    if(Mount==1 || Mount==2 || Mount==3){
+        Pos.Z+=(SeatHeight-2)*2.;
+        Aim.Pitch+=(SeatPitch-2)*2.;
+    }
     Camera->SetRelativeLocationAndRotation(Pos,Aim);
     Camera->SetFieldOfView(static_cast<float>(Fov));
 }
@@ -259,7 +263,7 @@ void AShanghaiCar::UpdateField()
             const double Side=W%2==0?-.5:.5;
             const double X=Front?Car.setup.frontArm:-Car.setup.rearArm;
             const double Plane=Ground.z+X*Pitch-Side*Car.setup.contactTrack(Front)*Bank;
-            const double Drop=.087*Car.wheels[W].deflation();
+            const double Drop=Car.wheels[W].collapse;
             const double Height=.36-Drop+Ground.wheelZ[W]-Plane;
             const double Scale=1.-Drop/.36;
             if(Drop>0. || RivalWheels[Index*4+W]->GetRelativeScale3D().Z<.9999)
