@@ -1,7 +1,51 @@
+void CheckTimingSites(const shsim::Circuit& circuit)
+{
+    double nearest=100.,farthest=0.;
+    int count=0,panels=0;
+    // The catch net is a masked sheet. Test the actual opaque columns,
+    // compression rails and wire diagonals, not its alpha-cut proxy.
+    FSurface opaque,net;
+    AddTrackWalls(circuit,opaque,opaque,opaque,opaque,net);
+    AddDistanceBoards(circuit,opaque,opaque,opaque);
+    constexpr double expected[]={1430.,2999.,4556.};
+    for(const auto& sensor:Trackside::TimingSites){
+        require(count<3 && sensor.Station==expected[count] && sensor.Notches==count+1,"timing reference");
+        FSurface mount,eye;
+        Trackside::TimingHead(circuit,sensor,mount,mount,mount,eye,mount);
+        const auto axis=circuit.at(sensor.Station);
+        const auto target=At(axis,0.,.76);
+        const auto centre=At(axis,sensor.Side*19.775,2.621);
+        const auto sight=(target-centre).GetSafeNormal();
+        require(IntersectsTribune(eye,centre,target) && !IntersectsTribune(mount,centre+sight*.217,target),
+                "lens not visible from timing line");
+        require(!IntersectsTribune(opaque,centre+sight*.217,target),"optical axis behind fence post or brake board");
+        for(const auto* group:{&mount,&eye}){
+            panels+=group->emittedQuads;
+            for(int k=0;k<group->Positions.Num();k+=4){
+                const auto* a=group->Positions.data()+k;
+                const auto n=FVector::CrossProduct(a[1]-a[0],a[2]-a[0]);
+                const auto m=FVector::CrossProduct(a[2]-a[0],a[3]-a[0]);
+                require(n.X*m.X+n.Y*m.Y+n.Z*m.Z>1.e-8,"sensor panel folded");
+                for(int j=0;j<4;++j){
+                    const auto v=a[j]*.01;
+                    const double d=circuit.project(v.X,v.Y).offset*sensor.Side;
+                    nearest=std::min(nearest,d);
+                    farthest=std::max(farthest,d);
+                    require(d>19.40 && d<20.04,"sensor intersects wall or stand");
+                }
+            }
+        }
+        ++count;
+    }
+    require(count==3 && panels>=300 && panels<=372,"timing fixture count or budget");
+    std::printf("Timing: %d clear optical axes, %d panels, offset %.3f to %.3f m\n",count,panels,nearest,farthest);
+}
+
 // Use the actual garage and stand geometry. Ray-test the view from the
 // apron instead of counting nominally open shutters in the model settings.
 void CheckPitArchitecture(const shsim::Circuit& circuit)
 {
+    CheckTimingSites(circuit);
     FSurface shell,deck,blocks;
     AddLandmarks(circuit,blocks,blocks,blocks,blocks,blocks);
     int workshops=0,recesses=0,shutters=0,studios=0;
