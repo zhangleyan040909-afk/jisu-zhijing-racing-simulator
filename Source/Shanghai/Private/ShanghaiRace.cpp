@@ -31,6 +31,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameFramework/GameUserSettings.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInterface.h"
@@ -353,6 +354,7 @@ void AShanghaiCar::BeginPlay()
     FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this,&AShanghaiCar::ReleaseControls);
     if(FParse::Param(FCommandLine::Get(),TEXT("Wheel")))
     {
+        bWheelOverride=true;
         int32 Gas=2, Brake=5;
         FParse::Value(FCommandLine::Get(),TEXT("GasAxis="),Gas);
         FParse::Value(FCommandLine::Get(),TEXT("BrakeAxis="),Brake);
@@ -441,7 +443,7 @@ void AShanghaiCar::AdjustCamera()
     Body->SetMeshSectionVisible(32,HasMirrorView());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
-        Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
+        Body->SetMeshSectionVisible(Section,(Section==7 && InCockpit() && ShowHalo) || (!InCockpit() && ((!bGarage && !bClay) || Section==7)));
     for (int32 Section : {13,14})
         Body->SetMeshSectionVisible(Section,!InCockpit() && !bGarage && !bClay);
     if (bGarage)
@@ -516,6 +518,7 @@ void AShanghaiCar::StartDrive(int32 Mode)
     ClearCineLens();
     Screen=EDriveScreen::Racing;
     Practice = Mode;
+    Coach={};
     DriverView={};
     WheelMenu=0.f;
     Raceway->ClearVergePath();
@@ -633,6 +636,7 @@ void AShanghaiCar::ApplyPose()
 
 void AShanghaiCar::ReleaseControls()
 {
+    WheelMenu=0.f;
     Drive.releaseSteering();
     StopRumble();
     WheelController.Suspend();
@@ -798,9 +802,9 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     }
     if (ChosenMode==5) {Garage(false);Practice=5;BeginBoarding();return;}
     if (ChosenMode != INDEX_NONE) StartDrive(ChosenMode);
-    if (Press(EKeys::H)||Press(EKeys::Gamepad_DPad_Up)) bTelemetry=!bTelemetry;
+    if (Press(EKeys::H)||(!WheelMenu && Press(EKeys::Gamepad_DPad_Up))) bTelemetry=!bTelemetry;
     if (Press(EKeys::F)) { bFixedView=!bFixedView; Motion=bFixedView?0:1; AdjustCamera(); }
-    const bool Answer=Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Down);
+    const bool Answer=Press(EKeys::T)||(!WheelMenu && (!Drive.manualShift || Drive.prologue.waiting()) && Press(EKeys::Gamepad_DPad_Down));
     if (Drive.prologue.waiting()) {
         RadioAge=FMath::Min(10.f,RadioAge+DeltaSeconds);
         if (Answer || Accept) Drive.confirmRadio();
@@ -822,12 +826,18 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid)
     {
         Drive.recover();
+        Coach.invalid=true;
         DriverView={};
         AdjustCamera();
     }
-    if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)) Drive.run.requestPit();
     if (Drive.run.servicing()) WheelMenu=0.f;
-    else if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {Drive.run.cycleTyre(true); WheelMenu=3.5f;}
+    else if (Press(EKeys::P)||Press(EKeys::Gamepad_FaceButton_Left)){
+        if(WheelMenu>0.f) Drive.run.selected=TyrePreview;
+        Drive.run.requestPit();WheelMenu=0.f;
+    }else if (Press(EKeys::M)||Press(EKeys::Gamepad_DPad_Right)) {
+        TyrePreview=WheelMenu>0.f?(TyrePreview+1)%5:Drive.run.selected;
+        WheelMenu=6.f;
+    }
     if (Press(EKeys::L)||Press(EKeys::Gamepad_DPad_Left)) Drive.limiter = !Drive.limiter;
     if (Press(EKeys::K)) Race.deploySafety();
     if (Press(EKeys::N))
@@ -846,12 +856,19 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     Pad.brake=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
     Pad.steer=PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
     const bool bFree=Race.phase!=shsim::RacePhase::Grid && !Drive.run.servicing();
+    if(bFree && !Answer){
+        if(Press(EKeys::X)||Press(EKeys::Gamepad_LeftThumbstick))Drive.toggleReverse();
+        if(Press(EKeys::E)||Press(EKeys::Gamepad_FaceButton_Bottom))Drive.shift(1);
+        if(Press(EKeys::Q)||(Press(EKeys::Gamepad_DPad_Down) && !WheelMenu))Drive.shift(-1);
+    }
     auto WheelInput=WheelController.Poll(bFree?DriverView.trail:0.);
     WheelInput.steer=shsim::wheelTravel(WheelInput.steer,WheelRange,WheelLock);
     Demand=shsim::combineInput(Demand,Pad,WheelInput);
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
+    if(Practice==1 && CoachMode)Coach.sample(Drive.road.s,Drive.run.clock,Drive.car.speed,Drive.input.brake,
+        FMath::Max(Drive.car.wheels[0].brakeLock,Drive.car.wheels[1].brakeLock),Drive.road.offset);
     AnimateStage(DeltaSeconds,-1.f);
 }
 

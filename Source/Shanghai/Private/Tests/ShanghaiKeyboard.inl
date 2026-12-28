@@ -168,7 +168,12 @@ void AShanghaiCar::KeyboardReview(APlayerController* PC)
     CheckKey(EKeys::Enter,Paused && PauseChoice==1 && Drive.keyResponse==0,TEXT("save to pause"));
     CheckKey(EKeys::Escape,Driving && !Drive.run.requested && Drive.run.selected==1,TEXT("resume"));
 
-    CheckKey(EKeys::M,Driving && WheelMenu>0.f && Drive.run.selected==2 && Drive.run.compound==1 &&
+    CheckKey(EKeys::M,Driving && WheelMenu>0.f && Drive.run.selected==1 && TyrePreview==1,TEXT("inspect without changing compound"));
+    CheckKey(EKeys::Down,TyrePreview==2 && Drive.run.selected==1,TEXT("preview hard"));
+    CheckKey(EKeys::Escape,Driving && WheelMenu==0.f && Drive.run.selected==1,TEXT("discard preview"));
+    CheckKey(EKeys::M,Driving && TyrePreview==1,TEXT("reopen"));
+    CheckKey(EKeys::M,Driving && TyrePreview==2 && Drive.run.selected==1,TEXT("cycle preview"));
+    CheckKey(EKeys::Enter,Driving && WheelMenu==0.f && Drive.run.selected==2 && Drive.run.compound==1 &&
         !Drive.run.requested,TEXT("select hard tyres"));
     CheckKey(EKeys::P,Driving && Drive.run.requested && Drive.run.selected==2,TEXT("request pit"));
     CheckKey(EKeys::P,Driving && !Drive.run.requested && Drive.run.selected==2,TEXT("cancel pit"));

@@ -9,7 +9,7 @@ struct MenuPointer {
     enum Page { Hidden, Intro, Garage, Modes, Paused, Options, Strategy, Results, Confirm, Radio, LivePit, Photo };
     enum Action {
         None, Skip, DriveNow, ModesToggle, Return, Setup, Replay, Clay, Inspect, Quit, Prev, Next, Rotate, OrbitL, OrbitR,
-        Submit, Discard, Defaults, Basic, Assist, Handling, Request, Limit, Continue, Yes, No, Answer, ReplayRace, ToGarage, Restart,
+        Submit, Discard, Defaults, Basic, Assist, Handling, SessionSetup, Hardware, Request, Limit, Continue, Yes, No, Answer, ReplayRace, ToGarage, Restart,
         Car0=40, Mode0=50, Pause0=60, Tyre0=70, Row0=80, Less0=100, More0=120, Level0=140
     };
     struct Rect {
@@ -24,15 +24,15 @@ struct MenuPointer {
             return {640+(px-width*.5f)/scale,360+(py-height*.5f)/scale};
         }
     };
-    static constexpr int basicCount=9,extraCount=7,tabCount=3;
+    static constexpr int basicCount=9,extraCount=7,tabCount=5;
     static constexpr int pauseCount=5;
     static constexpr int optionCount=basicCount+extraCount*(tabCount-1);
-    // General, race, driving. Keep this order in the snapshot and the field
+    // General, race, driving, session and hardware. Keep this order in the snapshot and the field
     // bindings. Centre camera offsets use position 2 (zero degrees / cm).
     static constexpr std::array<int,optionCount> defaults{
-        1,0,1,94,1,1,10,9,10,   1,1,1,2,0,0,0,   1,0,0,1,2,2,1};
+        1,0,1,94,1,1,10,9,10,   1,1,1,2,0,0,0,   1,0,0,1,2,2,1,   0,1,0,0,1,0,0,   0,0,1,1,4,0,0};
     static constexpr std::array<int,optionCount> upper{
-        2,2,2,108,1,1,10,10,10, 4,2,1,5,5,4,1,   2,2,2,2,4,4,1};
+        2,2,2,108,1,1,10,10,10, 4,2,1,5,5,4,1,   2,2,2,2,4,4,1,   1,1,1,3,1,2,4,   2,4,3,6,6,3,3};
     std::array<int,optionCount> backup{};
     std::array<int,tabCount> remembered{};
     int tab=0;
@@ -50,7 +50,7 @@ struct MenuPointer {
     static Rect tyreRow(int i){return {52,279+42.f*i,266,42};}
     static Rect modeRow(int i){return {46,213+64.f*i,374,64};}
     static Rect carRow(int i){return {98+172.f*i,560,172,102};}
-    static Rect tabRect(int index){return {46.f+173.f*index,100,166,54};}
+    static Rect tabRect(int index){return {46.f+104.f*index,100,97,54};}
     int rowCount() const {return tab?extraCount:basicCount;}
     int optionIndex(int row) const {return row+(tab?basicCount+extraCount*(tab-1):0);}
     void startTabs(){remembered={};tab=0;clear();}

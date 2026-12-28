@@ -42,9 +42,11 @@ int main(){
         click(UI::Results,815,501,UI::ToGarage);
         click(UI::Confirm,495,408,UI::No);
         click(UI::Confirm,745,408,UI::Yes);
-        click(UI::Options,148,126,UI::Basic);
-        click(UI::Options,325,126,UI::Assist);
-        click(UI::Options,457,126,UI::Handling);
+        click(UI::Options,118,126,UI::Basic);
+        click(UI::Options,197,126,UI::Assist);
+        click(UI::Options,299,126,UI::Handling);
+        click(UI::Options,401,126,UI::SessionSetup);
+        click(UI::Options,515,126,UI::Hardware);
         click(UI::Options,895,688,UI::Discard);
         click(UI::Options,1150,690,UI::Submit);
         state.startTabs();
@@ -62,10 +64,10 @@ int main(){
         }
         assert(count==UI::optionCount);
         state.startTabs();
-        assert(state.showTab(-1,8)==0 && state.tab==2);
-        assert(state.showTab(3,4)==8 && state.tab==0);
+        assert(state.showTab(-1,8)==0 && state.tab==4);
+        assert(state.showTab(5,4)==8 && state.tab==0);
         assert(state.showTab(1,7)==0 && state.tab==1);
-        assert(state.showTab(2,6)==4 && state.tab==2);
+        assert(state.showTab(4,6)==4 && state.tab==4);
         assert(state.showTab(1,5)==6 && state.tab==1);
         assert(state.showTab(0,3)==7 && state.tab==0);
         // Release a held button over the same position after switching tabs.
@@ -83,7 +85,7 @@ int main(){
     }
     constexpr int expectedDefault[]={1,0,0,1,2,2,1};
     constexpr int expectedMax[]={2,2,2,2,4,4,1};
-    static_assert(UI::defaults[12]==2 && UI::optionCount==23);
+    static_assert(UI::defaults[12]==2 && UI::optionCount==37);
     state.startTabs();
     assert(state.adjusted(3,108,1,false)==108);
     assert(state.adjusted(3,80,-1,false)==78);
@@ -102,5 +104,5 @@ int main(){
     UI::Rect rect;
     assert(state.hit(UI::Garage,UI::Point::logical(0,864,2560,1080),rect)==UI::None);
     assert(state.hit(UI::Garage,UI::Point::logical(-1,-1,0,0),rect)==UI::None);
-    puts("PASS menu pointer: seven viewport sizes, modes, 23 settings, tab focus, held clicks, confirmation, strategy and results");
+    puts("PASS menu pointer: seven viewport sizes, modes, 37 settings, tab focus, held clicks, confirmation, strategy and results");
 }

@@ -247,7 +247,7 @@ void UShanghaiAudio::QueueSound(const shsim::Drive* Snapshot, float IntroSeconds
         if (Snapshot)
         {
             Scene.render(Mixer,Signal, Frames, static_cast<float>(Snapshot->car.rpm),
-                         static_cast<float>(Snapshot->car.speed), static_cast<float>(Snapshot->input.throttle),
+                         static_cast<float>(FMath::Abs(Snapshot->car.speed)), static_cast<float>(Snapshot->input.throttle),
                          static_cast<float>(Snapshot->car.slip));
         }
         else
