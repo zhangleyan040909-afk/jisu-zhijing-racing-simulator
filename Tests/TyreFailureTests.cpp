@@ -32,7 +32,8 @@ void sealAndMesh() {
             w.advanceCasing(dt,front);
         }
         check(w.pressure==0. && w.tyreGrip(type)<.12 && w.deflation()==1.,"no self inflation");
-        check(w.rollingDrag(10.,front)>.14*w.load && w.rollingRadius()<.32,"drag and radius");
+        check(w.rollingDrag(10.,front)>.14*w.load && w.rollingRadius()>=.321 &&
+              w.rollingRadius()<.323 && w.radialDeflectionM(front)<=.037,"drag and rigid rim limit");
         const auto shape=CasingShape::fromWheel(w,front);
         check(shape.half>0. && shape.half<shape.reach && shape.reach<shape.radius &&
               shape.support>shape.seam && std::isfinite(shape.derivative),"bounded footprint");

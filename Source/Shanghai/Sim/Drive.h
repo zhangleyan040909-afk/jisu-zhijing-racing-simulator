@@ -67,6 +67,8 @@ struct Drive {
         return !eventLaps?1.:eventLaps<=5?5.:eventLaps<=10?3.:eventLaps<=14?2.:1.;
     }
     int keyResponse=1; // 0 fine, 1 progressive, 2 quick. Persists across sessions.
+    int pedalMode=1;  // Keyboard pedal slew only: direct, standard, soft.
+    int brakeAssist=0, tractionAssist=0; // Explicitly opt in, 1 low / 2 high.
 
     double keyHoldSeconds() const { return keyTime_; }
     void releaseSteering() {
@@ -285,7 +287,13 @@ private:
         };
         // Keep the active pedal source until fully released. A lifted
         // analogue trigger must not inherit keyboard filtering at zero.
-        if (demand.throttle>0.) input.axisThrottle=demand.axisThrottle;
+        input.brakeAssist=std::clamp(brakeAssist,0,2);
+        input.tractionAssist=std::clamp(tractionAssist,0,2);
+        const double keyRate=pedalMode==0?2.45:pedalMode==2?.65:1.;
+        if (demand.throttle>0.) {
+            input.axisThrottle=demand.axisThrottle;
+            input.digitalThrottle=demand.digitalThrottle;
+        }
         if (demand.brake>0.) {
             input.axisBrake=demand.axisBrake;
             input.digitalBrake=demand.digitalBrake;
@@ -314,6 +322,7 @@ private:
         }
         // A held key can only add to a simultaneous pedal. The portion
         // already requested by the wheel or trigger retains its axis rate.
+        if(input.digitalThrottle)rise*=keyRate;
         const double metered=slew(input.throttle,demand.throttle,input.axisThrottle?19.:rise);
         if(demand.digitalThrottle && demand.throttleFloor>input.throttle) {
             const double pedalValue=slew(input.throttle,demand.throttleFloor,19.);
@@ -338,7 +347,8 @@ private:
         // Binary release bleeds pressure at the same pace as application.
         // Keep the faster unload when a held pedal must follow lost grip.
         const bool release=input.digitalBrake && demand.brake==0.;
-        const double press=targetBrake>input.brake || release ? 6.8 : 10.;
+        const double press=targetBrake>input.brake || release ?
+            6.8*(input.digitalBrake?keyRate:1.) : 10.;
         input.brake=slew(input.brake,targetBrake,input.axisBrake?23.:press);
         const auto source=demand.steeringSource;
         input.counterKey=source==SteeringSource::Keys && demand.steer*car.steering<0.;

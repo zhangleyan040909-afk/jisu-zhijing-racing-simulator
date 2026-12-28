@@ -26,6 +26,7 @@ struct DriverInput {
     bool digitalThrottle = false;
     double throttleFloor = 0.; // Analogue demand also present under the key.
     bool counterKey = false;   // An opposing key is physically down while winding off.
+    int brakeAssist=0, tractionAssist=0;
 };
 
 // First-pass generic single-seater calibration, not team data.
@@ -121,6 +122,9 @@ struct Vehicle {
     BodyMotion body{};
     int compound = 1;
     double wearMultiplier=1.;
+    // Actual valve and engine command fractions, distinct from pedal travel.
+    std::array<double,4> brakeValve{{1.,1.,1.,1.}};
+    double tractionValve=1.;
     double ersCharge = .70;         // 0..1
     double ersPower = 0;            // kW at the axle, negative on regeneration
     double floorHeight = .044;      // m
@@ -154,6 +158,8 @@ struct Vehicle {
     void fitTyres(int type) {
         compound = std::clamp(type, 0, TyreSpec::count-1);
         for (auto& wheel : wheels) wheel.fitTyre();
+        brakeValve.fill(1.);
+        tractionValve=1.;
         diffTorque=0.;
     }
 
@@ -347,13 +353,59 @@ struct Vehicle {
         return torque;
     }
 
+    // The last measured slip drives torque reduction at the next fixed
+    // tick. Keep steering, wheel speeds and the driver's pedal unchanged.
+    // Ignore unloaded tyres: wheelspin above a kerb is not lost road grip.
+    void meterDrive(const DriverInput& request) {
+        if(!request.tractionAssist || request.throttle<=0. || request.brake>0. || speed<1.) {
+            tractionValve=1.;
+            return;
+        }
+        const bool high=request.tractionAssist>=2;
+        double spin=0.;
+        for(int i=2;i<4;++i) {
+            const auto& w=wheels[i];
+            if(w.spinPrimed)spin=(std::max)(spin,w.slipRatio*std::clamp((w.load-150.)/700.,0.,1.));
+        }
+        const double target=high?.062:.093;
+        if(spin>target) {
+            const double excess=std::clamp((spin-target)/.05,0.,1.);
+            tractionValve=(std::max)(high?.09:.30,tractionValve-dt*(high?6.:4.)*excess);
+        } else if(spin<target-.008) {
+            tractionValve=(std::min)(1.,tractionValve+dt*(high?1.45:2.4));
+        }
+    }
+
+    // Independent caliper release uses negative longitudinal slip, with
+    // hysteresis and slower reapplication. Preserve full parking pressure.
+    double meterBrake(int id,int level,double request,double forward,double capacity) {
+        auto& valve=brakeValve[id];
+        const auto& w=wheels[id];
+        if(!level || request<=0. || forward<2.5 || !w.spinPrimed) {
+            valve=1.;
+            return request;
+        }
+        const bool high=level>=2;
+        const double slip=-w.slipRatio, target=high?.092:.155;
+        if(slip>target) {
+            // Pressure dump starts at the estimated friction limit so
+            // fully locked tyres still release within a handful of ticks.
+            const double hold=(std::min)(1.,capacity/request);
+            valve=(std::max)(0.,(std::min)(valve,hold)-dt*(high?12.:7.));
+        } else if(slip<target-.023) {
+            valve=(std::min)(1.,valve+dt*(high?1.8:3.));
+        }
+        return request*valve;
+    }
+
     // One fixed physics tick. grip is relative to warm tyres on clean dry tarmac.
     void step(const DriverInput& input, double grip = 1.0, const GroundForces& ground = {}) {
         const auto& cfg = setup;
         // Recovery map after loss of a tyre. Cut engine torque above pit
         // speed; do not brake or rewrite the vehicle's existing momentum.
         const bool emergency=limpMode();
-        const double throttle = std::clamp(input.throttle, 0.0, 1.0)*
+        meterDrive(input);
+        const double throttle = std::clamp(input.throttle, 0.0, 1.0)*tractionValve*
             (emergency?.32*std::clamp((pitSpeed-speed)/2.,0.,1.):1.);
         const double brake = std::clamp(input.brake, 0.0, 1.0);
         grip = std::clamp(grip, 0.05, 2.0);
@@ -432,7 +484,8 @@ struct Vehicle {
             wheel.roadGrip=(std::max)(.01,ground.friction[i]);
             const double budget = mu * wheel.roadGrip * loadFactor * wheel.load;
             const double bias = front ? cfg.frontBrakeShare : 1.0 - cfg.frontBrakeShare;
-            const double brakeForce=decelRequest*wheel.brakeEfficiency()*bias*.5;
+            const double brakeForce=meterBrake(i,input.brakeAssist,
+                decelRequest*wheel.brakeEfficiency()*bias*.5,forward,budget);
             const double driveScale=wheel.resolveSpin(forward,across,front?0.:(engine+assist)*.5,
                 brakeForce,budget,cfg.stiffness,front?cfg.frontInertia:cfg.rearInertia,dt,
                 coachwork::TyreProfile::fitted(front).halfTread,front?0.:-side*diffTorque);
