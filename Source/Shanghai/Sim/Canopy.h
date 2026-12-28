@@ -78,27 +78,36 @@ inline TreeJoint leader(double height,double radius,double phase,double fraction
     const double reach=radius*(.105*fraction+.039*std::sin(fraction*8.2)*fraction);
     return {reach*std::cos(phase),reach*std::sin(phase),height*fraction};
 }
+#include "CanopyFrames.inl"
+enum class CrownShape { Spire, Fork, Fan };
+inline CrownShape crownShape(double height,double spread,double seed){
+    return spread/height<.237 ? CrownShape::Spire :
+        std::cos(seed*1.739)>.12 ? CrownShape::Fork : CrownShape::Fan;
+}
 template<class Emit> void avenueForks(double height,double radius,double phase,Emit emit){
-    const bool wide=std::sin(phase*1.47)>.03;
-    const int count=wide?11:10;
+    // Each guide comes from the fork centres in the editable Blender study.
+    // Rotate inside the stem frame so root collars follow the live leader.
+    const auto shape=crownShape(height,radius,phase);
+    const int variant=std::sin(phase*1.47)>.03?1:0;
+    const int count=10+variant;
+    const auto& arms=scaffold[2*int(shape)+variant];
     for(int j=0;j<count;++j){
         const double layer=(j+.61)/count;
-        const double a=phase+j*2.399963+.12*std::sin(j+phase*1.64);
+        const double angle=phase+.082*std::sin(j+phase*1.64);
+        const double c=std::cos(angle),s=std::sin(angle);
         const double q=std::cos(phase*3.16+j*1.77);
-        const double spread=std::sqrt(1.-.81*layer*layer);
-        const double r=radius*(wide?.696:.621)*spread*(1.+.115*q);
-        const double z=height*((wide?.439:.458)+.31*layer+.038*std::sin(a*1.27));
-        const double sign=j%2?-1.:1.;
+        const double reach=radius*(.971+.059*q);
+        const double h=height*(1.+.022*std::sin(angle*1.71+j));
         const auto stem=leader(height,radius,phase,.251+.312*layer);
-        auto joint=[&](double turn,double reach,double level){
-            return TreeJoint{stem.x+r*reach*std::cos(a+turn),
-                             stem.y+r*reach*std::sin(a+turn),
-                             stem.z+(z-stem.z)*level};
+        auto joint=[&](TreeJoint p){
+            return TreeJoint{stem.x+reach*(p.x*c-p.y*s),
+                             stem.y+reach*(p.x*s+p.y*c),h*p.z};
         };
-        const int tile=wide?(j%3==1?1:0):(j%3==1?0:1);
-        emit(ArborFork{stem,joint(.21*sign,.47,.63),
-                       joint(-.117*sign,1.,1.),joint(.59*sign,.827,1.27),
-                       a,.68+.235*layer+.065*q,tile});
+        const auto out=joint(arms[3*j+1]);
+        const double a=std::atan2(out.y-stem.y,out.x-stem.x);
+        const int tile=(shape==CrownShape::Fan)^(j%3==1);
+        emit(ArborFork{stem,joint(arms[3*j]),out,joint(arms[3*j+2]),
+                       a,.64+.252*layer+.062*q,tile});
     }
 }
 
@@ -109,11 +118,6 @@ struct Spray {
     double warmth;
     bool crossed;
 };
-enum class CrownShape { Spire, Fork, Fan };
-inline CrownShape crownShape(double height,double spread,double seed){
-    return spread/height<.237 ? CrownShape::Spire :
-        std::cos(seed*1.739)>.12 ? CrownShape::Fork : CrownShape::Fan;
-}
 template<class Add> void foliage(double height,double spread,double seed,double distance, Add add) {
     const double pi=3.14159265358979323846;
     const auto shape=crownShape(height,spread,seed);

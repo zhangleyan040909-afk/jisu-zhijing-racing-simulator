@@ -61,6 +61,27 @@ int check(int seed,double radius){
 }
 }
 int main(){
+    // Confirm all six Blender guides are routed to production. The
+    // ordinary surveyed promenade has broad trees, so also probe narrow
+    // trees and both fork counts across a synthetic windbreak.
+    unsigned seen=0;
+    for(int k=0;k<400;++k){
+        const double phase=k*2.399963, h=10., r=k%3?3.:1.72;
+        const int kind=2*int(shsim::crownShape(h,r,phase))+(std::sin(phase*1.47)>.03);
+        seen|=1u<<kind;
+        int n=0;
+        shsim::avenueForks(h,r,phase,[&](const shsim::ArborFork& f){
+            const auto* g=shsim::scaffold[kind]+n*3;
+            require(g[0].z>0. && g[0].z<g[1].z && g[1].z<g[2].z,"invalid baked fork");
+            require(std::abs(f.outside.z/h-g[1].z)<.019,"unexpected terminal height");
+            const double span=std::hypot(f.outside.x-f.stem.x,f.outside.y-f.stem.y)/r;
+            require(std::abs(span-std::hypot(g[1].x,g[1].y))<.075,"unexpected terminal offset");
+            require(f.elbow.z>f.stem.z && f.outside.z>f.elbow.z && f.inside.z>f.elbow.z,"descending arm");
+            ++n;
+        });
+        require(n==10+(kind%2),"wrong crown mesh");
+    }
+    require(seen==63u,"unused Blender growth guide");
     std::ifstream f("Content/Survey/Anting.sic",std::ios::binary);
     std::vector<std::uint8_t> raw((std::istreambuf_iterator<char>(f)),{});
     shsim::VenuePlan site;
