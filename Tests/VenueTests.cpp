@@ -360,6 +360,53 @@ int main(){
     UProceduralMeshComponent pavement;
     UMaterialInterface paint;
     AddTrackBed(circuit,grass,road,white,red,teal,layers,&pavement,&paint);
+    // Turf is tessellated outwards from the existing kerb. The ten-metre
+    // break in camber and run-off geometry must survive the soil mask.
+    {
+        double minimum=99.,maximum=0.,soil=0.;
+        int last=-1;
+        for(const auto& quad:layers.Soil){
+            require(quad.First>last && quad.First+3<grass.Positions.Num(),"soil packet offset");
+            last=quad.First;
+            const auto* v=grass.Positions.data()+last;
+            const auto a=FVector::CrossProduct(v[2]-v[0],v[1]-v[0]);
+            const auto b=FVector::CrossProduct(v[3]-v[0],v[2]-v[0]);
+            require(a.Z*b.Z>0.,"folded verge");
+            for(int k=0;k<4;++k){
+                const auto m=v[k]*.01;
+                const auto q=circuit.project(m.X,m.Y);
+                const auto bed=shsim::surfaceAt(q.s,q.offset);
+                minimum=std::min(minimum,std::abs(q.offset)-bed.halfWidth);
+                maximum=std::max(maximum,std::abs(m.Z-bed.z));
+                const float value=quad.Coverage[k];
+                require(value>=0.f && value<=1.f,"turf mask range");
+                soil=std::max(soil,double(value));
+            }
+        }
+        std::printf("Verge %zu quads, setback %.4f m, peak vertex error %.3f mm, peak soil %.3f\n",
+                    layers.Soil.size(),minimum,maximum*1000.,soil);
+        require(layers.Soil.size()>900 && layers.Soil.size()<2300 && soil>.7,"first sector soil coverage");
+        require(minimum>1.08 && maximum<.004,"earth crosses kerb or separates from support");
+
+        const int before=quads;
+        FSurface sample;
+        for(int s=294;s<714;s+=6)
+            ShanghaiVergeRelief::Berm(circuit,sample,sample,s,294,714,-1);
+        sample.CheckPavingQuads();
+        double setback=99.,crest=0.;
+        for(int i=0;i<sample.Positions.Num();i+=4){
+            const auto* v=sample.Positions.data()+i;
+            for(int k=0;k<5;++k) {
+                const auto p=k==4?(v[0]+v[1]+v[2]+v[3])*.0025:v[k]*.01;
+                const auto q=circuit.project(p.X,p.Y);
+                setback=std::min(setback,std::abs(q.offset));
+                crest=std::max(crest,p.Z-shsim::surfaceAt(q.s,q.offset).z);
+            }
+        }
+        std::printf("T1 bank %d quads, setback %.3f m, max rise %.3f m\n",sample.emittedQuads,setback,crest);
+        require(setback>18.7 && crest>4. && crest<6.5,"bank cropped or obstructs road");
+        quads=before;
+    }
     layers.Gravel.CheckPavingQuads();
     layers.Apron.CheckPavingQuads();
     require(layers.Gravel.emittedQuads>=16000 && layers.Gravel.emittedQuads<18000,"gravel bed budget");

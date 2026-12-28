@@ -19,7 +19,11 @@ struct FTrackLayers
         int32 First, S, Step, Side, Rib;
     };
     std::vector<FShoulder> Shoulders;
+    struct FSoil {int32 First; float Coverage[4];};
+    std::vector<FSoil> Soil;
 };
+
+#include "ShanghaiVergeRelief.inl"
 
 double GrooveAt(double Station)
 {
@@ -246,6 +250,19 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                 }
             }
             const double Outer = Side*((S>=5181. || S<282.) ? 13. : 19.);
+            if(ShanghaiVergeRelief::Active(S) && !bOutside)
+            {
+                auto Verge=[&](double A0,double A1,double B0,double B1,bool Inner){
+                    const double T0=(S-Cell)/3.,T1=(S+Step-Cell)/3.;
+                    const PavingDetail::FPatch Patch{Vertex(A,A0,T0),Vertex(A,A1,T0),
+                                                    Vertex(B,B1,T1),Vertex(B,B0,T1)};
+                    ShanghaiVergeRelief::Sward(Circuit,Grass,Layers,Patch,int32(S),Step,Side,Inner,bKerb);
+                };
+                if(bKerb)Strip(Layers.Runoff,DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);
+                else Verge(DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.,true);
+                Verge(Side*10.,Outer,Side*10.,Outer,false);
+                continue;
+            }
             Strip((bKerb || bOutside) ? Layers.Runoff : Grass,
                   DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);
             if (bOutside)
@@ -459,7 +476,8 @@ void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
         const auto A=Circuit.at(S), B=Circuit.at(S+3.);
         auto Edge=[&](const shsim::TrackPoint& P,double D,double Down){
             auto V=At(P,D*Side,0.);
-            V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331);
+            V.Z=Down>7.?-7.14:V.Z-Down+.06*FMath::Sin(P.station*.062+D*.331)
+                +ShanghaiVergeRelief::Apron(P.station,D,Side);
             return V;
         };
         FVector L=Edge(A,19.12,.13),R=Edge(B,19.12,.13);
@@ -494,6 +512,11 @@ void AddBanks(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Turf)
     {
         for (int32 S=Bank.Start; S<Bank.End; S+=6)
         {
+            if(Bank.Start==294)
+            {
+                ShanghaiVergeRelief::Berm(Circuit,Grass,Turf,S,Bank.Start,Bank.End,Bank.Side);
+                continue;
+            }
             const auto A = Circuit.at(S), B = Circuit.at(S+6.);
             auto Ridge = [&](const shsim::TrackPoint& Point, double D, double H)
             {
