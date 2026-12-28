@@ -5,7 +5,12 @@ struct FShanghaiReplay
     struct FFrame {
         double Time=0.,S=0.,Speed=0.,Throttle=0.,Brake=0.;
         int32 Gear=1;
-        FTransform Body,Rim[4],Upright[4],Controls,Flap,Opponents[5],Tyres[20];
+        struct FSpin {
+            double Angle=0.,Omega=0.,Load=0.,Collapse=0.,Pressure=0.;
+            shsim::footprint::CasingDynamics Casing;
+        };
+        FSpin Spin[4];
+        FTransform Body,Upright[4],Controls,Flap,Opponents[5],Tyres[20];
         bool Grid=false;
     };
     static constexpr int32 Capacity=601;
@@ -24,7 +29,8 @@ struct FShanghaiReplay
         Out.Controls=Pawn.SteeringWheel->GetRelativeTransform();
         Out.Flap=Pawn.RearFlap->GetRelativeTransform();
         for(int32 I=0;I<4;++I){
-            Out.Rim[I]=Pawn.Wheels[I]->GetRelativeTransform();
+            const auto& W=Sim.car.wheels[I];
+            Out.Spin[I]={W.rollingAngle,W.angularSpeed,W.load,W.collapse,W.pressure,W.casing};
             Out.Upright[I]=Pawn.Calipers[I]->GetRelativeTransform();
         }
         Out.Grid=Pawn.Race.showField() && Pawn.Rivals.Num()==5 && Pawn.RivalWheels.Num()==20;
@@ -35,6 +41,9 @@ struct FShanghaiReplay
     }
     void Push(AShanghaiCar& Pawn,double Dt)
     {
+        if(Pawn.Race.phase==shsim::RacePhase::Grid || Pawn.Drive.run.servicing()){
+            Count=First=0;Time=0.;return;
+        }
         Time+=FMath::Clamp(Dt,0.,.125);
         if(Count && Time-At(Count-1).Time<1./30.-1.e-6)return;
         if(Frames.IsEmpty())Frames.SetNum(Capacity);
@@ -55,10 +64,23 @@ struct FShanghaiReplay
         Pawn.RearFlap->SetRelativeTransform(Mix(A.Flap,B.Flap));
         for(int32 I=0;I<4;++I){
             const auto Pivot=Mix(A.Upright[I],B.Upright[I]);
-            const auto Wheel=Mix(A.Rim[I],B.Rim[I]);
-            Pawn.Wheels[I]->SetRelativeTransform(Wheel);
+            // Recover full turns between captures from angular velocity.
+            // Keep the deformed contact patch down even when video samples alias.
+            const auto& Left=A.Spin[I];
+            const auto& Right=B.Spin[I];
+            auto Tyre=Pawn.Drive.car.wheels[I];
+            const double Expected=.5*(Left.Omega+Right.Omega)*(B.Time-A.Time);
+            const double Travel=Expected+std::remainder(Right.Angle-Left.Angle-Expected,2.*UE_DOUBLE_PI);
+            Tyre.rollingAngle=Left.Angle+Alpha*Travel;
+            Tyre.angularSpeed=FMath::Lerp(Left.Omega,Right.Omega,Alpha);
+            const auto& Shape=Alpha<.5?Left:Right;
+            Tyre.load=Shape.Load;Tyre.collapse=Shape.Collapse;Tyre.pressure=Shape.Pressure;
+            Tyre.casing=Shape.Casing;
+            Pawn.Casings[I].Update(Pawn.Wheels[I],I,Tyre,false);
+            const FQuat Turn=FRotator(-FMath::RadiansToDegrees(Tyre.rollingAngle),0.,0.).Quaternion();
+            Pawn.Wheels[I]->SetRelativeLocationAndRotation(Pivot.GetLocation(),Pivot.GetRotation()*Turn);
             Pawn.Calipers[I]->SetRelativeTransform(Pivot);
-            Pawn.Rotors[I]->SetRelativeRotation(Pivot.GetRotation().Inverse()*Wheel.GetRotation());
+            Pawn.Rotors[I]->SetRelativeRotation(Turn);
             if(I<2)Pawn.Deflectors[I]->SetRelativeTransform(Pivot);
         }
         Pawn.UpdateLinkage();
@@ -73,7 +95,7 @@ struct FShanghaiReplay
 bool AShanghaiCar::ReviewDrive(APlayerController* PC,float Dt)
 {
     using UI=shsim::MenuPointer;
-    if(!Tape || !Tape->Count || bSettings || bPhoto || MouseUI.question || MouseUI.pit ||
+    if(!Tape || !Tape->Count || Race.phase==shsim::RacePhase::Grid || Drive.run.servicing() || bSettings || bPhoto || MouseUI.question || MouseUI.pit ||
        Screen!=EDriveScreen::Racing)return false;
     auto Hit=[PC](const FKey& Key){return PC->WasInputKeyJustPressed(Key);};
     const bool Enter=Hit(EKeys::F6) || (bHolding && PauseChoice==5 &&
@@ -142,4 +164,9 @@ bool AShanghaiCar::ReviewDrive(APlayerController* PC,float Dt)
         Camera->SetFieldOfView(History.View?74.f:88.f);
     }
     return true;
+}
+
+void AShanghaiCar::RecordReview(double Dt)
+{
+    if(Tape)Tape->Push(*this,Dt);
 }

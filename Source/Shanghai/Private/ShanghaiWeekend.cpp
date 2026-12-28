@@ -111,6 +111,7 @@ void AShanghaiCar::RunSession(double Delta,shsim::DriverInput Demand,bool Boost,
     }
     RaceAudio->UpdateDrive(Drive);
     ApplyPose();
+    RecordReview(Delta);
     UpdateDriverView();
 }
 

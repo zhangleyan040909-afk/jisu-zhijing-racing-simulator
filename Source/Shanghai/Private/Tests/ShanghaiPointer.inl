@@ -46,7 +46,7 @@ void AShanghaiCar::PointerReview(APlayerController* PC)
     NextFrame+=37;
     Click(355,614,GarageView && (SwapTarget==1 || Drive.paint==1),TEXT("select W15"));
     NextFrame+=49;
-    Click(230,486,Drive.paint==1 && bModeList,TEXT("open modes"));
+    Click(230,486,Drive.paint==1 && bModeList,TEXT("open modes"),false,TEXT("PointerModes"));
     Click(125,497,GarageView && Practice==4,TEXT("race mode"));
     Click(369,693,bSettings,TEXT("open settings"));
     Click(421,195,Drive.keyResponse==0,TEXT("edit"));

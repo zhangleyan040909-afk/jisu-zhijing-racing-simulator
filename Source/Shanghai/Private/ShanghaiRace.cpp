@@ -830,7 +830,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     const bool Answer=Press(EKeys::T)||(!WheelMenu && (!Drive.manualShift || Drive.prologue.waiting()) && Press(EKeys::Gamepad_DPad_Down));
     if (Drive.prologue.waiting()) {
         RadioAge=FMath::Min(10.f,RadioAge+DeltaSeconds);
-        if (Answer || Accept) Drive.confirmRadio();
+        if (Answer || Accept){ Drive.confirmRadio();return; }
         else {
             RaceAudio->UpdateDrive(Drive);
             AnimateStage(DeltaSeconds,-1.f);
@@ -849,6 +849,7 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     if ((Press(EKeys::R)||Press(EKeys::Gamepad_FaceButton_Right)) && Race.phase!=shsim::RacePhase::Grid)
     {
         Drive.recover();
+        if(Tape)Tape->First=Tape->Count=0;
         Coach.invalid=true;
         DriverView={};
         AdjustCamera();
@@ -890,7 +891,6 @@ void AShanghaiCar::Tick(float DeltaSeconds)
     RunSession(DeltaSeconds,Demand,
         PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::Gamepad_RightShoulder),
         PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_LeftShoulder));
-    if(Tape && Race.phase!=shsim::RacePhase::Grid)Tape->Push(*this,DeltaSeconds);
     if(Practice==1 && CoachMode)Coach.sample(Drive.road.s,Drive.run.clock,Drive.car.speed,Drive.input.brake,
         FMath::Max(Drive.car.wheels[0].brakeLock,Drive.car.wheels[1].brakeLock),Drive.road.offset);
     AnimateStage(DeltaSeconds,-1.f);
