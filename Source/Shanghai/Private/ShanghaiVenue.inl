@@ -44,7 +44,8 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             // datum already includes 113 mm above its finished floor.
             const double SeatHeight=Count==12?.317:Count==19?.43:0.;
             const FVector Root = Seat+Up*SeatHeight+Along*((K-(Count-1)*.5)*.601+.017*(Style%7-3));
-            const double Rise=(Style%13==3 || Style%11==5) ? .327 : 0.;
+            const bool Staff=Count==12 && (K==1 || K==9) && Style%7!=4 && Style%11!=6 && Style%11!=0;
+            const double Rise=(Staff || Style%13==3 || Style%11==5) ? .327 : 0.;
             const FVector Neck = Root+Up*(.427+Rise+.017*(Style%9))+Along*(.029*(Style%5-2))
                 +Forward*(.035*(Style%6));
             const FVector Head = Neck+Up*(.171+.009*(Style%5))+Forward*(.024*(Style%4))
@@ -62,30 +63,35 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
             {
                 // One vertex-coloured section for the front rows and pit balcony.
                 if((Count==19 && (Seat.Z<2.7 || (Seat.Z<4.9 && Seat.X> -55. && Seat.X<14.))) || Count==12){
-                    // The rail beside the starting grid is accessible from
-                    // the gallery camera. Limit finger and facial loops to it.
-                    const bool Close=Count==19 && Seat.Z<2.7 && Seat.X>=-42. && Seat.X<-10.;
+                    // Alternate portrait seats on the pit balconies, retaining
+                    // the complete grid rail and a few front-row aisle seats.
+                    const bool Close=(Count==19 && Seat.Z<2.7 && Seat.X>=-42. &&
+                        (Seat.X<-10. || (Seat.X<13. && K==8))) || (Count==12 && K==5 && Seed%2);
+                    const int32 First=Supporters.Positions.Num();
+                    const ShanghaiSpectators::FGuest Guest(Neck,ArmSpan.GetSafeNormal(),Forward,
+                                                            Style,Close,Rise>0.,Staff);
                     ShanghaiSpectators::Person(Tee,Face,Cap,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,
                         true,Close?&Portrait:nullptr,&Sunglasses);
                     ShanghaiSpectators::Fan(Tee,Face,Jeans,Binding,Sunglasses,
-                        Root,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,Close);
+                        Root,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style,Close,Staff);
+                    Guest.Detail(Locks,Lips,Ivory,Sunglasses,Binding,Waist,Neck,Head,Forward,
+                                 Style,Close,Count==12);
                     const FLinearColor Cloth[]={{.022f,.029f,.063f,.86f},{.017f,.226f,.193f,.81f},
                         {.21f,.241f,.30f,.76f},{.47f,.023f,.018f,.78f},{.066f,.132f,.216f,.82f},
                         {.64f,.228f,.025f,.8f},{.031f,.038f,.049f,.91f},{.62f,.586f,.54f,.79f}};
                     const FLinearColor Skin[]={{.46f,.231f,.136f,.62f},{.57f,.329f,.218f,.6f},
                         {.333f,.148f,.082f,.63f},{.192f,.086f,.051f,.59f},{.411f,.210f,.128f,.61f}};
                     const FLinearColor Hair[]={{.03f,.019f,.014f,.71f},{.018f,.014f,.013f,.72f},{.062f,.032f,.018f,.73f}};
-                    Supporters.Dress(Tee,Waist,Style,Cloth[Style%8]);
+                    Supporters.Dress(Tee,Waist,Style,Cloth[Staff?6:Style%8]);
                     Supporters.Dress(Face,Waist,Style,Skin[Style%5],Close?&Neck:nullptr);
                     Supporters.Dress(Cap,Waist,Style,Style%5<2?Hair[Style%3]:Cloth[(Style/3)%8]);
-                    if(Close){
-                        Supporters.Dress(Locks,Waist,Style,Hair[(Style/5+Style/7)%3]);
-                        Supporters.Dress(Lips,Waist,Style,{.203f,.056f,.042f,.64f});
-                        Supporters.Dress(Ivory,Waist,Style,{.448f,.442f,.409f,.56f});
-                    }
+                    Supporters.Dress(Locks,Waist,Style,Hair[(Style/5+Style/7)%3]);
+                    Supporters.Dress(Lips,Waist,Style,{.203f,.056f,.042f,.64f});
+                    Supporters.Dress(Ivory,Waist,Style,{.448f,.442f,.409f,.56f});
                     Supporters.Dress(Jeans,Waist,Style,{.018f,.026f,.043f,.88f});
-                    Supporters.Dress(Binding,Waist,Style,Cloth[Style%3==0?5:7]);
+                    Supporters.Dress(Binding,Waist,Style,Cloth[Staff || Style%3==0?5:7]);
                     Supporters.Dress(Sunglasses,Waist,Style,{.012f,.021f,.026f,.185f});
+                    Guest.Rig(Supporters,First,Forward,ArmSpan.GetSafeNormal());
                     continue;
                 }
                 ShanghaiSpectators::Person(Shirt,Ochre,Hat,Waist,Shoulder,Neck,Head,ArmSpan,Forward,Style);
