@@ -5,6 +5,15 @@ struct FShanghaiMeadow
     shsim::meadow::Atlas Map;
     shsim::meadow::Pool Pool;
     shsim::Circuit Track;
+    // One scratch pair per circuit. The procedural component takes a
+    // copy, so subsequent pool jobs can reuse array capacity immediately.
+    ShanghaiMesh::FCanopyMesh Stems,Clumps;
+    static void Clear(ShanghaiMesh::FCanopyMesh& Geometry)
+    {
+        Geometry.Points.Reset();Geometry.Normals.Reset();Geometry.UV.Reset();
+        Geometry.Wind.Reset();Geometry.Tint.Reset();Geometry.Triangles.Reset();
+        Geometry.BentSprays=0;
+    }
     int32 Quality=0;
     uint64 LastFrame=MAX_uint64;
 
@@ -135,7 +144,10 @@ void AShanghaiCircuit::TrackMeadow(const FVector& ViewLocation,const FVector& Vi
     Field.Pool.plan(Focus.X,Focus.Y,Field.Quality,ViewForward.X,ViewForward.Y);
     Field.Pool.advance([&](int32 Slot,shsim::meadow::Tile Tile){
         auto* Cell=MeadowCells[Slot].Get();
-        ShanghaiMesh::FCanopyMesh Solid,Sprays;
+        auto& Solid=Field.Stems;
+        auto& Sprays=Field.Clumps;
+        FShanghaiMeadow::Clear(Solid);
+        FShanghaiMeadow::Clear(Sprays);
         if(Tile.tier)Field.Populate(Tile,Solid,Sprays);
         if(!Solid.Points.Num() && !Sprays.Points.Num()){
             if(Cell && Cell->IsVisible())Cell->SetVisibility(false);

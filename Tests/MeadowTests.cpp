@@ -19,6 +19,13 @@ static void geometry(){
     };
     patch(-3800.,-3800.,7600.,-7.6,Kind::Field);
     require(map.faces.empty(),"fallback plane retained");
+    patch(-60.,-60.,12.,0.,Kind::Cover);
+    map.shelter(-55.,-54.,5.);
+    require(!map.mayGrow(-5,-5,Tile::size),"concrete receives grass candidates");
+    patch(-50.,-50.,1.5,1.,Kind::Field);
+    require(map.mayGrow(-5,-5,Tile::size),"partial occupied cell discarded");
+    Hit fragment;
+    require(map.sample(-49.4,-49.1,fragment) && fragment.shade,"shelter mask lost on new grass");
     patch(0.,0.,24.,0.,Kind::Field);
     patch(1.,1.,12.,1.,Kind::Bank,3.);
     patch(2.,2.,1.,1.7,Kind::Cover);
@@ -108,7 +115,11 @@ static void anting(){
     int accepted=0;
     for(const auto& face:map.faces)if(face.kind==Kind::Garden){
         Hit h;
-        accepted+=map.sample(face.x,face.y,h);
+        if(map.sample(face.x,face.y,h)){
+            const int u=int(std::floor(face.x/Tile::size)),v=int(std::floor(face.y/Tile::size));
+            require(map.mayGrow(u,v,Tile::size),"valid Anting grass skipped by early out");
+            ++accepted;
+        }
     }
     require(accepted>200,"site lawns missing");
     std::printf("PASS Anting: %d grass corner hits, %zu projected surfaces\n",accepted,map.faces.size());

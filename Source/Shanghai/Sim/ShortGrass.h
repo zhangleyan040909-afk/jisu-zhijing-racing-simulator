@@ -8,7 +8,7 @@ namespace shsim::meadow {
 // identical positions, so backing away does not reshuffle the whole field.
 template<class Emit>
 inline void understorey(const Atlas& map,Tile tile,int quality,Emit emit){
-    if(tile.tier<2)return;
+    if(tile.tier<2 || !map.mayGrow(tile.x,tile.y,Tile::size))return;
     const int n=quality==2?76:quality==1?56:30;
     const int stride=tile.tier==3?1:2;
     constexpr double side=Tile::size;

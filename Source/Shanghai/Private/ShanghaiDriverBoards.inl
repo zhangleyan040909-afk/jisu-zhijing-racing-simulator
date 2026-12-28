@@ -13,6 +13,62 @@ namespace ShanghaiBoards
             const auto Across=FVector::CrossProduct(Front,B-A).GetSafeNormal()*HalfWidth;
             Layer.Quad(A-Across,A+Across,B+Across,B-Across,Front);
         }
+        // A condensed, continuously outlined enamel numeral. The outer
+        // and inner joins share corners, so a stem has no seven-segment
+        // gaps when the sign comes into focus at a shallow angle.
+        void Numeral(FSurface& Ink,int32 Value,double Offset)const
+        {
+            auto Pt=[&](double U,double V){
+                return Centre+Right*(Offset+U)+FVector::UpVector*(V+.085);
+            };
+            auto Link=[&](double X,double Y,double U,double V,
+                          double A,double B,double C,double D){
+                Ink.Quad(Pt(X,Y),Pt(U,V),Pt(C,D),Pt(A,B),Front);
+            };
+            if(Value==1){
+                Link(-.035,.797,.147,.797,-.035,-.795,.147,-.795);
+                Link(-.035,.797,-.035,.546,-.369,.504,-.369,.259);
+                Link(-.284,-.633,.351,-.633,-.284,-.795,.351,-.795);
+                return;
+            }
+            if(Value==0){
+                for(double S:{-1.,1.}) {
+                    Link(.449*S,.423,.267*S,.423,.449*S,-.423,.267*S,-.423);
+                    Link(.119,.797*S,.119,.619*S,-.119,.797*S,-.119,.619*S);
+                    for(double T:{-1.,1.}){
+                        Link(.449*S,.423*T,.267*S,.423*T,.397*S,.648*T,.242*S,.555*T);
+                        Link(.397*S,.648*T,.242*S,.555*T,.271*S,.756*T,.186*S,.598*T);
+                        Link(.271*S,.756*T,.186*S,.598*T,.119*S,.797*T,.119*S,.619*T);
+                    }
+                }
+                return;
+            }
+            if(Value==2){
+                Link(-.44,.398,-.26,.398,-.394,.642,-.233,.548);
+                Link(-.394,.642,-.233,.548,-.228,.781,-.144,.615);
+                Link(-.228,.781,-.144,.615,.171,.797,.109,.618);
+                Link(.171,.797,.109,.618,.381,.681,.231,.559);
+                Link(.381,.681,.231,.559,.442,.432,.257,.415);
+                Link(.442,.432,.257,.415,.419,.238,.242,.286);
+                Link(.419,.238,.242,.286,.29,.016,.161,.141);
+                Link(.29,.016,.161,.141,-.203,-.605,-.439,-.567);
+                Link(-.439,-.567,-.203,-.605,-.439,-.795,-.203,-.795);
+                Link(-.203,-.605,.447,-.605,-.203,-.795,.447,-.795);
+                return;
+            }
+            // Only 0, 1, 2 and 5 occur on these braking markers.
+            Link(-.391,.797,.383,.797,-.391,.609,.383,.609);
+            Link(-.391,.609,-.208,.609,-.409,-.047,-.221,.101);
+            Link(-.409,-.047,-.221,.101,-.223,-.066,-.074,.164);
+            Link(-.223,-.066,-.074,.164,.008,-.014,.17,.164);
+            Link(.008,-.014,.17,.164,.197,-.079,.381,.023);
+            Link(.197,-.079,.381,.023,.257,-.226,.447,-.17);
+            Link(.257,-.226,.447,-.17,.246,-.478,.431,-.521);
+            Link(.246,-.478,.431,-.521,.125,-.604,.203,-.766);
+            Link(.125,-.604,.203,-.766,-.102,-.607,-.181,-.792);
+            Link(-.102,-.607,-.181,-.792,-.216,-.545,-.369,-.687);
+            Link(-.216,-.545,-.369,-.687,-.249,-.416,-.433,-.437);
+        }
         void Chevron(FSurface& Ink,double Direction,double Offset,double Span)const
         {
             for(double Sign:{-1.,1.})

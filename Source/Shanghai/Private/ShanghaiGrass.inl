@@ -90,7 +90,8 @@
     {
         // Long, soft transitions across two inside kerb complexes.
         const double X=std::clamp((8.-std::abs(S-(Side>0?665.5:934.5)))/5.,0.,1.);
-        return X*X*(3.-2.*X);
+        const double Hairpin=Side>0?std::clamp((6.-std::min(std::abs(S-4696.),std::abs(S-4861.)))/4.,0.,1.):0.;
+        return X*X*(3.-2.*X)+.36*Hairpin*Hairpin*(3.-2.*Hairpin);
     }
     static double GrassNoise(double Seed)
     {
@@ -239,8 +240,11 @@
         const double Focus=LawnFocus(I+.5,Side);
         const double Patch=.53+.24*std::sin(I*.231+Side)+.18*std::cos(I*.879);
         const double Verge=shsim::kerbZone(I+.5,Side);
-        const bool Close=I>=380 && I<1060;
-        const int32 Groups=Close?7+int32(3.*Patch+6.*Verge+230.*Focus):5+int32(1.9*Patch+Verge);
+        const bool Close=(I>=380 && I<1060) || (I>=4650 && I<4761) || (I>=4827 && I<4875);
+        // Reassign one distant group per four metres to the slow hairpin.
+        // Keep the inner bank, blade spacing and deterministic cell cuts.
+        const int32 Groups=Close?7+int32(3.*Patch+6.*Verge+230.*Focus):
+            5+int32(1.9*Patch+Verge)-int32((I+Side)%4==0 && Verge<.08);
         for(int32 K=0;K<Groups;++K)
         {
             const double Seed=I*529.+Side*218.7+K*1.618034;
