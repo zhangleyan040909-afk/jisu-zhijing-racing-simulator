@@ -256,7 +256,21 @@ void AddTrackBed(const shsim::Circuit& Circuit, FSurface& Grass, FSurface& Road,
                     const double T0=(S-Cell)/3.,T1=(S+Step-Cell)/3.;
                     const PavingDetail::FPatch Patch{Vertex(A,A0,T0),Vertex(A,A1,T0),
                                                     Vertex(B,B1,T1),Vertex(B,B0,T1)};
+                    const int32 First=Grass.Positions.Num();
                     ShanghaiVergeRelief::Sward(Circuit,Grass,Layers,Patch,int32(S),Step,Side,Inner,bKerb);
+                    // A single flat normal on compressed hairpin triangles
+                    // reads as a step. Shade the outer grass with the grade
+                    // of the same surface the wheels use, shortening its
+                    // longitudinal tangent on the inside of the bend.
+                    if(!Inner && Step==1)for(int32 K=First;K<Grass.Positions.Num();++K)
+                    {
+                        const auto V=Grass.Positions[K]*.01;
+                        const auto Q=Circuit.project(V.X,V.Y);
+                        const auto P=Circuit.at(Q.s);
+                        const double Curve=.5*FMath::Sin(Circuit.at(Q.s+1.).yaw-Circuit.at(Q.s-1.).yaw);
+                        const double Grade=shsim::surfaceAt(Q.s,Q.offset).grade/std::max(.24,1.-Curve*Q.offset);
+                        Grass.Normals[K]=FVector(-FMath::Cos(P.yaw)*Grade,-FMath::Sin(P.yaw)*Grade,1.).GetSafeNormal();
+                    }
                 };
                 if(bKerb)Strip(Layers.Runoff,DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.);
                 else Verge(DA+Side*1.10,Side*10.,DB+Side*1.10,Side*10.,true);
@@ -353,7 +367,7 @@ void AddTrackWalls(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red
         // Precast bases with expansion cuts and dark toe seals. The coloured
         // impact cassettes sit on the face, retaining the simulation outline.
         const FVector Seal=Inward*.012;
-        Graphite.Quad(A+Seal,B+Seal,B+Seal+FVector(0,0,.105),A+Seal+FVector(0,0,.105),Inward);
+        Graphite.Quad(A+Seal-Embed,B+Seal-Embed,B+Seal+FVector(0,0,.105),A+Seal+FVector(0,0,.105),Inward);
         if(bMain || bHeavy)
         {
             const FVector Joint=A+Span.GetSafeNormal()*.028;
@@ -508,14 +522,50 @@ void AddInfield(const shsim::Circuit& Circuit, FSurface& Grass)
                 const double R2=Diff.X*Diff.X+Diff.Y*Diff.Y;
                 if(R2>Radius)Radius=R2;
             }
-            if(Distance<17.5+FMath::Sqrt(Radius))break;
+            // Behind T2 the upper and lower terraces face each other.
+            // The raw 43 m grid intersects T3 before lateral setback.
+            // Check the compressed toe there, not the untrimmed grid.
+            const bool ReturnSlope=Side<0. && S>=771 && S<810 && D==43.;
+            if(!ReturnSlope && Distance<17.5+FMath::Sqrt(Radius))break;
             if(Distance<26.5+FMath::Sqrt(Radius))
             {
                 using ShanghaiVergeRelief::Setback;
                 const auto P=Setback(Circuit,L,S),Q=Setback(Circuit,R,S+Step);
                 const auto U=Setback(Circuit,EndL,S),V=Setback(Circuit,EndR,S+Step);
                 if(FVector::CrossProduct(Q-P,V-P).Z*FVector::CrossProduct(V-P,U-P).Z<=0.)break;
-                Grass.Quad(P,Q,V,U,FVector::UpVector);
+                if(ReturnSlope)
+                {
+                    // A rounded shoulder and a shallow foot, pinched back to
+                    // the original straight profile at both ends of the bank.
+                    auto Ramp=[](FVector Crest,FVector Toe,double Station,double T){
+                        const double W=FMath::SmoothStep(771.,780.,Station)*(1.-FMath::SmoothStep(801.,810.,Station));
+                        auto Point=Crest+(Toe-Crest)*T;
+                        Point.Z+=(Toe.Z-Crest.Z)*W*(FMath::SmoothStep(0.,1.,T)-T);
+                        return Point;
+                    };
+                    auto Normal=[](FVector Crest,FVector Toe,double Station,double T){
+                        const double W=FMath::SmoothStep(771.,780.,Station)*(1.-FMath::SmoothStep(801.,810.,Station));
+                        const auto Span=Toe-Crest;
+                        const double Rise=-Span.Z*(1.-W+W*(6.*T*(1.-T)));
+                        const double Run2=Span.X*Span.X+Span.Y*Span.Y;
+                        return FVector(Span.X*Rise,Span.Y*Rise,Run2).GetSafeNormal();
+                    };
+                    FVector Left=P,Right=Q;
+                    double StartT=0.;
+                    for(double T:{.25,.75,1.}){
+                        const auto X=Ramp(P,U,S,T),Y=Ramp(Q,V,S+Step,T);
+                        const int32 Base=Grass.Positions.Num();
+                        Grass.Quad(Left,Right,Y,X,FVector::UpVector);
+                        const bool Flip=(Grass.Positions[Base+1]-X*100.).Size()<.001;
+                        Grass.Normals[Base]=Normal(P,U,S,StartT);
+                        Grass.Normals[Base+(Flip?3:1)]=Normal(Q,V,S+Step,StartT);
+                        Grass.Normals[Base+2]=Normal(Q,V,S+Step,T);
+                        Grass.Normals[Base+(Flip?1:3)]=Normal(P,U,S,T);
+                        StartT=T;
+                        Left=X;Right=Y;
+                    }
+                }
+                else Grass.Quad(P,Q,V,U,FVector::UpVector);
             }
             else Grass.Quad(L,R,EndR,EndL,FVector::UpVector);
             L=EndL;R=EndR;

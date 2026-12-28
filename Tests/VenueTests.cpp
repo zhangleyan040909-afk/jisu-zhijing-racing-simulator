@@ -380,6 +380,11 @@ int main(){
                 const auto bed=shsim::surfaceAt(q.s,q.offset);
                 minimum=std::min(minimum,std::abs(q.offset)-bed.halfWidth);
                 maximum=std::max(maximum,std::abs(m.Z-bed.z));
+                if(q.s>863. && q.s<869. && q.offset< -15.){
+                    const auto n=grass.Normals[last+k];
+                    require(std::abs(n.Size()-1.)<1.e-6 && n.Z>.85 && n.Z<.9999,
+                            "T3 wall-toe grass normal");
+                }
                 const float value=quad.Coverage[k];
                 require(value>=0.f && value<=1.f,"turf mask range");
                 soil=std::max(soil,double(value));
@@ -584,6 +589,15 @@ int main(){
         for(auto* skin:{&grass,&layers.Turf})for(int i:skin->quadStarts)
             skin->Indices.Append({i,i+1,i+2,i,i+2,i+3});
         shsim::PlantGround<FSurface> ground(grass,layers.Turf);
+        // Follow the exposed face between T2 and the T3 exit. The original
+        // oversized cells were culled here, cutting the bank off vertically.
+        double lastZ=0.;
+        for(int i=0;i<=160;++i){
+            const auto p=At(circuit.at(1040.+i*.25),-24.5,0.);
+            const double z=ground.Height(p.X,p.Y);
+            require(z>1. && (!i || std::abs(z-lastZ)<.3),"abrupt T2 bank edge");
+            lastZ=z;
+        }
         double seat=100.,overlap=0.;
         int panels=0;
         auto check=[&](const FSurface& skin,size_t start,size_t end){
