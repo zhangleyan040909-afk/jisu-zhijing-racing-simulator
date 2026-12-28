@@ -436,8 +436,9 @@ void AShanghaiCar::AdjustCamera()
     for(const auto& Hand:GripHands) Hand->SetVisibility(bDriver);
     for(const auto& Sleeve:Forearms) Sleeve->SetVisibility(bDriver);
     if(bDriver) PoseForearms();
-    Body->SetMeshSectionVisible(8,InCockpit());
-    Body->SetMeshSectionVisible(32,InCockpit());
+    if(GhostMesh) GhostMesh->SetHiddenInGame(bPhoto || bGarage);
+    Body->SetMeshSectionVisible(8,HasMirrorView());
+    Body->SetMeshSectionVisible(32,HasMirrorView());
     // In the driver's view the lens is inside the head and halo geometry.
     for (int32 Section=5; Section<=7; ++Section)
         Body->SetMeshSectionVisible(Section,!InCockpit() && ((!bGarage && !bClay) || Section==7));
@@ -548,8 +549,8 @@ void AShanghaiCar::StartDrive(int32 Mode)
 
 void AShanghaiCar::UpdateMirrors()
 {
-    if (!InCockpit() || !RearFeed || !RightMirrorFeed) { Mirrors={};return; }
-    const auto Due=Mirrors.next(GetWorld()->GetTimeSeconds(),Quality);
+    if (!HasMirrorView() || !RearFeed || !RightMirrorFeed) { Mirrors={};return; }
+    const auto Due=Mirrors.next(GetWorld()->GetTimeSeconds(),CameraMode==2?0:Quality);
     if(Due.left)RearCamera->CaptureScene();
     if(Due.right)RightMirrorCamera->CaptureScene();
 }

@@ -134,6 +134,7 @@ public:
     bool IsPausedDrive() const { return bHolding; }
     bool IsInGarage() const { return bGarage; }
     bool InCockpit() const { return bCockpit && !bGarage && !bPhoto; }
+    bool HasMirrorView() const { return (bCockpit || CameraMode==2) && !bGarage && !bPhoto; }
     bool IsClay() const { return bClay; }
     int32 GetPractice() const { return Practice; }
     int32 GetRadioCue() const;

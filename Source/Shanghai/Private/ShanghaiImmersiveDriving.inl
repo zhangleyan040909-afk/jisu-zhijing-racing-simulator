@@ -164,7 +164,8 @@
         Text(FString::Printf(TEXT("%s  %d%%    %s"),Corners[Worst],WorstWheel.wearPercent(),Note),640,WarningY+8,19,Tone,.5f);
     }
     if(!Finished && Car->MapMode && !DataOpen && !PitUI && !Tutorial) {
-        auto XY=TrackOutline(45,487,156,151,White,2.3f);
+        const bool CloseView=Car->InCockpit();
+        auto XY=TrackOutline(CloseView?52:45,CloseView?575:487,CloseView?105:156,CloseView?80:151,White,2.f);
         for(double S:{0.,1430.,2999.}){
             const auto Gate=Sim.track.at(S);const auto P=XY({-Gate.x,-Gate.y});
             Box(P.X-2.5f,P.Y-2.5f,5,5,Mint);
