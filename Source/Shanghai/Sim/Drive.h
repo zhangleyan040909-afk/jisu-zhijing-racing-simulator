@@ -68,15 +68,22 @@ struct Drive {
     }
     int keyResponse=1; // 0 fine, 1 progressive, 2 quick. Persists across sessions.
     int pedalMode=1;  // Keyboard pedal slew only: direct, standard, soft.
+    bool manualShift=false;
     bool keyAssist=true; // Grip-aware digital metering, independent of rate, ABS and TC.
     int brakeAssist=0, tractionAssist=0; // Explicitly opt in, 1 low / 2 high.
 
     // The command is a discrete edge, not a level sampled by every substep.
     // Selecting a direction never resets position, speed, tyres or lap state.
+    bool shift(int delta) {
+        if(!manualShift || run.servicing() || prologue.waiting())return false;
+        const double shaft=(std::max)(car.shaftSpeed(),car.speed/WheelState::radius);
+        return car.gearbox.paddle(car.gear,delta,shaft,car.setup.finalTrim);
+    }
     bool toggleReverse() {
         if(run.servicing() || prologue.waiting() ||
            std::hypot(car.speed,car.lateralSpeed)>.5 || std::abs(car.yawRate)>.5)return false;
         car.gear=car.gear<0?1:-1;
+        car.gearbox={};
         return true;
     }
 
@@ -111,6 +118,7 @@ struct Drive {
             cfg.frontRollShare=.50; cfg.rackResponse=.040;
             cfg.steeringGain=1.035; cfg.diffDrive=.145; cfg.diffCoast=.042;
         } else if(paint==1) { // Low drag and steady on centre
+            cfg.finalTrim=.985; cfg.wheelPower=722000.;
             cfg.aeroDrag=.83; cfg.aeroLift=2.32;
             cfg.yawInertia=1180; cfg.frontAeroShare=.410;
             cfg.pitchInertia=1180.; cfg.rollInertia=198.;
@@ -121,6 +129,7 @@ struct Drive {
             cfg.steeringGain=.955; cfg.frontBrakeShare=.586;
             cfg.diffDrive=.165; cfg.diffCoast=.058; cfg.diffViscosity=31.;
         } else { // Larger aero load, less front brake bias
+            cfg.finalTrim=1.014; cfg.wheelPower=729000.;
             cfg.aeroLift=2.72; cfg.aeroDrag=.93;
             cfg.yawInertia=1110; cfg.frontAeroShare=.425;
             cfg.pitchInertia=1130.; cfg.rollInertia=188.;
@@ -138,6 +147,7 @@ struct Drive {
         car.y=a.y+right*std::cos(a.yaw);
         car.yaw=a.yaw;
         car.speed=speed;
+        car.selectAtSpeed();
         road=track.project(car.x,car.y);
         input={};
         throttleDemand=brakeDemand=0.;
@@ -297,6 +307,8 @@ private:
         };
         // Keep the active pedal source until fully released. A lifted
         // analogue trigger must not inherit keyboard filtering at zero.
+        input.manualShift=manualShift;
+        input.freePower=!keyAssist && demand.digitalThrottle;
         input.brakeAssist=std::clamp(brakeAssist,0,2);
         input.tractionAssist=std::clamp(tractionAssist,0,2);
         const double keyRate=pedalMode==0?2.45:pedalMode==2?.65:1.;
@@ -410,6 +422,7 @@ public:
             // Parked steering is visible before launch; lap clock and
             // wheel temperatures remain untouched until the car moves.
             car.advanceRack(input);
+            if(car.gearbox.remaining>0)--car.gearbox.remaining;
             return;
         }
         running=true;
@@ -440,6 +453,7 @@ public:
         run.step(road.s,road.offset,car.speed,surfaceAt(road.s).halfWidth);
         if(run.stops!=previousStops) {
             car.fitTyres(run.compound);
+            car.gearbox={};
             car.gear=1; // A driver reversing onto the marks leaves facing forwards.
         }
         // Keep the legacy HUD in sync. The per-wheel contact model already
