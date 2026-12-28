@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if(!$Archive){$Archive=Join-Path $root 'Builds\UE-Shipping\Windows'}
 $stage=(Resolve-Path -LiteralPath $Archive).Path
-$save=Join-Path $root ('.local\v150\dynamics-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$save=Join-Path $root ('.local\v160\dynamics-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $save | Out-Null
 $argsList=@('-ShanghaiCapture','-ShanghaiGallery','-ShanghaiTransient','-RenderOffscreen',
     '-Windowed','-ResX=1920','-ResY=1080','-muteaudio','-unattended','-nosplash','-NoScreenMessages',

@@ -1,6 +1,30 @@
     // Fixed photo stops and a separate readback-free, 40 second drive.
     static const bool bNature=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGarden"));
     static const bool bGardenTime=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiGardenTiming"));
+    // Render-only test fixture. Hold one camera still and move the tyre
+    // probes alone to inspect the same blades, unobstructed by the chassis.
+    static const bool bProbe=FParse::Param(FCommandLine::Get(),TEXT("ShanghaiVergeProbe"));
+    if(bProbe){
+        if(CaptureFrame==1){
+            bFixedView=true;bCockpit=false;SelectSetup(0);StartDrive(0);SetInspection(INDEX_NONE);
+            Drive.place(172.,0.,0.);Drive.running=true;Drive.wetness=WetTarget=0.;
+            Raceway->SetDaylight(0);Raceway->SetWeather(0.);ApplyPose();
+            bPhoto=true;PhotoSite=30;SetPhotoView(0.,120.,1.);
+        }
+        // Feed a 9 m/s sweep through the right-hand strip. Stop the vehicle
+        // six metres beyond the observed root line so the final tail fades.
+        const auto P=Drive.track.at(FMath::Clamp(665.55+(CaptureFrame-72)*.30,659.55,671.55));
+        const double D=9.75;
+        Raceway->StirVerge(P.x-FMath::Sin(P.yaw)*D,P.y+FMath::Cos(P.yaw)*D,P.yaw,
+                           CaptureFrame>52 && CaptureFrame<92?9.:0.,CaptureFrame/30.);
+        if(CaptureFrame==35)Shot(TEXT("Calm"));
+        if(CaptureFrame==51)Shot(TEXT("Wind"));
+        if(CaptureFrame==72)Shot(TEXT("Pressure"));
+        if(CaptureFrame==82)Shot(TEXT("Trail"));
+        if(CaptureFrame==171)Shot(TEXT("Return"));
+        if(CaptureFrame>=180)FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(bNature){
         static constexpr const TCHAR* Names[]={TEXT("Blade"),TEXT("Rake"),TEXT("Bend"),TEXT("Inside"),
             TEXT("Outer"),TEXT("Exit"),TEXT("Verge"),TEXT("Canopy"),TEXT("Reeds"),TEXT("T11"),TEXT("Trees"),

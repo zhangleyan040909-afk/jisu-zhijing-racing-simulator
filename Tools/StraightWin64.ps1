@@ -7,7 +7,7 @@ $root=& "$PSScriptRoot\ProjectRoot.ps1"
 if(!$Archive){$Archive=Join-Path $root 'Builds\UE-Shipping\Windows'}
 if($Prefix -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use a short directory name'}
 $stage=(Resolve-Path -LiteralPath $Archive).Path
-$save=Join-Path $root ('.local\v150\'+$Prefix+'-'+$Mode+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$save=Join-Path $root ('.local\v160\'+$Prefix+'-'+$Mode+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 $flag=@{Study='-ShanghaiStudy';Film='-ShanghaiPass';Timing='-ShanghaiPassPerf'}[$Mode]
 if($Mode -eq 'Film' -and $Encoder){
     if(!(Test-Path -LiteralPath $Encoder -PathType Leaf)){throw 'Provide a local FFmpeg executable or leave Encoder empty to get PNG sequences'}

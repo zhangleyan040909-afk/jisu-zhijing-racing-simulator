@@ -1,6 +1,6 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([string]$Archive,[ValidateSet('Study','Timing')][string]$Mode='Study',
+param([string]$Archive,[ValidateSet('Study','Timing','Probe')][string]$Mode='Study',
       [string]$Prefix='garden')
 $ErrorActionPreference='Stop'
 $root=& "$PSScriptRoot\ProjectRoot.ps1"
@@ -8,7 +8,7 @@ if(!$Archive){$Archive=Join-Path $root 'Builds\UE-Shipping\Windows'}
 if($Prefix -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use a short directory name'}
 $stage=(Resolve-Path -LiteralPath $Archive).Path
 $save=Join-Path $root ('.local\v160\'+$Prefix+'-'+$Mode+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
-$flag=@{Study='-ShanghaiGarden';Timing='-ShanghaiGardenTiming'}[$Mode]
+$flag=@{Study='-ShanghaiGarden';Timing='-ShanghaiGardenTiming';Probe='-ShanghaiVergeProbe'}[$Mode]
 New-Item -ItemType Directory -Path $save|Out-Null
 $argsList=@('-ShanghaiCapture','-ShanghaiGallery',$flag,'-RenderOffscreen','-Windowed','-ResX=1920',
     '-ResY=1080','-muteaudio','-unattended','-nosplash','-NoScreenMessages','-noP4','-corelimit=4',
@@ -18,8 +18,9 @@ Write-Host "$Mode pid $($proc.Id) in $save"
 if(!$proc.WaitForExit(900000)){throw "Review timed out. Inspect $($proc.Id)"}
 if($proc.ExitCode){throw "Review failed $($proc.ExitCode)"}
 $folder=Join-Path $save 'Saved\ShanghaiCapture'
-if($Mode -eq 'Study'){
+if($Mode -ne 'Timing'){
     $stops='Blade','Rake','Bend','Inside','Outer','Exit','Verge','Canopy','Reeds','T11','Trees','River','Damp','Low','Cloud','Contact','Track'
+    if($Mode -eq 'Probe'){$stops='Calm','Wind','Pressure','Trail','Return'}
     foreach($stop in $stops){
         $file=Get-Item -LiteralPath "$folder\$stop.png"
         $stream=$file.OpenRead()
@@ -29,7 +30,7 @@ if($Mode -eq 'Study'){
                [Convert]::ToHexString($b,16,8) -ne '0000078000000438'){throw "Expected 1920 x 1080 $stop"}
         } finally {$stream.Dispose()}
     }
-    Write-Host "PASS 17 environment shots $folder"
+    Write-Host "PASS $($stops.Count) environment shots $folder"
     return
 }
 $rows=@(Import-Csv "$folder\Garden.csv" -Header pass,n,station,p50,p95,p99,peak,MiB)
