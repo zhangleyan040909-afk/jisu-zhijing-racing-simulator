@@ -2,6 +2,20 @@
 
 [GitHub 任务 #1](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/issues/1) · [变更审查](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/pulls) · [共享核心持续集成](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/actions/workflows/simulation.yml)
 
+## 45.0 · 车身、建筑与赛道光照
+
+[车手指南](Docs/FirstDrive.md) · [图像和测试记录](Docs/v45.0.md) · [Windows 整包](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v45.0.0)
+
+| 阶段 | 成果与复核重点 |
+|---|---|
+| 35.1 | 2.56 米沥青样板，核对接缝和路面法线 |
+| 36–37 | 三车前翼与端板，槽隙、漆面、轮位及整车装配 |
+| 38–39 | 上赛维修楼、主看台与树形，采样局部遮挡和受雨程度 |
+| 40–41 | 工作人员、观众与环境光，检查预算和肩部净空 |
+| 42 | 侧向气动力、前轮推头与数字转向，验证力矩不会凭空加能 |
+| 43–44 | 分块剔除、自然光与薄雾，保留整场单批次性能对照 |
+| 45 | Windows 整包、三圈实机回归和启动器跨版本检查 |
+
 ## 35.0 · 十四号弯、八挡传动与即时回看
 
 [驾驶手册](Docs/FirstDrive.md) · [实机与测试范围](Docs/v35.0.md) · [Windows 发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v35.0.0)
