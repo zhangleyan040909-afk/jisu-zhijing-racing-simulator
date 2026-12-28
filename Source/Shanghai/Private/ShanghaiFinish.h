@@ -31,6 +31,11 @@ namespace ShanghaiFinish
             Set(9,EFinish::paint);
             Set(10,EFinish::ink);
             Set(12,EFinish::ink);
+            if(Part->GetNumSections()>19)
+            {
+                Set(18,EFinish::paint);
+                Set(19,EFinish::ink);
+            }
         }
     }
 }
