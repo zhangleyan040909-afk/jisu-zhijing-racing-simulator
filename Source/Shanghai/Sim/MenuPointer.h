@@ -101,10 +101,10 @@ struct MenuPointer {
         if(page!=view){clear();page=view;}
         hover=hit(page,p,region);
         if(down)pressed=hover;
-        const int event=up && pressed==hover?pressed:None;
+        const int released=up && pressed==hover?pressed:None;
         if(up || (!down && !held))pressed=None;
         last=p;
-        return event;
+        return released;
     }
 };
 } // namespace shsim
