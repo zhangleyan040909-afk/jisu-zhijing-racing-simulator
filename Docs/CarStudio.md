@@ -1,10 +1,14 @@
 # 车身曲面与离线影棚
 
-37.5 的三份整车文件各有 75 个车模网格、36 个车模材质、4 盏灯和 6 个检查机位。打开后用左右方向键切到第 1 至 6 帧，依次看整车、侧面、侧箱入口、右前轮接地、座舱和尾部。按小键盘 0 离开相机视图。本文图片保留 v15 的 Blender Cycles 离线渲染作为历史对照，旧版游戏画面见 [Win64 实测](v15.0.md)。
+当前三份整车文件各有 75 个车模网格、36 个车模材质、4 盏灯和 6 个检查机位。打开后用左右方向键切到第 1 至 6 帧，依次看整车、侧面、侧箱入口、右前轮接地、座舱和尾部。按小键盘 0 离开相机视图。本文图片保留 v15 的 Blender Cycles 离线渲染作为历史对照，旧版游戏画面见 [Win64 实测](v15.0.md)。
 
 [三车前翼模具](../Art/Cars/FrontWing.blend)包含各自的四片半翼和圆肩端板。Blender 的局部坐标使用米，画面中的镜像和三车分隔只用于展示。允许调整网格点及面材质槽，保留拓扑与顶点顺序。运行下文的 Bake 导出，再运行 Check 校对。UE 载入已烘焙的游戏坐标、翼面法线与分色。翼面按实际弦长和展向距离生成 UV，对手沿用简化几何。三个前翼右半侧共 13,440 个翼面四边形和 2,304 个端板四边形，按站位采样的最小垂直槽隙为 3.47 mm。此处只验证几何。
 
-在仓库根目录执行 `./Tools/Blender/Build.ps1 -Task Quick -Cars RB20 -Angle Wing -Blender 'D:\Blender\blender.exe'` 可近看前翼。由实际游戏装配导出的 37.5 静载审模工程三角形计数为 [RB20](../Art/Cars/RB20.blend) 329,344、[W15](../Art/Cars/W15.blend) 316,705 和 [SF24](../Art/Cars/SF24.blend) 317,384。
+在仓库根目录执行 `./Tools/Blender/Build.ps1 -Task Quick -Cars RB20 -Angle Wing -Blender 'D:\Blender\blender.exe'` 可近看前翼。由实际游戏装配导出的 静载审模工程三角形计数为 [RB20](../Art/Cars/RB20.blend) 331,804、[W15](../Art/Cars/W15.blend) 316,705 和 [SF24](../Art/Cars/SF24.blend) 317,384。
+
+## 45.1 的 RB20 侧箱与底板
+
+[模型对应代码](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/commit/4a71e61db532bcf5b7a7db5ef965e0a3a6ee2d15)将 RB20 的上檐并入横口回折面。左右竖口、散热片和两档细节共用 [ShanghaiPodEdges.inl](../Source/Shanghai/Private/ShanghaiPodEdges.inl) 的生成函数。底板翼由 [BlueFloorEdge](../Source/Shanghai/Private/ShanghaiCoachTrim.inl) 沿外侧导流墙和底板安装，红线与碳纤维共用网格。W15、SF-24 仍采用各自的下唇。检查时使用整车第 3 帧和 [Win64 机位对照](v45.1.md)。下方 v15 整车图仅供历史对照。
 
 ## v15 历史测量
 

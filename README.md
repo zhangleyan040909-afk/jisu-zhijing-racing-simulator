@@ -4,7 +4,9 @@
 
 从维修区驶出，跑一圈排位，再决定什么时候换胎。你可以在一号弯试探前轮的抓地极限，在后直道打开 DRS，也可以只用左轮压过十四号弯外的砂石，看看下一趟经过同一条车辙时，车身会怎样反应。
 
-[**下载 v45.0.0 · Windows 整包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v45.0.0/Shanghai-45.0.0-Win64.zip)　·　[正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v45.0.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[本版实测](Docs/v45.0.md)
+[**下载 v45.1.0 · Windows 整包**](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v45.1.0/Shanghai-45.1.0-Win64.zip)　·　[正式发行版](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/tag/v45.1.0)　·　[驾驶手册](Docs/FirstDrive.md)　·　[本版实测](Docs/v45.1.md)
+
+本轮精修了 RB20 侧箱的双进气口和底板外缘翼。查看[两组实机对照](Docs/v45.1.md)或在本地打开[可拖动的对照页](Docs/Compare451.html)。
 
 ![上海国际赛车场 · 游戏实机](Docs/Images/V450-Brake.png)
 
@@ -15,7 +17,7 @@
 3. **先试后直道**　选「十四号弯训练」，按 **W** 加速，**S** 制动。轻点 **A / D** 修线，按住逐步增加转角。默认从 T-Cam 出发，按 **C** 切换视角。在「驾驶设置 → 比赛」选赛车线，跟着红色标记减速，观察路边距离牌。
 4. **试一次进站**　选 **3** 练习停车。把换胎流程跑通后，再选 **4** 跑排位，或者选 **5** 从末排直接发车。
 
-游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Windows/Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v45.0.0/SHA256SUMS.txt) 核验文件。
+游戏面向支持 **DirectX 12 和 Shader Model 6** 的 Windows x64 电脑。玩家无需安装 Unreal Engine 或 Blender。系统提示缺少 VC++ 运行库时，可使用发行包中的 `Windows/Prerequisites/vc_redist.x64.exe`。下载后可对照 [SHA-256 校验清单](https://github.com/zhangleyan040909-afk/jisu-zhijing-racing-simulator/releases/download/v45.1.0/SHA256SUMS.txt) 核验文件。
 
 ## 六种驾驶模式
 
@@ -196,7 +198,7 @@ RB20 的座舱边沿从车鼻延伸到两侧肩线，Halo 底座嵌入车身。W
 
 轮胎、底盘和漆面还有拟合参数。近看草簇和人脸仍有简化，部分窗后空间使用视差贴图。玩家四轮具备动态变形，对手使用简化轮胎外形。当前支持单机比赛，尚未实现联网、完整车损或所有碎石之间的碰撞。
 
-[本版实测记录](Docs/v45.0.md) · [35.0 基线](Docs/v35.0.md) · [25.0 基线](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
+[本版实测记录](Docs/v45.1.md) · [45.0 基线](Docs/v45.0.md) · [35.0 基线](Docs/v35.0.md) · [25.0 基线](Docs/v25.0.md) · [对手和轮胎磨损](Docs/v12.0.md) · [地形与主直道](Docs/v10.0.md) · [历史版本](Docs/Releases.md)
 
 ## 从源码构建
 
