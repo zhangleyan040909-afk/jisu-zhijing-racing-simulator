@@ -48,6 +48,16 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
     CheckTimingSites(circuit);
     FSurface shell,deck,blocks;
     AddLandmarks(circuit,blocks,blocks,blocks,blocks,blocks);
+    // Probe from 4 mm above each occupied upper bench through its
+    // seat surface to catch doubled seat offsets and floating groups.
+    for(int bay:{2,9,18,25})for(int tier=7;tier<=20;++tier) {
+        const auto p=circuit.at(-221.+13.*bay);
+        const FVector along(std::cos(p.yaw),std::sin(p.yaw),0.);
+        const double seat=ShanghaiTribune::Riser(tier)+ShanghaiTribune::Pan(tier);
+        const auto root=At(p,ShanghaiTribune::SeatOffset(tier),seat)+along*3.91;
+        require(IntersectsTribune(blocks,root+FVector::UpVector*.004,root-FVector::UpVector*.004),
+                "upper spectator not supported by bench");
+    }
     int workshops=0,recesses=0,shutters=0,studios=0;
     int sightlines=0,cladding=0;
     const auto recess=ShanghaiPitLight::Sample(5.99,23.61,11.95,-1.);
@@ -112,7 +122,7 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
             if(live){
                 require(!hit(18.,31.9),"active team's route obstructed");
                 ++workshops;
-            } else if(bay==ShanghaiPitShell::StudioBay) {
+            } else if(bay==14 || (bay==15 && side<0.)) {
                 for(double u:{-1.74,0.,1.74}) {
                     require(!hit(18.,31.61,u),"studio still has a false back or shutter");
                     require(hit(31.61,31.7,u),"missing studio rear wall");
@@ -131,7 +141,7 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
     }
     std::printf("PASS: %d timing and suite sightlines, %d room and terrace quads\n",sightlines,cladding);
     require(sightlines==124 && cladding<2250,"rooms and terrace budget");
-    require(workshops==6 && recesses==13 && studios==2 && shutters==41,"open workshops and closed shutters");
+    require(workshops==6 && recesses==13 && studios==3 && shutters==40,"open workshops and closed shutters");
     for(const auto* layer:{&deck,&shell}) {
         for(int i=0;i<layer->Positions.Num();i+=4) {
             const auto* v=layer->Positions.data()+i;

@@ -1,6 +1,6 @@
-// Paired non-player workshops one module upstream of the timing podium.
+// Doors 29-31. Three non-player workstations upstream of the timing podium.
 // Metres in the 13 m pit frame. Furniture, light coves and equipment are
-// shared material sections. Only the two task lights are scene components.
+// shared material sections. Only the task lights are scene components.
 namespace ShanghaiPitStudios
 {
     struct FWorkshop
@@ -252,7 +252,8 @@ namespace ShanghaiPitStudios
                 VenueBrace(Navy,Pt(U+S*.038,19.837,1.871),Pt(U+S*.038,19.837,3.491),.011);
             Block(Amber,U,19.837,1.844,.059,.037,.041);
         }
-        void Build()
+        #include "ShanghaiStationCrew.inl"
+        void Build(bool bAero=false)
         {
             // Bright returned lining panels with a continuous accent band,
             // replaceable kick plates and wall-side conduit below the coves.
@@ -320,8 +321,12 @@ namespace ShanghaiPitStudios
             }
             Shutter();
             EndWall();
-            Store();
-            Trolley();
+            if(bAero) Cradle();
+            else
+            {
+                Store();
+                Trolley();
+            }
         }
 #if defined(WITH_ENGINE) && WITH_ENGINE
         void Illuminate(UProceduralMeshComponent* Pavement)
@@ -347,6 +352,46 @@ namespace ShanghaiPitStudios
         }
 #endif
     };
+
+    // Keep the mechanics and apron identifiers separate from furniture
+    // so both can be probed independently for vehicle clearance.
+    void Team(const shsim::TrackPoint& P,int32 Bay,FSurface& Navy,FSurface& Pearl,
+              FSurface& Metal,FSurface& Glass,FSurface& Red,FSurface& Jade,FSurface& Amber,
+              FSurface& Skin,UProceduralMeshComponent* Pavement)
+    {
+        const FVector X(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0.);
+        for(double S:{-1.,1.})
+        {
+            if(!ShanghaiPitShell::FullDepth(Bay,S))continue;
+            const int32 Duty=Bay!=ShanghaiPitShell::StudioBay?2:S<0.?0:1;
+            FWorkshop Shop{P,Navy,Pearl,Metal,Glass,Duty==2?Amber:Duty==0?Red:Jade,Amber,S,X,
+                           FVector(-X.Y,X.X,0.),FVector::UpVector};
+            if(Duty==2)
+            {
+                Shop.Build(true);
+#if defined(WITH_ENGINE) && WITH_ENGINE
+                if(Pavement)Shop.Illuminate(Pavement);
+#else
+                (void)Pavement;
+#endif
+            }
+            Shop.Engineer(Duty,Skin);
+            // A cantilevered service blade visible along the pit lane,
+            // with a folded hem and an illuminated race-team index band.
+            const double U=2.253;
+            Shop.Block(Navy,U,19.586,4.395,.071,.499,.499);
+            for(double Side:{-1.,1.})
+            {
+                const auto Centre=Shop.Pt(U+Side*.078,19.533,4.384);
+                Shop.Panel(Shop.Accent,Centre,Shop.Y*.433,Shop.Z*.456,X*Side);
+                for(int32 J=0;J<=Duty;++J)
+                {
+                    const auto Bar=Centre+X*(Side*.009)+Shop.Y*((J-.5*Duty)*.204);
+                    Shop.Panel(Pearl,Bar,Shop.Y*.047,Shop.Z*.252-Shop.Y*.119,X*Side);
+                }
+            }
+        }
+    }
 
     void Pair(const shsim::TrackPoint& P,FSurface& Navy,FSurface& Pearl,FSurface& Metal,
               FSurface& Glass,FSurface& Red,FSurface& Jade,FSurface& Amber,

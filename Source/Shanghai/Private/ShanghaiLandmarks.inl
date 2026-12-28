@@ -41,9 +41,11 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         // Use the same datum and recesses for every bay, including the
         // historical first 22 that were built in the renderer only.
         const bool bTeam = Bay >= 8 && Bay <= 10;
-        if(Bay==ShanghaiPitShell::StudioBay) {
+        if(ShanghaiPitShell::FullDepth(Bay,-1.)) {
             Block(Graphite,0.,27.9,5.269,6.45,4.1,1.339);
             Block(Graphite,0.,31.851,2.,6.45,.159,2.);
+            if(!ShanghaiPitShell::FullDepth(Bay,1.))
+                Block(Graphite,3.231,27.747,1.961,3.216,3.947,1.961);
         } else if(!bTeam) Block(Graphite,0,27.9,3.3,6.45,4.1,3.3);
         Slab(White,18.76,31.8,6.2,8.4,true,true);
         Block(Red,0,19.9,4.8,6.35,.18,.105);
@@ -150,7 +152,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         // second rake reaching the back of the 40.6 m main-stand roof.
         for (int32 Row=0; Row<14; ++Row)
         {
-            const double H = 11.56+Row*1.14;
+            const double H = ShanghaiTribune::Riser(Row+7);
             const double Y = -26.15-Row*1.48;
             const FVector Up=FVector::UpVector;
             const FVector Facing(-Along.Y,Along.X,0.);
@@ -175,7 +177,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                     Rake(Skin,D,Top,Rise,Half,Run,Side*(Width-Half));
             };
             Tier(White,Y+.742,H,Row ? 1.148 : H,6.5,1.484,Hole);
-            Tier((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+.48,.48,5.8,.76,Gap);
+            Tier((Bay/3+Row/4)%3 ? Red : Glass,Y+.58,H+ShanghaiTribune::Pan(Row+7),.48,5.8,.76,Gap);
         }
         Block(Glass,0,-25.38,10.23,6.45,.15,1.15);
         Block(Graphite,0,-25.09,11.36,6.5,.25,.13);
@@ -236,10 +238,8 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         for(int32 K=-3;K<=3;++K)
         {
             Booth(Graphite,K*1.25,8.65,1.77,.59,.172,.402);
-            Booth(Glass,K*1.25,8.83,1.77,.52,.034,.325);
-            Booth(Glass,K*1.25,8.47,1.77,.52,.034,.325);
-            // Physical monitor banks are visible in either direction. Small
-            // tracers, column dividers, tilting rain shields and status lamps.
+            // Recess each LCD into a folded bezel. Side cheeks replace
+            // the buried backs, and keep the glass flush from grazing angles.
             for(double Side:{-1.,1.})
             {
                 const FVector Out(-X.Y*Side,X.X*Side,0.);
@@ -250,13 +250,44 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
                     const FVector Z=FVector::UpVector;
                     Ink.Quad(A+Z*Low,B+Z*Low,B+Z*Hi,A+Z*Hi,Out);
                 };
-                Strip(White,-.47,.47,.234,.252);
-                Strip(Graphite,-.086,-.067,-.261,.223);
-                for(int32 Row=0;Row<4;++Row)
+                const auto V=FVector::UpVector;
+                const FVector Screen=U-Out*.009;
+                Glass.Quad(Screen-X*.521-V*.325,Screen+X*.521-V*.325,
+                           Screen+X*.521+V*.325,Screen-X*.521+V*.325,Out);
+                for(double Edge:{-1.,1.})
                 {
-                    const double H=.09-.098*Row;
-                    Strip(Row==1?Teal:White,-.439,-.196+.021*((K+Row+7)%4),H,H+.026);
-                    Strip((K+Row)%3 ? Teal : Red,.018,.165+.055*((K+I+Row+9)%6),H,H+.032);
+                    const auto B=Screen+X*(Edge*.521),A=B-Out*.046+X*(Edge*.034);
+                    Graphite.Quad(A-V*.34,B-V*.325,B+V*.325,A+V*.34,X*Edge);
+                }
+                const int32 Channel=(I*3+K+6+(Side>0.?2:0))%5;
+                Strip(I%3==1 ? Teal : Red,-.461,-.266,.224,.259);
+                Strip(White,-.224,.452,.227,.242);
+                if(Channel==1 || Channel==3)
+                {
+                    // Historical brake pressure and throttle curves. No
+                    // runtime texture or scene capture for an idle console.
+                    auto Sample=[&](int32 J){
+                        constexpr double Curve[][9]={{.0,.01,.195,.123,.065,.035,.067,.006,.0},
+                                                    {.226,.229,.018,.002,.024,.073,.153,.185,.219}};
+                        return U+X*(-.457+J*.113)+V*(Curve[Channel/2][J]-.124);
+                    };
+                    for(int32 J=0;J<8;++J)
+                    {
+                        const auto A=Sample(J),B=Sample(J+1);
+                        (Channel==1?Red:Teal).Quad(A,B,B+V*.017,A+V*.017,Out);
+                    }
+                    Strip(White,-.46,.447,-.187,-.178);
+                }
+                else
+                {
+                    Strip(Graphite,-.086,-.067,-.261,.203);
+                    const int32 Rows=Channel==0?3:5;
+                    for(int32 Row=0;Row<Rows;++Row)
+                    {
+                        const double H=.117-.363*Row/(Rows-1);
+                        Strip(Row==1?Teal:White,-.439,-.197+.023*((K+Row+7)%4),H,H+.018);
+                        Strip((K+Row)%3 ? Teal : Red,.018,.165+.055*((K+I+Row+9)%6),H,H+.028);
+                    }
                 }
                 const FVector Front=U+FVector::UpVector*.43;
                 const FVector Stem=Front+Out*.29-FVector::UpVector*.063;
