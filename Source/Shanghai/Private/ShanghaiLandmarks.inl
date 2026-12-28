@@ -21,6 +21,23 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         {
             Surface.Box(At(Point,Y,Z)+Along*X,{DX,DY,DZ},Point.yaw);
         };
+        // Continuous 13 m bays only need a return at the two actual
+        // gables. Keep the visible soffit but omit buried and internal
+        // faces. Reinvest those triangles in the timing suite reveals.
+        const FVector BuildingAxis(-Along.Y,Along.X,0.);
+        auto Slab=[&](FSurface& Skin,double Front,double Back,double Low,double High,
+                      bool Base,bool Top,bool ShowFront=true){
+            const auto L=Along*6.5, Z=FVector::UpVector*(High-Low);
+            const auto A=At(Point,Front,Low), B=At(Point,Back,Low);
+            if(ShowFront)Skin.Quad(A-L,A+L,A+L+Z,A-L+Z,-BuildingAxis);
+            Skin.Quad(B-L,B+L,B+L+Z,B-L+Z,BuildingAxis);
+            if(Top)Skin.Quad(A-L+Z,A+L+Z,B+L+Z,B-L+Z,Z);
+            if(Base)Skin.Quad(A-L,A+L,B+L,B-L,-Z);
+            if(Bay==0 || Bay==30){
+                const auto E=Bay==0?-L:L;
+                Skin.Quad(A+E,B+E,B+E+Z,A+E+Z,E);
+            }
+        };
         // Use the same datum and recesses for every bay, including the
         // historical first 22 that were built in the renderer only.
         const bool bTeam = Bay >= 8 && Bay <= 10;
@@ -28,16 +45,20 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             Block(Graphite,0.,27.9,5.269,6.45,4.1,1.339);
             Block(Graphite,0.,31.851,2.,6.45,.159,2.);
         } else if(!bTeam) Block(Graphite,0,27.9,3.3,6.45,4.1,3.3);
-        Block(White,0,25,7.3,6.45,6.8,1.1);
-        Block(Glass,0,18.15,7.3,6.3,.08,.71);
+        Slab(White,18.76,31.8,6.2,8.4,true,true);
         Block(Red,0,19.9,4.8,6.35,.18,.105);
-        for (int32 Row=0; Row<7; ++Row)
-        {
-            const double Height = 1+Row*.66;
-            Block(Row%2 ? White : Graphite,0,-16-Row*1.45,Height,6.4,.72,Height);
+        // The front seven concrete courses are surfaced in the venue
+        // batch, separate from the road paint. Keep the gable end closures.
+        if(Bay==0 || Bay==30)for(int32 Row=0;Row<7;++Row){
+            const auto E=Along*(Bay==0?-6.496:6.496);
+            const auto A=At(Point,-15.28-Row*1.45,0.)+E;
+            const auto B=A-BuildingAxis*1.45;
+            const auto Z=FVector::UpVector*(2.+Row*1.32);
+            Graphite.Quad(A,B,B+Z,A+Z,E);
         }
-        Block(Glass,0,26.,10.25,6.47,5.85,1.85);
-        Block(White,0,25.1,12.2,6.5,7.4,.19);
+        // Leave the loggia open to a second row of glazed partitions.
+        Slab(Glass,24.42,31.85,8.4,12.01,false,false,false);
+        Slab(White,17.7,32.5,12.01,12.39,true,true);
         Block(Graphite,0,18.05,8.34,6.5,.3,.09);
         Block(White,0,19.68,5.83,6.5,.48,.16);
         for (double X : {-6.,0.,6.})
@@ -50,16 +71,22 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
             if (!bTeam)
             {
                 if(!ShanghaiPitShell::Raised(Bay,X))
-                    Block(Glass,X,20.54,2.1,2.66,.09,1.86);
+                {
+                    // Opaque shutter backing. The jambs and wall hide its
+                    // five inner faces, including the recessed underside.
+                    const auto A=At(Point,20.45,.24)+Along*(X-2.66);
+                    const auto B=A+Along*5.32, H=FVector::UpVector*3.72;
+                    Graphite.Quad(A,B,B+H,A+H,-BuildingAxis);
+                }
                 Block(Bay%3==0 ? Teal : Red,X,19.7,4.31,2.68,.09,.26);
             }
             Block(White,X,19.17,5.5,1.56,.14,.085);
         }
 
         // A recessed commentary level and cantilever over the pit apron.
-        Block(Graphite,0,24.81,12.59,6.48,5.12,.14);
-        Block(Glass,0,25.32,13.84,6.47,4.04,1.15);
-        Block(White,0,24.4,15.06,6.49,5.88,.108);
+        Slab(Graphite,19.69,29.93,12.45,12.73,true,true);
+        Slab(Glass,21.28,29.36,12.709,14.99,false,false);
+        Slab(White,18.52,30.28,14.952,15.168,true,true);
         Block(Graphite,0,18.54,14.93,6.49,.066,.066);
         for (double X:{-5.,-2.5,0.,2.5,5.})
         {
@@ -99,7 +126,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         }
         // Continue the stand footings below grade. The live workshop floor
         // and its approach remain open through all three team bays.
-        Block(Graphite,0.,-31.,-.46,6.51,15.8,.49);
+        Slab(Graphite,-46.8,-15.2,-.95,.03,false,true);
         if(!bTeam) Block(Graphite,0.,26.,-.42,6.51,6.12,.46);
         if(Bay==0 || Bay==30)
         {
@@ -156,7 +183,7 @@ void AddLandmarks(const shsim::Circuit& Circuit, FSurface& White, FSurface& Red,
         for(double X:{-5.8,-2.9,0.,2.9,5.8}) Block(White,X,-25.18,10.27,.035,.063,.99);
         Block(Graphite,0,-15.1,2.54,6.5,.055,.065);
         Block(White,-6.2,-15.1,1.31,.08,.08,1.31);
-        Block(Graphite,0.,-47.6,13.42,6.49,2.08,13.42);
+        Slab(Graphite,-49.68,-45.52,0.,26.84,false,true);
         // Aisle handrails slope with the stands, leaving camera travel clear.
         for(double X:{-6.1,6.1})
         {

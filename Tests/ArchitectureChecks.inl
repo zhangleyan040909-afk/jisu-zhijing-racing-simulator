@@ -5,6 +5,10 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
     FSurface shell,deck,blocks;
     AddLandmarks(circuit,blocks,blocks,blocks,blocks,blocks);
     int workshops=0,recesses=0,shutters=0,studios=0;
+    int sightlines=0,cladding=0;
+    const auto recess=ShanghaiPitLight::Sample(5.99,23.61,11.95,-1.);
+    const auto ledge=ShanghaiPitLight::Sample(0.,17.79,8.59,1.);
+    require(recess.r+.25<ledge.r && recess.b<ledge.b && recess.g<ledge.g,"shelter response");
     for(int bay=0;bay<31;++bay) {
         const auto p=circuit.at(-221.+13.*bay);
         const FVector x(std::cos(p.yaw),std::sin(p.yaw),0.);
@@ -12,6 +16,41 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
         ShanghaiPitShell::Build(p,bay,shell,shell,shell,shell,shell,shell);
         ShanghaiPitShell::Deck(p,bay,deck,deck,deck,deck);
         ShanghaiStraight::Facades(p,bay,shell,shell,shell,shell,shell,shell);
+        FSurface material,glass,rake;
+        ShanghaiPitLight::Rooms(p,bay,material,material,glass,material,material);
+        ShanghaiPitLight::Rake(p,rake,rake);
+        cladding+=material.emittedQuads+glass.emittedQuads+rake.emittedQuads;
+        for(auto* group:{&material,&glass,&rake}) {
+            for(int k=0;k<group->Positions.Num();k+=4){
+                const auto* a=group->Positions.data()+k;
+                const auto n=FVector::CrossProduct(a[1]-a[0],a[2]-a[0]);
+                const auto m=FVector::CrossProduct(a[2]-a[0],a[3]-a[0]);
+                require(n.X*m.X+n.Y*m.Y+n.Z*m.Z>1.e-6,"folded reveal or stair front");
+                for(int j=0;j<4;++j){
+                    const auto q=circuit.project(a[j].X*.01,a[j].Y*.01);
+                    const double h=a[j].Z*.01-shsim::surfaceAt(q.s,q.offset).z;
+                    if(group==&rake)require(q.offset< -15.10,"stepped concrete overhang");
+                    else require(q.offset>17.58 && h>6.44,"room crosses pit clearance");
+                }
+            }
+        }
+        for(double side:{-1.,1.}){
+            auto point=[&](double d,double h){return At(p,d,h)+x*(side*2.34);};
+            auto clear=[&](double from,double to,double h){
+                for(auto* layer:{&blocks,&material,&glass,&shell,&deck})
+                    if(IntersectsTribune(*layer,point(from,h),point(to,h)))return false;
+                return true;
+            };
+            require(clear(17.92,18.39,6.92),"timing mullion has no reveal");
+            require(IntersectsTribune(glass,point(18.39,6.92),point(18.58,6.92)),"missing timing pane");
+            require(clear(20.08,23.51,10.27),"balcony retains a false back");
+            require(IntersectsTribune(glass,point(23.52,10.27),point(24.34,10.27)),"missing rear partition");
+            for(int j=0;j<7;++j){
+                const auto a=point(-15.85-1.45*j,2.05+1.32*j);
+                require(IntersectsTribune(rake,a,a-FVector::UpVector*.1),"step unsupported");
+            }
+            sightlines+=2;
+        }
         const bool live=bay>=8 && bay<=10;
         for(int i=start;i<shell.Positions.Num();++i) {
             auto q=shell.Positions[i]*.01;
@@ -46,6 +85,8 @@ void CheckPitArchitecture(const shsim::Circuit& circuit)
             }
         }
     }
+    std::printf("PASS: %d timing and suite sightlines, %d room and terrace quads\n",sightlines,cladding);
+    require(sightlines==124 && cladding<2250,"rooms and terrace budget");
     require(workshops==6 && recesses==13 && studios==2 && shutters==41,"open workshops and closed shutters");
     for(const auto* layer:{&deck,&shell}) {
         for(int i=0;i<layer->Positions.Num();i+=4) {

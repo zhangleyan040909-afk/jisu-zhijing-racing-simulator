@@ -10,6 +10,7 @@
 #include "ShanghaiStandSpan.inl"
 #include "ShanghaiLotus.inl"
 #include "ShanghaiOperations.inl"
+#include "ShanghaiPitLight.inl"
 void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
               UMaterialInterface* Paint,const shsim::VenuePlan* Site=nullptr)
 {
@@ -170,6 +171,9 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         const FVector Along(FMath::Cos(P.yaw),FMath::Sin(P.yaw),0);
         const FVector Facing(-Along.Y,Along.X,0);
         auto Point = [&](double X,double Y,double H){ return At(P,Y,H)+Along*X; };
+        const int32 Plinth=Pearl.Positions.Num(), Frame=Aluminium.Positions.Num(), Pane=Crystal.Positions.Num();
+        ShanghaiPitLight::Rooms(P,Bay,Pearl,Aluminium,Crystal,Navy,Amber);
+        ShanghaiPitLight::Rake(P,Pearl,Aluminium);
         if(Bay==16) ShanghaiStartLine::Rostrum(P,Navy,Pearl,Aluminium,Crystal,Cherry);
         if(Bay%4==2) ShanghaiStartLine::Platform(P,Navy,Pearl,Aluminium,Crystal,Amber);
         if(Bay>=ShanghaiStandSpan::First && Bay<=ShanghaiStandSpan::Last)
@@ -390,6 +394,9 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
                 }
             }
         }
+        ShanghaiPitLight::Shade(Pearl,Plinth,P);
+        ShanghaiPitLight::Shade(Aluminium,Frame,P);
+        ShanghaiPitLight::Shade(Crystal,Pane,P);
     }
 
     // The three open team bays form a deeper room than the adjacent shallow
@@ -586,14 +593,15 @@ void AddVenue(const shsim::Circuit& Circuit, UProceduralMeshComponent* Pavement,
         }
         Signals[K].Upload(Pavement,23+K,Paint,{.042f,.003f,.003f});
     }
+    for(auto* Layer:{&Pearl,&Aluminium,&Crystal})ShanghaiPitLight::WhiteTo(*Layer,Layer->Positions.Num());
     Supporters.Upload(Pavement,34,Paint,{.12f,.074f,.066f});
     Navy.Upload(Pavement,18,Paint,{.013f,.022f,.046f});
-    Pearl.Upload(Pavement,19,Paint,{.808f,.824f,.842f},.1f,.61f);
+    Pearl.Upload(Pavement,19,Paint,{.808f,.824f,.842f},.1f,.71f);
     Cherry.Upload(Pavement,20,Paint,{.67f,.021f,.019f});
     Jade.Upload(Pavement,21,Paint,{.013f,.46f,.37f});
     Ochre.Upload(Pavement,22,Paint,{.45f,.252f,.147f});
-    Aluminium.Upload(Pavement,28,Paint,{.508f,.558f,.617f},.2f,.38f,.31f);
+    Aluminium.Upload(Pavement,28,Paint,{.508f,.558f,.617f},.2f,.35f,.62f);
     Amber.Upload(Pavement,29,Paint,{.977f,.292f,.031f},0.f,.43f,.18f);
     Water.Upload(Pavement,31,Paint,{.032f,.103f,.121f},6.f,.128f,.24f);
-    Crystal.Upload(Pavement,30,Paint,{.053f,.119f,.157f},.3f,.21f,.47f);
+    Crystal.Upload(Pavement,30,Paint,{.041f,.077f,.095f},.3f,.18f,.026f);
 }
