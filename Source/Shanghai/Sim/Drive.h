@@ -60,6 +60,12 @@ struct Drive {
     bool limiter=false, running=false;
     double wetness=0; // 0..1, preserved when restarting the same weather
     bool boost=false, drsRequest=false, drsAvailable=false;
+    double wearMultiplier=1.; // Zero selects race-length scaling.
+    int eventLaps=0;          // Practice / qualifying use real-time wear in auto.
+    double wearRate() const {
+        if(wearMultiplier>0.)return std::clamp(wearMultiplier,1.,5.);
+        return !eventLaps?1.:eventLaps<=5?5.:eventLaps<=10?3.:eventLaps<=14?2.:1.;
+    }
     int keyResponse=1; // 0 fine, 1 progressive, 2 quick. Persists across sessions.
 
     double keyHoldSeconds() const { return keyTime_; }
@@ -80,6 +86,7 @@ struct Drive {
         history.disconnect();
         auto a=track.at(station);
         car=Vehicle{};
+        car.wearMultiplier=wearRate();
         car.fitTyres(run.compound);
         drsAvailable=false;
         // Three example setups. No real-world team telemetry is implied.
@@ -130,6 +137,7 @@ struct Drive {
     // 0 time trial, 1 T13 approach, 2 box practice, 5 interactive opening.
     // RaceControl owns modes 3 and 4 and uses a fresh time-trial drive.
     void reset(int start=0, int setup=0) {
+        eventLaps=0;
         history.reset();
         run=Session{};
         prologue=Prologue{};
@@ -179,6 +187,11 @@ struct Drive {
             now.pressure=old.pressure;
             now.brakeTemp=old.brakeTemp;
             now.wear=old.wear;
+            now.reserve=old.reserve;
+            now.pierced=old.pierced;
+            now.breach=old.breach;
+            now.collapse=old.collapse;
+            now.supportLoad=old.supportLoad;
             static_cast<TreadHistory&>(now)=old;
             now.rollingAngle=old.rollingAngle;
         }
@@ -221,7 +234,7 @@ private:
     }
 
     bool wingAllowed(double brake) const {
-        return drsZone(road.s) && !limiter && !run.servicing() && !lane()
+        return drsZone(road.s) && !car.limpMode() && !limiter && !run.servicing() && !lane()
             && wetness<=.10 && brake<.001 && input.brake<.001 && car.speed>=20.
             && std::abs(road.offset)<=surfaceAt(road.s).halfWidth
             && std::cos(car.yaw-track.at(road.s).yaw)>.5;
@@ -379,6 +392,7 @@ public:
             return;
         }
         running=true;
+        car.wearMultiplier=wearRate();
         input.limiter=limiter;
         input.boost=boost && !limiter && !lane() && demand.brake<.001;
         input.drs=drsRequest && wingAllowed(demand.brake);
@@ -409,7 +423,7 @@ public:
         run.temperature=run.wear=0.;
         for(const auto& wheel:car.wheels) {
             run.temperature+=.25*wheel.tyreTemp;
-            run.wear+=.25*wheel.wear;
+            run.wear=(std::max)(run.wear,wheel.wear);
         }
         prologue.update(run,road.s);
         drsAvailable=wingAllowed(demand.brake);
