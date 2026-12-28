@@ -88,10 +88,11 @@ void tree(int seed,bool bank){
         auto point=[&](int k){return m.Points.at(m.Triangles[j+k]);};
         check(FVector::CrossProduct(point(1)-point(0),point(2)-point(0)).Size()>.01,"collapsed face");
     }
-    int curved=0,fallen=0,low=0,droop=0;
+    int curved=0,fallen=0,low=0,droop=0,shoots=0;
     for(int j=0;j<count;){
         check(j+3<count && m.Wind[j].Y==0. && m.Wind[j+1].Y==0.,"fixed base");
         if(m.Wind[j+2].Y>0.){
+            if(bank && m.Wind[j+2].Y>1. && .5*(m.Points[j].Z+m.Points[j+1].Z)<h*49.)++shoots;
             if(bank && m.Wind[j+2].Y<.05){
                 for(int k=0;k<4;++k){
                     const auto p=m.Points[j+k]*.01;
@@ -112,13 +113,14 @@ void tree(int seed,bool bank){
         check(m.Points[j+4].Z>(base.Z+tip.Z)*.5,"flat shoot");
         if(bank){
             const auto v=tip-base;
-            check(std::abs(v.Z)<1.45*std::hypot(v.X,v.Y),"vertical sheet");
+            check(std::abs(v.Z)<1.20*std::hypot(v.X,v.Y),"vertical sheet");
+            check(m.Tint[j+7].G<.88f && m.Tint[j+1].G<m.Tint[j+7].G,"shaded inner crown");
             if(v.Z<0.)++droop;
         }
         ++curved;j+=9;
     }
     check(curved==m.BentSprays,"spray accounting");
-    if(bank)check(curved>=60 && curved<=66 && droop>=6 && fallen==12 && low==18,"bank tiers");
+    if(bank)check(curved>=60 && curved<=66 && droop>=6 && fallen==12 && low==18 && shoots>=6,"bank tiers");
     else check(curved>=40 && curved<=44,"branch coverage");
 }
 }

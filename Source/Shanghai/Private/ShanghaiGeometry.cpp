@@ -429,7 +429,10 @@ void AShanghaiCircuit::BuildRoad(const shsim::Circuit& Circuit)
             auto Stem=[&](FVector A,FVector B,double Root,double End,double Twist,int32 Facets){
                 AvenueWood(Bark,A,B,Root,End,Twist,Facets);
             };
-            if(Bank)Crown.BankTree(Base,H,W,Phase,Soil,Stem);
+            // Reuse existing high-detail slots across the lap. Preserve
+            // upright specimens in narrow stands and along the promenade.
+            const bool Broad=W>.229*H && FMath::Sin(Phase*1.37+.013*Station)>-.53;
+            if(Bank || Broad)Crown.BankTree(Base,H,W,Phase,Soil,Stem);
             else Crown.Specimen(Base,H,W,Phase,Soil,false,Stem);
             return true;
         });
