@@ -174,8 +174,9 @@ struct WheelState : TreadHistory {
         // previous spin. A braked shaft held at zero must not rotate visually.
         const double coupled=old+shaftTorque*dt*r/inertia;
         const double requested=0.11*reference*margin;
-        const double available=budget*margin+std::clamp((requested-(coupled-forward))*.24/h,-budget,.3*budget);
-        const double driveScale=drive>0. ? std::clamp(available/drive,0.,1.) : 1.;
+        const double slipInGear=drive<0.?forward-coupled:coupled-forward;
+        const double available=budget*margin+std::clamp((requested-slipInGear)*.24/h,-budget,.3*budget);
+        const double driveScale=drive!=0. ? std::clamp(available/std::abs(drive),0.,1.) : 1.;
         const double free=coupled+drive*driveScale*h;
         // Backward Euler on both wheel speed and contact shear. If
         // k'=(m*k + (free-forward-h*(braking+Fx))/reference)/(1+m)

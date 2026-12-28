@@ -253,7 +253,7 @@ private:
         // A parked car at the player box is clear of the through lane.
         // Do not let projected headway queue every rival behind that bay.
         const bool inBox=d.lane() && std::abs(d.road.s-Session::boxS)<4. &&
-                         std::abs(d.road.offset-Session::boxOffset)<1.75 && d.car.speed<.2;
+                         std::abs(d.road.offset-Session::boxOffset)<1.75 && std::abs(d.car.speed)<.2;
         if(!inBox)observe(d.road.s,d.road.offset,d.car.speed);
         if (b.stop==Stop::None && b.passUntil<elapsed && closest<8.+.7*b.speed && limit>leadSpeed+.6 &&
             safetyLeft<=0. && b.distance>60.) {
@@ -417,7 +417,7 @@ private:
         const double impulse=(closing+bias+.06*(std::max)(0.,closing))/inverse;
         const auto apply=[&](Vehicle& v,Axis f,double arm,double force) {
             const double change=force/v.setup.mass;
-            v.speed=(std::max)(0.,v.speed+change*(f.x*normal.x+f.y*normal.y));
+            v.speed+=change*(f.x*normal.x+f.y*normal.y);
             v.lateralSpeed+=change*(f.x*normal.y-f.y*normal.x);
             v.yawRate+=arm*force/v.setup.yawInertia;
         };

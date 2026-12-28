@@ -35,7 +35,7 @@ inline bool resolveWalls(const Circuit& track, Vehicle& car, double offset) {
             const double closing=-(car.speed*forward+car.lateralSpeed*right);
             if(closing>0){
                 const double drag=std::clamp(0.12*closing/(std::abs(car.speed)+1.),0.,0.4);
-                car.speed=(std::max)(0.,car.speed+closing*forward)*(1.-drag);
+                car.speed=(car.speed+closing*forward)*(1.-drag);
                 car.lateralSpeed=(car.lateralSpeed+closing*right)*(1.-drag);
                 car.yawRate*=0.55;
             }
@@ -53,7 +53,7 @@ struct Drive {
     Prologue prologue;
     Projection road{};
     DriverInput input{};
-    double brakeDemand=0.; // Before vehicle conditioning and immobilisation in the box.
+    double throttleDemand=0., brakeDemand=0.; // Before vehicle conditioning and immobilisation in the box.
     double remainder=0, spin=0;
     double kerbSound=0, looseSound=0;
     int paint=0;
@@ -68,7 +68,17 @@ struct Drive {
     }
     int keyResponse=1; // 0 fine, 1 progressive, 2 quick. Persists across sessions.
     int pedalMode=1;  // Keyboard pedal slew only: direct, standard, soft.
+    bool keyAssist=true; // Grip-aware digital metering, independent of rate, ABS and TC.
     int brakeAssist=0, tractionAssist=0; // Explicitly opt in, 1 low / 2 high.
+
+    // The command is a discrete edge, not a level sampled by every substep.
+    // Selecting a direction never resets position, speed, tyres or lap state.
+    bool toggleReverse() {
+        if(run.servicing() || prologue.waiting() ||
+           std::hypot(car.speed,car.lateralSpeed)>.5 || std::abs(car.yawRate)>.5)return false;
+        car.gear=car.gear<0?1:-1;
+        return true;
+    }
 
     double keyHoldSeconds() const { return keyTime_; }
     void releaseSteering() {
@@ -130,7 +140,7 @@ struct Drive {
         car.speed=speed;
         road=track.project(car.x,car.y);
         input={};
-        brakeDemand=0.;
+        throttleDemand=brakeDemand=0.;
         clearHold();
         remainder=0;
         kerbSound=looseSound=0;
@@ -299,8 +309,8 @@ private:
             input.digitalBrake=demand.digitalBrake;
         }
         const double corner=std::clamp(std::abs(input.steer)/.15,0.,1.);
-        const bool keyboard=input.steeringSource==SteeringSource::Keys ||
-                            demand.steeringSource==SteeringSource::Keys;
+        const bool keyboard=keyAssist && (input.steeringSource==SteeringSource::Keys ||
+                            demand.steeringSource==SteeringSource::Keys);
         // With binary keys the player cannot feather the pedals. Meter the
         // throttle on corner exit and ease pressure as steering winds on.
         // Analogue pedals keep full travel even when used with keyboard steering.
@@ -310,7 +320,7 @@ private:
         const double used=.5*(car.wheels[2].utilization+car.wheels[3].utilization);
         const double feather=keyboard?corner*(.62*rearFilm+.35*paving::smooth((used-.6)/.4)):0.;
         double rise=demand.throttle>input.throttle?3.1-(keyboard?1.15*corner:0.)-feather:11.;
-        if(demand.digitalThrottle && demand.throttle>input.throttle && car.speed>2.) {
+        if(keyAssist && demand.digitalThrottle && demand.throttle>input.throttle && car.speed>2.) {
             // Only feather additional W-key travel. Ignore negative slip
             // under braking and an unloaded inside wheel crossing a kerb.
             const auto excess=[](const WheelState& wheel){
@@ -329,7 +339,7 @@ private:
             input.axisThrottle=pedalValue>=metered;
             input.throttle=(std::max)(pedalValue,metered);
         }else input.throttle=metered;
-        double targetBrake=demand.digitalBrake && car.wheels[0].spinPrimed
+        double targetBrake=keyAssist && demand.digitalBrake && car.wheels[0].spinPrimed
             ? (std::min)(demand.brake,keyBrakeCeiling(ground)) : demand.brake;
         if(keyboard && !input.axisBrake && car.speed>1. && corner>0.) {
             const double air=std::clamp(car.speed*car.speed/4900.,0.,1.);
@@ -369,7 +379,7 @@ private:
             const double braking=rampBrake*std::clamp(car.speed/14.,0.,1.);
             const double lean=std::clamp((car.speed-18.)/27.,0.,1.);
             const double reserve=(.42-.17*lean)*TyreSpec::get(car.compound).waterScale(wetness,car.speed);
-            const double limit=input.axisBrake ? 1. : 1.-braking*(1.-reserve);
+            const double limit=(!keyAssist || input.axisBrake) ? 1. : 1.-braking*(1.-reserve);
             const double target=std::clamp(requested,-limit,limit);
             // Shed old lock quickly. Reverse through centre before applying
             // the other direction; a brake release cannot dump full lock.
@@ -390,6 +400,7 @@ private:
 public:
     void tick(DriverInput demand) {
         if(prologue.waiting())return;
+        throttleDemand=std::clamp(demand.throttle,0.,1.);
         brakeDemand=std::clamp(demand.brake,0.,1.);
         const bool moving=running || demand.throttle>.01;
         auto patches=moving && !run.servicing() ? contactAt(track,car,wetness) : Contact{};
@@ -427,7 +438,10 @@ public:
             run.valid=false;
         }
         run.step(road.s,road.offset,car.speed,surfaceAt(road.s).halfWidth);
-        if(run.stops!=previousStops)car.fitTyres(run.compound);
+        if(run.stops!=previousStops) {
+            car.fitTyres(run.compound);
+            car.gear=1; // A driver reversing onto the marks leaves facing forwards.
+        }
         // Keep the legacy HUD in sync. The per-wheel contact model already
         // accounts for temperature and wear, so never multiply by run.grip().
         run.temperature=run.wear=0.;
