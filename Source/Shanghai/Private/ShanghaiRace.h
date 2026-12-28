@@ -219,6 +219,10 @@ private:
     void UpdateMirrors();
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Body;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> RearFlap;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Wishbones;
+    TSharedPtr<struct FShanghaiLinkage> Linkage;
+    void UpdateLinkage();
+    bool CheckLinkage() const;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlapRam;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Calipers;
     UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Rotors;

@@ -59,6 +59,11 @@ void AShanghaiCar::ExperienceReview()
         GuideMode=Shot.Mode;HudStyle=Index==16?2:1;MapMode=Index==16?0:1;
         SetDriveCamera(Shot.Mount);
         ApplyPose();
+        if(!CheckLinkage()){
+            IFileManager::Get().MakeDirectory(*Dir,true);
+            FFileHelper::SaveStringToFile(FString::Printf(TEXT("FAIL case %d, suspension endpoint"),Index),
+                *(Dir/TEXT("Experience.txt"))); FPlatformMisc::RequestExit(false);return;
+        }
     }
     if(Frame==Frames-2){
         IFileManager::Get().MakeDirectory(*Dir,true);

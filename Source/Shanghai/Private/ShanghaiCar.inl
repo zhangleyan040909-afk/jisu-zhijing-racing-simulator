@@ -3,6 +3,7 @@
 #include "Sim/BrakeStudy.h"
 #include "Sim/CockpitFit.h"
 #include "Sim/AeroDetail.h"
+#include "Sim/Linkage.h"
 #include "ShanghaiFinish.h"
 #include "Sim/Livery.h"
 #include <initializer_list>
@@ -569,6 +570,8 @@ namespace ShanghaiCoachwork
     }
 }
 
+#include "ShanghaiLinkage.inl"
+
 void AShanghaiCar::BuildCar(bool bRival)
 {
     using namespace ShanghaiCoachwork;
@@ -854,41 +857,24 @@ void AShanghaiCar::BuildCar(bool bRival)
             SculptMirror(Shell,Accent,Carbon,Dark,Pod,S);
             MirrorSeat(Alloy,Dark,S);
         }
-        auto Link=[&](FVector Root,FVector End,double Chord,double Height)
-        {
-            if(bRival)Fairing(Carbon,Root,End,Chord,Height);
-            else SculptLink(Carbon,Dark,Root,End,Chord,Height);
-        };
-
         for (double X : {Rear,Front})
         {
             const bool bForward=X==Front;
             const double Hub=S*Drive.car.setup.track*.5;
-            const double Pickup=bForward ? Style.frontPickup : Style.rearPickup;
-            const double Arm=bSilver ? .46 : (bScarlet ? .542 : .484);
             const double Edge=Hub-S*(FTyreSection::fitted(bForward).inner()-.008);
-            Link({X-Arm,S*.084,.327},{X,Edge,.231},.046,.012);
-            Link({X+.184,S*.065,bForward?.294:.268},{X,Edge,.231},.039,.013);
-            Link({X-Arm*.86,S*.075,bForward?.473:.421},{X,Edge,.451},.051,.013);
-            Link({X+.193,S*.065,bForward?.393:.413},{X,Edge,.451},.035,.011);
-            const FVector Rocker(X-.352,S*.079,Pickup),Clevis(X,Edge,Pickup>.4?.242:.468);
-            Link(Rocker,Clevis,.024,.014);
-            if(!bRival)
-            {
-                const auto Rod=(Rocker-Clevis).GetSafeNormal();
-                Tube(Alloy,Clevis+Rod*.036,Clevis+Rod*.074,.023);
-                Tube(Dark,Clevis+Rod*.074,Clevis+Rod*.082,.024);
-                RingBolt(Alloy,Carbon,Clevis-FVector(0,S*.043,0),{0,-S,0},.011);
-            }
-            Fairing(Dark,{X+.075,S*.089,.357},{X+.082,Edge,.351},.025,.009);
-            // The fixed bearing carrier ends inside the back face of the
-            // bell. The shaft and its threaded tip rotate with the rotor.
-            const double BearingEnd=bRival ? Hub : Hub+S*(shsim::coachwork::brakes(bForward).center-.024);
-            Tube(Carbon,{X,Edge-S*.049,.36},{X,BearingEnd,.36},bRival?.141:.052);
-            Tube(Carbon,{X,Edge-S*.014,.231},{X,Edge-S*.014,.455},.029);
-            if (!bForward) Tube(Carbon,{X,S*.183,.36},{X,Edge,.36},.037);
             if(bRival)
             {
+                const auto Rig=shsim::coachwork::linkage::corners(Style,bForward,X,S);
+                for(int32 I=0;I<Rig.count;++I)
+                {
+                    const auto& Bar=Rig.arms[I];
+                    const FVector Start(Bar.root.x,Bar.root.y,Bar.root.z);
+                    const FVector End(X+Bar.joint.x,Hub+Bar.joint.y,.36+Bar.joint.z);
+                    if(I==6)Tube(Carbon,Start,End,Bar.width);
+                    else Fairing(Carbon,Start,End,Bar.width,Bar.height);
+                }
+                Tube(Carbon,{X,Edge-S*.049,.36},{X,Hub,.36},.141);
+                Tube(Carbon,{X,Edge-S*.014,.231},{X,Edge-S*.014,.455},.029);
                 const FRing Brake{X+.144,Edge-S*.021,.383,.029,.074,.57,.017};
                 Loft(Carbon,{{X-.007,Edge-S*.024,.374,.037,.082},Brake},nullptr,0,true);
                 Duct(Carbon,Carbon,Dark,Brake,.048);
@@ -1152,7 +1138,13 @@ void AShanghaiCar::BuildCar(bool bRival)
     };
     Shell.Upload(Body,0,CoachPaint,Tint(Enamel),0.f,Enamel.rough,Enamel.metal);
     Carbon.Upload(Body,1,CoachPaint,{.018f,.021f,.025f},1.f,.383f,0.f);
-    if(!bRival) for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
+    if(!bRival)
+    {
+        for(const auto& Guard:Deflectors)Guard->SetMaterial(0,Body->GetMaterial(1));
+        Linkage=MakeShared<FShanghaiLinkage>();
+        Linkage->Build(Wishbones,Style,Front,Rear,Drive.car.setup.track);
+        Wishbones->SetMaterial(0,Body->GetMaterial(1));
+    }
     Accent.Upload(Body,2,CoachPaint,Tint(Keyline),0.f,Keyline.rough,Keyline.metal);
     Alloy.Upload(Body,3,CoachPaint,{.447f,.469f,.502f},2.f,.267f,.93f);
     Dark.Upload(Body,4,Paint,{.004f,.005f,.008f},0.f,.54f,.06f);

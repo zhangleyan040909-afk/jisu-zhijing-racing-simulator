@@ -214,6 +214,10 @@ AShanghaiCar::AShanghaiCar()
     Body = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Monocoque"));
     Body->SetupAttachment(RootComponent);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Wishbones=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("SuspensionLinks"));
+    Wishbones->SetupAttachment(RootComponent);
+    Wishbones->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Wishbones->SetCanEverAffectNavigation(false);
     RearFlap=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("DragReductionFlap"));
     RearFlap->SetupAttachment(RootComponent);
     RearFlap->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -426,6 +430,7 @@ void AShanghaiCar::ShowClay(bool bEnabled)
         FinishWetness=INDEX_NONE;
     }
     for(const auto& Guard:Deflectors) Guard->SetMaterial(0,Body->GetMaterial(1));
+    Wishbones->SetMaterial(0,Body->GetMaterial(1));
     HardwareClay(bEnabled);
     AdjustCamera();
 }
@@ -619,6 +624,7 @@ void AShanghaiCar::ApplyPose()
         // The upright aero guard tracks steering without tyre pitch or spin.
         if(Index<2) Deflectors[Index]->SetRelativeLocationAndRotation(Hub,Steering);
     }
+    UpdateLinkage();
     UpdateAeroHardware();
     UpdateCockpit();
     UpdatePitCrew();
