@@ -401,6 +401,11 @@ if(Layer>.5 && Layer<1.5)
             c*=max(.21,.96+.14*lanes+.69*tufty+.18*tufts);
             c+=float3(.121,.096,.037)*straw;
             r+=.036*swath-.07*patches+.08*stem-.094*soil;
+            // Match the chlorophyll and shaded crowns of the upright grass.
+            float eroded=saturate(1.-Retention.r);
+            c*=float3(.79,1.08,.93)*(1.-.14*saturate(1.2-px*.06));
+            c=lerp(c,float3(.077,.054,.032)*(1.+.37*tufts+.24*blades),eroded*.91);
+            r=lerp(r,.89,eroded*.74);
         }
         if (Layer>4.15) {
             // A second scale breaks up flat canopy silhouettes in side light.

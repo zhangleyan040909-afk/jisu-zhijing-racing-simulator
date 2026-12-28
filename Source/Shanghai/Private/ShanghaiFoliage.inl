@@ -303,13 +303,11 @@ struct FCanopyMesh {
     }
     #include "ShanghaiGrass.inl"
     void Upload(UProceduralMeshComponent* Target,int32 Slot,UMaterialInterface* Material) const {
-        if(Slot==33)
-            Material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Finishes/M_GrassBlade.M_GrassBlade"));
         if(!Material||!Points.Num())return;
         Target->CreateMeshSection_LinearColor(Slot,Points,Triangles,Normals,UV,Wind,
             TArray<FVector2D>(),TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>(),false,false);
         Target->SetMaterial(Slot,Material);
-        if(Slot==33) {
+        if(Slot==0) {
             UE_LOG(LogTemp,Display,TEXT("Shanghai verge vertices %d triangles %d"),Points.Num(),Triangles.Num()/3);
         } else {
             UE_LOG(LogTemp,Display,TEXT("Shanghai foliage section %d cards %d"),Slot,(Points.Num()-9*BentSprays)/4+BentSprays);

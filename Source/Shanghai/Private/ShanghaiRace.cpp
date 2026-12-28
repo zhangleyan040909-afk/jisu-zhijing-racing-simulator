@@ -91,7 +91,7 @@ AShanghaiCircuit::AShanghaiCircuit()
     Sun->SetIntensity(8.0f);
     auto* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Sky"));
     Atmosphere->SetupAttachment(RootComponent);
-    auto* Clouds=CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("HighClouds"));
+    Clouds=CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("HighClouds"));
     Clouds->SetupAttachment(RootComponent);
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> Vapour(
         TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"));
@@ -168,11 +168,24 @@ void AShanghaiCircuit::SetWeather(double Wetness)
         Air->SetMieAbsorptionScale(bDawn?Original->MieAbsorptionScale:Mix.absorption);
         Air->SetMieAnisotropy(bDawn?Original->MieAnisotropy:Mix.direction);
     }
+    const auto Front=shsim::field::front(Daylight,Amount,bDawn);
+    if(!CloudWeather && Clouds->GetMaterial()){
+        CloudWeather=UMaterialInstanceDynamic::Create(Clouds->GetMaterial(),this);
+        Clouds->SetMaterial(CloudWeather);
+    }
+    if(CloudWeather){
+        CloudWeather->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"),Front.coverage);
+        CloudWeather->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"),Front.extinction);
+        Clouds->SetLayerBottomAltitude(Front.baseKm);
+        Clouds->SetLayerHeight(Front.depthKm);
+    }
+    for(auto* Leaves : {BranchWeather.Get(),BladeWeather.Get(),TuftWeather.Get()})
+        if(Leaves)Leaves->SetScalarParameterValue(TEXT("VergeMoisture"),Amount);
     KeyLight->SetLightColor(Linear(Light.sun));
-    KeyLight->SetIntensity(Light.beam);
-    KeyLight->SetLightSourceAngle(Light.sourceDegrees);
+    KeyLight->SetIntensity(Light.beam*Front.direct);
+    KeyLight->SetLightSourceAngle(Light.sourceDegrees+Front.penumbra);
     Skylight->SetLowerHemisphereColor(Linear(Light.ground));
-    Skylight->SetIntensity(Light.ambient);
+    Skylight->SetIntensity(Light.ambient*Front.diffuse);
     Skylight->SetLightColor(Linear(Light.fill));
 
     // One analytic two-layer fog component. Water accumulates in the low
@@ -497,6 +510,7 @@ void AShanghaiCar::StartDrive(int32 Mode)
     Practice = Mode;
     DriverView={};
     WheelMenu=0.f;
+    Raceway->ClearVergePath();
     Raceway->SetMorning(Mode==5);
     Camera->PostProcessSettings.AutoExposureBias=Mode==5?-.28f:.1f;
     bHolding=false;
@@ -529,6 +543,8 @@ void AShanghaiCar::UpdateMirrors()
 void AShanghaiCar::ApplyPose()
 {
     const auto& Car = Drive.car;
+    if(Raceway)
+        Raceway->StirVerge(Car.x,Car.y,Car.yaw,Car.speed,GetWorld()->GetTimeSeconds());
     const int32 Film=FMath::RoundToInt(Drive.wetness*50.);
     if(!bClay && (Film!=FinishWetness || ShownCompound==INDEX_NONE))
     {

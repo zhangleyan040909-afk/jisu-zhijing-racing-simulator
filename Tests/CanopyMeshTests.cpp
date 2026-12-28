@@ -18,6 +18,7 @@ struct FMath {
 struct FVector {
     double X,Y,Z;
     static const FVector UpVector;
+    FVector():X(0.),Y(0.),Z(0.){}
     FVector(double x,double y,double z):X(x),Y(y),Z(z){}
     FVector operator+(FVector b)const{return {X+b.X,Y+b.Y,Z+b.Z};}
     FVector operator-(FVector b)const{return {X-b.X,Y-b.Y,Z-b.Z};}
